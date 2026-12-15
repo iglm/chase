@@ -199,7 +199,7 @@ func (a *Agent) naturalSchedule(msg string) (string, string, bool) {
 	m := scheduleVerbRe.FindStringSubmatch(trimmed)
 	hasVerb := m != nil || regexp.MustCompile(`(?i)\b(dime|avisame|avísame|recuerdame|recuérdame)\b`).MatchString(trimmed)
 	rest := trimmed
-	if hasVerb {
+	if m != nil {
 		rest = strings.TrimSpace(m[3])
 	}
 	low := normLow(rest)
