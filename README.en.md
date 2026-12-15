@@ -71,7 +71,7 @@ docs/              full design ES/EN
 
 ## Status
 
-Stable release v0.7.0 tested with `go vet`, `go test ./...` and a `-dry`
+Stable release v0.8.0 tested with `go vet`, `go test ./...` and a `-dry`
 run in CI. Telegram channel ready (long polling, private chats,
 pairing: the owner approves codes/IDs with `/approve` from their
 own Telegram, like Hermes): see [docs/telegram.en.md](docs/telegram.en.md). It needs its
@@ -111,4 +111,4 @@ Universal and mobile without depending on any store (Android: AlarmManager, Work
 
 Current status (tools in the binary today, how it cites its sources, and what is still pending, announcing nothing that does not exist): [docs/ESTADO.en.md](docs/ESTADO.en.md).
 
-Stable release v0.7.0 notes: [docs/version-0.7.0.en.md](docs/version-0.7.0.en.md).
+Stable release v0.8.0 notes: [docs/version-0.8.0.en.md](docs/version-0.8.0.en.md).

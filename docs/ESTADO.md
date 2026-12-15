@@ -15,8 +15,8 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión estable v0.7.0**, probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.7.0.md](version-0.7.0.md).
+- **Versión estable v0.8.0**, probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.8.0.md](version-0.8.0.md).
 - **Un solo binario en Go, solo biblioteca estándar**, sin Python ni
   dependencias. En Android el mismo binario va embebido en el APK
   como `libchase.so` (arm64-v8a); no hay segunda implementación.

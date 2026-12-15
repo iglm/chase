@@ -15,8 +15,8 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Stable release v0.7.0**, tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.7.0.en.md](version-0.7.0.en.md).
+- **Stable release v0.8.0**, tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.8.0.en.md](version-0.8.0.en.md).
 - **A single Go binary, standard library only**, no Python and no
   dependencies. On Android the same binary is embedded in the APK as
   `libchase.so` (arm64-v8a); there is no second implementation.

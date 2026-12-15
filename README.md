@@ -71,7 +71,7 @@ docs/              diseño completo ES/EN
 
 ## Estado
 
-Versión estable v0.7.0 probada con `go vet`, `go test ./...` y corrida
+Versión estable v0.8.0 probada con `go vet`, `go test ./...` y corrida
 `-dry` en CI. Canal Telegram listo (long polling, chats privados,
 pairing: el dueño aprueba códigos/IDs con `/approve` desde su
 Telegram, como Hermes): ver [docs/telegram.md](docs/telegram.md). Necesita
@@ -112,4 +112,4 @@ Universal y móvil sin depender de ninguna tienda (Android: AlarmManager, WorkMa
 
 Estado actual (herramientas en el binario hoy, cómo cita sus fuentes y qué sigue pendiente, sin anunciar nada que no exista): [docs/ESTADO.md](docs/ESTADO.md).
 
-Notas de la versión estable v0.7.0: [docs/version-0.7.0.md](docs/version-0.7.0.md).
+Notas de la versión estable v0.8.0: [docs/version-0.8.0.md](docs/version-0.8.0.md).
