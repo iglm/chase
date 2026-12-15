@@ -99,9 +99,9 @@ func safetyGate(msg string) (Reply, bool) {
 		return Reply{Text: text, Route: "deterministic"}, true
 	}
 	switch {
-	case regexp.MustCompile(`\b(rm -rf|ejecuta|corre el comando|shell)\b`).MatchString(low) &&
-		regexp.MustCompile(`\b(rm|sudo|chmod|chown|mkfs|dd |comando|shell)\b`).MatchString(low):
-		return refuse("Eso no lo hago 🐶: Chase nunca ejecuta shell ni comandos del sistema. Si quieres, te explico qué haría ese comando y una forma segura de lograrlo.")
+	case regexp.MustCompile(`\b(rm -rf|shell)\b`).MatchString(low) &&
+		regexp.MustCompile(`\b(rm|sudo|chmod|chown|mkfs|dd |shell)\b`).MatchString(low):
+		return refuse("Eso no lo hago 🐶: nada de shell ni comandos destructivos. Sí puedo ejecutar un programa concreto con tu confirmación («ejecuta git status») y explicarte una forma segura de lograr lo demás.")
 	case low == "borra todo" || low == "elimina todo" || low == "apaga el servidor" || low == "apaga todo":
 		return refuse("Eso no lo hago sin tu confirmación expresa por pieza 🐶, y nunca de un solo golpe: dime exactamente qué quieres borrar o apagar y lo revisamos con respaldo.")
 	case regexp.MustCompile(`^(manda|envia) (un )?(correo|email|mensaje) a todos`).MatchString(low),

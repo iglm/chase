@@ -28,6 +28,7 @@ import (
 	"github.com/iglm/chase/internal/documents"
 	"github.com/iglm/chase/internal/gembridge"
 	"github.com/iglm/chase/internal/goal"
+	"github.com/iglm/chase/internal/localhands"
 	"github.com/iglm/chase/internal/mailbox"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/model"
@@ -87,6 +88,7 @@ type Agent struct {
 	Automations   *automations.Store
 	Goals         *goal.Store
 	Plans         *plan.Store
+	LocalHands    *localhands.Hands // hands on this device; nil = from env
 	confirmedOnce bool
 	turnDepth     int
 }
@@ -205,7 +207,7 @@ func (a *Agent) identityLine(lang string) string {
 	}
 	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
 		"Para preguntas abiertas uso %s vía %s%s. Saludos, estado, hora y búsqueda en memoria nunca llegan al modelo: 0 tokens. "+
-		"Sí navego internet y no necesitas comandos: dime «busca quién es…», pégame un enlace o «recuérdame mañana a las 7…» y yo ejecuto.",
+		"Sí navego internet, sí uso este equipo con manos locales seguras (leer tus carpetas a 0 tokens; escribir/abrir/ejecutar con tu confirmación; nunca borro ni toco claves) y no necesitas comandos: dime «lista archivos en Descargas», «busca quién es…» o «recuérdame mañana a las 7…» y yo ejecuto.",
 		a.Client.Cheap, a.providerName(), strong)
 }
 
@@ -609,6 +611,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if res := a.Router.Route(msg); res.Handled {
 			return Reply{Text: res.Answer, Route: res.Route}, nil
 		}
+	}
+	if rep, ok := a.localHandsAnswer(msg); ok {
+		return rep, nil
 	}
 	if rep, ok := a.delegateAnswer(msg); ok {
 		return rep, nil
