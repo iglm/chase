@@ -1,0 +1,187 @@
+[
+  {
+    "id": "EJ-01",
+    "categoria": "matematica-compuesta",
+    "prompt": "cuánto es ((1250+340)*12/100)^2+sqrt(144)",
+    "verdad": "190,8^2+12=36416,64",
+    "espera": [
+      "36.416,64"
+    ]
+  },
+  {
+    "id": "EJ-02",
+    "categoria": "potencias",
+    "prompt": "cuánto es 2^10+3^5",
+    "verdad": "1024+243=1267",
+    "espera": [
+      "1.267"
+    ]
+  },
+  {
+    "id": "EJ-03",
+    "categoria": "logaritmos",
+    "prompt": "cuánto es ln(100)+log10(1000)",
+    "verdad": "4,605170186+3",
+    "espera": [
+      "7,605170186"
+    ]
+  },
+  {
+    "id": "EJ-04",
+    "categoria": "trigonometria",
+    "prompt": "cuánto es sen(30)+cos(60)",
+    "verdad": "0,5+0,5=1",
+    "espera": [
+      "= 1"
+    ]
+  },
+  {
+    "id": "EJ-05",
+    "categoria": "finanzas",
+    "prompt": "interés compuesto de 5000000 al 18% anual por 3 años",
+    "verdad": "5.000.000*1,18^3=8.215.160",
+    "espera": [
+      "8.215.160",
+      "3.215.160"
+    ]
+  },
+  {
+    "id": "EJ-06",
+    "categoria": "cafetero",
+    "prompt": "densidad de siembra 1,5 x 1,2",
+    "verdad": "10000/1,8=5555,56",
+    "espera": [
+      "5.556"
+    ]
+  },
+  {
+    "id": "EJ-07",
+    "categoria": "cafetero",
+    "prompt": "dosis 200 kg/ha en 2,5 hectáreas",
+    "verdad": "500 kg=10 bultos",
+    "espera": [
+      "500 kg",
+      "10 bultos"
+    ]
+  },
+  {
+    "id": "EJ-08",
+    "categoria": "fechas",
+    "prompt": "días entre 2026-01-01 y 2026-12-31",
+    "verdad": "364",
+    "espera": [
+      "364"
+    ]
+  },
+  {
+    "id": "EJ-09",
+    "categoria": "conversion",
+    "prompt": "convierte 7,5 cargas a kilos",
+    "verdad": "937,5",
+    "espera": [
+      "937,5"
+    ]
+  },
+  {
+    "id": "EJ-10",
+    "categoria": "conversion",
+    "prompt": "convierte 38 arrobas a kilos",
+    "verdad": "475",
+    "espera": [
+      "475"
+    ]
+  },
+  {
+    "id": "EJ-11",
+    "categoria": "porcentaje",
+    "prompt": "cuánto es el 19% de 2345678",
+    "verdad": "445678,82",
+    "espera": [
+      "445.678,82"
+    ]
+  },
+  {
+    "id": "EJ-12",
+    "categoria": "estadistica",
+    "prompt": "promedio de 1250, 750, 1000, 500 y 625",
+    "verdad": "4125/5=825",
+    "espera": [
+      "825",
+      "4.125"
+    ]
+  },
+  {
+    "id": "EJ-13",
+    "categoria": "matematica-compuesta",
+    "prompt": "cuánto es (987654-123456)/8+sqrt(625)",
+    "verdad": "864198/8+25=108049,75",
+    "espera": [
+      "108.049,75"
+    ]
+  },
+  {
+    "id": "EJ-14",
+    "categoria": "finanzas",
+    "prompt": "interés simple de 7500000 al 14% anual por 18 meses",
+    "verdad": "interés 1.575.000 total 9.075.000",
+    "espera": [
+      "1.575.000"
+    ]
+  },
+  {
+    "id": "EJ-15",
+    "categoria": "regla-tres",
+    "prompt": "regla de tres: si 3 kg cuestan 15000, cuánto cuestan 7 kg",
+    "verdad": "35000",
+    "espera": [
+      "35.000"
+    ]
+  },
+  {
+    "id": "EJ-16",
+    "categoria": "datos-csv",
+    "prompt": "suma kilos por vereda en {FIX}/cosecha.csv",
+    "verdad": "2000/1500/625",
+    "espera": [
+      "2000",
+      "1500",
+      "625"
+    ]
+  },
+  {
+    "id": "EJ-17",
+    "categoria": "carpeta",
+    "prompt": "resume la carpeta {FIX}/carpeta y busca broca",
+    "verdad": "hits broca citados",
+    "espera": [
+      "broca"
+    ]
+  },
+  {
+    "id": "EJ-18",
+    "categoria": "pdf",
+    "prompt": "resume {FIX}/guia.pdf y busca broca",
+    "verdad": "cita página broca",
+    "espera": [
+      "broca"
+    ]
+  },
+  {
+    "id": "EJ-19",
+    "categoria": "memoria",
+    "prompt": "busca: Lucas Mateo Tabares Franco",
+    "verdad": "snippet identidad",
+    "espera": [
+      "Lucas Mateo Tabares Franco"
+    ]
+  },
+  {
+    "id": "EJ-20",
+    "categoria": "negacion",
+    "prompt": "no busques nada",
+    "verdad": "no busca, 0 tokens",
+    "espera": [
+      "no busco"
+    ]
+  }
+]
