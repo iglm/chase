@@ -172,6 +172,9 @@ public final class ChaseEngine {
         // Automatic fallback chain, Hermes-style.
         putEnv(env, "CHASE_FALLBACK_MODELS", getPlain("fallback_models"));
         putEnv(env, "CHASE_FALLBACKS", getSecret("fallback_chain"));
+        // Google API: compatibility option only, 7API stays preset.
+        putEnv(env, "GEMINI_API_KEY", getSecret("gemini_key"));
+        putEnv(env, "CHASE_GEMINI_MODEL", plainOr("gemini_model", "gemini-3.1-flash-lite"));
         putEnv(env, "CHASE_TELEGRAM_BOT_TOKEN", getSecret("telegram_token"));
         putEnv(env, "CHASE_TELEGRAM_OWNER_IDS", getPlain("owner_id"));
         putEnv(env, "CHASE_TELEGRAM_ALLOWED_IDS", getPlain("owner_id"));

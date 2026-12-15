@@ -188,6 +188,8 @@ public final class MainActivity extends Activity {
                 engine.getSecret("fallback_chain"), true);
         fallbackChain.setSingleLine(false);
         fallbackChain.setMinLines(2);
+        EditText geminiKey = field("Clave API de Google, tier gratis oficial (opcional, respaldo)", engine.getSecret("gemini_key"), true);
+        EditText geminiModel = field("Modelo Google de respaldo", engine.plainOr("gemini_model", "gemini-3.1-flash-lite"), false);
         EditText tgToken = field("Token bot Telegram (BotFather, bot propio)", engine.getSecret("telegram_token"), true);
         EditText owner = field("Tu ID numérico de Telegram (dueño)", engine.getPlain("owner_id"), false);
         EditText searxng = field("SearXNG propio (opcional, https://…)", engine.getPlain("searxng_url"), false);
@@ -198,12 +200,14 @@ public final class MainActivity extends Activity {
         form.addView(apiKey);
         form.addView(fallbackModels);
         form.addView(fallbackChain);
+        form.addView(geminiKey);
+        form.addView(geminiModel);
         form.addView(tgToken);
         form.addView(owner);
         form.addView(searxng);
         form.addView(brave);
         TextView note = new TextView(this);
-        note.setText("7API viene por defecto; para otra API compatible con OpenAI cambia URL base, modelo y clave. Si la principal falla, Chase prueba solo los respaldos en orden. Las claves se guardan cifradas con el Keystore de Android. Sin clave respondo determinista y desde la memoria, 0 tokens.");
+        note.setText("7API es el preset por defecto; la API de Google es solo una opción compatible de respaldo (tier gratis oficial, respeta sus límites). para otra API compatible con OpenAI cambia URL base, modelo y clave. Si la principal falla, Chase prueba solo los respaldos en orden. Las claves se guardan cifradas con el Keystore de Android. Sin clave respondo determinista y desde la memoria, 0 tokens.");
         form.addView(note);
         ScrollView sv = new ScrollView(this);
         sv.addView(form);
@@ -218,6 +222,8 @@ public final class MainActivity extends Activity {
                         engine.putPlain("fallback_models", fallbackModels.getText().toString());
                         engine.putSecret("fallback_chain", fallbackChain.getText().toString());
                         engine.putSecret("api_key", apiKey.getText().toString());
+                        engine.putSecret("gemini_key", geminiKey.getText().toString());
+                        engine.putPlain("gemini_model", geminiModel.getText().toString());
                         engine.putSecret("telegram_token", tgToken.getText().toString());
                         engine.putSecret("brave_key", brave.getText().toString());
                         engine.putPlain("owner_id", owner.getText().toString());

@@ -29,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/statefile"
 )
 
 // PairingTTL is how long a pairing code stays valid.
@@ -37,10 +39,23 @@ const PairingTTL = 30 * time.Minute
 // MaxPending caps simultaneous pairing requests (anti-spam).
 const MaxPending = 20
 
+// Failed pairing attempts per user ID: a request the owner denies
+// or that expires unapproved counts as a failure; after
+// MaxPairingFailures within PairingFailureWindow the ID cannot
+// open new requests until the failures expire, so a stranger
+// cannot spam owner notifications by repeating /start after every
+// denial. The owner can always still /approve the bare ID, which
+// also clears the failures.
+const (
+	MaxPairingFailures   = 3
+	PairingFailureWindow = 24 * time.Hour
+)
+
 var (
-	ErrNoPending   = errors.New("no hay una solicitud pendiente con ese código o ID")
-	ErrPendingFull = errors.New("demasiadas solicitudes pendientes; el dueño debe aprobar o negar alguna primero")
-	ErrIsOwner     = errors.New("ese ID es dueño y no se puede revocar desde el chat")
+	ErrNoPending      = errors.New("no hay una solicitud pendiente con ese código o ID")
+	ErrPendingFull    = errors.New("demasiadas solicitudes pendientes; el dueño debe aprobar o negar alguna primero")
+	ErrIsOwner        = errors.New("ese ID es dueño y no se puede revocar desde el chat")
+	ErrPairingBlocked = errors.New("demasiados intentos de acceso fallidos para ese ID; espera a que venzan")
 )
 
 // PendingRequest is one pairing request awaiting the owner.
@@ -52,11 +67,55 @@ type PendingRequest struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
+// PairingFailure counts one ID's denied/expired pairing attempts.
+// ExpiresAt slides forward on each new failure; once it passes,
+// the count is forgotten.
+type PairingFailure struct {
+	UserID    int64     `json:"user_id"`
+	Count     int       `json:"count"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 // AccessState is the persisted access file.
 type AccessState struct {
 	Owners   []int64          `json:"owners,omitempty"`
 	Approved []int64          `json:"approved,omitempty"`
 	Pending  []PendingRequest `json:"pending,omitempty"`
+	Failures []PairingFailure `json:"failures,omitempty"`
+}
+
+// recordFailure adds one failed attempt for userID at now.
+func (st *AccessState) recordFailure(userID int64, now time.Time) {
+	for i := range st.Failures {
+		if st.Failures[i].UserID == userID {
+			st.Failures[i].Count++
+			st.Failures[i].ExpiresAt = now.Add(PairingFailureWindow)
+			return
+		}
+	}
+	st.Failures = append(st.Failures, PairingFailure{
+		UserID: userID, Count: 1, ExpiresAt: now.Add(PairingFailureWindow),
+	})
+}
+
+func (st *AccessState) clearFailures(userID int64) {
+	kept := st.Failures[:0]
+	for _, f := range st.Failures {
+		if f.UserID != userID {
+			kept = append(kept, f)
+		}
+	}
+	st.Failures = kept
+}
+
+// pairingBlocked: expired failures are already pruned by Load.
+func (st *AccessState) pairingBlocked(userID int64) bool {
+	for _, f := range st.Failures {
+		if f.UserID == userID {
+			return f.Count >= MaxPairingFailures
+		}
+	}
+	return false
 }
 
 // AccessStore guards the access file with a cross-process lockfile so
@@ -157,10 +216,23 @@ func (s *AccessStore) Load() (AccessState, error) {
 		return st, fmt.Errorf("access store ilegible %s: %w", s.Path, err)
 	}
 	now := s.now()
+	keptF := st.Failures[:0]
+	for _, f := range st.Failures {
+		if now.Before(f.ExpiresAt) {
+			keptF = append(keptF, f)
+		}
+	}
+	st.Failures = keptF
 	kept := st.Pending[:0]
 	for _, p := range st.Pending {
 		if now.Before(p.ExpiresAt) {
 			kept = append(kept, p)
+		} else {
+			// Expired unapproved = failed attempt. Counted in
+			// this in-memory copy; persisted on the next save,
+			// and the pending row leaves the file with that
+			// same save, so it is never counted twice.
+			st.recordFailure(p.UserID, now)
 		}
 	}
 	st.Pending = kept
@@ -173,15 +245,14 @@ func (s *AccessStore) save(st AccessState) error {
 	}
 	sort.Slice(st.Owners, func(i, j int) bool { return st.Owners[i] < st.Owners[j] })
 	sort.Slice(st.Approved, func(i, j int) bool { return st.Approved[i] < st.Approved[j] })
+	sort.Slice(st.Failures, func(i, j int) bool { return st.Failures[i].UserID < st.Failures[j].UserID })
 	data, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
 		return err
 	}
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.Path)
+	// Unique-temp atomic write: the old fixed ".tmp" name let two
+	// processes (bot + CLI) tear each other's save.
+	return statefile.WriteAtomic(s.Path, append(data, '\n'))
 }
 
 // mutate loads fresh state under the lock, applies fn, saves.
@@ -212,6 +283,9 @@ func (s *AccessStore) RequestPairing(userID, chatID int64) (code string, reused 
 				reused = true
 				return nil
 			}
+		}
+		if st.pairingBlocked(userID) {
+			return ErrPairingBlocked
 		}
 		if len(st.Pending) >= MaxPending {
 			return ErrPendingFull
@@ -267,6 +341,7 @@ func (s *AccessStore) Approve(arg string) (userID, chatID int64, err error) {
 		if !containsID(st.Approved, userID) && !containsID(st.Owners, userID) {
 			st.Approved = append(st.Approved, userID)
 		}
+		st.clearFailures(userID) // owner said yes: slate clean
 		return nil
 	})
 	return userID, chatID, err
@@ -281,6 +356,7 @@ func (s *AccessStore) Deny(arg string) (userID, chatID int64, err error) {
 		}
 		userID, chatID = st.Pending[i].UserID, st.Pending[i].ChatID
 		st.Pending = append(st.Pending[:i], st.Pending[i+1:]...)
+		st.recordFailure(userID, s.now())
 		return nil
 	})
 	return userID, chatID, err
@@ -305,6 +381,7 @@ func (s *AccessStore) AddOwner(userID int64) error {
 			st.Owners = append(st.Owners, userID)
 		}
 		st.Approved = removeID(st.Approved, userID)
+		st.clearFailures(userID)
 		kept := st.Pending[:0]
 		for _, p := range st.Pending {
 			if p.UserID != userID {

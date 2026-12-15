@@ -472,6 +472,12 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.budgetPrivacyAnswer(msg, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.pdfAnswer(msg, strong, sess); ok {
+		return rep, nil
+	}
 	if rep, ok := a.longTextAnswer(msg, strong); ok {
 		return rep, nil
 	}
@@ -529,7 +535,11 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 			"Mientras tanto: /status, «busca: <tema>» y lo frecuente cuestan 0 tokens.")
 		return Reply{Text: b.String(), Route: "memory"}, nil
 	}
-	answer, inTok, outTok, err := a.Client.Ask(prompt, strong, a.Limits.MaxOutputPerTurn)
+	maxOut, profileIns := a.profileFor(msg)
+	if profileIns != "" {
+		prompt += "\nFormato pedido: " + profileIns
+	}
+	answer, inTok, outTok, err := a.Client.Ask(prompt, strong, maxOut)
 	if err != nil {
 		return Reply{Route: "model"}, fmt.Errorf("modelo: %w", err)
 	}

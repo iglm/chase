@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/iglm/chase/internal/agent"
 )
@@ -85,5 +86,82 @@ func TestWebhookVerifyAndHealth(t *testing.T) {
 	resp, _ = http.Get(srv.URL + "/health")
 	if resp.StatusCode != 200 {
 		t.Fatalf("health: %d", resp.StatusCode)
+	}
+}
+
+func TestParseTimestamps(t *testing.T) {
+	cloud := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"id":"w1","from":"573001112233","timestamp":"1765770000","text":{"body":"hola"}}]}}]}]}`)
+	if m := ParseCloud(cloud); len(m) != 1 || m[0].Timestamp != 1765770000 {
+		t.Fatalf("cloud timestamp: %+v", m)
+	}
+	for name, body := range map[string]string{
+		"number": `{"event":"messages.upsert","data":{"messageTimestamp":1765770000,"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false,"id":"e1"},"message":{"conversation":"hola"}}}`,
+		"string": `{"event":"messages.upsert","data":{"messageTimestamp":"1765770000","key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false,"id":"e1"},"message":{"conversation":"hola"}}}`,
+		"object": `{"event":"messages.upsert","data":{"messageTimestamp":{"low":1765770000,"high":0},"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false,"id":"e1"},"message":{"conversation":"hola"}}}`,
+	} {
+		if m := ParseEvolution([]byte(body)); len(m) != 1 || m[0].Timestamp != 1765770000 {
+			t.Fatalf("evolution %s timestamp: %+v", name, m)
+		}
+	}
+}
+
+func TestReplayWindow(t *testing.T) {
+	ch, fs := testChannel(t)
+	now := time.Unix(1765770000, 0)
+	ch.Now = func() time.Time { return now }
+	owner := "573001112233"
+	// Replayed an hour later: dropped, no reply, no tokens.
+	ch.Handle(Message{ID: "viejo", From: owner, Text: "¿qué hora es?", Timestamp: now.Add(-time.Hour).Unix()})
+	// Far-future timestamp: also outside the window.
+	ch.Handle(Message{ID: "futuro", From: owner, Text: "¿qué hora es?", Timestamp: now.Add(time.Hour).Unix()})
+	if len(fs.sent) != 0 {
+		t.Fatalf("replay answered: %v", fs.sent)
+	}
+	// Fresh (2 min old, webhook retry) and timestamp-less pass.
+	ch.Handle(Message{ID: "fresco", From: owner, Text: "¿qué hora es?", Timestamp: now.Add(-2 * time.Minute).Unix()})
+	ch.Handle(Message{ID: "sints", From: owner, Text: "¿qué hora es?"})
+	if len(fs.sent) != 2 {
+		t.Fatalf("fresh messages dropped: %v", fs.sent)
+	}
+}
+
+func TestDedupReinforced(t *testing.T) {
+	ch, fs := testChannel(t)
+	owner := "573001112233"
+	// A stranger cannot burn the owner's dedup slot with the same ID.
+	ch.Handle(Message{ID: "x", From: "573009998877", Text: "¿qué hora es?"})
+	ch.Handle(Message{ID: "x", From: owner, Text: "¿qué hora es?"})
+	if len(fs.sent) != 1 {
+		t.Fatalf("owner blocked by stranger's ID: %v", fs.sent)
+	}
+	// No ID but timestamp: redelivery of the same text dedups,
+	// a later identical text is a new message.
+	ts := time.Now().Unix()
+	ch.Handle(Message{From: owner, Text: "¿qué hora es?", Timestamp: ts})
+	ch.Handle(Message{From: owner, Text: "¿qué hora es?", Timestamp: ts})
+	ch.Handle(Message{From: owner, Text: "¿qué hora es?", Timestamp: ts + 60})
+	if len(fs.sent) != 3 {
+		t.Fatalf("no-ID dedup wrong: %v", fs.sent)
+	}
+	// Concurrent redeliveries: exactly one wins the dedup.
+	var wg sync.WaitGroup
+	wins := make(chan bool, 20)
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			wins <- !ch.dedup(Message{ID: "conc", From: owner, Text: "hola"})
+		}()
+	}
+	wg.Wait()
+	close(wins)
+	n := 0
+	for w := range wins {
+		if w {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("concurrent dedup winners = %d, want 1", n)
 	}
 }

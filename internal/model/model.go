@@ -12,6 +12,14 @@
 //   - Same-API fallback models: CHASE_FALLBACK_MODELS=model-a,model-b
 //   - Other OpenAI-compatible APIs: CHASE_FALLBACKS entries separated
 //     by ";" or newlines, each "https://api.example.com/v1|model|key".
+//   - Optional Google Gemini (official OpenAI-compatible endpoint,
+//     free tier), only when the owner explicitly sets
+//     GEMINI_API_KEY: model CHASE_GEMINI_MODEL (default
+//     gemini-3.1-flash-lite). Never a default: 7API stays primary;
+//     Gemini is first fallback when a primary key exists, primary
+//     only when it is the sole key the owner configured. Single
+//     key/account, official limits respected: a 429 trips the
+//     circuit breaker instead of rotating keys or evading quota.
 package model
 
 import (
@@ -22,9 +30,21 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/chase/internal/httpx"
+)
+
+// Defaults for the fallback walk. The backoff is deliberately short:
+// the next endpoint is a different API/model, so a long wait only
+// delays the answer; the breaker keeps a failing endpoint out of
+// the chain for a minute instead of paying its latency (and a
+// rate-limit slot) on every message.
+const (
+	DefaultBackoffBase = 200 * time.Millisecond
+	maxBackoff         = time.Second
+	DefaultBreakerTTL  = 60 * time.Second
 )
 
 // Endpoint is one fallback API+model+key in the chain.
@@ -44,6 +64,84 @@ type Client struct {
 	// LastUsed names the endpoint that answered last (model@host),
 	// never the key. Empty until a call succeeds.
 	LastUsed string
+
+	// Injectable for tests (zero = production defaults): Now and
+	// Sleep let tests exercise backoff/breaker without waiting,
+	// BackoffBase is the first pause between fallback attempts
+	// (doubled per attempt, capped), BreakerTTL is how long an
+	// endpoint that failed retryably is skipped.
+	Now         func() time.Time
+	Sleep       func(time.Duration)
+	BackoffBase time.Duration
+	BreakerTTL  time.Duration
+
+	mu      sync.Mutex
+	breaker map[string]time.Time // endpoint key -> skip until
+}
+
+func (c *Client) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
+func (c *Client) sleep(d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	if c.Sleep != nil {
+		c.Sleep(d)
+		return
+	}
+	time.Sleep(d)
+}
+
+func endpointKey(ep Endpoint) string { return ep.BaseURL + "|" + ep.Model }
+
+// breakerOpen reports whether ep is in its post-failure cooldown.
+func (c *Client) breakerOpen(ep Endpoint) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	until, ok := c.breaker[endpointKey(ep)]
+	return ok && c.now().Before(until)
+}
+
+// tripBreaker parks ep for BreakerTTL (default 60s). Only retryable
+// failures trip it: a 400 is the request's fault, not the endpoint's,
+// and must neither burn the chain nor sideline a healthy endpoint.
+func (c *Client) tripBreaker(ep Endpoint) {
+	ttl := c.BreakerTTL
+	if ttl == 0 {
+		ttl = DefaultBreakerTTL
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.breaker == nil {
+		c.breaker = map[string]time.Time{}
+	}
+	c.breaker[endpointKey(ep)] = c.now().Add(ttl)
+}
+
+func (c *Client) clearBreaker(ep Endpoint) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.breaker, endpointKey(ep))
+}
+
+// backoffFor is the short pause before fallback attempt n (n>=1):
+// base, 2*base, 4*base... capped, so a 5-endpoint chain adds at
+// most ~1.5s of waiting in total.
+func (c *Client) backoffFor(n int) time.Duration {
+	base := c.BackoffBase
+	if base == 0 {
+		base = DefaultBackoffBase
+	}
+	d := base << (n - 1)
+	if d > maxBackoff || d <= 0 {
+		d = maxBackoff
+	}
+	return d
 }
 
 // ParseFallbacks parses CHASE_FALLBACKS: entries separated by ";" or
@@ -67,13 +165,47 @@ func ParseFallbacks(v string) []Endpoint {
 	return out
 }
 
+// Optional Google Gemini: the official OpenAI-compatible endpoint
+// of the Gemini API, usable on its free tier, but ONLY when the
+// owner explicitly sets GEMINI_API_KEY — it is a configurable
+// option, never a default (7API is the default primary). One key,
+// one account: no key/account rotation and no quota evasion — a
+// free-tier 429 is a retryable failure like any other, so it trips
+// the endpoint's circuit breaker and the chain moves on (or waits
+// out the cooldown).
+const (
+	GeminiBase         = "https://generativelanguage.googleapis.com/v1beta/openai"
+	GeminiDefaultModel = "gemini-3.1-flash-lite" // free-tier model; CHASE_GEMINI_MODEL overrides
+)
+
+// GeminiEndpoint builds the optional Gemini endpoint, only from an
+// explicitly configured GEMINI_API_KEY. ok=false otherwise.
+func GeminiEndpoint() (ep Endpoint, ok bool) {
+	key := os.Getenv("GEMINI_API_KEY")
+	if key == "" {
+		return Endpoint{}, false
+	}
+	return Endpoint{
+		BaseURL: GeminiBase,
+		Model:   getenv("CHASE_GEMINI_MODEL", GeminiDefaultModel),
+		APIKey:  key,
+	}, true
+}
+
 // FromEnv reads the configuration from the environment only.
 // Missing key everywhere = deterministic-only mode.
+//
+// Gemini wiring: with only a Gemini key, Gemini is the primary;
+// with a primary key too, Gemini joins automatically as the first
+// fallback (right after the primary, before same-API fallback
+// models and CHASE_FALLBACKS). attempts() dedupes, so also listing
+// it by hand in CHASE_FALLBACKS is harmless.
 func FromEnv() *Client {
 	key := os.Getenv("SEVENAPI_API_KEY")
 	if key == "" {
 		key = os.Getenv("CHASE_API_KEY")
 	}
+	gemini, hasGemini := GeminiEndpoint()
 	c := &Client{
 		BaseURL: strings.TrimRight(getenv("CHASE_API_BASE", "https://7api.st/v1"), "/"),
 		APIKey:  key,
@@ -81,9 +213,18 @@ func FromEnv() *Client {
 		Strong:  getenv("CHASE_MODEL_STRONG", ""),
 		HTTP:    httpx.Client(60 * time.Second),
 	}
+	switch {
+	case key == "" && hasGemini:
+		// Gemini-only: it is the primary, with its own model name
+		// (CHASE_MODEL_CHEAP names a model on the primary API,
+		// which does not exist here).
+		c.BaseURL, c.APIKey, c.Cheap = gemini.BaseURL, gemini.APIKey, gemini.Model
+	case key != "" && hasGemini:
+		c.Fallbacks = append(c.Fallbacks, gemini)
+	}
 	for _, m := range strings.Split(os.Getenv("CHASE_FALLBACK_MODELS"), ",") {
-		if m = strings.TrimSpace(m); m != "" && key != "" {
-			c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: c.BaseURL, Model: m, APIKey: key})
+		if m = strings.TrimSpace(m); m != "" && c.APIKey != "" {
+			c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: c.BaseURL, Model: m, APIKey: c.APIKey})
 		}
 	}
 	c.Fallbacks = append(c.Fallbacks, ParseFallbacks(os.Getenv("CHASE_FALLBACKS"))...)
@@ -205,16 +346,31 @@ func (c *Client) attempts(strong bool) []Endpoint {
 }
 
 // Ask sends one packed prompt, walking the fallback chain on
-// retryable failures. maxOutput is a hard cap, not a hint.
+// retryable failures, with a short backoff between attempts.
+// Endpoints in circuit-breaker cooldown (retryable failure within
+// BreakerTTL, default 60s) are skipped without a request, so a
+// rate-limited free tier is respected, not hammered. A 400 stops
+// the walk at once: the request itself is bad and would fail (and
+// bill) everywhere. maxOutput is a hard cap, not a hint.
 func (c *Client) Ask(prompt string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
 	}
 	var errs []string
+	tried := 0
 	for _, ep := range attempts {
+		if c.breakerOpen(ep) {
+			errs = append(errs, ep.Model+": circuit breaker abierto (enfriamiento)")
+			continue
+		}
+		if tried > 0 {
+			c.sleep(c.backoffFor(tried))
+		}
+		tried++
 		answer, inTok, outTok, err = c.askOne(ep, prompt, maxOutput)
 		if err == nil {
+			c.clearBreaker(ep)
 			host := strings.TrimPrefix(strings.TrimPrefix(ep.BaseURL, "https://"), "http://")
 			if i := strings.Index(host, "/"); i >= 0 {
 				host = host[:i]
@@ -226,6 +382,10 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (answer string, 
 		if !retryable(err) {
 			break
 		}
+		c.tripBreaker(ep)
+	}
+	if tried == 0 {
+		return "", 0, 0, fmt.Errorf("model chain en enfriamiento, sin intentos (%s)", strings.Join(errs, "; "))
 	}
 	if len(attempts) > 1 {
 		return "", 0, 0, fmt.Errorf("model chain exhausted (%s)", strings.Join(errs, "; "))

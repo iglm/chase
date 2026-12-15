@@ -9,11 +9,11 @@
 package telegram
 
 import (
-	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"log"
 	"net/http"
@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/statefile"
 )
 
 // Config for the channel. Token and seed allowlist come from the
@@ -413,8 +414,9 @@ func (b *Bot) saveOffset(n int64) {
 	if b.cfg.OffsetPath == "" {
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(b.cfg.OffsetPath), 0o755)
-	_ = os.WriteFile(b.cfg.OffsetPath, []byte(strconv.FormatInt(n, 10)), 0o644)
+	// Atomic + 0600: a crash mid-write must not leave a torn offset
+	// that replays or skips updates on restart.
+	_ = statefile.WriteAtomic(b.cfg.OffsetPath, []byte(strconv.FormatInt(n, 10)))
 }
 
 // Run long-polls until ctx is cancelled. Without a token it refuses

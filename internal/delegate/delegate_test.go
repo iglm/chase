@@ -113,3 +113,15 @@ func TestDisabledStoreFailsClosed(t *testing.T) {
 		t.Fatal("disabled store must refuse")
 	}
 }
+
+func TestGetRejectsPathTraversalIDs(t *testing.T) {
+	s := &Store{Dir: t.TempDir()}
+	for _, id := range []string{"../etc/passwd", "ENC-../../x", "ENC-a/b", "ENC-a.md", "", "OTRO-1"} {
+		if _, err := s.Get(id); err == nil {
+			t.Fatalf("ID %q debió rechazarse", id)
+		}
+		if _, _, err := s.Verify(id); err == nil {
+			t.Fatalf("Verify %q debió rechazarse", id)
+		}
+	}
+}

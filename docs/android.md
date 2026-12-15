@@ -71,3 +71,9 @@ corregido: si el resolver del sistema no existe o apunta a
 loopback (`[::1]:53`), Chase usa DNS público (o `CHASE_DNS`).
 
 La búsqueda web viene **encendida por defecto** en el APK (DuckDuckGo Lite + Wikipedia, sin clave); SearXNG/Brave/Tavily propios solo la mejoran.
+
+En **Configurar** también puedes agregar la **API de Google** (tier
+gratis oficial) como respaldo con su clave de AI Studio y modelo
+(`gemini-3.1-flash-lite` por defecto). Es solo una opción de
+compatibilidad: **7API sigue siendo el preset**. Una sola
+clave/cuenta, sin rotar ni evadir cuotas.

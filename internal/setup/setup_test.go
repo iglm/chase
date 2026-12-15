@@ -54,8 +54,9 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"",  // modelo barato
 		"",  // modelo fuerte omitido
 		fakeKey,
-		"", // modelos respaldo
-		"", // cadena respaldo
+		"",  // modelos respaldo
+		"",  // cadena respaldo
+		"",  // Google API respaldo: no
 		"s", // telegram
 		fakeToken,
 		"810796748", // dueño
@@ -126,7 +127,7 @@ func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// English, no model, no Telegram, no WhatsApp, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n3\nn\nn\nn\n\n\n\ns\n"
+	input := "2\n4\nn\nn\nn\n\n\n\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -170,6 +171,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 		fakeKey,
 		"",            // modelos respaldo
 		"",            // cadena respaldo
+		"",            // Google API respaldo: no
 		"s",           // telegram
 		"no-es-token", // token inválido
 		fakeToken,
@@ -217,7 +219,7 @@ func TestWizardSecretReaderIsUsed(t *testing.T) {
 	}
 	// API 7API defaults (key via secret reader), no channels,
 	// default paths, skip test, write.
-	input := "\n\n\n\n\nn\nn\nn\n\n\n\nn\ns\n"
+	input := "\n\n\n\n\nn\nn\nn\nn\n\n\n\nn\ns\n"
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -248,5 +250,23 @@ func TestValidators(t *testing.T) {
 	}
 	if got := shellQuote("a'b"); got != `'a'\''b'` {
 		t.Fatalf("shellQuote = %s", got)
+	}
+}
+
+func TestWizardGoogleFallbackKeeps7APIPreset(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	input := strings.Join([]string{"", "", "", "", fakeKey, "", "", "s", "clave-google", "", "n", "n", "n", "", "", "", "n", "s", ""}, "\n")
+	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	data, _ := os.ReadFile(path)
+	for _, want := range []string{"SEVENAPI_API_KEY=", "CHASE_API_BASE='https://7api.st/v1'", "GEMINI_API_KEY=", "CHASE_GEMINI_MODEL='gemini-3.1-flash-lite'"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("missing %s:\n%s", want, data)
+		}
+	}
+	if strings.Contains(out, "clave-google") {
+		t.Fatal("google key leaked")
 	}
 }

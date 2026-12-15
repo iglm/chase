@@ -6,13 +6,20 @@
 package memory
 
 import (
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 )
+
+// MaxFileBytes caps how much of one .md file Load reads. The index
+// is small by design; a runaway backup or export must not balloon
+// the index (and every Search) — the head of the file still loads.
+const MaxFileBytes = 256 << 10
 
 // Doc is one memory file split into paragraphs.
 type Doc struct {
@@ -31,6 +38,68 @@ type Snippet struct {
 type Store struct {
 	docs []Doc
 	df   map[string]int // document frequency per term
+	now  func() time.Time
+}
+
+func (s *Store) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+// dailyDate parses the date of a daily note from its file name
+// (YYYY-MM-DD.md, optionally followed by -suffix). The name is the
+// source of truth: file mtimes lie after copies and syncs.
+func dailyDate(rel string) (time.Time, bool) {
+	name := strings.TrimSuffix(filepath.Base(rel), ".md")
+	if len(name) > 10 {
+		if name[10] != '-' && name[10] != '_' {
+			return time.Time{}, false
+		}
+		name = name[:10]
+	}
+	t, err := time.Parse("2006-01-02", name)
+	return t, err == nil
+}
+
+// weightFor ranks by kind and freshness on top of BM25: the index
+// (MEMORY.md/INDEX.md) and curated topic files outrank daily notes,
+// and dailies decay with age, so an old diary entry never beats the
+// consolidated memory on equal textual relevance. Weights stay
+// within ~2.5x so a strongly matching old note can still surface.
+func weightFor(rel string, now time.Time) float64 {
+	base := strings.ToLower(filepath.Base(rel))
+	switch base {
+	case "memory.md", "index.md":
+		return 1.5
+	case "letter_to_future.md":
+		return 1.3
+	}
+	if strings.HasPrefix(base, "handoff") {
+		return 1.3
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		if seg == "topics" || seg == "temas" {
+			return 1.35
+		}
+	}
+	if date, ok := dailyDate(rel); ok {
+		age := now.Sub(date).Hours() / 24
+		switch {
+		case age <= 7:
+			return 1.15
+		case age <= 30:
+			return 1.0
+		case age <= 90:
+			return 0.85
+		case age <= 365:
+			return 0.7
+		default:
+			return 0.6
+		}
+	}
+	return 1.0
 }
 
 var accentFold = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
@@ -79,13 +148,14 @@ func queryTerms(query string) []string {
 
 // Load walks dir for .md files. Index files (MEMORY.md, INDEX.md) are
 // loaded too: they are small by design and point to the detail.
+// Each file contributes at most MaxFileBytes.
 func Load(dir string) (*Store, error) {
 	s := &Store{df: map[string]int{}}
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(strings.ToLower(path), ".md") {
 			return err
 		}
-		b, err := os.ReadFile(path)
+		b, err := readCapped(path)
 		if err != nil {
 			return nil // unreadable file: skip, never crash the agent
 		}
@@ -109,8 +179,18 @@ func Load(dir string) (*Store, error) {
 	return s, err
 }
 
+func readCapped(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(io.LimitReader(f, MaxFileBytes))
+}
+
 // Search returns the best snippets for query within maxBytes total.
-// BM25 with k1=1.2, b=0.75 over paragraphs.
+// BM25 with k1=1.2, b=0.75 over paragraphs, multiplied by the
+// kind/freshness weight of each file (weightFor).
 func (s *Store) Search(query string, maxBytes int) []Snippet {
 	terms := queryTerms(query)
 	if len(terms) == 0 || len(s.docs) == 0 {
@@ -140,10 +220,15 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 			score += idf * f * 2.2 / (f + 1.2*(0.25+0.75*float64(lens[i])/avgLen))
 		}
 		if score > 0 {
-			out = append(out, Snippet{Path: d.Path, Text: d.Text, Score: score})
+			out = append(out, Snippet{Path: d.Path, Text: d.Text, Score: score * weightFor(d.Path, s.clock())})
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		return out[i].Path < out[j].Path // deterministic ties
+	})
 	// Relevance gate: weak matches are contamination, not context.
 	// Keep only snippets scoring at least 35% of the best and above
 	// an absolute floor, so an unrelated question gets no memory.

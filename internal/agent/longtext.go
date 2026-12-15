@@ -187,6 +187,7 @@ func extractiveSummary(chunks []string) string {
 
 func (a *Agent) processLongText(msg string, strong bool) Reply {
 	instruction, body := splitInstruction(msg)
+	body = stripNoise(body)
 	chunks := chunkLongText(body)
 	totalRunes := len([]rune(body))
 	header := fmt.Sprintf("📄 Texto largo recibido: %d caracteres, partido en %d trozos que sí caben en el presupuesto por llamada. ",
@@ -264,4 +265,59 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 	}
 	return Reply{Text: header + fmt.Sprintf("Gasto total: %d tokens de entrada + %d de salida, registrado.\n\n%s", inTok, outTok, answer),
 		Route: route, Input: inTok, Output: outTok}
+}
+
+// stripNoise removes repeated header/footer/menu lines before
+// chunking (second-opinion): 3 chunks of signal, not filler. A
+// short line repeated 3+ times, page numbers and nav crumbs go.
+func stripNoise(body string) string {
+	lines := strings.Split(body, "\n")
+	count := map[string]int{}
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if t != "" && len([]rune(t)) <= 90 {
+			count[strings.ToLower(t)]++
+		}
+	}
+	var kept []string
+	seenRep := map[string]bool{}
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		low := strings.ToLower(t)
+		if count[low] >= 3 && len([]rune(t)) <= 90 {
+			if seenRep[low] {
+				continue
+			}
+			seenRep[low] = true
+		}
+		if isPageNumberLine(t) {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	out := strings.Join(kept, "\n")
+	for strings.Contains(out, "\n\n\n") {
+		out = strings.ReplaceAll(out, "\n\n\n", "\n\n")
+	}
+	return strings.TrimSpace(out)
+}
+
+func isPageNumberLine(t string) bool {
+	if t == "" || len(t) > 12 {
+		return false
+	}
+	low := strings.ToLower(t)
+	low = strings.Trim(low, "-—· ")
+	for _, p := range []string{"página ", "pagina ", "page ", "pág. ", "pag. "} {
+		low = strings.TrimPrefix(low, p)
+	}
+	if low == "" {
+		return false
+	}
+	for _, r := range low {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }

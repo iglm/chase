@@ -238,8 +238,27 @@ func (s *Store) List() ([]Task, error) {
 	return tasks, nil
 }
 
+// validID accepts only IDs Create can mint (ENC-<fecha>-<slug>[-n]):
+// an ID arriving from chat must never become a path traversal into
+// or out of the shared directory (../, separators, dots).
+func validID(id string) bool {
+	if !strings.HasPrefix(id, "ENC-") || len(id) > 120 {
+		return false
+	}
+	for _, r := range id {
+		if !(unicode.IsLetter(r) || unicode.IsNumber(r) || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 // Get returns one task by exact ID.
 func (s *Store) Get(id string) (Task, error) {
+	id = strings.TrimSpace(id)
+	if !validID(id) {
+		return Task{}, fmt.Errorf("ID de encargo inválido %q", id)
+	}
 	if !s.Enabled() {
 		return Task{}, fmt.Errorf("espacio compartido no configurado (CHASE_SHARED_DIR)")
 	}
@@ -294,7 +313,10 @@ func (s *Store) Verify(id string) (Task, string, error) {
 		}
 		body += "\nCorrige y reentrega; Chase vuelve a verificar.\n"
 	}
-	if err := os.WriteFile(filepath.Join(s.Dir, id+".verificacion.md"), []byte(body), 0o644); err != nil {
+	// Atomic verdict (unique temp + rename, 0644: the shared space
+	// is read by the worker too): a concurrent reader never sees a
+	// half-written verdict and flips state on a torn file.
+	if err := writeSharedAtomic(filepath.Join(s.Dir, id+".verificacion.md"), []byte(body)); err != nil {
 		return t, "", err
 	}
 	t.State = verdict
@@ -312,4 +334,29 @@ func (s *Store) Describe(t Task) string {
 		out += fmt.Sprintf(" · lease de %s (vence en %s)", t.Lease.Worker, left)
 	}
 	return out
+}
+
+func writeSharedAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".verificacion-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
 }

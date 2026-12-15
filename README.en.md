@@ -96,3 +96,5 @@ No commands to learn: natural intent (web, links, cron, Gemini) and chunked long
 Native Android (APK, no Termux): [docs/android.en.md](docs/android.en.md) — chat, Keystore-encrypted settings and Telegram/cron service on the phone.
 
 Your choice of API/model (7API by default, any OpenAI-compatible API, no infinite list) plus a Hermes-style **automatic fallback chain**: `CHASE_FALLBACK_MODELS` and `CHASE_FALLBACKS` (`base|model|key`).
+
+Hardening (second opinion) and configurable official free Gemini option (7API stays the preset): [docs/endurecimiento.en.md](docs/endurecimiento.en.md) — atomic state with locks, staged PDF, anti-injection, validated cron and circuit-breaker fallback, essence intact.

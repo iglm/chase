@@ -81,3 +81,11 @@ same API (`CHASE_FALLBACK_MODELS`) and other compatible APIs
 (`CHASE_FALLBACKS`, `base|model|key` entries separated by `;`). If
 the primary fails, Chase walks the chain in order, Hermes-style,
 capped at 5 attempts.
+
+**Google API (compatibility option):** the preset is **7API**. The
+Google API (official free tier, AI Studio key) only joins if you
+choose it in step 1 or add it as fallback (`GEMINI_API_KEY`, model
+`CHASE_GEMINI_MODEL`, default `gemini-3.1-flash-lite`, official
+OpenAI-compatible endpoint). Free-tier limits are respected: one
+key/account, no rotation or quota evasion; a 429 trips the circuit
+breaker.

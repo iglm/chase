@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -73,3 +74,65 @@ func TestAllowlistAndLifecycle(t *testing.T) {
 		t.Fatal("remove falló")
 	}
 }
+
+func TestConcurrentAddsDoNotLoseJobs(t *testing.T) {
+	s := testStore(t)
+	now := time.Date(2026, 12, 15, 6, 0, 0, 0, s.Loc)
+	// Two Store values = two processes sharing one file.
+	other := &Store{Path: s.Path, LogPath: s.LogPath, Loc: s.Loc}
+	errs := make(chan error, 20)
+	for i := 0; i < 20; i++ {
+		st := s
+		if i%2 == 1 {
+			st = other
+		}
+		go func() {
+			_, err := st.Add("cada 2h", ActionStatus, "", now)
+			errs <- err
+		}()
+	}
+	for i := 0; i < 20; i++ {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	jobs, err := s.List()
+	if err != nil || len(jobs) != 20 {
+		t.Fatalf("jobs=%d err=%v, want 20 sin pérdidas", len(jobs), err)
+	}
+	ids := map[string]bool{}
+	for _, j := range jobs {
+		if ids[j.ID] {
+			t.Fatalf("ID duplicado %s", j.ID)
+		}
+		ids[j.ID] = true
+	}
+}
+
+func TestLegacyListMigratesAndFutureSchemaFailsClosed(t *testing.T) {
+	s := testStore(t)
+	legacy := `[{"id":"CRON-OLD001","spec":"every:2h0m0s","action":"status","payload":"","enabled":true,"created":"2026-12-15T06:00:00-05:00","next_run":"2026-12-15T08:00:00-05:00"}]`
+	if err := writeTestFile(s.Path, legacy); err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := s.List()
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("legacy jobs=%d err=%v", len(jobs), err)
+	}
+	if _, err := s.Remove("CRON-OLD001"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := readTestFile(s.Path)
+	if err != nil || !strings.Contains(data, `"schema_version":1`) {
+		t.Fatalf("no migró a versionado: %s %v", data, err)
+	}
+	if err := writeTestFile(s.Path, `{"schema_version":99,"jobs":[]}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.List(); err == nil {
+		t.Fatal("schema futuro debe fallar cerrado")
+	}
+}
+
+func writeTestFile(path, content string) error { return os.WriteFile(path, []byte(content), 0o600) }
+func readTestFile(path string) (string, error) { b, err := os.ReadFile(path); return string(b), err }

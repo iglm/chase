@@ -30,6 +30,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/statefile"
 )
 
 // Action types: the complete allowlist. No shell, ever.
@@ -96,6 +98,15 @@ func FromEnv(ledgerPath string) *Store {
 	return &Store{Path: p, LogPath: l, Loc: loc}
 }
 
+const schemaVersion = 1
+
+type fileEnvelope struct {
+	Jobs []Job `json:"jobs"`
+}
+
+// load reads the versioned envelope and migrates the legacy bare
+// list in memory; the next save rewrites it versioned. A file from
+// a newer Chase fails closed instead of being silently downgraded.
 func (s *Store) load() ([]Job, error) {
 	b, err := os.ReadFile(s.Path)
 	if os.IsNotExist(err) {
@@ -104,6 +115,16 @@ func (s *Store) load() ([]Job, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := statefile.EnsureSupportedSchema(b, schemaVersion); err != nil {
+		return nil, fmt.Errorf("schedule.json: %w", err)
+	}
+	if _, versioned := statefile.PeekSchemaVersion(b); versioned {
+		var env fileEnvelope
+		if err := json.Unmarshal(b, &env); err != nil {
+			return nil, fmt.Errorf("schedule.json corrupto: %w", err)
+		}
+		return env.Jobs, nil
+	}
 	var jobs []Job
 	if err := json.Unmarshal(b, &jobs); err != nil {
 		return nil, fmt.Errorf("schedule.json corrupto: %w", err)
@@ -111,19 +132,35 @@ func (s *Store) load() ([]Job, error) {
 	return jobs, nil
 }
 
+// save writes atomically (temp + rename, 0600) via statefile: a
+// crash or a concurrent reader never sees a torn jobs file, and
+// two processes never share one fixed ".tmp" name.
 func (s *Store) save(jobs []Job) error {
-	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
-		return err
+	if jobs == nil {
+		jobs = []Job{}
 	}
-	b, err := json.MarshalIndent(jobs, "", "  ")
+	b, err := statefile.MarshalWithSchemaVersion(schemaVersion, fileEnvelope{Jobs: jobs})
 	if err != nil {
 		return err
 	}
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.Path)
+	return statefile.WriteAtomic(s.Path, append(b, '\n'))
+}
+
+// mutate runs a read-modify-write cycle under the cross-process
+// file lock, so telegram/whatsapp/scheduler/CLI adding, removing
+// or marking jobs at the same time cannot lose each other's writes.
+func (s *Store) mutate(fn func(jobs []Job) ([]Job, error)) error {
+	return statefile.WithFileLock(s.Path, 0, 0, func() error {
+		jobs, err := s.load()
+		if err != nil {
+			return err
+		}
+		jobs, err = fn(jobs)
+		if err != nil {
+			return err
+		}
+		return s.save(jobs)
+	})
 }
 
 // List returns jobs sorted by next run.
@@ -235,30 +272,46 @@ func (s *Store) Add(specWords, action, payload string, now time.Time) (Job, erro
 	if len(payload) > maxPayloadLen {
 		return Job{}, fmt.Errorf("texto demasiado largo (máx %d)", maxPayloadLen)
 	}
+	if err := ValidatePayload(action, payload); err != nil {
+		return Job{}, err
+	}
 	spec, err := ParseSpec(specWords)
 	if err != nil {
 		return Job{}, err
-	}
-	jobs, err := s.load()
-	if err != nil {
-		return Job{}, err
-	}
-	if len(jobs) >= maxJobs {
-		return Job{}, fmt.Errorf("tope de %d trabajos alcanzado; cancela alguno con «cancela cron <ID>»", maxJobs)
 	}
 	next, err := s.Next(spec, now)
 	if err != nil {
 		return Job{}, err
 	}
-	var raw [3]byte
-	_, _ = rand.Read(raw[:])
-	job := Job{
-		ID:   "CRON-" + strings.ToUpper(hex.EncodeToString(raw[:])),
-		Spec: spec, Action: action, Payload: payload, Enabled: true,
-		Created: now, NextRun: next,
-	}
-	jobs = append(jobs, job)
-	if err := s.save(jobs); err != nil {
+	var job Job
+	err = s.mutate(func(jobs []Job) ([]Job, error) {
+		if len(jobs) >= maxJobs {
+			return nil, fmt.Errorf("tope de %d trabajos alcanzado; cancela alguno con «cancela cron <ID>»", maxJobs)
+		}
+		// ID unique against the freshest on-disk state, under lock.
+		for {
+			var raw [3]byte
+			if _, err := rand.Read(raw[:]); err != nil {
+				return nil, err
+			}
+			job = Job{
+				ID:   "CRON-" + strings.ToUpper(hex.EncodeToString(raw[:])),
+				Spec: spec, Action: action, Payload: payload, Enabled: true,
+				Created: now, NextRun: next,
+			}
+			dupe := false
+			for _, j := range jobs {
+				if j.ID == job.ID {
+					dupe = true
+				}
+			}
+			if !dupe {
+				break
+			}
+		}
+		return append(jobs, job), nil
+	})
+	if err != nil {
 		return Job{}, err
 	}
 	return job, nil
@@ -266,23 +319,19 @@ func (s *Store) Add(specWords, action, payload string, now time.Time) (Job, erro
 
 // Remove deletes a job by ID (case-insensitive).
 func (s *Store) Remove(id string) (bool, error) {
-	jobs, err := s.load()
-	if err != nil {
-		return false, err
-	}
-	var kept []Job
 	found := false
-	for _, j := range jobs {
-		if strings.EqualFold(j.ID, strings.TrimSpace(id)) {
-			found = true
-			continue
+	err := s.mutate(func(jobs []Job) ([]Job, error) {
+		var kept []Job
+		for _, j := range jobs {
+			if strings.EqualFold(j.ID, strings.TrimSpace(id)) {
+				found = true
+				continue
+			}
+			kept = append(kept, j)
 		}
-		kept = append(kept, j)
-	}
-	if !found {
-		return false, nil
-	}
-	return true, s.save(kept)
+		return kept, nil
+	})
+	return found, err
 }
 
 // Due returns enabled jobs whose time has come.
@@ -303,24 +352,23 @@ func (s *Store) Due(now time.Time) ([]Job, error) {
 // MarkRun records a run, advances NextRun from NOW (missed runs are
 // skipped, never burst-replayed) and appends the JSONL log.
 func (s *Store) MarkRun(id string, ranAt time.Time, route string, inTok, outTok int, note string) error {
-	jobs, err := s.load()
-	if err != nil {
-		return err
-	}
-	for i := range jobs {
-		if jobs[i].ID == id {
-			jobs[i].LastRun = ranAt
-			jobs[i].LastNote = note
-			if strings.HasPrefix(jobs[i].Spec, "once:") {
-				jobs[i].Enabled = false // one-shot reminder: done
-			} else if next, err := s.Next(jobs[i].Spec, ranAt); err != nil {
-				jobs[i].Enabled = false
-			} else {
-				jobs[i].NextRun = next
+	err := s.mutate(func(jobs []Job) ([]Job, error) {
+		for i := range jobs {
+			if jobs[i].ID == id {
+				jobs[i].LastRun = ranAt
+				jobs[i].LastNote = note
+				if strings.HasPrefix(jobs[i].Spec, "once:") {
+					jobs[i].Enabled = false // one-shot reminder: done
+				} else if next, err := s.Next(jobs[i].Spec, ranAt); err != nil {
+					jobs[i].Enabled = false
+				} else {
+					jobs[i].NextRun = next
+				}
 			}
 		}
-	}
-	if err := s.save(jobs); err != nil {
+		return jobs, nil
+	})
+	if err != nil {
 		return err
 	}
 	preview := note
@@ -332,13 +380,20 @@ func (s *Store) MarkRun(id string, ranAt time.Time, route string, inTok, outTok 
 		"input_tokens": inTok, "output_tokens": outTok, "note": preview,
 	}
 	b, _ := json.Marshal(entry)
-	f, err := os.OpenFile(s.LogPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
+	// Append under the log's own cross-process lock so concurrent
+	// scheduler processes never interleave half a JSONL line.
+	return statefile.WithFileLock(s.LogPath, 0, 0, func() error {
+		if err := os.MkdirAll(filepath.Dir(s.LogPath), 0o700); err != nil {
+			return err
+		}
+		f, err := os.OpenFile(s.LogPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		_, err = f.Write(append(b, '\n'))
 		return err
-	}
-	defer f.Close()
-	_, err = f.Write(append(b, '\n'))
-	return err
+	})
 }
 
 // Describe renders one job for chat, no secrets.
@@ -432,4 +487,32 @@ func (c cronExpr) next(after time.Time) time.Time {
 		t = t.Add(time.Minute)
 	}
 	return after.Add(24 * time.Hour)
+}
+
+// ValidatePayload closes the parameter holes in allowlisted cron
+// actions (second-opinion hardening): a job can never schedule
+// another job (no self-reprogramming loops), walk paths, or fetch
+// private/local URLs (SSRF). No shell was never the whole story.
+func ValidatePayload(action, payload string) error {
+	low := strings.ToLower(strings.TrimSpace(payload))
+	for _, bad := range []string{"programa:", "schedule:", "recuérdame ", "recuerdame ", "cada día a las", "cada dia a las", "avísame cada", "avisame cada"} {
+		if strings.Contains(low, bad) {
+			return fmt.Errorf("un trabajo programado no puede programar otro trabajo")
+		}
+	}
+	if strings.Contains(payload, "../") || strings.Contains(payload, "..\\") {
+		return fmt.Errorf("rutas con ../ no permitidas en trabajos programados")
+	}
+	if action == ActionFetch {
+		u := low
+		if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+			return fmt.Errorf("fetch solo acepta URLs http/https públicas")
+		}
+		for _, priv := range []string{"://localhost", "://127.", "://10.", "://192.168.", "://172.16.", "://172.17.", "://172.18.", "://172.19.", "://172.2", "://172.30.", "://172.31.", "://[::1]", "://169.254."} {
+			if strings.Contains(u, priv) {
+				return fmt.Errorf("URL privada/local no permitida en trabajos programados")
+			}
+		}
+	}
+	return nil
 }

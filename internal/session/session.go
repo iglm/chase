@@ -2,26 +2,36 @@
 // the token burn of full history. Per chat it keeps the last few
 // turns verbatim (capped), folds older turns into a deterministic
 // extractive summary (0 model tokens), and remembers references
-// (last link, last topic) so "y eso?", "ese enlace" or "resúmelo"
-// resolve against the thread instead of starting from zero.
+// (last link, PDF, task, cron, topic) so "y eso?", "ese enlace",
+// "ese pdf" or "resúmelo" resolve against the thread instead of
+// starting from zero.
 //
 // Bounds everywhere: max turns, max chars per turn, max summary,
-// max sessions, TTL. Persisted as one JSON file with 0600 next to
-// the ledger; never in the cerebro (conversation is not memory).
+// max sessions, TTL. Persisted as one versioned JSON file
+// ({"schema_version":1,"sessions":[...]}, 0600) next to the ledger,
+// written atomically under a cross-process file lock so telegram,
+// whatsapp, scheduler and CLI processes sharing it never lose each
+// other's threads; never in the cerebro (conversation is not memory).
+// Legacy files (a bare JSON list, pre-versioning) migrate on load.
 package session
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/iglm/chase/internal/statefile"
 )
 
 const (
+	// SchemaVersion is the on-disk format this binary writes.
+	SchemaVersion    = 1
 	MaxTurnsVerbatim = 6
 	MaxTurnChars     = 500
 	MaxSummaryChars  = 1200
@@ -38,14 +48,46 @@ type Turn struct {
 	At        time.Time `json:"at"`
 }
 
+// Artifacts are the last concrete things the thread touched, so
+// follow-ups in natural language ("ese pdf", "esa tarea", "cancela
+// ese cron") resolve deterministically, with 0 model tokens.
+type Artifacts struct {
+	URL  string `json:"url,omitempty"`
+	PDF  string `json:"pdf,omitempty"`  // path or URL ending in .pdf
+	Task string `json:"task,omitempty"` // ENC-... delegate id
+	Cron string `json:"cron,omitempty"` // CRON-... schedule id
+}
+
+func (a Artifacts) empty() bool {
+	return a.URL == "" && a.PDF == "" && a.Task == "" && a.Cron == ""
+}
+
 // Session is one chat's thread.
 type Session struct {
 	ID        string    `json:"id"`
 	Summary   string    `json:"summary,omitempty"`
 	Turns     []Turn    `json:"turns,omitempty"`
-	LastURL   string    `json:"last_url,omitempty"`
+	LastURL   string    `json:"last_url,omitempty"` // mirror of LastArtifacts.URL, kept for old readers
 	LastTopic string    `json:"last_topic,omitempty"`
 	Updated   time.Time `json:"updated"`
+	// LastArtifacts: última URL/PDF/tarea/cron mentioned in the thread.
+	LastArtifacts Artifacts `json:"last_artifacts,omitempty"`
+}
+
+// artifacts merges the legacy LastURL field into LastArtifacts so
+// sessions loaded from old files (or built by hand) still resolve.
+func (sess *Session) artifacts() Artifacts {
+	a := sess.LastArtifacts
+	if a.URL == "" {
+		a.URL = sess.LastURL
+	}
+	return a
+}
+
+// fileData is the versioned on-disk envelope (schema_version is
+// stamped by statefile.MarshalWithSchemaVersion on save).
+type fileData struct {
+	Sessions []*Session `json:"sessions"`
 }
 
 // Store persists sessions to one JSON file ("" = memory only).
@@ -54,21 +96,119 @@ type Store struct {
 	path     string
 	sessions map[string]*Session
 	Now      func() time.Time
+	// unsupported: the file on disk has a newer schema_version than
+	// this binary understands. We keep serving from memory and never
+	// save over it — overwriting would destroy data we cannot read.
+	unsupported bool
 }
 
 func New(path string) *Store {
 	s := &Store{path: path, sessions: map[string]*Session{}, Now: time.Now}
 	if path != "" {
-		if data, err := os.ReadFile(path); err == nil {
-			var list []*Session
-			if json.Unmarshal(data, &list) == nil {
-				for _, sess := range list {
-					s.sessions[sess.ID] = sess
-				}
-			}
+		if _, legacy := s.reloadLocked(); legacy {
+			// Migrate now, under the file lock, re-reading inside it
+			// so a concurrent process's newer state is never lost.
+			s.mutateLocked(func() {})
 		}
 	}
 	return s
+}
+
+// parse decodes either the versioned envelope or a legacy bare list.
+func parse(data []byte) (sessions map[string]*Session, legacy bool, err error) {
+	var list []*Session
+	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
+		if err := json.Unmarshal(data, &list); err != nil {
+			return nil, false, err
+		}
+		legacy = true
+	} else {
+		if err := statefile.EnsureSupportedSchema(data, SchemaVersion); err != nil {
+			return nil, false, err
+		}
+		var fd fileData
+		if err := json.Unmarshal(data, &fd); err != nil {
+			return nil, false, err
+		}
+		list = fd.Sessions
+	}
+	sessions = map[string]*Session{}
+	for _, sess := range list {
+		if sess == nil || sess.ID == "" {
+			continue
+		}
+		// Backfill artifacts from the legacy last_url field and keep
+		// the mirror in sync both ways.
+		if sess.LastArtifacts.URL == "" {
+			sess.LastArtifacts.URL = sess.LastURL
+		}
+		if sess.LastURL == "" {
+			sess.LastURL = sess.LastArtifacts.URL
+		}
+		sessions[sess.ID] = sess
+	}
+	return sessions, legacy, nil
+}
+
+// reloadLocked replaces in-memory state with the file's current
+// contents. Reads need no lock: writes are atomic renames, so a reader
+// sees a complete old or new file. On any failure (missing, corrupt,
+// newer schema) memory is kept untouched and ok=false.
+func (s *Store) reloadLocked() (ok, legacy bool) {
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		return false, false
+	}
+	sessions, legacy, err := parse(data)
+	if err != nil {
+		if errors.Is(err, statefile.ErrSchemaTooNew) {
+			s.unsupported = true
+		}
+		return false, false
+	}
+	s.sessions = sessions
+	s.unsupported = false
+	return true, legacy
+}
+
+// mutateLocked applies fn to the freshest on-disk state and persists
+// it, all under the cross-process file lock: reload inside the lock,
+// mutate, atomic save. Two processes recording different chats thus
+// merge instead of overwriting each other. If the lock cannot be
+// taken, fn still applies in memory (the turn is not lost) and the
+// next successful save persists it. Caller holds s.mu.
+func (s *Store) mutateLocked(fn func()) {
+	if s.path == "" {
+		fn()
+		return
+	}
+	err := statefile.WithFileLock(s.path, 0, 0, func() error {
+		s.reloadLocked()
+		fn()
+		s.saveLocked()
+		return nil
+	})
+	if err != nil {
+		fn()
+	}
+}
+
+// saveLocked writes the versioned envelope atomically (0600).
+// Caller holds s.mu and, when path != "", the file lock.
+func (s *Store) saveLocked() {
+	if s.path == "" || s.unsupported {
+		return
+	}
+	list := make([]*Session, 0, len(s.sessions))
+	for _, sess := range s.sessions {
+		list = append(list, sess)
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
+	data, err := statefile.MarshalWithSchemaVersion(SchemaVersion, fileData{Sessions: list})
+	if err != nil {
+		return
+	}
+	_ = statefile.WriteAtomic(s.path, data)
 }
 
 func trunc(s string, n int) string {
@@ -80,7 +220,46 @@ func trunc(s string, n int) string {
 	return strings.TrimSpace(string(r[:n])) + "…"
 }
 
-var reURL = regexp.MustCompile(`https?://[^\s<>"')\]]+`)
+var (
+	reURL  = regexp.MustCompile(`https?://[^\s<>"')\]]+`)
+	rePDF  = regexp.MustCompile(`(?i)(?:https?://[^\s<>"')\]]+?\.pdf(?:\?[^\s<>"')\]]*)?|[^\s<>"'()\[\]]+\.pdf)\b`)
+	reTask = regexp.MustCompile(`\bENC-[A-Za-z0-9][A-Za-z0-9_-]*`)
+	reCron = regexp.MustCompile(`(?i)\bCRON-[A-Za-z0-9]+`)
+)
+
+// lastMatch returns the last non-placeholder match: help texts mention
+// CRON-XXXXXX / ENC-XXXX as examples and those must never become the
+// thread's "last" artifact.
+func lastMatch(re *regexp.Regexp, text string) string {
+	matches := re.FindAllString(text, -1)
+	for i := len(matches) - 1; i >= 0; i-- {
+		m := strings.TrimRight(matches[i], ".,;_-")
+		if m == "" || strings.Contains(strings.ToUpper(m), "XXXX") {
+			continue
+		}
+		return m
+	}
+	return ""
+}
+
+// detectArtifacts folds whatever the exchange mentioned into the
+// session's last artifacts (assistant text last, so its mentions win).
+func (sess *Session) detectArtifacts(user, assistant string) {
+	text := user + " " + assistant
+	if u := lastMatch(reURL, text); u != "" {
+		sess.LastArtifacts.URL = u
+		sess.LastURL = u
+	}
+	if p := lastMatch(rePDF, text); p != "" {
+		sess.LastArtifacts.PDF = p
+	}
+	if t := lastMatch(reTask, text); t != "" {
+		sess.LastArtifacts.Task = t
+	}
+	if c := lastMatch(reCron, text); c != "" {
+		sess.LastArtifacts.Cron = strings.ToUpper(c) // schedule ids are uppercase hex
+	}
+}
 
 // Record appends one exchange and compacts deterministically:
 // turns beyond MaxTurnsVerbatim fold into the summary as one
@@ -92,38 +271,37 @@ func (s *Store) Record(id, user, assistant, route string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := s.Now()
-	sess := s.sessions[id]
-	if sess == nil {
-		sess = &Session{ID: id}
-		s.sessions[id] = sess
-	}
-	sess.Turns = append(sess.Turns, Turn{
-		User: trunc(user, MaxTurnChars), Assistant: trunc(assistant, MaxTurnChars),
-		Route: route, At: now,
+	s.mutateLocked(func() {
+		now := s.Now()
+		sess := s.sessions[id]
+		if sess == nil {
+			sess = &Session{ID: id}
+			s.sessions[id] = sess
+		}
+		sess.Turns = append(sess.Turns, Turn{
+			User: trunc(user, MaxTurnChars), Assistant: trunc(assistant, MaxTurnChars),
+			Route: route, At: now,
+		})
+		sess.detectArtifacts(user, assistant)
+		if len([]rune(user)) >= 12 {
+			sess.LastTopic = trunc(user, 140)
+		}
+		for len(sess.Turns) > MaxTurnsVerbatim {
+			old := sess.Turns[0]
+			sess.Turns = sess.Turns[1:]
+			line := "• " + trunc(old.User, 110) + " → " + trunc(old.Assistant, 150)
+			if sess.Summary != "" {
+				sess.Summary += "\n"
+			}
+			sess.Summary += line
+			if len([]rune(sess.Summary)) > MaxSummaryChars {
+				r := []rune(sess.Summary)
+				sess.Summary = "…" + string(r[len(r)-MaxSummaryChars:])
+			}
+		}
+		sess.Updated = now
+		s.pruneLocked(now)
 	})
-	if u := reURL.FindString(user + " " + assistant); u != "" {
-		sess.LastURL = strings.TrimRight(u, ".,;")
-	}
-	if len([]rune(user)) >= 12 {
-		sess.LastTopic = trunc(user, 140)
-	}
-	for len(sess.Turns) > MaxTurnsVerbatim {
-		old := sess.Turns[0]
-		sess.Turns = sess.Turns[1:]
-		line := "• " + trunc(old.User, 110) + " → " + trunc(old.Assistant, 150)
-		if sess.Summary != "" {
-			sess.Summary += "\n"
-		}
-		sess.Summary += line
-		if len([]rune(sess.Summary)) > MaxSummaryChars {
-			r := []rune(sess.Summary)
-			sess.Summary = "…" + string(r[len(r)-MaxSummaryChars:])
-		}
-	}
-	sess.Updated = now
-	s.pruneLocked(now)
-	s.saveLocked()
 }
 
 func (s *Store) pruneLocked(now time.Time) {
@@ -144,33 +322,18 @@ func (s *Store) pruneLocked(now time.Time) {
 	}
 }
 
-func (s *Store) saveLocked() {
-	if s.path == "" {
-		return
-	}
-	var list []*Session
-	for _, sess := range s.sessions {
-		list = append(list, sess)
-	}
-	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
-	data, err := json.Marshal(list)
-	if err != nil {
-		return
-	}
-	_ = os.MkdirAll(filepath.Dir(s.path), 0o700)
-	tmp := s.path + ".tmp"
-	if os.WriteFile(tmp, data, 0o600) == nil {
-		_ = os.Rename(tmp, s.path)
-	}
-}
-
-// Get returns a copy of the session (nil if none/expired).
+// Get returns a copy of the session (nil if none/expired). It re-reads
+// the file first (cheap: ≤50 small sessions, atomic writes) so a
+// thread recorded by another Chase process is visible here.
 func (s *Store) Get(id string) *Session {
 	if id == "" {
 		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.path != "" {
+		s.reloadLocked()
+	}
 	sess := s.sessions[id]
 	if sess == nil || s.Now().Sub(sess.Updated) > TTL {
 		return nil
@@ -184,26 +347,42 @@ func (s *Store) Get(id string) *Session {
 func (s *Store) Clear(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.sessions, id)
-	s.saveLocked()
+	s.mutateLocked(func() { delete(s.sessions, id) })
+}
+
+func (sess *Session) hasThread() bool {
+	return sess != nil && (sess.Summary != "" || len(sess.Turns) > 0 || !sess.artifacts().empty())
 }
 
 // Context renders the compact thread block for the prompt: summary
 // first, then the last turns, hard-capped. Empty when no thread.
 func (sess *Session) Context() string {
-	if sess == nil || (sess.Summary == "" && len(sess.Turns) == 0) {
+	if !sess.hasThread() {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("Hilo de esta conversación (contexto corto, úsalo para referencias como «eso», «ese enlace», «resúmelo»):\n")
+	b.WriteString("Hilo de esta conversación (contexto corto, úsalo para referencias como «eso», «ese enlace», «ese pdf», «resúmelo»):\n")
 	if sess.Summary != "" {
 		b.WriteString("Resumen de lo anterior:\n" + sess.Summary + "\n")
 	}
 	for _, t := range sess.Turns {
 		b.WriteString("Usuario: " + t.User + "\nChase: " + t.Assistant + "\n")
 	}
-	if sess.LastURL != "" {
-		b.WriteString("Último enlace del hilo: " + sess.LastURL + "\n")
+	if a := sess.artifacts(); !a.empty() {
+		parts := make([]string, 0, 4)
+		if a.URL != "" && a.URL != a.PDF {
+			parts = append(parts, "enlace="+a.URL)
+		}
+		if a.PDF != "" {
+			parts = append(parts, "pdf="+a.PDF)
+		}
+		if a.Task != "" {
+			parts = append(parts, "tarea="+a.Task)
+		}
+		if a.Cron != "" {
+			parts = append(parts, "cron="+a.Cron)
+		}
+		b.WriteString("Últimos artefactos del hilo: " + strings.Join(parts, " · ") + "\n")
 	}
 	out := b.String()
 	if len([]rune(out)) > MaxContextChars {
@@ -215,7 +394,7 @@ func (sess *Session) Context() string {
 
 // Describe is the deterministic "¿de qué hablamos?" answer (0 tokens).
 func (sess *Session) Describe() string {
-	if sess == nil || (sess.Summary == "" && len(sess.Turns) == 0) {
+	if !sess.hasThread() {
 		return "Todavía no tenemos hilo en este chat 🐶. Pregúntame algo y lo seguimos desde ahí."
 	}
 	var b strings.Builder
@@ -226,8 +405,18 @@ func (sess *Session) Describe() string {
 	for _, t := range sess.Turns {
 		b.WriteString("• " + trunc(t.User, 110) + " → " + trunc(t.Assistant, 150) + "\n")
 	}
-	if sess.LastURL != "" {
-		b.WriteString("Último enlace: " + sess.LastURL + "\n")
+	a := sess.artifacts()
+	if a.URL != "" && a.URL != a.PDF {
+		b.WriteString("Último enlace: " + a.URL + "\n")
+	}
+	if a.PDF != "" {
+		b.WriteString("Último PDF: " + a.PDF + "\n")
+	}
+	if a.Task != "" {
+		b.WriteString("Última tarea: " + a.Task + "\n")
+	}
+	if a.Cron != "" {
+		b.WriteString("Último cron: " + a.Cron + "\n")
 	}
 	b.WriteString("Di «nuevo hilo» si quieres que lo olvide y empecemos de cero.")
 	return b.String()
@@ -235,7 +424,7 @@ func (sess *Session) Describe() string {
 
 // EsReferencia reports follow-ups that only make sense with thread:
 // short messages, pronouns/demonstratives, "resúmelo", "y eso?"…
-var reReferencia = regexp.MustCompile(`(?i)^\s*[¿¡]?\s*(y\s+)?(eso|esto|esa|ese|esos|esas|lo mismo|res[uú]melo|res[uú]mela|expl[ií]calo|expl[ií]cala|ampl[ií]a|contin[uú]a|sigue|y qu[eé] m[aá]s|cu[aá]nto (era|es|fue)|por qu[eé]|c[oó]mo as[ií]|y el enlace|y ese enlace|ese enlace|esa p[aá]gina|el anterior|lo anterior)\b`)
+var reReferencia = regexp.MustCompile(`(?i)^\s*[¿¡]?\s*(y\s+)?(eso|esto|esa|ese|esos|esas|lo mismo|res[uú]melo|res[uú]mela|expl[ií]calo|expl[ií]cala|ampl[ií]a|contin[uú]a|sigue|y qu[eé] m[aá]s|cu[aá]nto (era|es|fue)|por qu[eé]|c[oó]mo as[ií]|y el enlace|y ese enlace|ese enlace|esa p[aá]gina|y el pdf|y la tarea|y el cron|y ese pdf|y esa tarea|y ese cron|el anterior|lo anterior)\b`)
 
 func EsReferencia(msg string) bool {
 	msg = strings.TrimSpace(msg)
@@ -247,14 +436,23 @@ func EsReferencia(msg string) bool {
 }
 
 // Expand rewrites a reference follow-up into a self-contained query
-// for memory search, using the last topic/link. Deterministic.
+// for memory search, using the last topic/artifact. Deterministic.
 func (sess *Session) Expand(msg string) string {
 	if sess == nil || !EsReferencia(msg) {
 		return msg
 	}
+	a := sess.artifacts()
+	lower := strings.ToLower(msg)
 	extra := sess.LastTopic
-	if strings.Contains(strings.ToLower(msg), "enlace") && sess.LastURL != "" {
-		extra = sess.LastURL
+	switch {
+	case strings.Contains(lower, "pdf") && a.PDF != "":
+		extra = a.PDF
+	case (strings.Contains(lower, "tarea") || strings.Contains(lower, "encargo")) && a.Task != "":
+		extra = a.Task
+	case strings.Contains(lower, "cron") && a.Cron != "":
+		extra = a.Cron
+	case strings.Contains(lower, "enlace") && a.URL != "":
+		extra = a.URL
 	}
 	if extra == "" {
 		return msg

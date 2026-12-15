@@ -16,7 +16,6 @@
 package whatsapp
 
 import (
-	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -24,10 +23,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -48,7 +49,16 @@ type Config struct {
 	EvolutionKey   string
 	GraphBase      string // default https://graph.facebook.com/v21.0
 	HTTP           *http.Client
+	// ReplayWindow bounds how old (or future-dated) a message
+	// timestamp may be and still be answered: a webhook replayed
+	// hours later must not spend tokens or re-send replies.
+	// 0 = DefaultReplayWindow, negative = check disabled.
+	ReplayWindow time.Duration
 }
+
+// DefaultReplayWindow is generous for webhook retries and clock
+// skew, far too short for a captured-payload replay.
+const DefaultReplayWindow = 10 * time.Minute
 
 // FromEnv reads CHASE_WHATSAPP_* variables. Secrets never live in files.
 func FromEnv() Config {
@@ -111,11 +121,34 @@ func (s logSender) Send(number, text string) error {
 type Channel struct {
 	cfg    Config
 	agent  *agent.Agent
-	Sender Sender // nil = pick transport from config
+	Sender Sender           // nil = pick transport from config
+	Now    func() time.Time // injectable for tests
 	log    *log.Logger
 	mu     sync.Mutex
 	seen   map[string]bool
 	order  []string
+}
+
+func (ch *Channel) now() time.Time {
+	if ch.Now != nil {
+		return ch.Now()
+	}
+	return time.Now()
+}
+
+// fresh applies the replay window when the message carries a
+// timestamp. No timestamp = cannot judge, message passes (the
+// allowlist and dedup still guard it).
+func (ch *Channel) fresh(m Message) bool {
+	if m.Timestamp <= 0 || ch.cfg.ReplayWindow < 0 {
+		return true
+	}
+	window := ch.cfg.ReplayWindow
+	if window == 0 {
+		window = DefaultReplayWindow
+	}
+	skew := ch.now().Sub(time.Unix(m.Timestamp, 0))
+	return skew <= window && skew >= -window
 }
 
 func New(cfg Config, a *agent.Agent) *Channel {
@@ -184,8 +217,36 @@ func (s evolutionSender) Send(number, text string) error {
 	return nil
 }
 
-// Message is one normalized inbound text.
-type Message struct{ ID, From, Text string }
+// Message is one normalized inbound text. Timestamp is Unix
+// seconds when the transport provides it, 0 when it does not.
+type Message struct {
+	ID, From, Text string
+	Timestamp      int64
+}
+
+// parseTimestamp accepts the shapes transports send: a JSON number,
+// a numeric string (Cloud API), or Baileys' {low, high} object.
+func parseTimestamp(raw json.RawMessage) int64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var n int64
+	if json.Unmarshal(raw, &n) == nil {
+		return n
+	}
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		n, _ = strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+		return n
+	}
+	var obj struct {
+		Low int64 `json:"low"`
+	}
+	if json.Unmarshal(raw, &obj) == nil {
+		return obj.Low
+	}
+	return 0
+}
 
 // ParseCloud extracts texts from a WhatsApp Cloud API webhook body.
 func ParseCloud(body []byte) []Message {
@@ -194,9 +255,10 @@ func ParseCloud(body []byte) []Message {
 			Changes []struct {
 				Value struct {
 					Messages []struct {
-						ID   string `json:"id"`
-						From string `json:"from"`
-						Text *struct {
+						ID        string          `json:"id"`
+						From      string          `json:"from"`
+						Timestamp json.RawMessage `json:"timestamp"`
+						Text      *struct {
 							Body string `json:"body"`
 						} `json:"text"`
 					} `json:"messages"`
@@ -212,7 +274,8 @@ func ParseCloud(body []byte) []Message {
 		for _, c := range e.Changes {
 			for _, m := range c.Value.Messages {
 				if m.Text != nil && strings.TrimSpace(m.Text.Body) != "" {
-					out = append(out, Message{m.ID, Digits(m.From), strings.TrimSpace(m.Text.Body)})
+					out = append(out, Message{ID: m.ID, From: Digits(m.From),
+						Text: strings.TrimSpace(m.Text.Body), Timestamp: parseTimestamp(m.Timestamp)})
 				}
 			}
 		}
@@ -226,7 +289,8 @@ func ParseEvolution(body []byte) []Message {
 	var p struct {
 		Event string `json:"event"`
 		Data  struct {
-			Key struct {
+			MessageTimestamp json.RawMessage `json:"messageTimestamp"`
+			Key              struct {
 				RemoteJid string `json:"remoteJid"`
 				FromMe    bool   `json:"fromMe"`
 				ID        string `json:"id"`
@@ -253,34 +317,58 @@ func ParseEvolution(body []byte) []Message {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
-	return []Message{{p.Data.Key.ID, Digits(strings.Split(jid, "@")[0]), strings.TrimSpace(text)}}
+	return []Message{{ID: p.Data.Key.ID, From: Digits(strings.Split(jid, "@")[0]),
+		Text: strings.TrimSpace(text), Timestamp: parseTimestamp(p.Data.MessageTimestamp)}}
 }
 
-func (ch *Channel) dedup(id string) bool {
-	if id == "" {
+// dedupKey scopes the ID to the sender (Evolution IDs are only
+// unique per chat, so a bare ID could eat another sender's real
+// message). Without an ID, sender+timestamp+text hash still
+// catches a redelivered webhook; without ID or timestamp there is
+// nothing safe to dedup on and the message passes.
+func dedupKey(m Message) string {
+	if m.ID != "" {
+		return m.From + "|" + m.ID
+	}
+	if m.Timestamp > 0 {
+		sum := sha256.Sum256([]byte(m.Text))
+		return fmt.Sprintf("%s|ts:%d|%x", m.From, m.Timestamp, sum[:8])
+	}
+	return ""
+}
+
+func (ch *Channel) dedup(m Message) bool {
+	key := dedupKey(m)
+	if key == "" {
 		return false
 	}
 	ch.mu.Lock()
 	defer ch.mu.Unlock()
-	if ch.seen[id] {
+	if ch.seen[key] {
 		return true
 	}
-	ch.seen[id] = true
-	ch.order = append(ch.order, id)
-	if len(ch.order) > 500 { // bounded memory, like everything in Chase
+	ch.seen[key] = true
+	ch.order = append(ch.order, key)
+	for len(ch.order) > 500 { // bounded memory, like everything in Chase
 		delete(ch.seen, ch.order[0])
 		ch.order = ch.order[1:]
 	}
 	return false
 }
 
-// Handle applies the allowlist before any token is spent.
+// Handle applies the replay window and the allowlist before any
+// token is spent; strangers never burn dedup slots either, so a
+// flood cannot evict the owner's IDs and reopen a replay.
 func (ch *Channel) Handle(m Message) {
-	if ch.dedup(m.ID) {
+	if !ch.fresh(m) {
+		ch.log.Printf("ignorado numero=%s id=%s (timestamp fuera de ventana, posible replay)", m.From, m.ID)
 		return
 	}
 	if !ch.cfg.Allowed(m.From) {
 		ch.log.Printf("ignorado numero=%s (fuera de allowlist)", m.From)
+		return
+	}
+	if ch.dedup(m) {
 		return
 	}
 	rep, err := ch.agent.AnswerInSession("whatsapp:"+m.From, m.Text, false)

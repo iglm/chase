@@ -81,3 +81,11 @@ de respaldo en la misma API (`CHASE_FALLBACK_MODELS`) y otras APIs
 compatibles (`CHASE_FALLBACKS`, formato `base|modelo|clave`
 separadas por `;`). Si la principal falla, Chase prueba la cadena
 en orden, como Hermes, con tope de 5 intentos.
+
+**API de Google (opción de compatibilidad):** el preset es **7API**.
+La API de Google (tier gratis oficial, clave de AI Studio) solo entra
+si tú la eliges en el paso 1 o la agregas como respaldo
+(`GEMINI_API_KEY`, modelo `CHASE_GEMINI_MODEL`, por defecto
+`gemini-3.1-flash-lite`, endpoint oficial compatible con OpenAI).
+Respeta los límites del tier gratis: una sola clave/cuenta, sin
+rotación ni evasión de cuotas; un 429 activa el circuit breaker.
