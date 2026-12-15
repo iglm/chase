@@ -12,7 +12,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
+	"time"
+	_ "time/tzdata" // owner timezone must work on any server
 
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/delegate"
@@ -185,6 +188,17 @@ func (a *Agent) wireRouterInfo() {
 	}
 	if a.Router.Store == nil {
 		a.Router.Store = a.Store
+	}
+	if a.Router.Now == nil {
+		// Greetings/time in the owner's timezone, not the server's
+		// UTC: "buenas noches" at 02:00 in Bogotá, not "buenos días".
+		tz := os.Getenv("CHASE_TZ")
+		if tz == "" {
+			tz = "America/Bogota"
+		}
+		if loc, err := time.LoadLocation(tz); err == nil {
+			a.Router.Now = func() time.Time { return time.Now().In(loc) }
+		}
 	}
 }
 

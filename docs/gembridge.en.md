@@ -32,6 +32,13 @@ gembridge: workflow_queue_list {"limit":5}
 Ordinary questions **never** touch the server: the bridge is used
 only when the message starts with `gembridge:`.
 
+## Big assignments for Gemini
+
+Beyond querying, Chase leaves big tasks in the shared workspace
+(`CHASE_SHARED_DIR`): Gemini claims them under an atomic lease,
+executes and delivers with evidence; Chase verifies. Full
+protocol in [encargos.en.md](encargos.en.md).
+
 ## Safety and fallback
 
 - **Read-only by default:** tools with read verbs (`list`, `get`,
