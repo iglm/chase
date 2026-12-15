@@ -526,6 +526,9 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	if rep, ok := a.naturalScheduleAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.dataAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.dailyAnswer(msg, sess); ok {
 		return rep, nil
 	}
