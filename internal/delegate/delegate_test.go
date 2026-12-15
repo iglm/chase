@@ -68,7 +68,7 @@ func TestDelegateLifecycleLeaseAndVerification(t *testing.T) {
 	result := "# Resultado\n\n## Qué se hizo\n\nAuditoría completa del libro, capítulo por capítulo, " +
 		"con hallazgos ordenados por impacto y correcciones aplicadas en el manuscrito.\n\n" +
 		"## Evidencia\n\n- Archivo: informes/auditoria.md\n- Comando: verificador corrido, 0 errores\n" +
-		"- Hash del PDF final registrado en el informe.\n"
+		"archivos_tocados: ninguno\n"
 	if err := os.WriteFile(filepath.Join(s.Dir, task.ID+".resultado.md"), []byte(result), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -123,5 +123,31 @@ func TestGetRejectsPathTraversalIDs(t *testing.T) {
 		if _, _, err := s.Verify(id); err == nil {
 			t.Fatalf("Verify %q debió rechazarse", id)
 		}
+	}
+}
+
+func TestContractRejectsSecretAndBadHash(t *testing.T) {
+	s, now := testStore(t)
+	task, _ := s.Create("Tarea grande para contrato con secretos y hashes")
+	claim(t, s, task.ID, "gemini", now.Add(30*time.Minute))
+	secret := "ghp_" + strings.Repeat("a", 24)
+	result := "# Resultado\n\n## Evidencia\n\narchivos_tocados: ninguno\n- token: " + secret + "\n" + strings.Repeat("detalle verificable. ", 10)
+	os.WriteFile(filepath.Join(s.Dir, task.ID+".resultado.md"), []byte(result), 0o644)
+	got, verdict, _ := s.Verify(task.ID)
+	if got.State != "rechazada" || strings.Contains(verdict, secret) || !strings.Contains(verdict, "secreto") {
+		t.Fatalf("secret must be rejected without echo: %s\n%s", got.State, verdict)
+	}
+	// Hash line pointing outside / mismatched is rejected; correct hash passes.
+	ws := filepath.Dir(s.Dir)
+	os.WriteFile(filepath.Join(ws, "informe.txt"), []byte("hello"), 0o644)
+	bad := "# Resultado\n\n## Evidencia\n\n- sha256: " + strings.Repeat("0", 64) + "  informe.txt\n" + strings.Repeat("detalle. ", 20)
+	os.WriteFile(filepath.Join(s.Dir, task.ID+".resultado.md"), []byte(bad), 0o644)
+	if got, _, _ := s.Verify(task.ID); got.State != "rechazada" {
+		t.Fatalf("bad hash must reject, got %s", got.State)
+	}
+	good := "# Resultado\n\n## Evidencia\n\n- sha256: 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824  informe.txt\n" + strings.Repeat("detalle. ", 20)
+	os.WriteFile(filepath.Join(s.Dir, task.ID+".resultado.md"), []byte(good), 0o644)
+	if got, verdict, _ := s.Verify(task.ID); got.State != "verificada" {
+		t.Fatalf("good hash must verify: %s\n%s", got.State, verdict)
 	}
 }

@@ -91,3 +91,5 @@ through GemBridge it uses the Go companion's
 Chase verifies on its own when listing assignments (0 tokens).
 Without a server/GemBridge, Chase stays 100% local and assignments
 simply wait in the folder.
+
+Full contract: [contrato-chase-gembridge.en.md](contrato-chase-gembridge.en.md).

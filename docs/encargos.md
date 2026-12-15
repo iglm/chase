@@ -89,3 +89,5 @@ GemBridge usa `workflow_chase_encargos` del companion Go —
 con evidencia — sobre esta misma carpeta. Chase verifica solo al
 listar encargos (0 tokens). Sin servidor/GemBridge, Chase sigue
 100 % local y los encargos esperan en la carpeta.
+
+Contrato completo: [contrato-chase-gembridge.md](contrato-chase-gembridge.md).

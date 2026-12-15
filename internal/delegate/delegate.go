@@ -22,10 +22,14 @@
 package delegate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -136,6 +140,8 @@ creado: %s
 solicitante: chase
 tamano: L
 estado_inicial: pendiente
+contrato: chase-gembridge-v1
+rutas_permitidas: encargos/, informes/
 ---
 
 # Encargo %s — %s
@@ -152,12 +158,18 @@ estado_inicial: pendiente
    Si el archivo ya existe con lease vigente, la tarea es de otro: no la toques.
 2. Renueva heartbeat_at/expires_at cada 10 minutos mientras trabajes.
    Lease vencido = tarea libre otra vez.
-3. Ejecuta en el espacio conjunto. No edites este encargo.
-4. Entrega %s.resultado.md con: qué se hizo, evidencia verificable
-   (rutas, comandos, hashes, enlaces, conteos), qué falta y riesgos.
+3. Ejecuta solo dentro de las rutas permitidas (encargos/, informes/
+   del workspace conjunto). Sin shell arbitrario por encargo, sin
+   secretos en la entrega y sin editar este encargo.
+4. Entrega %s.resultado.md con este formato exacto:
+   ## Qué se hizo / ## Evidencia / ## Qué falta y riesgos.
+   En Evidencia, una línea por archivo tocado:
+   - sha256: <64 hex>  <ruta-relativa-al-workspace>
+   o, si no tocaste archivos: archivos_tocados: ninguno
    Sin evidencia no hay verificación.
-5. Chase verifica mecánicamente (resultado presente, evidencia,
-   lease) y escribe %s.verificacion.md. Productor ≠ verificador;
+5. Chase verifica mecánicamente (resultado, encabezado de evidencia,
+   hashes contra disco, secretos, temporales, lease) a 0 tokens y
+   escribe %s.verificacion.md. Productor ≠ verificador;
    la palabra final es del dueño.
 `, id, title, now.Format(time.RFC3339), id, title, description, id, id, id)
 		if _, err := f.WriteString(body); err != nil {
@@ -287,10 +299,10 @@ func (s *Store) Verify(id string) (Task, string, error) {
 		if len(data) < 200 {
 			problems = append(problems, fmt.Sprintf("resultado demasiado corto (%d bytes, mínimo 200)", len(data)))
 		}
-		low := strings.ToLower(string(data))
-		if !strings.Contains(low, "evidencia") && !strings.Contains(low, "evidence") {
-			problems = append(problems, "el resultado no trae sección de evidencia verificable")
+		if len(data) > 512<<10 {
+			problems = append(problems, fmt.Sprintf("resultado demasiado grande (%d bytes, máximo %d)", len(data), 512<<10))
 		}
+		problems = append(problems, contractProblems(s.Dir, id, string(data))...)
 	}
 	worker := "sin lease registrado"
 	if t.Lease != nil && t.Lease.Worker != "" {
@@ -305,7 +317,7 @@ func (s *Store) Verify(id string) (Task, string, error) {
 	body := fmt.Sprintf("---\nid: %s\nveredicto: %s\nverificado: %s\nverificador: chase (mecánico)\ntrabajador: %s\n---\n\n# Verificación %s\n\n",
 		id, verdict, s.now().UTC().Format(time.RFC3339), worker, id)
 	if len(problems) == 0 {
-		body += "Entrega presente, sustancial y con evidencia. Productor ≠ verificador; palabra final del dueño.\n"
+		body += "Entrega presente, sustancial, con evidencia y hashes verificados contra disco (o sin archivos tocados declarados). Productor ≠ verificador; palabra final del dueño.\n"
 	} else {
 		body += "Problemas:\n"
 		for _, p := range problems {
@@ -321,6 +333,86 @@ func (s *Store) Verify(id string) (Task, string, error) {
 	}
 	t.State = verdict
 	return t, body, nil
+}
+
+
+var (
+	evidenceHeading = regexp.MustCompile(`(?im)^#{1,6}\s*(evidencia|evidence)\b`)
+	noFilesDeclared = regexp.MustCompile(`(?im)^\s*archivos_tocados:\s*ninguno\s*$`)
+	hashLine        = regexp.MustCompile("(?im)^\\s*[-*]?\\s*sha256:\\s*([0-9a-fA-F]{64})\\s+(\\S.*?)\\s*$")
+	secretPatterns  = []struct {
+		name string
+		re   *regexp.Regexp
+	}{
+		{"clave privada", regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)},
+		{"token GitHub", regexp.MustCompile(`\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|github_pat_[A-Za-z0-9_]{20,}`)},
+		{"clave API", regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{20,}\b|\bAKIA[0-9A-Z]{16}\b`)},
+		{"bearer token", regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._-]{24,}`)},
+		{"secreto asignado", regexp.MustCompile("(?i)\\b(password|passwd|api[_-]?key|secret|token)\\s*[:=]\\s*[^\\s`]{8,}")},
+	}
+)
+
+// contractProblems is the mechanical half of contrato
+// chase-gembridge-v1 (docs/contrato-chase-gembridge.md): evidence
+// heading, SHA-256 lines verified against disk inside the shared
+// workspace (parent of the encargos dir), no secrets (type only,
+// never the value), no leftover temp files for this assignment.
+func contractProblems(dir, id, result string) []string {
+	var problems []string
+	if !evidenceHeading.MatchString(result) {
+		problems = append(problems, "el resultado no trae encabezado de evidencia (## Evidencia)")
+	}
+	for _, sp := range secretPatterns {
+		if sp.re.MatchString(result) {
+			problems = append(problems, "la entrega contiene un posible secreto ("+sp.name+"); retíralo y reentrega")
+		}
+	}
+	matches := hashLine.FindAllStringSubmatch(result, -1)
+	if len(matches) == 0 && !noFilesDeclared.MatchString(result) {
+		problems = append(problems, "evidencia sin hashes: agrega líneas '- sha256: <64 hex>  <ruta-relativa>' por archivo tocado o 'archivos_tocados: ninguno'")
+	}
+	workspace := filepath.Dir(dir)
+	wsReal, wsErr := filepath.EvalSymlinks(workspace)
+	if wsErr != nil {
+		wsReal = workspace
+	}
+	for _, m := range matches {
+		want, rel := strings.ToLower(m[1]), strings.TrimSpace(m[2])
+		if filepath.IsAbs(rel) {
+			problems = append(problems, "ruta de evidencia absoluta no permitida: "+rel)
+			continue
+		}
+		target := filepath.Join(workspace, filepath.Clean(rel))
+		real, err := filepath.EvalSymlinks(target)
+		if err != nil {
+			problems = append(problems, "archivo de evidencia no existe en el workspace: "+rel)
+			continue
+		}
+		if real != wsReal && !strings.HasPrefix(real, wsReal+string(filepath.Separator)) {
+			problems = append(problems, "ruta de evidencia fuera del workspace conjunto: "+rel)
+			continue
+		}
+		f, err := os.Open(real)
+		if err != nil {
+			problems = append(problems, "no se pudo leer el archivo de evidencia: "+rel)
+			continue
+		}
+		h := sha256.New()
+		_, copyErr := io.Copy(h, io.LimitReader(f, 64<<20+1))
+		f.Close()
+		if copyErr != nil || hex.EncodeToString(h.Sum(nil)) != want {
+			problems = append(problems, "sha256 no coincide con el archivo en disco: "+rel)
+		}
+	}
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			name := e.Name()
+			if strings.HasSuffix(name, ".tmp") && (strings.HasPrefix(name, id) || strings.HasPrefix(name, ".encargo-")) {
+				problems = append(problems, "quedó un temporal sin limpiar: "+name)
+			}
+		}
+	}
+	return problems
 }
 
 // Describe renders one task for chat, lease expiry included.
