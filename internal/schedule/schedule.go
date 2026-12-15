@@ -1,0 +1,421 @@
+// Package schedule is Chase's own safe cron: scheduled jobs without
+// a shell. A job can only run an allowlisted Chase action (ask Chase
+// a message, web search, fetch a page, status, big-task delegation);
+// arbitrary commands are impossible by construction, so a prompt
+// injection in a chat can never become code execution on a timer.
+//
+// Safety rails:
+//   - Actions are an allowlist; anything else is rejected at create.
+//   - Minimum interval 5 minutes, max 50 jobs, one run at a time
+//     (file lock + in-process guard), missed runs are skipped, never
+//     replayed in a burst after downtime.
+//   - Model spend goes through the same hard token budget + ledger
+//     as chat; a job that would break the budget fails closed.
+//   - Every run is logged JSONL (id, times, route, tokens, error);
+//     job text is stored in the jobs file (0600), logs keep only a
+//     short preview.
+//   - Schedules: "cada 2h" / "every 30m", "diario 07:00" /
+//     "daily 07:00", or a 5-field cron expression (min hour dom mon
+//     dow, with *, lists, ranges and steps).
+package schedule
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Action types: the complete allowlist. No shell, ever.
+const (
+	ActionMessage   = "message"   // ask Chase (router/memory/model under budget)
+	ActionWeb       = "web"       // web search, 0 model tokens
+	ActionFetch     = "fetch"     // read a public page, 0 model tokens
+	ActionStatus    = "status"    // real status line, 0 tokens
+	ActionDelegate  = "delegate"  // leave a big task for Gemini (lease)
+	ActionHeartbeat = "heartbeat" // deterministic checklist check, 0 tokens
+)
+
+var allowedActions = map[string]bool{
+	ActionMessage: true, ActionWeb: true, ActionFetch: true,
+	ActionStatus: true, ActionDelegate: true, ActionHeartbeat: true,
+}
+
+// Job is one scheduled allowlisted action.
+type Job struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name,omitempty"`
+	Spec     string    `json:"spec"` // canonical: every:<dur> | daily:<HH:MM> | cron:<expr>
+	Action   string    `json:"action"`
+	Payload  string    `json:"payload"`
+	Enabled  bool      `json:"enabled"`
+	Created  time.Time `json:"created"`
+	LastRun  time.Time `json:"last_run,omitempty"`
+	NextRun  time.Time `json:"next_run"`
+	LastNote string    `json:"last_note,omitempty"`
+}
+
+// Store persists jobs as JSON (0600) next to the ledger.
+type Store struct {
+	Path    string
+	LogPath string
+	Loc     *time.Location
+}
+
+const (
+	maxJobs       = 50
+	minInterval   = 5 * time.Minute
+	maxPayloadLen = 2000
+)
+
+// FromEnv: CHASE_SCHEDULE_PATH / CHASE_SCHEDULE_LOG, else next to ledger.
+func FromEnv(ledgerPath string) *Store {
+	dir := filepath.Dir(ledgerPath)
+	p := os.Getenv("CHASE_SCHEDULE_PATH")
+	if p == "" {
+		p = filepath.Join(dir, "schedule.json")
+	}
+	l := os.Getenv("CHASE_SCHEDULE_LOG")
+	if l == "" {
+		l = filepath.Join(dir, "schedule.log.jsonl")
+	}
+	tz := os.Getenv("CHASE_TZ")
+	if tz == "" {
+		tz = "America/Bogota"
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc = time.Local
+	}
+	return &Store{Path: p, LogPath: l, Loc: loc}
+}
+
+func (s *Store) load() ([]Job, error) {
+	b, err := os.ReadFile(s.Path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var jobs []Job
+	if err := json.Unmarshal(b, &jobs); err != nil {
+		return nil, fmt.Errorf("schedule.json corrupto: %w", err)
+	}
+	return jobs, nil
+}
+
+func (s *Store) save(jobs []Job) error {
+	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(jobs, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := s.Path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.Path)
+}
+
+// List returns jobs sorted by next run.
+func (s *Store) List() ([]Job, error) {
+	jobs, err := s.load()
+	sort.Slice(jobs, func(i, j int) bool { return jobs[i].NextRun.Before(jobs[j].NextRun) })
+	return jobs, err
+}
+
+// ParseSpec turns owner words into a canonical spec:
+// "cada 2h" | "every 30m" | "diario 07:00" | "daily 07:00" | cron expr.
+func ParseSpec(words string) (string, error) {
+	w := strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(words))), " ")
+	for _, p := range []string{"cada ", "every "} {
+		if strings.HasPrefix(w, p) {
+			d, err := time.ParseDuration(strings.TrimSpace(w[len(p):]))
+			if err != nil {
+				return "", fmt.Errorf("intervalo inválido (ej. cada 30m, cada 2h)")
+			}
+			if d < minInterval {
+				return "", fmt.Errorf("intervalo mínimo %s (protección anti-quema)", minInterval)
+			}
+			return "every:" + d.String(), nil
+		}
+	}
+	for _, p := range []string{"diario ", "diaria ", "daily ", "todos los dias ", "every day "} {
+		if strings.HasPrefix(w, p) {
+			hm := strings.TrimSpace(w[len(p):])
+			if _, err := time.Parse("15:04", hm); err != nil {
+				return "", fmt.Errorf("hora inválida (ej. diario 07:00)")
+			}
+			return "daily:" + hm, nil
+		}
+	}
+	if strings.HasPrefix(w, "cron ") {
+		expr := strings.TrimSpace(w[len("cron "):])
+		if _, err := parseCron(expr); err != nil {
+			return "", err
+		}
+		return "cron:" + expr, nil
+	}
+	// Bare 5-field cron expression.
+	if len(strings.Fields(w)) == 5 {
+		if _, err := parseCron(w); err == nil {
+			return "cron:" + w, nil
+		}
+	}
+	return "", fmt.Errorf("horario no entendido: usa «cada 2h», «diario 07:00» o «cron 0 7 * * 1-5»")
+}
+
+// Next computes the next run strictly after `after`, in store timezone.
+func (s *Store) Next(spec string, after time.Time) (time.Time, error) {
+	loc := s.Loc
+	if loc == nil {
+		loc = time.Local
+	}
+	after = after.In(loc)
+	switch {
+	case strings.HasPrefix(spec, "every:"):
+		d, err := time.ParseDuration(spec[len("every:"):])
+		if err != nil {
+			return time.Time{}, err
+		}
+		return after.Add(d), nil
+	case strings.HasPrefix(spec, "daily:"):
+		hm, err := time.Parse("15:04", spec[len("daily:"):])
+		if err != nil {
+			return time.Time{}, err
+		}
+		next := time.Date(after.Year(), after.Month(), after.Day(),
+			hm.Hour(), hm.Minute(), 0, 0, loc)
+		if !next.After(after) {
+			next = next.AddDate(0, 0, 1)
+		}
+		return next, nil
+	case strings.HasPrefix(spec, "cron:"):
+		c, err := parseCron(spec[len("cron:"):])
+		if err != nil {
+			return time.Time{}, err
+		}
+		return c.next(after), nil
+	}
+	return time.Time{}, fmt.Errorf("spec desconocida %q", spec)
+}
+
+// Add validates and stores a job. Action must be allowlisted.
+func (s *Store) Add(specWords, action, payload string, now time.Time) (Job, error) {
+	action = strings.ToLower(strings.TrimSpace(action))
+	if !allowedActions[action] {
+		return Job{}, fmt.Errorf("acción no permitida %q: solo message, web, fetch, status, delegate, heartbeat (sin shell, nunca)", action)
+	}
+	payload = strings.TrimSpace(payload)
+	if payload == "" && action != ActionStatus {
+		return Job{}, fmt.Errorf("falta el texto/consulta del trabajo")
+	}
+	if len(payload) > maxPayloadLen {
+		return Job{}, fmt.Errorf("texto demasiado largo (máx %d)", maxPayloadLen)
+	}
+	spec, err := ParseSpec(specWords)
+	if err != nil {
+		return Job{}, err
+	}
+	jobs, err := s.load()
+	if err != nil {
+		return Job{}, err
+	}
+	if len(jobs) >= maxJobs {
+		return Job{}, fmt.Errorf("tope de %d trabajos alcanzado; cancela alguno con «cancela cron <ID>»", maxJobs)
+	}
+	next, err := s.Next(spec, now)
+	if err != nil {
+		return Job{}, err
+	}
+	var raw [3]byte
+	_, _ = rand.Read(raw[:])
+	job := Job{
+		ID:   "CRON-" + strings.ToUpper(hex.EncodeToString(raw[:])),
+		Spec: spec, Action: action, Payload: payload, Enabled: true,
+		Created: now, NextRun: next,
+	}
+	jobs = append(jobs, job)
+	if err := s.save(jobs); err != nil {
+		return Job{}, err
+	}
+	return job, nil
+}
+
+// Remove deletes a job by ID (case-insensitive).
+func (s *Store) Remove(id string) (bool, error) {
+	jobs, err := s.load()
+	if err != nil {
+		return false, err
+	}
+	var kept []Job
+	found := false
+	for _, j := range jobs {
+		if strings.EqualFold(j.ID, strings.TrimSpace(id)) {
+			found = true
+			continue
+		}
+		kept = append(kept, j)
+	}
+	if !found {
+		return false, nil
+	}
+	return true, s.save(kept)
+}
+
+// Due returns enabled jobs whose time has come.
+func (s *Store) Due(now time.Time) ([]Job, error) {
+	jobs, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	var due []Job
+	for _, j := range jobs {
+		if j.Enabled && !j.NextRun.After(now) {
+			due = append(due, j)
+		}
+	}
+	return due, nil
+}
+
+// MarkRun records a run, advances NextRun from NOW (missed runs are
+// skipped, never burst-replayed) and appends the JSONL log.
+func (s *Store) MarkRun(id string, ranAt time.Time, route string, inTok, outTok int, note string) error {
+	jobs, err := s.load()
+	if err != nil {
+		return err
+	}
+	for i := range jobs {
+		if jobs[i].ID == id {
+			jobs[i].LastRun = ranAt
+			jobs[i].LastNote = note
+			next, err := s.Next(jobs[i].Spec, ranAt)
+			if err != nil {
+				jobs[i].Enabled = false
+			} else {
+				jobs[i].NextRun = next
+			}
+		}
+	}
+	if err := s.save(jobs); err != nil {
+		return err
+	}
+	preview := note
+	if len(preview) > 200 {
+		preview = preview[:200] + "…"
+	}
+	entry := map[string]any{
+		"id": id, "ran_at": ranAt.Format(time.RFC3339), "route": route,
+		"input_tokens": inTok, "output_tokens": outTok, "note": preview,
+	}
+	b, _ := json.Marshal(entry)
+	f, err := os.OpenFile(s.LogPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = f.Write(append(b, '\n'))
+	return err
+}
+
+// Describe renders one job for chat, no secrets.
+func Describe(j Job) string {
+	payload := j.Payload
+	if len(payload) > 80 {
+		payload = payload[:80] + "…"
+	}
+	return fmt.Sprintf("%s · %s · %s: %s · próximo %s",
+		j.ID, j.Spec, j.Action, payload, j.NextRun.Format("2006-01-02 15:04"))
+}
+
+// --- 5-field cron (min hour dom month dow) ---------------------------
+
+type cronExpr struct{ min, hour, dom, mon, dow map[int]bool }
+
+func parseField(f string, lo, hi int) (map[int]bool, error) {
+	out := map[int]bool{}
+	for _, part := range strings.Split(f, ",") {
+		step := 1
+		if i := strings.Index(part, "/"); i >= 0 {
+			n, err := strconv.Atoi(part[i+1:])
+			if err != nil || n < 1 {
+				return nil, fmt.Errorf("paso inválido en %q", f)
+			}
+			step, part = n, part[:i]
+		}
+		start, end := lo, hi
+		if part != "*" {
+			if i := strings.Index(part, "-"); i >= 0 {
+				a, err1 := strconv.Atoi(part[:i])
+				b, err2 := strconv.Atoi(part[i+1:])
+				if err1 != nil || err2 != nil {
+					return nil, fmt.Errorf("rango inválido %q", f)
+				}
+				start, end = a, b
+			} else {
+				n, err := strconv.Atoi(part)
+				if err != nil {
+					return nil, fmt.Errorf("valor inválido %q", f)
+				}
+				start, end = n, n
+			}
+		}
+		if start < lo || end > hi || start > end {
+			return nil, fmt.Errorf("fuera de rango %q (%d-%d)", f, lo, hi)
+		}
+		for v := start; v <= end; v += step {
+			out[v] = true
+		}
+	}
+	return out, nil
+}
+
+func parseCron(expr string) (cronExpr, error) {
+	f := strings.Fields(expr)
+	if len(f) != 5 {
+		return cronExpr{}, fmt.Errorf("cron necesita 5 campos: min hora día mes semana")
+	}
+	var c cronExpr
+	var err error
+	if c.min, err = parseField(f[0], 0, 59); err != nil {
+		return c, err
+	}
+	if c.hour, err = parseField(f[1], 0, 23); err != nil {
+		return c, err
+	}
+	if c.dom, err = parseField(f[2], 1, 31); err != nil {
+		return c, err
+	}
+	if c.mon, err = parseField(f[3], 1, 12); err != nil {
+		return c, err
+	}
+	if c.dow, err = parseField(f[4], 0, 7); err != nil {
+		return c, err
+	}
+	if c.dow[7] { // 7 = Sunday, like 0
+		c.dow[0] = true
+	}
+	return c, nil
+}
+
+func (c cronExpr) next(after time.Time) time.Time {
+	t := after.Truncate(time.Minute).Add(time.Minute)
+	// Bounded scan: at most ~1 year of minutes.
+	for i := 0; i < 366*24*60; i++ {
+		if c.min[t.Minute()] && c.hour[t.Hour()] && c.dom[t.Day()] &&
+			c.mon[int(t.Month())] && c.dow[int(t.Weekday())] {
+			return t
+		}
+		t = t.Add(time.Minute)
+	}
+	return after.Add(24 * time.Hour)
+}

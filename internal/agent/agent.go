@@ -24,6 +24,10 @@ import (
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/router"
+	"github.com/iglm/chase/internal/schedule"
+	"github.com/iglm/chase/internal/skills"
+	"github.com/iglm/chase/internal/social"
+	"github.com/iglm/chase/internal/web"
 )
 
 // Bridge is the optional GemBridge surface the agent needs. Tests
@@ -37,13 +41,19 @@ type Bridge interface {
 // Agent answers one message at a time. It keeps no conversation
 // history: history is exactly what makes heavy agents burn tokens.
 type Agent struct {
-	Store  *memory.Store
-	Ledger *budget.Ledger
-	Limits budget.Limits
-	Client *model.Client
-	Router *router.Router
-	Bridge Bridge          // optional; nil/disabled = fully local
-	Shared *delegate.Store // optional shared GemBridge workspace for big tasks
+	Store         *memory.Store
+	Ledger        *budget.Ledger
+	Limits        budget.Limits
+	Client        *model.Client
+	Router        *router.Router
+	Bridge        Bridge          // optional; nil/disabled = fully local
+	Shared        *delegate.Store // optional shared GemBridge workspace for big tasks
+	Web           *web.Client
+	Social        *social.Client
+	Schedule      *schedule.Store
+	Cerebro       string
+	Skills        []skills.Skill
+	confirmedOnce bool
 }
 
 // New wires an agent over a cerebro directory and a ledger path.
@@ -55,7 +65,9 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	lim := budget.Default()
 	ledger := budget.NewLedger(ledgerPath)
 	a := &Agent{Store: store, Ledger: ledger, Limits: lim, Client: model.FromEnv(),
-		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv()}
+		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv(),
+		Web: web.FromEnv(), Social: social.FromEnv(), Schedule: schedule.FromEnv(ledgerPath),
+		Cerebro: cerebro, Skills: skills.Load(cerebro)}
 	a.Router = &router.Router{Store: store, BudgetToday: func() (int, int) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
@@ -149,8 +161,8 @@ func (a *Agent) statusLine(lang string) string {
 			gb += "; shared assignments on"
 		}
 		return fmt.Sprintf("🐶 Chase status\n• Model: %s\n• Tokens today: %d of %d (%.0f%%)\n"+
-			"• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s",
-			model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb)
+			"• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Cron jobs: %d",
+			model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("en"), a.socialStatus("en"), a.cronCount())
 	}
 	model := "sin configurar (determinista + memoria, 0 tokens)"
 	if a.Client != nil && a.Client.Available() {
@@ -164,8 +176,8 @@ func (a *Agent) statusLine(lang string) string {
 		gb += "; encargos compartidos activos"
 	}
 	return fmt.Sprintf("🐶 Estado de Chase\n• Modelo: %s\n• Tokens hoy: %d de %d (%.0f%%)\n"+
-		"• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s",
-		model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb)
+		"• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Trabajos cron: %d",
+		model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("es"), a.socialStatus("es"), a.cronCount())
 }
 
 // wireRouterInfo injects identity/status into the router. Called by
@@ -375,7 +387,19 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 // Answer runs the full flow for one message.
 func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 	a.wireRouterInfo()
+	if rep, ok := a.permissionGate(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.delegateAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.webSocialAnswer(msg, strong); ok {
+		return rep, nil
+	}
+	if rep, ok := a.scheduleAnswer(msg); ok {
 		return rep, nil
 	}
 	if res := a.Router.Route(msg); res.Handled {
@@ -386,6 +410,11 @@ func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 		return rep, nil
 	}
 	snips := a.Store.Search(msg, 6000)
+	if sk := skills.Match(a.Skills, msg); sk != nil {
+		// Progressive disclosure: only the matched skill body loads,
+		// capped, inside the same budget (Claude/OpenCode/OpenClaw idea).
+		snips = append([]memory.Snippet{{Path: "skill:" + sk.Name, Text: sk.BodyCapped(1500)}}, snips...)
+	}
 	prompt, est := packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"))
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)

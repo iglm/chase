@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/setup"
@@ -52,6 +53,7 @@ func main() {
 	tgRevoke := flag.Int64("telegram-revoke", 0, "revoke an approved Telegram user ID, then exit")
 	tgOwner := flag.Int64("telegram-owner", 0, "enroll a Telegram user ID as owner (bootstrap), then exit")
 	tgUsers := flag.Bool("telegram-users", false, "list Telegram owners/approved/pending, then exit")
+	sched := flag.Bool("scheduler", false, "run the safe cron daemon (allowlisted actions, budget, JSONL log)")
 	flag.Parse()
 	if setupMode || *setupFlag {
 		if _, err := setup.Run(setup.Config{
@@ -117,6 +119,23 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	if *sched {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		fmt.Println("chase scheduler: trabajos allowlist, sin shell, presupuesto y log activos")
+		tick := time.NewTicker(30 * time.Second)
+		defer tick.Stop()
+		for {
+			for _, line := range a.RunDue(ctx, time.Now()) {
+				fmt.Println(line)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}
 	if *wa {
 		ch := whatsapp.New(whatsapp.FromEnv(), a)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -140,7 +159,7 @@ func main() {
 	}
 	msg := strings.Join(flag.Args(), " ")
 	if msg == "" {
-		fmt.Fprintln(os.Stderr, "uso: chase setup | chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram | chase -whatsapp")
+		fmt.Fprintln(os.Stderr, "uso: chase setup | chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram | chase -whatsapp | chase -scheduler")
 		os.Exit(2)
 	}
 	if *dry {

@@ -85,3 +85,5 @@ veraz con 0 tokens; la memoria solo entra si es relevante (sin
 contaminar saludos ni preguntas ajenas) y el ledger no guarda preguntas.
 Pendiente: número propio, herramientas de escritura con aprobación,
 compactación de sesión.
+
+Internet, X/Facebook oficiales y cron seguro: [docs/internet-social-cron.md](docs/internet-social-cron.md) — `web:`, `lee:`, `investiga:`, `x:`, `facebook:`, `programa: diario 07:00 :: web: …`, `chase -scheduler`.

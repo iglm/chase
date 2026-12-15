@@ -1,0 +1,23 @@
+[Unit]
+Description=Chase - agente liviano, cron seguro (allowlist, sin shell, presupuesto)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/chase
+EnvironmentFile=/etc/chase/chase.env
+ExecStart=/opt/chase/chase -scheduler -cerebro /opt/chase/cerebro -ledger /var/lib/chase/ledger.jsonl
+Restart=on-failure
+RestartSec=5
+# Fail closed: without token/allowlist in the env file the process
+# exits with code 2 and systemd retries slowly instead of crash-looping.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/chase /srv/gembridge-fork-ws/encargos
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

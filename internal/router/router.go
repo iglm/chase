@@ -251,6 +251,9 @@ func (r *Router) help(lang string) string {
 			"• \"search: <topic>\" — search the cerebro memory\n" +
 			"• \"gembridge: status\" — optional server hands, read-only\n" +
 			"• \"big task: <description>\" — leave it in the shared workspace for Gemini (lease + verification)\n" +
+			"• \"web: <query>\" / \"research: <query>\" / \"fetch: <url>\" — internet, cited, cheap\n" +
+			"• \"x: <query>\" / \"facebook:\" — official APIs only, read-only, no cookies\n" +
+			"• \"schedule: daily 07:00 :: web: <query>\" / \"crons\" — safe cron, no shell\n" +
 			"Anything else goes to the model with only the relevant memory snippets and a hard token budget."
 	}
 	return "Soy Chase 🐶. Lo frecuente lo respondo yo mismo, con 0 tokens:\n" +
@@ -258,6 +261,9 @@ func (r *Router) help(lang string) string {
 		"• «¿qué modelo eres?» — identidad y modelo configurado\n" +
 		"• «¿qué hora es?» / «¿qué día es hoy?»\n" +
 		"• «busca: <tema>» — buscar en la memoria cerebro\n" +
+		"• «web: <consulta>» / «investiga: <consulta>» / «lee: <url>» — internet citado y barato\n" +
+		"• «x: <consulta>» / «facebook:» — solo APIs oficiales, lectura, sin cookies\n" +
+		"• «programa: diario 07:00 :: web: <consulta>» / «crons» — cron seguro, sin shell\n" +
 		"• «gembridge: estado» — manos opcionales en el servidor, solo lectura\n" +
 		"• «tarea grande: <descripción>» — la dejo en el espacio conjunto para Gemini (lease + verificación)\n" +
 		"Lo demás va al modelo solo con los fragmentos de memoria relevantes y presupuesto cerrado de tokens."
