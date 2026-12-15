@@ -121,6 +121,21 @@ func ModelTurnRoute(route string) bool {
 	return strings.HasSuffix(route, "+cheap") || strings.HasSuffix(route, "+strong")
 }
 
+// DelegatedTurnRoute reports whether a turn was handed to another
+// agent (delegate inbox, GemBridge/Gemini). Delegated work is NOT
+// 0-token work: the other agent spends its own tokens, which Chase
+// cannot measure, so delegated turns are counted apart and never
+// enter the zero-token share numerator or the avoidance estimate.
+// "gembridge-fallback" is the local deterministic fallback and does
+// not count as delegated.
+func DelegatedTurnRoute(route string) bool {
+	switch route {
+	case "delegate", "gembridge":
+		return true
+	}
+	return false
+}
+
 // Ledger appends usage to a JSONL file and totals the current day.
 // Several Chase processes share one ledger file, so Record holds a
 // cross-process file lock (statefile.WithFileLock) around the append:

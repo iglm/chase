@@ -34,18 +34,19 @@ import (
 
 // DayUsage is one calendar day (owner timezone) of the window.
 type DayUsage struct {
-	Date         string `json:"date"`
-	Turns        int    `json:"turns"`
-	ZeroTurns    int    `json:"zero_turns"`
-	ModelTurns   int    `json:"model_turns"`
-	ModelCalls   int    `json:"model_calls"`
-	Input        int    `json:"input_tokens"`
-	Output       int    `json:"output_tokens"`
-	ProviderIn   int    `json:"provider_input_tokens"`
-	ProviderOut  int    `json:"provider_output_tokens"`
-	EstimatedIn  int    `json:"estimated_input_tokens"`
-	EstimatedOut int    `json:"estimated_output_tokens"`
-	LegacyCalls  int    `json:"legacy_model_calls"` // model calls with no turn denominator that day
+	Date           string `json:"date"`
+	Turns          int    `json:"turns"`
+	ZeroTurns      int    `json:"zero_turns"`
+	ModelTurns     int    `json:"model_turns"`
+	DelegatedTurns int    `json:"delegated_turns"`
+	ModelCalls     int    `json:"model_calls"`
+	Input          int    `json:"input_tokens"`
+	Output         int    `json:"output_tokens"`
+	ProviderIn     int    `json:"provider_input_tokens"`
+	ProviderOut    int    `json:"provider_output_tokens"`
+	EstimatedIn    int    `json:"estimated_input_tokens"`
+	EstimatedOut   int    `json:"estimated_output_tokens"`
+	LegacyCalls    int    `json:"legacy_model_calls"` // model calls with no turn denominator that day
 }
 
 // Total is the day's measured tokens (provider + estimated).
@@ -59,16 +60,17 @@ type Report struct {
 	Timezone string     `json:"timezone"`
 	Rows     []DayUsage `json:"rows"`
 
-	Turns        int `json:"turns"`
-	ZeroTurns    int `json:"zero_turns"`
-	ModelTurns   int `json:"model_turns"`
-	ModelCalls   int `json:"model_calls"`
-	Input        int `json:"input_tokens"`
-	Output       int `json:"output_tokens"`
-	ProviderIn   int `json:"provider_input_tokens"`
-	ProviderOut  int `json:"provider_output_tokens"`
-	EstimatedIn  int `json:"estimated_input_tokens"`
-	EstimatedOut int `json:"estimated_output_tokens"`
+	Turns          int `json:"turns"`
+	ZeroTurns      int `json:"zero_turns"`
+	ModelTurns     int `json:"model_turns"`
+	DelegatedTurns int `json:"delegated_turns"`
+	ModelCalls     int `json:"model_calls"`
+	Input          int `json:"input_tokens"`
+	Output         int `json:"output_tokens"`
+	ProviderIn     int `json:"provider_input_tokens"`
+	ProviderOut    int `json:"provider_output_tokens"`
+	EstimatedIn    int `json:"estimated_input_tokens"`
+	EstimatedOut   int `json:"estimated_output_tokens"`
 
 	// Coverage: how much of the window actually has data. A report
 	// over 3 days of use must never read as a 14-day measurement.
@@ -181,6 +183,11 @@ func (l *Ledger) Report(days int, now time.Time, baselinePerTurn int) (Report, e
 			if ModelTurnRoute(e.Route) {
 				row.ModelTurns++
 				rep.ModelTurns++
+			} else if DelegatedTurnRoute(e.Route) {
+				// Delegated to another agent: its spend is real
+				// but unmeasured here; never a 0-token turn.
+				row.DelegatedTurns++
+				rep.DelegatedTurns++
 			} else {
 				row.ZeroTurns++
 				rep.ZeroTurns++

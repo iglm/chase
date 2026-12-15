@@ -132,23 +132,32 @@ func FormatUsageReport(rep budget.Report, lang string) string {
 		}
 	}
 	if en {
-		fmt.Fprintf(&b, "• Turns answered: %d (%d at 0 tokens, %.0f%%; %d with a model)\n",
-			rep.Turns, rep.ZeroTurns, rep.ZeroShare*100, rep.ModelTurns)
-		fmt.Fprintf(&b, "• Measured spend: %d tokens (%d in + %d out) in %d model calls\n",
-			rep.Total(), rep.Input, rep.Output, rep.ModelCalls)
+		fmt.Fprintf(&b, "• Turns answered: %s (%s at 0 tokens, %.0f%%; %s with a model)\n",
+			fmtInt(rep.Turns, en), fmtInt(rep.ZeroTurns, en), rep.ZeroShare*100, fmtInt(rep.ModelTurns, en))
+		fmt.Fprintf(&b, "• Measured spend: %s tokens (%s in + %s out) in %s model calls\n",
+			fmtInt(rep.Total(), en), fmtInt(rep.Input, en), fmtInt(rep.Output, en), fmtInt(rep.ModelCalls, en))
 	} else {
-		fmt.Fprintf(&b, "• Turnos respondidos: %d (%d a 0 tokens, %.0f%%; %d con modelo)\n",
-			rep.Turns, rep.ZeroTurns, rep.ZeroShare*100, rep.ModelTurns)
-		fmt.Fprintf(&b, "• Gasto medido: %d tokens (%d entrada + %d salida) en %d llamadas al modelo\n",
-			rep.Total(), rep.Input, rep.Output, rep.ModelCalls)
+		fmt.Fprintf(&b, "• Turnos respondidos: %s (%s a 0 tokens, %.0f%%; %s con modelo)\n",
+			fmtInt(rep.Turns, en), fmtInt(rep.ZeroTurns, en), rep.ZeroShare*100, fmtInt(rep.ModelTurns, en))
+		fmt.Fprintf(&b, "• Gasto medido: %s tokens (%s entrada + %s salida) en %s llamadas al modelo\n",
+			fmtInt(rep.Total(), en), fmtInt(rep.Input, en), fmtInt(rep.Output, en), fmtInt(rep.ModelCalls, en))
+	}
+	if rep.DelegatedTurns > 0 {
+		if en {
+			fmt.Fprintf(&b, "• Delegated turns: %s handed to another agent (delegate/GemBridge). Their spend is real but not measured here, so they never count as 0-token turns or avoidance.\n",
+				fmtInt(rep.DelegatedTurns, en))
+		} else {
+			fmt.Fprintf(&b, "• Turnos delegados: %s pasados a otro agente (delegate/GemBridge). Su gasto es real pero no se mide aquí, así que nunca cuentan como turnos a 0 tokens ni como ahorro.\n",
+				fmtInt(rep.DelegatedTurns, en))
+		}
 	}
 	if rep.EstimatedIn+rep.EstimatedOut > 0 {
 		if en {
-			fmt.Fprintf(&b, "  of which %d tokens are a local estimate (the API reported no usage for those calls); %d are provider-reported.\n",
-				rep.EstimatedIn+rep.EstimatedOut, rep.ProviderIn+rep.ProviderOut)
+			fmt.Fprintf(&b, "  of which %s tokens are a local estimate (the API reported no usage for those calls); %s are provider-reported.\n",
+				fmtInt(rep.EstimatedIn+rep.EstimatedOut, en), fmtInt(rep.ProviderIn+rep.ProviderOut, en))
 		} else {
-			fmt.Fprintf(&b, "  de los cuales %d tokens son estimación local (la API no reportó uso en esas llamadas); %d los reportó el proveedor.\n",
-				rep.EstimatedIn+rep.EstimatedOut, rep.ProviderIn+rep.ProviderOut)
+			fmt.Fprintf(&b, "  de los cuales %s tokens son estimación local (la API no reportó uso en esas llamadas); %s los reportó el proveedor.\n",
+				fmtInt(rep.EstimatedIn+rep.EstimatedOut, en), fmtInt(rep.ProviderIn+rep.ProviderOut, en))
 		}
 	}
 	if rep.LegacyCalls > 0 {
@@ -162,11 +171,11 @@ func FormatUsageReport(rep budget.Report, lang string) string {
 	switch {
 	case rep.AvoidedKnown && rep.AvoidedEstimate > 0:
 		if en {
-			fmt.Fprintf(&b, "• Estimated avoidance: ~%d tokens (%.0f%% of what answering everything with a model would have cost). Estimate, not a bill: %d zero-token turns × %d tokens baseline (%s).\n",
-				rep.AvoidedEstimate, rep.AvoidedShare*100, rep.ZeroTurns, rep.BaselinePerTurn, baselineLabel(rep, en))
+			fmt.Fprintf(&b, "• Estimated avoidance: ~%s tokens (%.0f%% of what answering everything with a model would have cost). Estimate, not a bill: %s zero-token turns × %s tokens baseline (%s).\n",
+				fmtInt(rep.AvoidedEstimate, en), rep.AvoidedShare*100, fmtInt(rep.ZeroTurns, en), fmtInt(rep.BaselinePerTurn, en), baselineLabel(rep, en))
 		} else {
-			fmt.Fprintf(&b, "• Ahorro estimado: ~%d tokens (%.0f%% de lo que habría costado responder todo con modelo). Es estimación, no factura: %d turnos a 0 tokens × %d tokens de línea base (%s).\n",
-				rep.AvoidedEstimate, rep.AvoidedShare*100, rep.ZeroTurns, rep.BaselinePerTurn, baselineLabel(rep, en))
+			fmt.Fprintf(&b, "• Ahorro estimado: ~%s tokens (%.0f%% de lo que habría costado responder todo con modelo). Es estimación, no factura: %s turnos a 0 tokens × %s tokens de línea base (%s).\n",
+				fmtInt(rep.AvoidedEstimate, en), rep.AvoidedShare*100, fmtInt(rep.ZeroTurns, en), fmtInt(rep.BaselinePerTurn, en), baselineLabel(rep, en))
 		}
 	case rep.AvoidedKnown:
 		if en {
@@ -183,15 +192,15 @@ func FormatUsageReport(rep budget.Report, lang string) string {
 	}
 	if rep.CostKnown {
 		if en {
-			fmt.Fprintf(&b, "• Cost at your configured prices (%.4g/%.4g USD per million in/out): US$%.4f measured", rep.PriceInPerMTok, rep.PriceOutPerMTok, rep.CostUSD)
+			fmt.Fprintf(&b, "• Cost at your configured prices (%.4g/%.4g USD per million in/out): US$%s measured", rep.PriceInPerMTok, rep.PriceOutPerMTok, fmtMoney(rep.CostUSD, en))
 			if rep.AvoidedKnown && rep.AvoidedEstimate > 0 {
-				fmt.Fprintf(&b, ", ~US$%.4f estimated avoidance", rep.AvoidedCostUSD)
+				fmt.Fprintf(&b, ", ~US$%s estimated avoidance", fmtMoney(rep.AvoidedCostUSD, en))
 			}
 			b.WriteString(".\n")
 		} else {
-			fmt.Fprintf(&b, "• Costo a tus precios configurados (%.4g/%.4g USD por millón entrada/salida): US$%.4f medido", rep.PriceInPerMTok, rep.PriceOutPerMTok, rep.CostUSD)
+			fmt.Fprintf(&b, "• Costo a tus precios configurados (%.4g/%.4g USD por millón entrada/salida): US$%s medido", rep.PriceInPerMTok, rep.PriceOutPerMTok, fmtMoney(rep.CostUSD, en))
 			if rep.AvoidedKnown && rep.AvoidedEstimate > 0 {
-				fmt.Fprintf(&b, ", ~US$%.4f de ahorro estimado", rep.AvoidedCostUSD)
+				fmt.Fprintf(&b, ", ~US$%s de ahorro estimado", fmtMoney(rep.AvoidedCostUSD, en))
 			}
 			b.WriteString(".\n")
 		}
@@ -211,7 +220,7 @@ func FormatUsageReport(rep budget.Report, lang string) string {
 		if row.Turns == 0 && row.ModelCalls == 0 {
 			continue
 		}
-		fmt.Fprintf(&b, "%s | %d | %d | %d | %d\n", row.Date, row.Turns, row.ZeroTurns, row.ModelTurns, row.Total())
+		fmt.Fprintf(&b, "%s | %s | %s | %s | %s\n", row.Date, fmtInt(row.Turns, en), fmtInt(row.ZeroTurns, en), fmtInt(row.ModelTurns, en), fmtInt(row.Total(), en))
 	}
 	if rep.CorruptLines > 0 {
 		if en {
@@ -234,6 +243,39 @@ func baselineLabel(rep budget.Report, en bool) string {
 		return "observed average per model turn in this same window"
 	}
 	return "promedio observado por turno con modelo en esta misma ventana"
+}
+
+// fmtInt groups thousands the way the reader's language writes
+// them: Spanish 1.234.567, English 1,234,567. Token totals in the
+// savings report are large; ungrouped digits are misread at a glance.
+func fmtInt(n int, en bool) string {
+	sep := "."
+	if en {
+		sep = ","
+	}
+	s := fmt.Sprintf("%d", n)
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	var parts []string
+	for len(s) > 3 {
+		parts = append([]string{s[len(s)-3:]}, parts...)
+		s = s[:len(s)-3]
+	}
+	parts = append([]string{s}, parts...)
+	out := strings.Join(parts, sep)
+	if neg {
+		out = "-" + out
+	}
+	return out
+}
+
+// fmtMoney renders USD with the language's decimal separator.
+func fmtMoney(v float64, en bool) string {
+	s := fmt.Sprintf("%.4f", v)
+	if !en {
+		s = strings.Replace(s, ".", ",", 1)
+	}
+	return s
 }
 
 func orDash(s string) string {

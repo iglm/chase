@@ -35,7 +35,12 @@ mezclan jamás:
   Completa = datos de turnos en los 14 días.
 - **Fracción a 0 tokens** sobre turnos reales, gasto medido con su
   división proveedor/estimación, tabla por día (solo días con datos)
-  y líneas corruptas saltadas (nunca contadas).
+  y líneas corruptas saltadas (nunca contadas). Los totales en
+  español se escriben con miles agrupados (1.234.567 tokens).
+- **Turnos delegados aparte.** Lo pasado a otro agente
+  (delegate/GemBridge) gasta tokens de ese agente, que Chase no
+  puede medir: se cuenta en su propia línea y nunca entra como
+  turno a 0 tokens ni como ahorro evitado.
 - **Ahorro estimado con su fórmula a la vista**: turnos a 0 × línea
   base, y qué línea base se usó. Sin turnos con modelo en la ventana
   y sin línea base del dueño, dice «todavía no estimable» en vez de

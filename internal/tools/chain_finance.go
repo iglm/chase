@@ -3,6 +3,7 @@ package tools
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"strings"
 )
 
@@ -24,7 +25,26 @@ func solveLoan(folded string) (string, bool) {
 		`credito\s+(?:cafetero\s+)?de\s+`+num, `prestamo\s+de\s+`+num,
 		`capital\s+(?:de\s+)?`+num, `loan\s+of\s+`+num)
 	nF, okN := findNum(folded, num+`\s+cuotas`, num+`\s+(?:monthly\s+)?payments`)
-	ratePct, okR := findNum(folded,
+	// Insurance ("seguro") is part of the real payment in Colombian
+	// loans and must never be silently ignored: either a fixed
+	// monthly amount or a monthly % on the outstanding balance.
+	// Extract it first so its % is not mistaken for the interest.
+	seguroFijo, okSegFijo := findNum(folded,
+		`seguro(?:\s+de\s+vida(?:\s+deudores)?)?\s+(?:mensual\s+)?de\s+`+num+`\s*(?:cop|pesos)?\s*(?:mensual|al\s+mes)?`,
+		`seguro\s+mensual\s+de\s+`+num, `insurance\s+of\s+`+num+`\s*(?:cop\s*)?(?:monthly|per\s+month)`)
+	seguroPct, okSegPct := findNum(folded,
+		`seguro(?:\s+de\s+vida(?:\s+deudores)?)?\s+(?:de\s+|del\s+)?`+num+`\s*%\s*(?:mensual|sobre\s+el\s+saldo)`,
+		`insurance\s+of\s+`+num+`\s*%\s*monthly`)
+	if okSegPct {
+		okSegFijo = false // % form wins; the fixed regex may have grabbed the %
+	}
+	rateText := folded
+	if okSegPct {
+		// Blank the insurance % so the generic rate pattern below
+		// cannot claim it as interest.
+		rateText = regexp.MustCompile(`seguro[^0-9%]{0,30}`+num+`\s*%`).ReplaceAllString(folded, "seguro")
+	}
+	ratePct, okR := findNum(rateText,
 		`interes\s+de\s+`+num+`\s*%\s*mensual`, num+`\s*%\s*mensual`,
 		num+`\s*%\s*monthly`)
 	if !positive(principal, okP) || !positive(nF, okN) || !okR || ratePct < 0 {
@@ -42,8 +62,35 @@ func solveLoan(folded string) (string, bool) {
 		c.add("Cuota mensual", fmt.Sprintf("P·i/(1−(1+i)^−n) = %s·%s/(1−(1+%s)^−%s)",
 			c.n(principal), c.n(i), c.n(i), c.n(n)), payment, "COP", 2)
 	}
-	total := c.add("Total pagado", fmt.Sprintf("cuota·n = %s·%s", c.f(payment, 2), c.n(n)), payment*n, "COP", 2)
+	total := payment * n
+	c.add("Total pagado (capital + intereses)", fmt.Sprintf("cuota·n = %s·%s", c.f(payment, 2), c.n(n)), total, "COP", 2)
 	c.add("Intereses totales", fmt.Sprintf("total − capital = %s − %s", c.f(total, 2), c.n(principal)), total-principal, "COP", 2)
+	if okSegFijo && seguroFijo > 0 {
+		segTotal := c.add("Seguro total", fmt.Sprintf("seguro mensual·n = %s·%s", c.f(seguroFijo, 2), c.n(n)), seguroFijo*n, "COP", 2)
+		c.add("Cuota mensual con seguro", fmt.Sprintf("cuota + seguro = %s + %s", c.f(payment, 2), c.f(seguroFijo, 2)), payment+seguroFijo, "COP", 2)
+		c.add("Total pagado con seguro", fmt.Sprintf("total + seguro total = %s + %s", c.f(total, 2), c.f(segTotal, 2)), total+segTotal, "COP", 2)
+		c.note("El seguro fijo no amortiza capital: el saldo baja solo con la cuota de capital + intereses.")
+	}
+	if okSegPct && seguroPct > 0 {
+		// Monthly insurance on the outstanding balance, simulated
+		// month by month; it does not amortize principal.
+		bal, segTotal, segFirst, segLast := principal, 0.0, 0.0, 0.0
+		for m := 0; m < int(n); m++ {
+			seg := bal * seguroPct / 100
+			if m == 0 {
+				segFirst = seg
+			}
+			segLast = seg
+			segTotal += seg
+			bal = bal*(1+i) - payment
+		}
+		c.add("Seguro primera cuota", fmt.Sprintf("saldo inicial·%s%% = %s·%s", c.n(seguroPct), c.n(principal), c.n(seguroPct/100)), segFirst, "COP", 2)
+		c.add("Seguro última cuota", "sobre el saldo antes de la última cuota", segLast, "COP", 2)
+		segTot := c.add("Seguro total", "suma del seguro mensual sobre el saldo decreciente", segTotal, "COP", 2)
+		c.add("Cuota con seguro (primera)", fmt.Sprintf("cuota + seguro = %s + %s", c.f(payment, 2), c.f(segFirst, 2)), payment+segFirst, "COP", 2)
+		c.add("Total pagado con seguro", fmt.Sprintf("total + seguro total = %s + %s", c.f(total, 2), c.f(segTot, 2)), total+segTot, "COP", 2)
+		c.note("El seguro sobre el saldo baja cada mes y no amortiza capital; la cuota con seguro varía.")
+	}
 	if kF, ok := findNum(folded,
 		`saldo\s+despues\s+de\s+(?:pagar\s+)?la\s+cuota\s+`+num,
 		`saldo\s+(?:tras|al)\s+(?:la\s+cuota\s+)?`+num,

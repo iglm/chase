@@ -89,11 +89,18 @@ questions or synthesis, as the tool-first design requires.
 ```text
 Crédito en cuotas iguales (anualidad) (cálculo encadenado local, 0 tokens, sin modelo):
 1. Cuota mensual: P·i/(1−(1+i)^−n) = 18000000·0.014/(1−(1+0.014)^−36) = 639958.86 COP
-2. Total pagado: cuota·n = 639958.86·36 = 23038519.10 COP
+2. Total pagado (capital + intereses): cuota·n = 639958.86·36 = 23038519.10 COP
 3. Intereses totales: total − capital = 23038519.10 − 18000000 = 5038519.10 COP
 4. Saldo después de la cuota 12: P(1+i)^k − cuota·((1+i)^k−1)/i, k=12 = 12968751.90 COP
 Verificación: amortizando esa cuota las 36 veces el saldo final es 0.00 COP (≈ 0).
 ```
+
+If the loan carries insurance, it is never silently ignored:
+"seguro de vida de 15000 COP mensual" (fixed) or "seguro de
+0.05% mensual sobre el saldo" (declining, simulated month by
+month) enter as their own steps —total insurance, payment with
+insurance and total paid with insurance— declaring that insurance
+does not amortize principal.
 
 ## How it is verified
 

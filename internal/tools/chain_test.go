@@ -169,3 +169,32 @@ func TestChainImpossibleInputs(t *testing.T) {
 		mustTry(t, tc.in, tc.want)
 	}
 }
+
+// Insurance in a loan must never be silently ignored: fixed monthly
+// amount and monthly % on the balance both enter the totals, while
+// "sin seguros" keeps the plain annuity.
+func TestChainLoanInsurance(t *testing.T) {
+	out, ok := Try("Crédito de 18000000 COP en 36 cuotas mensuales iguales con interés de 1.4% mensual vencido y seguro de vida de 15000 COP mensual. Calcula cuota, total pagado con seguro e intereses, con 2 decimales y punto decimal.")
+	if !ok {
+		t.Fatal("no reclamó crédito con seguro fijo")
+	}
+	for _, want := range []string{"Seguro total", "540000.00", "Cuota mensual con seguro", "Total pagado con seguro"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("seguro fijo: falta %q en:\n%s", want, out)
+		}
+	}
+	out, ok = Try("Préstamo de 10000000 en 12 cuotas mensuales con interés de 1% mensual y seguro de 0.05% mensual sobre el saldo. Cuota y total con seguro, con 2 decimales y punto decimal.")
+	if !ok {
+		t.Fatal("no reclamó crédito con seguro %")
+	}
+	// First insurance = 10,000,000 * 0.05% = 5,000; interest stays 1%.
+	for _, want := range []string{"Seguro primera cuota", "5000.00", "Seguro total", "Total pagado con seguro"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("seguro %%: falta %q en:\n%s", want, out)
+		}
+	}
+	out, ok = Try("Crédito de 18000000 COP en 36 cuotas mensuales iguales con interés de 1.4% mensual vencido, sin seguros ni comisiones. Calcula cuota y total, con 2 decimales y punto decimal.")
+	if !ok || strings.Contains(out, "con seguro") {
+		t.Errorf("sin seguros no debe inventar seguro:\n%s", out)
+	}
+}

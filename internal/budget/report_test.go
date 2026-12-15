@@ -215,3 +215,31 @@ func TestReportEmptyAndNoModelTurns(t *testing.T) {
 		t.Fatalf("con baseline debió estimar: %+v", rep)
 	}
 }
+
+// Delegated turns (delegate/GemBridge) spend another agent's
+// tokens: counted apart, never as 0-token turns or avoidance.
+func TestReportDelegatedTurnsNotZero(t *testing.T) {
+	loc := bogota(t)
+	l := NewLedger(filepath.Join(t.TempDir(), "ledger.jsonl"))
+	l.Loc = loc
+	end := time.Date(2026, 12, 15, 12, 0, 0, 0, loc)
+	at := end.UTC().Format(time.RFC3339)
+	for _, route := range []string{"deterministic", "delegate", "gembridge", "gembridge-fallback", "cheap"} {
+		if err := l.Record(Entry{Time: at, Kind: KindTurn, Route: route}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l.Record(Entry{Time: at, Model: "m", Input: 1000, Output: 200, Route: "cheap", Source: SourceProvider}); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := l.Report14(end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Turns != 5 || rep.ZeroTurns != 2 || rep.DelegatedTurns != 2 || rep.ModelTurns != 1 {
+		t.Fatalf("delegados mal contados: %+v", rep)
+	}
+	if rep.AvoidedEstimate != 2*1200 {
+		t.Fatalf("el ahorro solo debe contar turnos a 0 tokens, no delegados: %+v", rep)
+	}
+}

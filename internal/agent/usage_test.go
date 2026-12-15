@@ -129,3 +129,30 @@ func TestUsageReportNaturalAsk(t *testing.T) {
 		t.Fatalf("debió declarar no estimable: %s", rep.Text)
 	}
 }
+
+// Spanish totals group thousands with dots (1.234.567), English
+// with commas; delegated turns are declared, never hidden inside
+// the 0-token share.
+func TestUsageReportSpanishTotalsAndDelegated(t *testing.T) {
+	rep := budget.Report{
+		Days: 14, From: "2026-12-02", To: "2026-12-15", Timezone: "America/Bogota",
+		Turns: 1234, ZeroTurns: 1000, ModelTurns: 200, DelegatedTurns: 34,
+		ModelCalls: 210, Input: 1000000, Output: 234567,
+		DaysWithTurns: 14, Complete: true, ZeroShare: 1000.0 / 1234,
+		AvoidedKnown: true, AvoidedEstimate: 2000000, BaselinePerTurn: 2000,
+		BaselineSource: "observed",
+		Rows: []budget.DayUsage{{Date: "2026-12-15", Turns: 100, ZeroTurns: 80, ModelTurns: 20, ModelCalls: 21, Input: 100000, Output: 23456}},
+	}
+	es := FormatUsageReport(rep, "es")
+	for _, want := range []string{"1.234.567 tokens", "1.000.000 entrada", "234.567 salida", "Turnos delegados: 34", "~2.000.000 tokens", "123.456"} {
+		if !strings.Contains(es, want) {
+			t.Errorf("informe ES: falta %q en:\n%s", want, es)
+		}
+	}
+	en := FormatUsageReport(rep, "en")
+	for _, want := range []string{"1,234,567 tokens", "Delegated turns: 34", "~2,000,000 tokens"} {
+		if !strings.Contains(en, want) {
+			t.Errorf("informe EN: falta %q en:\n%s", want, en)
+		}
+	}
+}

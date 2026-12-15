@@ -34,7 +34,13 @@ text**) and the 14-day report keeps three layers strictly apart:
   on all 14 days.
 - **Zero-token share** over real turns, measured spend split by
   provider/estimate, a per-day table (days with data only), and
-  corrupt lines skipped (never counted).
+  corrupt lines skipped (never counted). Totals are grouped the
+  way the language writes them (Spanish 1.234.567, English
+  1,234,567 tokens).
+- **Delegated turns apart.** Work handed to another agent
+  (delegate/GemBridge) spends that agent's tokens, which Chase
+  cannot measure: it is counted on its own line and never enters
+  as a 0-token turn or as avoided cost.
 - **Estimated avoidance with its formula in plain sight**:
   zero-token turns × baseline, and which baseline was used. With
   no model turns in the window and no owner baseline, it says
