@@ -151,6 +151,34 @@ var ProviderPresets = []ProviderPreset{
 	},
 }
 
+// ModelOption is one entry in a provider model selector.
+type ModelOption struct {
+	ID     string
+	NoteES string
+	NoteEN string
+}
+
+// OpenRouterDailyModels is the short selector `chase setup` shows
+// for the daily (cheap) model. Enter keeps openrouter/auto, so
+// choosing is optional; the last setup option is always a custom
+// ID typed by the owner (full catalog at openrouter.ai/models).
+var OpenRouterDailyModels = []ModelOption{
+	{ID: "openrouter/auto", NoteES: "automático, sin pensar (recomendado si no quieres escoger)", NoteEN: "automatic, no thinking needed (recommended if you do not want to pick)"},
+	{ID: "deepseek/deepseek-v4.1-flash", NoteES: "barato y rápido para el día a día", NoteEN: "cheap and fast for everyday use"},
+	{ID: "google/gemini-3.5-flash", NoteES: "rápido, contexto amplio", NoteEN: "fast, wide context"},
+	{ID: "openai/gpt-4o-mini", NoteES: "clásico económico de OpenAI", NoteEN: "OpenAI's classic budget model"},
+	{ID: "anthropic/claude-haiku-5.5", NoteES: "ligero de Anthropic, buena redacción", NoteEN: "Anthropic's light model, good writing"},
+}
+
+// OpenRouterStrongModels is the selector for the optional strong
+// model, used only when the owner asks for it explicitly.
+var OpenRouterStrongModels = []ModelOption{
+	{ID: "deepseek/deepseek-v4-pro", NoteES: "fuerte y todavía económico", NoteEN: "strong and still economical"},
+	{ID: "anthropic/claude-sonnet-5.5", NoteES: "redacción y razonamiento serios", NoteEN: "serious writing and reasoning"},
+	{ID: "google/gemini-2.5-pro", NoteES: "contexto enorme, análisis largo", NoteEN: "huge context, long analysis"},
+	{ID: "openai/gpt-5.5", NoteES: "tope de OpenAI en el router", NoteEN: "OpenAI's top tier on the router"},
+}
+
 var providerAliases = map[string]string{
 	"7api": "7api", "sevenapi": "7api",
 	"openrouter": "openrouter", "open-router": "openrouter",

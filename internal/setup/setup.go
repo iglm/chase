@@ -20,8 +20,8 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"github.com/iglm/chase/internal/httpx"
 	"github.com/iglm/chase/internal/envfile"
+	"github.com/iglm/chase/internal/httpx"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/onboarding"
 	"io"
@@ -558,9 +558,16 @@ func (w *wizard) stepAPI() error {
 			return err
 		}
 	} else if w.lang == "en" {
-		w.println("✅ " + preset.Name + " is ready: URL and models are automatic. Just paste your key.")
+		w.println("✅ " + preset.Name + " is ready: URL is automatic. Pick your models, then paste your key.")
 	} else {
-		w.println("✅ " + preset.Name + " viene listo: URL y modelos automáticos. Solo pega tu clave.")
+		w.println("✅ " + preset.Name + " viene listo: URL automática. Escoge tus modelos y pega tu clave.")
+	}
+	if preset.ID == "openrouter" {
+		var err error
+		cheap, strong, err = w.chooseOpenRouterModels()
+		if err != nil {
+			return err
+		}
 	}
 	key, err := w.askSecret(w.t.apiKey, preset.Local, nil)
 	if err != nil {
@@ -601,6 +608,67 @@ func (w *wizard) stepAPI() error {
 	w.set("CHASE_MODEL_CHEAP", cheap, false)
 	w.set("CHASE_MODEL_STRONG", strong, false)
 	return nil
+}
+
+// chooseOpenRouterModels shows the model selector Lucas asked for:
+// daily model first (Enter = openrouter/auto), then the optional
+// strong model (Enter = skip). The last option in each list is a
+// custom ID typed by the owner; nothing is forced.
+func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
+	pick := func(title string, options []model.ModelOption, allowSkip bool) (string, error) {
+		var menu strings.Builder
+		menu.WriteString(title)
+		offset := 1
+		if allowSkip {
+			offset = 2
+			if w.lang == "en" {
+				menu.WriteString("\n  1) Skip for now (Enter)")
+			} else {
+				menu.WriteString("\n  1) Omitir por ahora (Enter)")
+			}
+		}
+		for i, opt := range options {
+			note := opt.NoteES
+			if w.lang == "en" {
+				note = opt.NoteEN
+			}
+			fmt.Fprintf(&menu, "\n  %d) %s — %s", i+offset, opt.ID, note)
+		}
+		custom := len(options) + offset
+		if w.lang == "en" {
+			fmt.Fprintf(&menu, "\n  %d) Another model: type its exact ID (catalog: openrouter.ai/models)", custom)
+		} else {
+			fmt.Fprintf(&menu, "\n  %d) Otro modelo: escribir su ID exacto (catálogo: openrouter.ai/models)", custom)
+		}
+		n, err := w.choice(menu.String(), 1, custom)
+		if err != nil {
+			return "", err
+		}
+		switch {
+		case allowSkip && n == 1:
+			return "", nil
+		case n == custom:
+			prompt := "ID exacto del modelo"
+			if w.lang == "en" {
+				prompt = "Exact model ID"
+			}
+			return w.ask(prompt, "", false, nil)
+		default:
+			return options[n-offset].ID, nil
+		}
+	}
+	dailyTitle := "Modelo diario de OpenRouter (Enter = automático)"
+	strongTitle := "Modelo fuerte de OpenRouter, solo cuando lo pidas (Enter = omitir)"
+	if w.lang == "en" {
+		dailyTitle = "OpenRouter daily model (Enter = automatic)"
+		strongTitle = "OpenRouter strong model, only when you ask for it (Enter = skip)"
+	}
+	cheap, err = pick(dailyTitle, model.OpenRouterDailyModels, false)
+	if err != nil {
+		return "", "", err
+	}
+	strong, err = pick(strongTitle, model.OpenRouterStrongModels, true)
+	return cheap, strong, err
 }
 
 func (w *wizard) stepTelegram() error {

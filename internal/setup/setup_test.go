@@ -261,15 +261,16 @@ func TestWizardGoogleFallbackKeeps7APIPreset(t *testing.T) {
 
 func TestWizardOpenRouterDropdown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	// Provider 2 = OpenRouter ready-made: only the key is asked,
+	// Provider 2 = OpenRouter ready-made: model selector first
+	// (Enter = auto daily, Enter = skip strong), then only the key,
 	// no Google fallback, no channels, default paths, test, write.
-	input := strings.Join([]string{"2", fakeKey, "n", "n", "n", "n", "s", "s", ""}, "\n")
+	input := strings.Join([]string{"2", "", "", fakeKey, "n", "n", "n", "n", "s", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
 	}
 	data, _ := os.ReadFile(path)
-	for _, want := range []string{"CHASE_PROVIDER='openrouter'", "OPENROUTER_API_KEY=", "CHASE_API_BASE='https://openrouter.ai/api/v1'"} {
+	for _, want := range []string{"CHASE_PROVIDER='openrouter'", "OPENROUTER_API_KEY=", "CHASE_API_BASE='https://openrouter.ai/api/v1'", "CHASE_MODEL_CHEAP='openrouter/auto'"} {
 		if !strings.Contains(string(data), want) {
 			t.Fatalf("missing %s:\n%s", want, data)
 		}
@@ -277,9 +278,42 @@ func TestWizardOpenRouterDropdown(t *testing.T) {
 	if strings.Contains(out, fakeKey) {
 		t.Fatal("openrouter key leaked")
 	}
-	for _, want := range []string{"OpenRouter", "9Router", "OmniRouter.app", "OmniRoute"} {
+	for _, want := range []string{"OpenRouter", "9Router", "OmniRouter.app", "OmniRoute", "Modelo diario de OpenRouter", "deepseek/deepseek-v4.1-flash", "Modelo fuerte de OpenRouter"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("dropdown missing %s", want)
 		}
+	}
+}
+
+func TestWizardOpenRouterModelSelector(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	// Daily = option 2 (DeepSeek flash), strong = option 3 (Sonnet).
+	input := strings.Join([]string{"2", "2", "3", fakeKey, "n", "n", "n", "n", "n", "s", ""}, "\n")
+	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	data, _ := os.ReadFile(path)
+	for _, want := range []string{"CHASE_MODEL_CHEAP='deepseek/deepseek-v4.1-flash'", "CHASE_MODEL_STRONG='anthropic/claude-sonnet-5.5'"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("missing %s:\n%s", want, data)
+		}
+	}
+}
+
+func TestWizardOpenRouterCustomModel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	// Daily = last option (6) custom ID, strong = skip.
+	input := strings.Join([]string{"2", "6", "qwen/qwen3-coder", "", fakeKey, "n", "n", "n", "n", "n", "s", ""}, "\n")
+	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), "CHASE_MODEL_CHEAP='qwen/qwen3-coder'") {
+		t.Fatalf("custom model not saved:\n%s", data)
+	}
+	if strings.Contains(string(data), "CHASE_MODEL_STRONG") {
+		t.Fatalf("strong must be skipped:\n%s", data)
 	}
 }

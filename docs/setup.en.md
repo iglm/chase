@@ -91,3 +91,5 @@ choose it in step 1 or add it as fallback (`GEMINI_API_KEY`, model
 OpenAI-compatible endpoint). Free-tier limits are respected: one
 key/account, no rotation or quota evasion; a 429 trips the circuit
 breaker.
+
+With OpenRouter, the installer shows a model selector (daily and optional strong); Enter accepts the automatic choice and the last option lets you type any exact ID.

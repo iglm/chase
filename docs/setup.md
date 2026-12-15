@@ -91,3 +91,5 @@ si tú la eliges en el paso 1 o la agregas como respaldo
 `gemini-3.1-flash-lite`, endpoint oficial compatible con OpenAI).
 Respeta los límites del tier gratis: una sola clave/cuenta, sin
 rotación ni evasión de cuotas; un 429 activa el circuit breaker.
+
+Con OpenRouter, el instalador muestra un selector de modelos (diario y fuerte opcional); Enter acepta el automático y la última opción permite escribir otro ID exacto.

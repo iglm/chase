@@ -83,3 +83,5 @@ fallbacks (`CHASE_FALLBACK_MODELS`), optional Google if you
 configure it, and other APIs in `CHASE_FALLBACKS`
 (`base|model|key` separated by `;`). Hard budget and ledger do
 not change per provider: changing doors does not open the wallet.
+
+In `chase setup`, OpenRouter includes a **model selector**: daily model (Enter = `openrouter/auto`) and optional strong model (Enter = skip), with an option to type any exact catalog ID.

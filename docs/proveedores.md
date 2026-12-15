@@ -85,3 +85,5 @@ configuras, y otras APIs en `CHASE_FALLBACKS`
 (`base|modelo|clave` separadas por `;`). Presupuesto duro y
 ledger no cambian por proveedor: cambiar de puerta no abre la
 billetera.
+
+En `chase setup`, OpenRouter trae **selector de modelos**: modelo diario (Enter = `openrouter/auto`) y modelo fuerte opcional (Enter = omitir), con opción de escribir otro ID exacto del catálogo.
