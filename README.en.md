@@ -117,4 +117,6 @@ Local semantic memory for heavy folders/books (BM25 + ES/EN concepts, persistent
 Real 14-day savings measurement (ledger with turns and provider spend, natural-language and CLI report, estimated avoidance with a declared baseline): [docs/medicion-ahorro.en.md](docs/medicion-ahorro.en.md).
 
 Native voice and OCR on Android (system dictation and speech, on-device Tesseract OCR bundleable at the stable release, no token inflation, honest limits): [docs/voz-ocr-android.en.md](docs/voz-ocr-android.en.md).
+## Why Chase against the top agents
 
+Chase wins where cost per turn matters: local tools first, offline for frequent work, minimal context and a frontier model only sparingly. In the same measured task it spent 772 tokens versus Hermes at 15,565. Honest agent-by-agent comparison, weaknesses included: [docs/comparativa-agentes.en.md](docs/comparativa-agentes.en.md).
