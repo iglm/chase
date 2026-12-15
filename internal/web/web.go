@@ -6,10 +6,11 @@
 //     (no key, owner's server), Brave Search API, or Tavily. Results
 //     are title+URL+snippet only, capped, so a search costs 0 model
 //     tokens and almost no context.
-//   - Fetch a public page directly and extract readable text with a
-//     small built-in extractor (scripts/nav/footer stripped), capped
-//     in bytes and characters. No JavaScript, no login, no cookies:
-//     pages that need a session are out of scope by design.
+//   - Fetch/read any public link through the universal reader
+//     github.com/iglm/lectura-web-universal (Lucas's own MIT repo,
+//     metadata first: OpenGraph/Twitter Cards/JSON-LD/oEmbed/RSS,
+//     FxEmbed for X, then readable text), capped in bytes/chars.
+//     No JavaScript, no login, no cookies: a wall stays a wall.
 //   - SSRF guard: only http/https, no URL credentials, every resolved
 //     IP must be public (private/loopback/link-local rejected) unless
 //     the owner explicitly allows private targets, redirects are
@@ -23,19 +24,17 @@ package web
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iglm/lectura-web-universal/lector"
 )
 
 // Result is one search hit: just enough to cite, nothing more.
@@ -45,11 +44,21 @@ type Result struct {
 	Snippet string
 }
 
-// Page is one fetched page reduced to readable text.
+// Page is one public link read by lectura-web-universal, reduced to
+// citable structured data. Via says which metadata path answered
+// (opengraph | json-ld | fxembed | texto).
 type Page struct {
-	URL   string
-	Title string
-	Text  string
+	URL         string
+	Title       string
+	Text        string
+	Via         string
+	Author      string
+	Description string
+	Site        string
+	Published   string
+	Warning     string
+	Feeds       []string
+	OEmbed      string
 }
 
 // Client holds provider configuration. Zero value = fetch only;
@@ -62,9 +71,8 @@ type Client struct {
 	MaxResults   int
 	MaxBytes     int64
 	MaxChars     int
-	AllowPrivate bool // owner opt-in: fetch LAN/localhost targets
-	HTTP         *http.Client
-	Resolver     *net.Resolver
+	AllowPrivate bool         // owner opt-in: fetch LAN/localhost targets
+	HTTP         *http.Client // search providers only; reading is lector's
 }
 
 // FromEnv builds the client from CHASE_WEB_* / provider variables.
@@ -116,14 +124,14 @@ func (c *Client) Status(lang string) string {
 	p := c.SearchProviders()
 	if lang == "en" {
 		if len(p) == 0 {
-			return "fetch public pages (search: no provider yet — chase setup)"
+			return "reads any public link via lectura-web-universal (search: no provider yet — chase setup)"
 		}
-		return "search via " + strings.Join(p, "→") + " + fetch public pages"
+		return "search via " + strings.Join(p, "→") + " + reads links via lectura-web-universal"
 	}
 	if len(p) == 0 {
-		return "lee páginas públicas (búsqueda: sin proveedor aún — chase setup)"
+		return "lee cualquier enlace público con lectura-web-universal (búsqueda: sin proveedor aún — chase setup)"
 	}
-	return "busca vía " + strings.Join(p, "→") + " + lee páginas públicas"
+	return "busca vía " + strings.Join(p, "→") + " + lee enlaces con lectura-web-universal"
 }
 
 func (c *Client) httpClient() *http.Client {
@@ -275,6 +283,18 @@ func (c *Client) searchTavily(ctx context.Context, q string) ([]Result, error) {
 	return out, nil
 }
 
+func stripTags(s string) string {
+	for {
+		i := strings.Index(s, "<")
+		j := strings.Index(s, ">")
+		if i < 0 || j < i {
+			break
+		}
+		s = s[:i] + " " + s[j+1:]
+	}
+	return strings.Join(strings.Fields(s), " ")
+}
+
 func trimSnippet(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > 300 {
@@ -283,196 +303,50 @@ func trimSnippet(s string) string {
 	return s
 }
 
-// --- Fetch with SSRF guard -------------------------------------------
+// --- Reading: lectura-web-universal engine --------------------------
 
-// validateURL enforces scheme/host rules and resolves the host,
-// rejecting non-public IPs unless the owner opted in. It returns the
-// validated IPs so the dialer connects to exactly those (no DNS
-// rebinding between check and connect).
-func (c *Client) validateURL(ctx context.Context, raw string) (*url.URL, []net.IP, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return nil, nil, fmt.Errorf("URL inválida")
-	}
-	if u.Scheme != "http" && u.Scheme != "https" {
-		return nil, nil, fmt.Errorf("solo http/https (recibido %q)", u.Scheme)
-	}
-	if u.User != nil {
-		return nil, nil, fmt.Errorf("URL con credenciales no permitida")
-	}
-	host := u.Hostname()
-	if host == "" {
-		return nil, nil, fmt.Errorf("URL sin host")
-	}
-	resolver := c.Resolver
-	if resolver == nil {
-		resolver = net.DefaultResolver
-	}
-	var ips []net.IP
-	if ip := net.ParseIP(host); ip != nil {
-		ips = []net.IP{ip}
-	} else {
-		addrs, err := resolver.LookupIPAddr(ctx, host)
-		if err != nil {
-			return nil, nil, fmt.Errorf("no resuelve %s", host)
-		}
-		for _, a := range addrs {
-			ips = append(ips, a.IP)
-		}
-	}
-	if len(ips) == 0 {
-		return nil, nil, fmt.Errorf("sin IPs para %s", host)
-	}
-	if !c.AllowPrivate {
-		for _, ip := range ips {
-			if !isPublicIP(ip) {
-				return nil, nil, fmt.Errorf("destino no público rechazado (%s → %s); CHASE_WEB_ALLOW_PRIVATE=1 solo si es tu red", host, ip)
-			}
-		}
-	}
-	return u, ips, nil
-}
-
-func isPublicIP(ip net.IP) bool {
-	return ip.IsGlobalUnicast() && !ip.IsPrivate()
-}
-
-// guardedClient builds an HTTP client whose dialer only connects to
-// IPs validated for the exact host being dialed (redirects included).
-func (c *Client) guardedClient(ctx context.Context) *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
-	}
-	dialer := &net.Dialer{Timeout: 5 * time.Second}
-	transport := &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		ForceAttemptHTTP2:     true,
-		TLSHandshakeTimeout:   5 * time.Second,
-		ResponseHeaderTimeout: c.Timeout,
-		DialContext: func(dctx context.Context, network, addr string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, err
-			}
-			// Revalidate at dial time: this is the check that counts.
-			probe := &url.URL{Scheme: "https", Host: addr}
-			_, ips, err := c.validateURL(dctx, probe.String())
-			if err != nil {
-				return nil, err
-			}
-			var lastErr error
-			for _, ip := range ips {
-				conn, err := dialer.DialContext(dctx, network, net.JoinHostPort(ip.String(), port))
-				if err == nil {
-					return conn, nil
-				}
-				lastErr = err
-			}
-			_ = host
-			return nil, lastErr
-		},
-		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},
-	}
-	return &http.Client{
-		Timeout:   c.Timeout,
-		Transport: transport,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 {
-				return fmt.Errorf("demasiadas redirecciones")
-			}
-			_, _, err := c.validateURL(req.Context(), req.URL.String())
-			return err
-		},
-	}
-}
-
-// Fetch downloads one public page and returns readable text, capped.
+// Fetch reads one public link with the universal reader
+// (github.com/iglm/lectura-web-universal): metadata first
+// (OpenGraph/Twitter Cards/JSON-LD/oEmbed/RSS, FxEmbed for X), then
+// readable text. Anti-SSRF, canonicalization, size/time caps and
+// login-wall honesty live in that library, shared with the CLI.
 // No cookies, no JavaScript, no login: a wall stays a wall.
 func (c *Client) Fetch(ctx context.Context, rawurl string) (Page, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
-	defer cancel()
-	u, _, err := c.validateURL(ctx, rawurl)
+	timeout := c.Timeout
+	if timeout <= 0 {
+		timeout = 12 * time.Second
+	}
+	maxBytes := c.MaxBytes
+	if maxBytes <= 0 {
+		maxBytes = 2 << 20
+	}
+	r, err := lector.Leer(ctx, rawurl, lector.Opciones{
+		Timeout:          timeout,
+		MaxBytes:         maxBytes,
+		PermitirPrivados: c.AllowPrivate,
+	})
 	if err != nil {
 		return Page{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return Page{}, err
+	text := r.Texto
+	maxChars := c.MaxChars
+	if maxChars <= 0 {
+		maxChars = 6000
 	}
-	req.Header.Set("User-Agent", "Chase/0.5 (+https://github.com/iglm/chase)")
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,text/plain,application/json;q=0.8")
-	resp, err := c.guardedClient(ctx).Do(req)
-	if err != nil {
-		return Page{}, err
+	if len([]rune(text)) > maxChars {
+		text = string([]rune(text)[:maxChars]) + "\n…[recortado por presupuesto]"
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return Page{}, fmt.Errorf("HTTP %d en %s", resp.StatusCode, u.Host)
-	}
-	ct := strings.ToLower(resp.Header.Get("Content-Type"))
-	if ct != "" && !strings.Contains(ct, "text/") && !strings.Contains(ct, "json") &&
-		!strings.Contains(ct, "xml") && !strings.Contains(ct, "xhtml") {
-		return Page{}, fmt.Errorf("tipo no legible: %s", ct)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, c.MaxBytes+1))
-	if err != nil {
-		return Page{}, err
-	}
-	if int64(len(body)) > c.MaxBytes {
-		body = body[:c.MaxBytes]
-	}
-	title, text := ExtractText(string(body))
-	if len([]rune(text)) > c.MaxChars {
-		text = string([]rune(text)[:c.MaxChars]) + "\n…[recortado por presupuesto]"
-	}
-	if strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(text) == "" && strings.TrimSpace(r.Titulo) == "" {
 		return Page{}, fmt.Errorf("sin texto legible (¿página con JavaScript o muro de login? Chase no usa cookies ni evade muros)")
 	}
-	final := u.String()
-	if resp.Request != nil && resp.Request.URL != nil {
-		final = resp.Request.URL.String()
+	final := r.FinalURL
+	if final == "" {
+		final = r.URL
 	}
-	return Page{URL: final, Title: title, Text: text}, nil
-}
-
-// --- Readable-text extraction (small, dependency-free) ---------------
-
-var (
-	reTitle   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-	reDrop    = regexp.MustCompile(`(?is)<(script|style|noscript|svg|nav|footer|header|aside|form|iframe|button|select|textarea)[\s>].*?</(script|style|noscript|svg|nav|footer|header|aside|form|iframe|button|select|textarea)>`)
-	reComment = regexp.MustCompile(`(?s)<!--.*?-->`)
-	reBreak   = regexp.MustCompile(`(?i)</(p|div|li|h[1-6]|tr|article|section|blockquote)>|<br\s*/?>`)
-	reTag     = regexp.MustCompile(`(?s)<[^>]+>`)
-	reSpaces  = regexp.MustCompile(`[ \t\f\v]+`)
-	reBlank   = regexp.MustCompile(`\n{3,}`)
-)
-
-func stripTags(s string) string {
-	return strings.Join(strings.Fields(html.UnescapeString(reTag.ReplaceAllString(s, " "))), " ")
-}
-
-// ExtractText reduces HTML to title + readable text. It is not a full
-// Readability port; it is deliberately small, deterministic and free.
-func ExtractText(doc string) (title, text string) {
-	if m := reTitle.FindStringSubmatch(doc); m != nil {
-		title = stripTags(m[1])
-	}
-	s := reComment.ReplaceAllString(doc, " ")
-	s = reDrop.ReplaceAllString(s, "\n")
-	s = reBreak.ReplaceAllString(s, "\n")
-	s = reTag.ReplaceAllString(s, " ")
-	s = html.UnescapeString(s)
-	var lines []string
-	for _, line := range strings.Split(s, "\n") {
-		line = strings.TrimSpace(reSpaces.ReplaceAllString(line, " "))
-		// Drop navigation crumbs and one-word lines: they are noise
-		// that would only burn context downstream.
-		if len([]rune(line)) < 25 && !strings.Contains(line, ".") {
-			continue
-		}
-		lines = append(lines, line)
-	}
-	text = reBlank.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")
-	return title, strings.TrimSpace(text)
+	return Page{
+		URL: final, Title: r.Titulo, Text: text, Via: r.Via,
+		Author: r.Autor, Description: r.Descripcion, Site: r.Sitio,
+		Published: r.Publicado, Warning: r.Aviso, Feeds: r.Feeds,
+		OEmbed: r.OEmbed,
+	}, nil
 }

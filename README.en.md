@@ -85,7 +85,7 @@ naturally and truthfully at 0 tokens; memory only enters when relevant
 never stores question text. Pending: own number, write tools with
 approval, session compaction.
 
-Internet, official X/Facebook and safe cron: [docs/internet-social-cron.en.md](docs/internet-social-cron.en.md) — `web:`, `fetch:`, `research:`, `x:`, `facebook:`, `schedule: daily 07:00 :: web: …`, `chase -scheduler`.
+Internet, official X/Facebook and safe cron: [docs/internet-social-cron.en.md](docs/internet-social-cron.en.md) — `web:`, `fetch:`, `research:`, `x:`, `facebook:`, `schedule: daily 07:00 :: web: …`, `chase -scheduler`. Every public link is read by the [lectura-web-universal](https://github.com/iglm/lectura-web-universal) engine (metadata first, 0 tokens).
 
 ## Install
 

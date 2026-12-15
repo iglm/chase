@@ -9,21 +9,35 @@ import (
 	"testing"
 )
 
-func TestExtractTextStripsChrome(t *testing.T) {
-	doc := `<html><head><title> Café &amp; clima </title><style>x{}</style></head>
-<body><nav><a href="/">Inicio menú navegación larga</a></nav>
+func TestFetchMetadataFirstUniversalReader(t *testing.T) {
+	// Chase reads through lectura-web-universal: OpenGraph/JSON-LD
+	// first, readable text after, chrome stripped, 0 model tokens.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<html><head><title>ignored</title>
+<meta property="og:title" content="Café &amp; clima">
+<meta property="og:description" content="Resumen público del artículo">
+<meta property="article:author" content="Lucas">
+<link rel="alternate" type="application/rss+xml" href="/feed.xml">
+</head><body><nav><p>Inicio menú navegación larga de la página</p></nav>
 <script>alert(1)</script>
-<article><h1>Título principal del artículo</h1>
 <p>La roya del café avanza con humedad alta y temperaturas moderadas en la zona cafetera.</p>
-<p>Segundo párrafo con información suficiente para superar el filtro de ruido.</p></article>
-<footer>Pie de página con enlaces y avisos legales extensos</footer></body></html>`
-	title, text := ExtractText(doc)
-	if title != "Café & clima" {
-		t.Fatalf("title=%q", title)
+</body></html>`)
+	}))
+	defer srv.Close()
+	c := &Client{Timeout: 5e9, MaxBytes: 1 << 20, MaxChars: 1000, AllowPrivate: true}
+	page, err := c.Fetch(context.Background(), srv.URL+"/articulo?utm_source=x")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(text, "roya del café") || strings.Contains(text, "alert") ||
-		strings.Contains(text, "Pie de página") || strings.Contains(text, "Inicio menú") {
-		t.Fatalf("text=%q", text)
+	if page.Title != "Café & clima" || page.Via != "opengraph" || page.Author != "Lucas" {
+		t.Fatalf("page=%+v", page)
+	}
+	if !strings.Contains(page.Text, "roya del café") || strings.Contains(page.Text, "alert") {
+		t.Fatalf("text=%q", page.Text)
+	}
+	if len(page.Feeds) != 1 || !strings.HasSuffix(page.Feeds[0], "/feed.xml") {
+		t.Fatalf("feeds=%v", page.Feeds)
 	}
 }
 

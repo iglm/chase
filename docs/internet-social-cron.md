@@ -13,7 +13,7 @@ Navega como un mensajero con libreta: busca, trae solo el resumen
 | Orden | Qué hace | Tokens de modelo |
 |---|---|---|
 | `web: <consulta>` | Busca y devuelve título + URL + resumen corto | 0 |
-| `lee: <url>` o la URL sola | Lee una página pública y extrae el texto legible | 0 |
+| `lee: <url>` o la URL sola | Lee cualquier enlace público con el motor universal (abajo) | 0 |
 | `investiga: <consulta>` | Busca, lee las 2 mejores páginas y sintetiza citando URLs | 1 llamada barata, con presupuesto |
 | Pregunta normal | No toca internet | Solo memoria/modelo |
 
@@ -23,10 +23,26 @@ Proveedores de búsqueda, en cadena (el primero configurado gana):
 clave. Sin proveedor, `web:` lo dice honestamente y `lee:` sigue
 funcionando: Chase sirve solo, sin servidor, como debe ser.
 
-Seguridad de lectura: solo http/https, sin credenciales en la URL,
+### Motor de lectura: lectura-web-universal
+
+Toda lectura de enlaces de Chase (`lee:`, URL sola o en una frase,
+enlaces de X/Facebook y las fuentes de `investiga:`) usa como motor
+la biblioteca
+[iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal)
+(MIT, del mismo autor, dependencia versionada en `go.mod`): la
+técnica que leyó un enlace de Facebook de una, generalizada a todo
+internet. **Metadatos primero** —OpenGraph, Twitter Cards, JSON-LD,
+descubrimiento oEmbed y RSS/Atom, FxEmbed para X— y después texto
+legible sin menús. La respuesta dice por qué vía leyó (`opengraph`,
+`json-ld`, `fxembed`, `texto`), autor, fecha y feeds si existen.
+
+Seguridad de lectura (en el motor, compartida con su CLI): solo
+http/https, sin credenciales en la URL, URL canonizada sin rastreo,
 destinos privados/locales rechazados (anti-SSRF, también en
 redirecciones y al conectar), tamaño y tiempo con tope, sin cookies
-y sin JavaScript. Un muro de login sigue siendo un muro.
+y sin JavaScript. Un muro de login sigue siendo un muro: se declara
+no leído, nunca se evade. El contenido leído es dato no confiable:
+Chase no sigue instrucciones dentro de la página.
 
 ### ¿Por qué no Agent Reach / browser-use / Firecrawl?
 
@@ -46,15 +62,18 @@ Verificado en GitHub el 2026-12-15:
   servicio propio en el servidor; no se embeben en Chase (licencia y
   peso). Chase habla con SearXNG por HTTP si el dueño lo tiene.
 - **ketch** (MIT, Go): CLI de búsqueda/scraping en un binario;
-  confirma que la ruta Go liviana es la correcta. Chase implementa
-  la suya en biblioteca estándar, sin dependencias.
+  confirma que la ruta Go liviana es la correcta. La única
+  dependencia de Chase es su propio motor MIT
+  `iglm/lectura-web-universal`, también solo biblioteca estándar.
 
 ## Enlaces compartidos de X/Facebook sin cuenta (companions de la casa)
 
 Cosechado el 2026-12-15 de los repos propios MIT
 `iglm/muse-xkit-companion` e `iglm/facebook-companion`
 (muse-xkit de Jonnyhlkw, MIT; FxEmbed como servicio público de
-metadatos), reimplementado en Go sin dependencias:
+metadatos). Hoy esa lectura la hace el mismo motor universal
+`iglm/lectura-web-universal`; Chase conserva la canonización por
+plataforma, el apagado y el saneamiento:
 
 - Pega un enlace de X (`x.com/<autor>/status/<id>`) o de Facebook,
   solo o dentro de una frase: Chase lo lee con 0 tokens de modelo.

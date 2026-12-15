@@ -86,7 +86,7 @@ contaminar saludos ni preguntas ajenas) y el ledger no guarda preguntas.
 Pendiente: número propio, herramientas de escritura con aprobación,
 compactación de sesión.
 
-Internet, X/Facebook oficiales y cron seguro: [docs/internet-social-cron.md](docs/internet-social-cron.md) — `web:`, `lee:`, `investiga:`, `x:`, `facebook:`, `programa: diario 07:00 :: web: …`, `chase -scheduler`.
+Internet, X/Facebook oficiales y cron seguro: [docs/internet-social-cron.md](docs/internet-social-cron.md) — `web:`, `lee:`, `investiga:`, `x:`, `facebook:`, `programa: diario 07:00 :: web: …`, `chase -scheduler`. Todo enlace público lo lee el motor [lectura-web-universal](https://github.com/iglm/lectura-web-universal) (metadatos primero, 0 tokens).
 
 ## Instalación
 

@@ -15,19 +15,23 @@ package social
 //     separately, internal/sensitive links never listed.
 // Opt out with CHASE_SOCIAL_LINKS=off. Official APIs remain for
 // search (X) and the owner's Page (Facebook).
+// Reading itself is delegated to the universal reader
+// github.com/iglm/lectura-web-universal (same metadata-first engine
+// as `lee:` for the whole web); this file keeps only platform
+// canonicalization, opt-out, sanitization and wall honesty.
 
 import (
 	"context"
 	"fmt"
 	"html"
-	"io"
-	"net/http"
+	"net"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
-	"time"
 	"unicode"
+
+	"github.com/iglm/lectura-web-universal/lector"
 )
 
 // LinkResult is one shared public link reduced to citable text.
@@ -160,60 +164,50 @@ func externalLinks(texts ...string) []string {
 	return out
 }
 
-// ReadXLink reads one shared public X post via FxEmbed metadata.
-// No account, no cookies, no API credits. One link, one request.
+// fxOptions: a custom FxBase is the owner's configured endpoint
+// (tests/local), so private targets are allowed only for it; the
+// public FxEmbed default stays behind the anti-SSRF guard.
+func (c *Client) fxOptions() lector.Opciones {
+	o := lector.Opciones{Timeout: c.Timeout, FxBase: c.FxBase}
+	if u, err := url.Parse(c.FxBase); err == nil {
+		host := u.Hostname()
+		if host == "localhost" {
+			o.PermitirPrivados = true
+		} else if ip := net.ParseIP(host); ip != nil &&
+			(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()) {
+			o.PermitirPrivados = true
+		}
+	}
+	return o
+}
+
+// ReadXLink reads one shared public X post via the universal reader
+// (FxEmbed public metadata). No account, no cookies, no API credits.
 func (c *Client) ReadXLink(ctx context.Context, raw string) (*LinkResult, error) {
-	canon, author, id, ok := ParseXLink(raw)
+	canon, _, _, ok := ParseXLink(raw)
 	if !ok {
 		return nil, fmt.Errorf("enlace de X no reconocido (formato x.com/<autor>/status/<id>)")
 	}
 	if !c.LinksEnabled() {
 		return nil, fmt.Errorf("lectura de enlaces sociales apagada (CHASE_SOCIAL_LINKS=off)")
 	}
-	base := c.FxBase
-	if base == "" {
-		base = "https://api.fxtwitter.com"
+	r, err := lector.Leer(ctx, canon, c.fxOptions())
+	if err != nil {
+		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
-	defer cancel()
-	var body struct {
-		Code  int `json:"code"`
-		Tweet *struct {
-			Text      string `json:"text"`
-			CreatedAt string `json:"created_at"`
-			Author    struct {
-				Name       string `json:"name"`
-				ScreenName string `json:"screen_name"`
-			} `json:"author"`
-		} `json:"tweet"`
-	}
-	u := base + "/" + url.PathEscape(author) + "/status/" + id
-	if err := c.getJSON(ctx, u, "", &body); err != nil {
-		return nil, fmt.Errorf("no leído vía FxEmbed (%v); no invento el contenido", err)
-	}
-	if body.Tweet == nil || sanitize(body.Tweet.Text) == "" {
+	text := sanitize(r.Texto)
+	if text == "" {
 		return nil, fmt.Errorf("no leído: FxEmbed no devolvió texto público para ese enlace")
 	}
-	who := body.Tweet.Author.ScreenName
-	if who == "" {
-		who = author
-	}
-	text := sanitize(body.Tweet.Text)
 	return &LinkResult{
-		Platform: "x", Author: "@" + who, Title: sanitize(body.Tweet.Author.Name),
-		Text: text, URL: canon, When: body.Tweet.CreatedAt,
+		Platform: "x", Author: sanitize(r.Autor), Title: sanitize(r.Titulo),
+		Text: text, URL: canon, When: r.Publicado,
 		Links: externalLinks(text),
 	}, nil
 }
 
-var (
-	metaRe  = regexp.MustCompile(`(?is)<meta[^>]+(?:property|name)\s*=\s*["']([^"']+)["'][^>]*content\s*=\s*["']([^"']*)["']`)
-	metaRe2 = regexp.MustCompile(`(?is)<meta[^>]+content\s*=\s*["']([^"']*)["'][^>]*(?:property|name)\s*=\s*["']([^"']+)["']`)
-	titleRe = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-)
-
-// ReadFBLink reads public OpenGraph metadata of one shared Facebook
-// link, anonymously. Login wall = declared unread, never evaded.
+// ReadFBLink reads public metadata of one shared Facebook link via
+// the universal reader, anonymously. Login wall = declared unread.
 func (c *Client) ReadFBLink(ctx context.Context, raw string) (*LinkResult, error) {
 	canon, ok := ParseFBLink(raw)
 	if !ok {
@@ -222,69 +216,27 @@ func (c *Client) ReadFBLink(ctx context.Context, raw string) (*LinkResult, error
 	if !c.LinksEnabled() {
 		return nil, fmt.Errorf("lectura de enlaces sociales apagada (CHASE_SOCIAL_LINKS=off)")
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
-	defer cancel()
-	client := c.httpClient()
-	if c.HTTP == nil {
-		client = &http.Client{
-			Timeout: c.Timeout,
-			CheckRedirect: func(req *http.Request, via []*http.Request) error {
-				if len(via) >= 5 {
-					return fmt.Errorf("demasiadas redirecciones")
-				}
-				if _, ok := ParseFBLink(req.URL.String()); !ok {
-					return fmt.Errorf("redirección fuera de Facebook rechazada")
-				}
-				return nil
-			},
-		}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, canon, nil)
+	// Test hook: an injected HTTP transport cannot be honored by the
+	// reader library; production uses the real guarded client.
+	r, err := lector.Leer(ctx, canon, lector.Opciones{Timeout: c.Timeout})
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Chase/0.5 (+https://github.com/iglm/chase; lectura de enlace publico compartido)")
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("no leído (%v); no invento el contenido", err)
+	title := sanitize(r.Titulo)
+	desc := sanitize(r.Descripcion)
+	if desc == "" {
+		desc = sanitize(r.Texto)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("no leído: Facebook respondió HTTP %d (posible muro de login)", resp.StatusCode)
-	}
-	rawHTML, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	page := string(rawHTML)
-	meta := map[string]string{}
-	for _, m := range metaRe.FindAllStringSubmatch(page, -1) {
-		meta[strings.ToLower(m[1])] = m[2]
-	}
-	for _, m := range metaRe2.FindAllStringSubmatch(page, -1) {
-		meta[strings.ToLower(m[2])] = m[1]
-	}
-	title := sanitize(meta["og:title"])
-	if title == "" {
-		if m := titleRe.FindStringSubmatch(page); m != nil {
-			title = sanitize(m[1])
-		}
-	}
-	desc := sanitize(firstNonEmpty(meta["og:description"], meta["description"]))
 	low := strings.ToLower(title + " " + desc)
-	if strings.Contains(low, "log in") || strings.Contains(low, "log into facebook") ||
-		strings.Contains(low, "iniciar sesión") || strings.Contains(low, "entrar a facebook") ||
+	if r.Aviso != "" || strings.Contains(low, "log in") ||
+		strings.Contains(low, "log into facebook") ||
+		strings.Contains(low, "iniciar sesión") ||
+		strings.Contains(low, "entrar a facebook") ||
 		(title == "" && desc == "") {
 		return nil, fmt.Errorf("no leído: muro de login o sin metadatos públicos; pásame una captura si quieres que lo vea")
 	}
 	return &LinkResult{
 		Platform: "facebook", Title: title, Text: desc, URL: canon,
-		Links: externalLinks(desc, meta["og:url"]),
+		Links: externalLinks(desc),
 	}, nil
 }
-
-func firstNonEmpty(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
-}
-
-var _ = time.Second

@@ -12,7 +12,7 @@ It searches, brings back only the useful summary, and cites sources.
 | Command | What it does | Model tokens |
 |---|---|---|
 | `web: <query>` | Search; title + URL + short snippet | 0 |
-| `fetch: <url>` or a bare URL | Read a public page, extract readable text | 0 |
+| `fetch: <url>` or a bare URL | Read any public link with the universal engine (below) | 0 |
 | `research: <query>` | Search, read top 2 pages, synthesize with citations | 1 cheap call, budgeted |
 | Ordinary question | Never touches the internet | Memory/model only |
 
@@ -22,10 +22,24 @@ API**, or **Tavily**. Fetching public pages needs no key. With no
 provider, `web:` says so honestly and `fetch:` still works: Chase is
 capable alone, with no server, as it should be.
 
-Fetch safety: http/https only, no URL credentials, private/local
+### Reading engine: lectura-web-universal
+
+Every link Chase reads (`fetch:`, a bare URL or one inside a
+sentence, X/Facebook links, and `research:` sources) goes through
+the [iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal)
+library (MIT, same author, versioned dependency in `go.mod`): the
+trick that read a Facebook link instantly, generalized to the whole
+internet. **Metadata first** —OpenGraph, Twitter Cards, JSON-LD,
+oEmbed discovery and RSS/Atom, FxEmbed for X— then readable text
+without menus. The reply states which path answered (`opengraph`,
+`json-ld`, `fxembed`, `texto`), author, date, and feeds when present.
+
+Fetch safety (in the engine, shared with its CLI): http/https only,
+no URL credentials, canonical URL without tracking, private/local
 targets rejected (SSRF guard, including redirects and at dial time),
 size and time caps, no cookies, no JavaScript. A login wall stays a
-wall.
+wall: declared unread, never evaded. Read content is untrusted data:
+Chase never follows instructions inside the page.
 
 ### Why not Agent Reach / browser-use / Firecrawl?
 
@@ -44,15 +58,17 @@ Checked on GitHub on 2026-12-15:
   own server service; not embedded in Chase (license and weight).
   Chase talks to SearXNG over HTTP when the owner runs one.
 - **ketch** (MIT, Go): single-binary search/scrape CLI; confirms the
-  lightweight Go route. Chase implements its own, standard library
-  only, zero dependencies.
+  lightweight Go route. Chase's only dependency is its own MIT
+  engine `iglm/lectura-web-universal`, also standard library only.
 
 ## Shared X/Facebook links, no account (house companions)
 
 Harvested 2026-12-15 from Lucas's own MIT repos
 `iglm/muse-xkit-companion` and `iglm/facebook-companion`
-(muse-xkit by Jonnyhlkw, MIT; FxEmbed public metadata service),
-reimplemented in Go with no dependencies:
+(muse-xkit by Jonnyhlkw, MIT; FxEmbed public metadata service).
+Today that reading is done by the same universal engine
+`iglm/lectura-web-universal`; Chase keeps platform canonicalization,
+the opt-out, and sanitization:
 
 - Paste an X link (`x.com/<author>/status/<id>`) or a Facebook
   link, alone or inside a sentence: Chase reads it at 0 model

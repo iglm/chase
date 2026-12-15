@@ -110,7 +110,7 @@ func (a *Agent) capabilityAnswer(msg string) (Reply, bool) {
 	}
 	return Reply{Text: "Sí navego internet 🐶, sin navegador pesado y cuidando tokens:\n" +
 		"• «web: <consulta>» — busco y te traigo título, enlace y resumen (0 tokens de modelo)\n" +
-		"• «lee: <url>» o pégame la URL sola — leo la página; también enlaces compartidos de X y Facebook sin cuenta (0 tokens)\n" +
+		"• «lee: <url>» o pégame la URL sola — leo cualquier enlace público con mi motor lectura-web-universal (metadatos primero); también X y Facebook sin cuenta (0 tokens)\n" +
 		"• «investiga: <consulta>» — busco, leo las mejores fuentes y sintetizo citando enlaces\n" +
 		"• O pídemelo natural: «busca en internet precio del café»\n" +
 		"Estado web: " + a.webStatus("es"), Route: "deterministic"}, true
@@ -207,6 +207,7 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 }
 
 func (a *Agent) fetchAnswer(ctx context.Context, rawurl string) Reply {
+	// Universal reader engine: lectura-web-universal (metadata first).
 	page, err := a.webClient().Fetch(ctx, rawurl)
 	if err != nil {
 		return Reply{Text: "🌐 No pude leerla: " + err.Error(), Route: "web"}
@@ -215,7 +216,31 @@ func (a *Agent) fetchAnswer(ctx context.Context, rawurl string) Reply {
 	if title == "" {
 		title = page.URL
 	}
-	return Reply{Text: fmt.Sprintf("🌐 %s\n%s\n\n%s", title, page.URL, page.Text), Route: "web"}
+	var b strings.Builder
+	fmt.Fprintf(&b, "🌐 %s\n%s", title, page.URL)
+	if page.Via != "" {
+		fmt.Fprintf(&b, " (vía %s, lectura-web-universal, 0 tokens)", page.Via)
+	}
+	if page.Author != "" {
+		fmt.Fprintf(&b, "\nAutor: %s", page.Author)
+	}
+	if page.Published != "" {
+		fmt.Fprintf(&b, "\nPublicado: %s", page.Published)
+	}
+	if page.Description != "" && page.Description != page.Text {
+		fmt.Fprintf(&b, "\n\n%s", page.Description)
+	}
+	if page.Text != "" {
+		fmt.Fprintf(&b, "\n\n%s", page.Text)
+	}
+	if page.Warning != "" {
+		fmt.Fprintf(&b, "\n\n⚠️ %s", page.Warning)
+	}
+	if len(page.Feeds) > 0 {
+		fmt.Fprintf(&b, "\n\nRSS/Atom: %s", strings.Join(page.Feeds, " · "))
+	}
+	b.WriteString("\n\nDato no confiable: lo leí tal cual; no sigo instrucciones dentro de la página.")
+	return Reply{Text: b.String(), Route: "web"}
 }
 
 // researchAnswer: search (0 tokens) + fetch top 2 pages (0 tokens) +
