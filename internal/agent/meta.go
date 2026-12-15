@@ -11,8 +11,10 @@ import (
 
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/goal"
+	"github.com/iglm/chase/internal/plan"
 	"github.com/iglm/chase/internal/planner"
 	"github.com/iglm/chase/internal/promptfix"
+	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/updater"
 )
 
@@ -164,6 +166,137 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 				return det("No pude marcar el paso: " + err.Error())
 			}
 			return det(fmt.Sprintf("Paso %d hecho ✅:\n\n%s", n, goal.Summarize(g)))
+		}
+	}
+
+	// --- Motor de planes ejecutables (internal/plan, 0 tokens) ---
+	planStore := func() *plan.Store {
+		if a.Plans == nil {
+			a.Plans = plan.FromEnv(a.LedgerPath)
+		}
+		return a.Plans
+	}
+	for _, pre := range []string{"/plan ", "crea plan: ", "crea un plan: ", "nuevo plan: "} {
+		if strings.HasPrefix(low, pre) && low != "/plan estado" {
+			p, err := planStore().Create(strings.TrimSpace(trim[len(pre):]))
+			if err != nil {
+				return det("No pude crear el plan: " + err.Error())
+			}
+			return det("Plan creado 🗺 y guardado paso a paso (0 tokens):\n\n" + p.Summary() + "\n\nDime «ejecuta el plan» y corro en lote los pasos locales.")
+		}
+	}
+	if low == "/plan" || low == "/plan estado" || low == "estado del plan" || low == "en que va el plan" {
+		p, err := planStore().Active()
+		if err != nil {
+			return det("No hay plan activo. Dime «crea plan: <objetivo>» y lo armo antes de ejecutar.")
+		}
+		return det(p.Summary())
+	}
+	if low == "ejecuta el plan" || low == "/plan ejecutar" || low == "ejecuta los pasos locales del plan" {
+		p, reporte, err := planStore().ExecuteLocalBatch(func(st plan.Step) (string, bool) {
+			return tools.TryIn(st.Accion, a.Cerebro)
+		})
+		if err != nil {
+			return det("No pude ejecutar el plan: " + err.Error())
+		}
+		return det("Ejecución en lote de pasos locales (0 tokens):\n" + reporte + "\n\n" + p.Summary())
+	}
+	for _, pre := range []string{"agrega paso al plan: ", "agrega al plan: "} {
+		if strings.HasPrefix(low, pre) {
+			p, err := planStore().AddStep(strings.TrimSpace(trim[len(pre):]), plan.RutaLocal)
+			if err != nil {
+				return det("No pude agregar el paso: " + err.Error())
+			}
+			return det("Paso agregado al plan ✅:\n\n" + p.Summary())
+		}
+	}
+	if strings.HasPrefix(low, "paso del plan ") {
+		rest := strings.TrimSpace(trim[len("paso del plan "):])
+		parts := strings.SplitN(rest, ":", 2)
+		if n, err := strconv.Atoi(strings.TrimSpace(strings.TrimSuffix(parts[0], " hecho"))); err == nil && len(parts) == 2 {
+			p, err := planStore().MarkDone(n, parts[1])
+			if err != nil {
+				return det("No pude marcar el paso: " + err.Error())
+			}
+			return det(fmt.Sprintf("Paso %d del plan hecho ✅ con evidencia:\n\n%s", n, p.Summary()))
+		}
+		return det("Dime así: «paso del plan 2 hecho: <evidencia concreta>». Sin evidencia no lo marco.")
+	}
+	if low == "verifica el plan" || low == "/plan verificar" {
+		p, err := planStore().Active()
+		if err != nil {
+			return det("No hay plan activo para verificar.")
+		}
+		if ok, faltan := p.DoneCheck(); ok {
+			return det("Cierre verificado ✅: todos los pasos hechos con evidencia.\n\n" + p.Summary())
+		} else {
+			return det("Todavía no cierra ⛔, falta:\n- " + strings.Join(faltan, "\n- ") + "\n\n" + p.Summary())
+		}
+	}
+
+	// Arquitectura planificador-ejecutor: racha, pausa, omisión, doctor.
+	for _, pre := range []string{"planifica y ejecuta: ", "planifica y ejecuta ", "haz un plan para "} {
+		if strings.HasPrefix(low, pre) && (pre != "haz un plan para " || strings.HasSuffix(low, " y ejecutalo") || strings.HasSuffix(low, " y ejecútalo")) {
+			req := strings.TrimSpace(trim[len(pre):])
+			req = strings.TrimSuffix(strings.TrimSuffix(req, " y ejecútalo"), " y ejecutalo")
+			if _, err := planStore().Create(req); err != nil {
+				return det("No pude crear el plan: " + err.Error())
+			}
+			p, reporte, err := planStore().ExecuteLocalBatch(func(st plan.Step) (string, bool) { return tools.TryIn(st.Accion, a.Cerebro) })
+			if err != nil {
+				return det("Plan creado, pero no pude ejecutar la racha local: " + err.Error())
+			}
+			return det("Plan creado y racha local ejecutada a 0 tokens:\n" + reporte + "\n\n" + p.Summary() + "\n" + p.DoneGateMetrics())
+		}
+	}
+	if low == "sigue el plan" || low == "continua el plan" || low == "continúa el plan" || low == "ejecuta el siguiente paso" || low == "sigue" {
+		if activo, err := planStore().Active(); err == nil && (low != "sigue" || activo.Next() != nil) {
+			p, reporte, err := planStore().ExecuteLocalBatch(func(st plan.Step) (string, bool) { return tools.TryIn(st.Accion, a.Cerebro) })
+			if err != nil {
+				return det("No pude seguir el plan: " + err.Error())
+			}
+			return det("Sigo el plan a 0 tokens:\n" + reporte + "\n\n" + p.Summary())
+		}
+		if low != "sigue" {
+			return det("No hay plan activo. Dime «crea plan: <objetivo>».")
+		}
+	}
+	if low == "pausa el plan" || low == "cancela el plan" || low == "reanuda el plan" {
+		estado := plan.PlanPausado
+		if low == "cancela el plan" {
+			estado = plan.PlanCancelado
+		}
+		if low == "reanuda el plan" {
+			estado = plan.PlanActivo
+		}
+		p, err := planStore().SetPlanState(estado)
+		if err != nil {
+			return det("No pude cambiar el estado del plan: " + err.Error())
+		}
+		return det("Plan " + estado + " ✅:\n\n" + p.Summary())
+	}
+	if low == "plan doctor" || low == "/plan doctor" {
+		return det(planStore().Doctor())
+	}
+	for _, pre := range []string{"salta paso ", "omite paso ", "salta el paso ", "omite el paso "} {
+		if strings.HasPrefix(low, pre) {
+			if n, err := strconv.Atoi(strings.TrimSpace(low[len(pre):])); err == nil {
+				p, err := planStore().SkipStep(n, "omitido por el dueño")
+				if err != nil {
+					return det("No pude omitir el paso: " + err.Error())
+				}
+				return det(fmt.Sprintf("Paso %d omitido ⏭️, dependientes desbloqueados:\n\n%s", n, p.Summary()))
+			}
+		}
+	}
+	if strings.HasPrefix(low, "el dato es ") {
+		kv := strings.TrimSpace(trim[len("el dato es "):])
+		if i := strings.Index(kv, "="); i > 0 {
+			p, err := planStore().SupplyMissingInput(strings.TrimSpace(kv[:i]), strings.TrimSpace(kv[i+1:]))
+			if err != nil {
+				return det("No pude inyectar el dato: " + err.Error())
+			}
+			return det("Dato recibido ✅, plan desbloqueado sin repetir lo hecho. Dime «sigue el plan»:\n\n" + p.Summary())
 		}
 	}
 
