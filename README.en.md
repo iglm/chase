@@ -46,7 +46,7 @@ work, on your PC, server or phone. GemBridge is an **optional**
 external hand for large assignments; without it, Chase carries
 on and the assignment waits.
 
-Current code version: **0.16.0**
+Current code version: **0.16.0** · Latest published stable installer: **v0.13.0**
 ([notes](docs/version-0.16.0.en.md)). Installers and the APK
 are published per stable release on
 [Releases](https://github.com/iglm/chase/releases); an installed
