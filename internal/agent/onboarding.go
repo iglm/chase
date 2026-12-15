@@ -179,7 +179,7 @@ func onboardingGuide(remembered string) string {
 		"«busca abonado en mi carpeta» o «qué hay en mi carpeta».\n" +
 		"Te respondo con citas (archivo y página/capítulo/hoja), entiendo sinónimos comunes (abonado → fertilización) y cuesta 0 tokens.\n\n" +
 		"Si un PDF está escaneado te lo declaro (no invento texto ni hago OCR) y si un archivo falla, el resto sí se indexa y te digo cuál falló. " +
-		"El índice queda dentro de tu carpeta (.chase-library.json + memoria semántica .chase-library-semantic.bin), así la segunda vez no releo todo."
+		"El índice queda dentro de tu carpeta (.chase-library.json + memoria semántica .chase-library-semantic.bin); si tu carpeta es de solo lectura, lo guardo fuera, en mi carpeta de estado. Así la segunda vez no releo todo."
 }
 
 func onboardingGuideEN(remembered string) string {
@@ -330,7 +330,11 @@ func (a *Agent) folderAnswer(msg string) (Reply, bool) {
 		for _, ex := range exampleQuestions(lib) {
 			text += "\n• " + ex
 		}
-		text += "\nEl índice vive dentro de tu carpeta y se reutiliza: la segunda vez no releo todo, y nada sube a internet."
+		if rep != nil && rep.IndexFallback {
+			text += "\nTu carpeta es de solo lectura, así que el índice quedó fuera de ella, en mi carpeta de estado (" + rep.IndexPath + "), y se reutiliza: la segunda vez no releo todo, y nada sube a internet."
+		} else {
+			text += "\nEl índice vive dentro de tu carpeta y se reutiliza: la segunda vez no releo todo, y nada sube a internet."
+		}
 	}
 	return det(text, "library")
 }

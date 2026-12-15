@@ -786,3 +786,38 @@ func TestScanErrorsAndContext(t *testing.T) {
 		t.Fatalf("vacía: %+v ficha=%q", report, lib.Ficha())
 	}
 }
+
+// A read-only folder (server cerebro under ProtectSystem=strict)
+// must still be readable: the index falls back outside the folder
+// and the next run reuses it from there.
+func TestEnsureReadOnlyFolderFallsBackOutside(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "cafe.md", []byte("# Café\nLa fertilización del café con abonado orgánico.\n"))
+	fallbackDir := t.TempDir()
+	t.Setenv("CHASE_LIBRARY_INDEX_DIR", fallbackDir)
+	if err := os.Chmod(root, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+	blocker := writeFile(t, t.TempDir(), "bloqueo", []byte("x"))
+	lib, rep, err := EnsureIndex(root, filepath.Join(blocker, ".chase-library.json"))
+	if err != nil {
+		t.Fatalf("carpeta de solo lectura debió leerse con fallback: %v", err)
+	}
+	if !rep.IndexFallback || rep.IndexPath == "" || filepath.Dir(rep.IndexPath) != fallbackDir {
+		t.Fatalf("fallback no declarado: %+v", rep)
+	}
+	if _, err := os.Stat(DefaultIndexPath(root)); !os.IsNotExist(err) {
+		t.Fatalf("no debió escribir dentro de la carpeta de solo lectura: %v", err)
+	}
+	if hits := lib.SearchHybrid("abonado", 3, 2); len(hits) == 0 {
+		t.Fatal("sin hit híbrido en carpeta de solo lectura")
+	}
+	lib2, rep2, err := EnsureIndex(root, filepath.Join(blocker, ".chase-library.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep2.IndexFallback || rep2.SavedIndex || rep2.ParsedFiles != 0 || lib2.DocumentCount() != 1 {
+		t.Fatalf("segunda corrida debió reutilizar el fallback: %+v", rep2)
+	}
+}

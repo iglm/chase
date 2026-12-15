@@ -77,26 +77,48 @@ func EnsureIndex(root, indexPath string, opts ...Option) (*Library, *Report, err
 }
 
 // EnsureIndexContext is EnsureIndex with cancellation.
+//
+// Read-only folders (a server cerebro under ProtectSystem=strict, a
+// mounted book shelf, a shared drive) must not fail the whole read:
+// when the index cannot be saved inside the folder, it falls back
+// to a writable state/cache directory keyed by the folder path
+// (CHASE_LIBRARY_INDEX_DIR, then /var/lib/chase/library-index when
+// present, then the user cache, then the temp dir), and later runs
+// load it from there. Report.IndexFallback/IndexPath declare where
+// it lives; the folder itself is never written in that case.
 func EnsureIndexContext(ctx context.Context, root, indexPath string, opts ...Option) (*Library, *Report, error) {
 	o := resolveOptions(opts)
 	absIndex, err := filepath.Abs(indexPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	// Resolve a symlinked parent so the exclusion matches the
-	// symlink-resolved root the walker produces.
 	if resolvedDir, err := filepath.EvalSymlinks(filepath.Dir(absIndex)); err == nil {
 		absIndex = filepath.Join(resolvedDir, filepath.Base(absIndex))
 	}
-	var prev *Library
-	var loadNote string
-	if existing, loadErr := Load(indexPath, WithLimits(o.Limits)); loadErr == nil {
-		prev = existing
-	} else if !errors.Is(loadErr, os.ErrNotExist) {
-		loadNote = loadErr.Error()
+	absRoot, _ := filepath.Abs(root)
+	if resolved, err := filepath.EvalSymlinks(absRoot); err == nil {
+		absRoot = resolved
 	}
-	semPath := SemanticIndexPath(absIndex)
-	lib, report, err := scan(ctx, root, prev, o, map[string]bool{absIndex: true, semPath: true})
+	fallbacks := fallbackIndexPaths(absRoot, absIndex)
+	candidates := append([]string{absIndex}, fallbacks...)
+	var prev *Library
+	var loadNote, prevPath string
+	for _, cand := range candidates {
+		existing, loadErr := Load(cand, WithLimits(o.Limits))
+		if loadErr == nil {
+			prev, prevPath = existing, cand
+			break
+		}
+		if !errors.Is(loadErr, os.ErrNotExist) && loadNote == "" {
+			loadNote = loadErr.Error()
+		}
+	}
+	exclude := map[string]bool{}
+	for _, cand := range candidates {
+		exclude[cand] = true
+		exclude[SemanticIndexPath(cand)] = true
+	}
+	lib, report, err := scan(ctx, root, prev, o, exclude)
 	if err != nil {
 		return nil, report, err
 	}
@@ -104,20 +126,57 @@ func EnsureIndexContext(ctx context.Context, root, indexPath string, opts ...Opt
 		report.RebuiltIndex = true
 		report.IndexLoadError = loadNote
 	}
-	lib.semanticPath = semPath
-	// Heavy folders: an unchanged library must not rewrite a
-	// multi-MB JSON index (nor touch its mtime) on every question.
-	// Only a real content/path/error change saves.
 	if prev != nil && prev.Root == lib.Root && sameIndexContent(prev, lib) {
 		lib.IndexedAt = prev.IndexedAt
+		lib.semanticPath = SemanticIndexPath(prevPath)
 		report.SavedIndex = false
+		report.IndexPath = prevPath
+		report.IndexFallback = prevPath != absIndex
 		return lib, report, nil
 	}
-	if saveErr := lib.Save(indexPath); saveErr != nil {
-		return lib, report, fmt.Errorf("library: índice construido pero no se pudo guardar en %s: %w", indexPath, saveErr)
+	var saveErrs []string
+	for i, cand := range candidates {
+		if saveErr := lib.Save(cand); saveErr == nil {
+			lib.semanticPath = SemanticIndexPath(cand)
+			report.SavedIndex = true
+			report.IndexPath = cand
+			report.IndexFallback = i > 0
+			return lib, report, nil
+		} else {
+			saveErrs = append(saveErrs, cand+": "+saveErr.Error())
+		}
 	}
-	report.SavedIndex = true
-	return lib, report, nil
+	lib.semanticPath = SemanticIndexPath(absIndex)
+	return lib, report, fmt.Errorf("library: índice construido pero no se pudo guardar (%s)", strings.Join(saveErrs, "; "))
+}
+
+// fallbackIndexPaths lists writable homes for the index of a
+// read-only folder, keyed by a hash of the folder's absolute path so
+// two shelves never collide. The primary index path is excluded.
+func fallbackIndexPaths(absRoot, absIndex string) []string {
+	sum := sha256.Sum256([]byte(absRoot))
+	name := "library-" + hex.EncodeToString(sum[:8]) + ".json"
+	var dirs []string
+	if d := strings.TrimSpace(os.Getenv("CHASE_LIBRARY_INDEX_DIR")); d != "" {
+		dirs = append(dirs, d)
+	}
+	if st, err := os.Stat("/var/lib/chase"); err == nil && st.IsDir() {
+		dirs = append(dirs, "/var/lib/chase/library-index")
+	}
+	if d, err := os.UserCacheDir(); err == nil && d != "" {
+		dirs = append(dirs, filepath.Join(d, "chase", "library-index"))
+	}
+	dirs = append(dirs, filepath.Join(os.TempDir(), "chase-library-index"))
+	seen := map[string]bool{absIndex: true}
+	var out []string
+	for _, d := range dirs {
+		p := filepath.Join(d, name)
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs map[string]bool) (*Library, *Report, error) {

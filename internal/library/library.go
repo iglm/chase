@@ -442,6 +442,8 @@ type Report struct {
 	LimitNotes         []string
 	RebuiltIndex       bool   // EnsureIndex: previous index missing/corrupt/stale-root
 	SavedIndex         bool   // EnsureIndex actually rewrote the JSON (false = unchanged heavy index left untouched)
+	IndexPath          string // where the index was loaded from / saved to
+	IndexFallback      bool   // index lives outside the folder (folder was read-only)
 	IndexLoadError     string // why the previous index was not reused, if any
 }
 
