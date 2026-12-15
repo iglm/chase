@@ -50,6 +50,7 @@ message (CLI / Telegram / WhatsApp)
 | Optional GemBridge (`internal/gembridge`) | MCP on the owner's server, explicit (`gembridge:`), read-only by default, 5 s timeout, circuit breaker, truncated output, declared local fallback | Powerful hands without depending on the server or loading tools |
 | Telegram (`internal/telegram`) | Long polling, private chats, fail-closed allowlist, owner-approved pairing (`/approve <code>`, like Hermes), codes stored as hashes, 0600 state | Strangers cost 0 tokens; nobody depends on Muse to grant access |
 | WhatsApp (`internal/whatsapp`) | Official Cloud API or separate Evolution webhook, fail-closed allowlist, groups/status/own messages ignored, deduplication, localhost by default | The big door, without touching another agent's number |
+| Assignments (`internal/delegate`) | Big tasks to the shared GemBridge workspace: Chase leaves the assignment, Gemini claims under an atomic lease and executes, Chase verifies with evidence | 0 Chase tokens; producer ≠ verifier |
 | Installer (`internal/setup`) | `chase setup`: bilingual Hermes-style guided wizard | Install without knowing which variable goes where |
 
 ## Conversation that feels right (2026-12-15 fixes)

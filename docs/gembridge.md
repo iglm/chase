@@ -33,6 +33,13 @@ gembridge: workflow_queue_list {"limit":5}
 Las preguntas normales **nunca** tocan el servidor: el puente solo
 se usa cuando el mensaje empieza por `gembridge:`.
 
+## Encargos grandes para Gemini
+
+Además de consultar, Chase deja tareas grandes en el espacio
+conjunto (`CHASE_SHARED_DIR`): Gemini las reclama con lease
+atómico, las ejecuta y entrega con evidencia; Chase verifica.
+Protocolo completo en [encargos.md](encargos.md).
+
 ## Seguridad y fallback
 
 - **Solo lectura por defecto:** se invocan herramientas con verbos de

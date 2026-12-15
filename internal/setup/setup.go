@@ -55,19 +55,19 @@ type Result struct {
 }
 
 type texts struct {
-	welcome, langQ, invalid, eofAbort, overwriteQ, aborted string
-	stepAPI, apiChoice, apiNone, api7, apiCustom           string
-	baseURL, cheapModel, strongModel, apiKey               string
-	stepTelegram, telegramQ, telegramHelp, telegramToken   string
-	ownerID, allowedIDs                                    string
-	stepWhatsApp, whatsappQ, waCloud, waEvolution          string
-	waNumbers, waVerify, waSecret, waAccess, waPhoneID     string
-	waEvoURL, waEvoInst, waEvoKey                          string
-	stepGemBridge, gemQ, gemURL, gemToken, gemTools        string
-	stepPaths, cerebroPath, ledgerPath                     string
-	testQ, testAPIok, testAPIfail, testTGok, testTGfail    string
-	continueQ, summary, writeQ, written, backupNote        string
-	nextSteps, yes, no, optional, secretHint, masked       string
+	welcome, langQ, invalid, eofAbort, overwriteQ, aborted     string
+	stepAPI, apiChoice, apiNone, api7, apiCustom               string
+	baseURL, cheapModel, strongModel, apiKey                   string
+	stepTelegram, telegramQ, telegramHelp, telegramToken       string
+	ownerID, allowedIDs                                        string
+	stepWhatsApp, whatsappQ, waCloud, waEvolution              string
+	waNumbers, waVerify, waSecret, waAccess, waPhoneID         string
+	waEvoURL, waEvoInst, waEvoKey                              string
+	stepGemBridge, gemQ, gemURL, gemToken, gemTools, sharedDir string
+	stepPaths, cerebroPath, ledgerPath                         string
+	testQ, testAPIok, testAPIfail, testTGok, testTGfail        string
+	continueQ, summary, writeQ, written, backupNote            string
+	nextSteps, yes, no, optional, secretHint, masked           string
 }
 
 var es = texts{
@@ -599,8 +599,18 @@ func (w *wizard) stepWhatsApp() error {
 func (w *wizard) stepGemBridge() error {
 	w.println(w.t.stepGemBridge)
 	ok, err := w.yesNo(w.t.gemQ, false)
-	if err != nil || !ok {
+	if err != nil {
 		return err
+	}
+	if !ok {
+		// The shared assignments folder works on its own: Chase
+		// leaves big tasks there for Gemini even without GemBridge.
+		shared, err := w.ask(w.t.sharedDir, "", true, nil)
+		if err != nil {
+			return err
+		}
+		w.set("CHASE_SHARED_DIR", shared, false)
+		return nil
 	}
 	gemURL, err := w.ask(w.t.gemURL, "", false, validURL)
 	if err != nil {
@@ -614,9 +624,14 @@ func (w *wizard) stepGemBridge() error {
 	if err != nil {
 		return err
 	}
+	shared, err := w.ask(w.t.sharedDir, "", true, nil)
+	if err != nil {
+		return err
+	}
 	w.set("CHASE_GEMBRIDGE_URL", gemURL, false)
 	w.set("CHASE_GEMBRIDGE_TOKEN", token, true)
 	w.set("CHASE_GEMBRIDGE_TOOLS", tools, false)
+	w.set("CHASE_SHARED_DIR", shared, false)
 	return nil
 }
 

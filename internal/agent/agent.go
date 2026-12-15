@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/delegate"
 	"github.com/iglm/chase/internal/gembridge"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/model"
@@ -38,7 +39,8 @@ type Agent struct {
 	Limits budget.Limits
 	Client *model.Client
 	Router *router.Router
-	Bridge Bridge // optional; nil/disabled = fully local
+	Bridge Bridge          // optional; nil/disabled = fully local
+	Shared *delegate.Store // optional shared GemBridge workspace for big tasks
 }
 
 // New wires an agent over a cerebro directory and a ledger path.
@@ -50,7 +52,7 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	lim := budget.Default()
 	ledger := budget.NewLedger(ledgerPath)
 	a := &Agent{Store: store, Ledger: ledger, Limits: lim, Client: model.FromEnv(),
-		Bridge: gembridge.FromEnvClient()}
+		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv()}
 	a.Router = &router.Router{Store: store, BudgetToday: func() (int, int) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
@@ -126,6 +128,7 @@ func (a *Agent) statusLine(lang string) string {
 		paras, terms = a.Store.Stats()
 	}
 	bridge := a.Bridge != nil && a.Bridge.Enabled()
+	shared := a.Shared != nil && a.Shared.Enabled()
 	pct := 0.0
 	if a.Limits.MaxPerDay > 0 {
 		pct = 100 * float64(used) / float64(a.Limits.MaxPerDay)
@@ -139,6 +142,9 @@ func (a *Agent) statusLine(lang string) string {
 		if bridge {
 			gb = "on (optional, read-only, local fallback)"
 		}
+		if shared {
+			gb += "; shared assignments on"
+		}
 		return fmt.Sprintf("🐶 Chase status\n• Model: %s\n• Tokens today: %d of %d (%.0f%%)\n"+
 			"• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s",
 			model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb)
@@ -150,6 +156,9 @@ func (a *Agent) statusLine(lang string) string {
 	gb := "apagado (100 % local)"
 	if bridge {
 		gb = "encendido (opcional, solo lectura, fallback local)"
+	}
+	if shared {
+		gb += "; encargos compartidos activos"
 	}
 	return fmt.Sprintf("🐶 Estado de Chase\n• Modelo: %s\n• Tokens hoy: %d de %d (%.0f%%)\n"+
 		"• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s",
@@ -263,9 +272,98 @@ func shortErr(err error) string {
 	return s
 }
 
+// delegateAnswer handles big-task delegation to the shared GemBridge
+// workspace, 0 model tokens: Chase writes the assignment, Gemini
+// claims it under lease and executes, Chase verifies mechanically.
+//
+//	tarea grande: <descripción>   create assignment
+//	encargo: <descripción>        same
+//	encargos | tareas             list with state/lease
+//	tarea ENC-...                 one task status
+//	verifica ENC-...              mechanical verification
+func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
+	trimmed := strings.TrimSpace(msg)
+	low := strings.ToLower(trimmed)
+	sharedOff := func() Reply {
+		return Reply{Text: "El espacio conjunto no está configurado todavía (CHASE_SHARED_DIR). " +
+			"Con `chase setup` lo conectas: ahí dejo las tareas grandes para que Gemini las reclame con lease y las ejecute, sin quemar tus tokens.", Route: "delegate"}
+	}
+	for _, prefix := range []string{"tarea grande:", "encargo:", "delega:", "big task:", "delegate:"} {
+		if strings.HasPrefix(low, prefix) {
+			if a.Shared == nil || !a.Shared.Enabled() {
+				return sharedOff(), true
+			}
+			task, err := a.Shared.Create(strings.TrimSpace(trimmed[len(prefix):]))
+			if err != nil {
+				return Reply{Text: "No pude dejar el encargo: " + err.Error(), Route: "delegate"}, true
+			}
+			return Reply{Text: fmt.Sprintf("Encargo dejado en el espacio conjunto 🐶\n%s\n"+
+				"Gemini lo reclama con lease atómico, lo ejecuta y entrega %s.resultado.md con evidencia; "+
+				"yo verifico con «verifica %s». Esto costó 0 tokens.", a.Shared.Describe(task), task.ID, task.ID),
+				Route: "delegate"}, true
+		}
+	}
+	switch low {
+	case "encargos", "tareas", "tareas grandes", "assignments", "big tasks":
+		if a.Shared == nil || !a.Shared.Enabled() {
+			return sharedOff(), true
+		}
+		tasks, err := a.Shared.List()
+		if err != nil {
+			return Reply{Text: "No pude leer los encargos: " + err.Error(), Route: "delegate"}, true
+		}
+		if len(tasks) == 0 {
+			return Reply{Text: "No hay encargos en el espacio conjunto. Deja uno con «tarea grande: <descripción>».", Route: "delegate"}, true
+		}
+		var b strings.Builder
+		b.WriteString("Encargos en el espacio conjunto:\n")
+		for i, t := range tasks {
+			if i >= 20 {
+				b.WriteString("\n…")
+				break
+			}
+			b.WriteString(a.Shared.Describe(t) + "\n")
+		}
+		return Reply{Text: strings.TrimSpace(b.String()), Route: "delegate"}, true
+	}
+	for _, prefix := range []string{"verifica ", "verificar ", "verify "} {
+		if strings.HasPrefix(low, prefix) {
+			id := strings.TrimSpace(trimmed[len(prefix):])
+			if a.Shared == nil || !a.Shared.Enabled() {
+				return sharedOff(), true
+			}
+			task, verdict, err := a.Shared.Verify(id)
+			if err != nil {
+				return Reply{Text: "No pude verificar: " + err.Error(), Route: "delegate"}, true
+			}
+			icon := "✅"
+			if task.State != "verificada" {
+				icon = "⚠️"
+			}
+			return Reply{Text: fmt.Sprintf("%s %s: %s\n%s", icon, task.ID, task.State,
+				strings.TrimSpace(verdict[strings.LastIndex(verdict, "---")+3:])), Route: "delegate"}, true
+		}
+	}
+	if strings.HasPrefix(low, "tarea enc-") || strings.HasPrefix(low, "encargo enc-") {
+		id := strings.Fields(trimmed)[1]
+		if a.Shared == nil || !a.Shared.Enabled() {
+			return sharedOff(), true
+		}
+		task, err := a.Shared.Get(id)
+		if err != nil {
+			return Reply{Text: err.Error(), Route: "delegate"}, true
+		}
+		return Reply{Text: a.Shared.Describe(task), Route: "delegate"}, true
+	}
+	return Reply{}, false
+}
+
 // Answer runs the full flow for one message.
 func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 	a.wireRouterInfo()
+	if rep, ok := a.delegateAnswer(msg); ok {
+		return rep, nil
+	}
 	if res := a.Router.Route(msg); res.Handled {
 		return Reply{Text: res.Answer, Route: res.Route}, nil
 	}

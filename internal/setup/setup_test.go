@@ -67,11 +67,12 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"s", // gembridge
 		"https://gembridge.example.com/mcp",
 		"gem-secret",
-		"",  // tools
-		"",  // cerebro
-		"",  // ledger
-		"s", // probar
-		"s", // escribir
+		"",                                // tools
+		"/srv/gembridge-fork-ws/encargos", // carpeta compartida
+		"",                                // cerebro
+		"",                                // ledger
+		"s",                               // probar
+		"s",                               // escribir
 		"",
 	}, "\n")
 	res, out, err := runWizard(t, input, Config{OutPath: path})
@@ -110,6 +111,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"CHASE_WHATSAPP_ALLOWED_NUMBERS='573001234567'",
 		"CHASE_WHATSAPP_EVOLUTION_INSTANCE='chase'",
 		"CHASE_GEMBRIDGE_URL='https://gembridge.example.com/mcp'",
+		"CHASE_SHARED_DIR='/srv/gembridge-fork-ws/encargos'",
 		"CHASE_CEREBRO='examples/cerebro'",
 	} {
 		if !strings.Contains(env, want) {
@@ -122,7 +124,7 @@ func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// English, no model, no Telegram, no WhatsApp, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n3\nn\nn\nn\n\n\ns\n"
+	input := "2\n3\nn\nn\nn\n\n\n\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -172,6 +174,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 		"",          // IDs extra
 		"n",         // whatsapp
 		"n",         // gembridge
+		"",          // carpeta compartida omitida
 		"",          // cerebro
 		"",          // ledger
 		"n",         // no probar
@@ -210,7 +213,7 @@ func TestWizardSecretReaderIsUsed(t *testing.T) {
 	}
 	// API 7API defaults (key via secret reader), no channels,
 	// default paths, skip test, write.
-	input := "\n\n\n\nn\nn\nn\n\n\nn\ns\n"
+	input := "\n\n\n\nn\nn\nn\n\n\n\nn\ns\n"
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)

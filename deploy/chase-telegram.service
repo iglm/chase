@@ -16,7 +16,7 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/chase
+ReadWritePaths=/var/lib/chase /srv/gembridge-fork-ws/encargos
 PrivateTmp=true
 
 [Install]

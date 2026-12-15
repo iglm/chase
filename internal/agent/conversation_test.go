@@ -128,3 +128,13 @@ func TestNoModelFriendlyAnswer(t *testing.T) {
 		t.Fatalf("status must admit no model:\n%s", rep.Text)
 	}
 }
+
+// Big tasks go to the shared workspace for Gemini, 0 tokens.
+func TestDelegateBigTaskConversation(t *testing.T) {
+	a := conversationAgent(t)
+	// Disabled: honest, never pretends it delegated.
+	rep, _ := a.Answer("tarea grande: auditar todo el libro con evidencia", false)
+	if rep.Route != "delegate" || !strings.Contains(rep.Text, "no está configurado") {
+		t.Fatalf("disabled shared space: %+v", rep)
+	}
+}
