@@ -1,0 +1,4 @@
+fecha,agente,modelo,labor,tokens_entrada,tokens_salida,llamadas,tarifa_usd_m,costo_usd,verificacion
+2026-12-15,Hermes,glm-5.3-flash,clasificar-5-items,15501,64,1,0.025,0.000389,delta-7api-1h-0.000389125
+2026-12-15,Chase,deepseek-v4.1-flash,clasificar-5-items,650,122,1,0.02,0.0000154,ledger-temporal
+2026-12-15,Chase,sin-modelo,bateria-offline-8-tareas-x3,0,0,0,0,0,unshare-rn-25-corridas

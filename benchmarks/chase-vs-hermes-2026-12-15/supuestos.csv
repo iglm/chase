@@ -1,0 +1,10 @@
+escenario,agente,modelo_precio,turnos_dia,fraccion_cero_tokens,llamadas_por_turno_modelo,tokens_entrada_llamada,tokens_salida_llamada,fraccion_cache,precio_entrada_usd_mtok,precio_cache_usd_mtok,precio_salida_usd_mtok,costo_fijo_dia_usd,dias_ano,cop_por_usd,fuente_o_estado
+Chase base (barato pico),Chase,DeepSeek V4.1 Flash pico (proxy; 7API por medir),50,0.70,1,1200,300,0,0.30,0.006,1.20,0,365,4000,"Topes Chase docs: 2000/500 turno, 50000/dia; f0 y Tin/Tout HIPOTESIS a medir en ledger"
+Chase pesimista (barato pico),Chase,DeepSeek V4.1 Flash pico,50,0.40,1,2000,500,0,0.30,0.006,1.20,0,365,4000,"Techo por turno de los topes; f0 bajo hipotetico"
+Chase techo presupuesto diario,Chase,DeepSeek V4.1 Flash pico,50,0,1,2000,500,0,0.30,0.006,1.20,0,365,4000,"Acotado ademas por tope 50000 tokens/dia: max ~20 turnos modelo a 2500 tok"
+Chase modelo medio,Chase,Clase Sonnet/Sol 2/10,50,0.70,1,1200,300,0,2,0.10,10,0,365,4000,"Precio dic-2026 verificado en busqueda; escenario de precio"
+Chase frontera,Chase,Clase Fable/Astra 8/40,50,0.70,1,1200,300,0,8,0.20,40,0,365,4000,"Precio dic-2026 verificado en busqueda; escenario de precio"
+Hermes mismo modelo barato,Hermes,DeepSeek V4.1 Flash pico,50,0.05,3,20000,800,0.5,0.30,0.006,1.20,0,365,4000,"HIPOTESIS contexto/llamadas: aisla arquitectura a igual precio; medir"
+Hermes modelo medio,Hermes,Clase Sonnet/Sol 2/10,50,0.05,3,20000,800,0.5,2,0.10,10,0,365,4000,"HIPOTESIS uso + precio medio dic-2026"
+Hermes frontera,Hermes,Clase Fable/Astra 8/40,50,0.05,3,20000,800,0.5,8,0.20,40,0,365,4000,"HIPOTESIS uso + precio frontera dic-2026"
+Hermes ligero (meta),Hermes,DeepSeek V4.1 Flash pico,50,0.50,2,5000,500,0.5,0.30,0.006,1.20,0,365,4000,"Meta del plan Hermes ligero 2026-12-15: fast path + skills bajo demanda"

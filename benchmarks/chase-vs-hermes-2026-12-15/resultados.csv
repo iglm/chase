@@ -1,0 +1,10 @@
+escenario,agente,modelo_precio,turnos_modelo_dia,tokens_dia,costo_llamada_usd,costo_dia_usd,costo_mes_usd,costo_ano_usd,costo_ano_cop,costo_por_turno_usd
+Chase base (barato pico),Chase,DeepSeek V4.1 Flash pico (proxy; 7API por medir),15.0,22500,0.00072,0.0108,0.33,3.94,15768,0.000216
+Chase pesimista (barato pico),Chase,DeepSeek V4.1 Flash pico,30.0,75000,0.0012,0.036,1.09,13.14,52560,0.00072
+Chase techo presupuesto diario,Chase,DeepSeek V4.1 Flash pico,50.0,125000,0.0012,0.06,1.82,21.9,87600,0.0012
+Chase modelo medio,Chase,Clase Sonnet/Sol 2/10,15.0,22500,0.0054,0.081,2.46,29.57,118260,0.00162
+Chase frontera,Chase,Clase Fable/Astra 8/40,15.0,22500,0.0216,0.324,9.86,118.26,473040,0.00648
+Hermes mismo modelo barato,Hermes,DeepSeek V4.1 Flash pico,47.5,2964000,0.00402,0.5728,17.42,209.09,836361,0.011457
+Hermes modelo medio,Hermes,Clase Sonnet/Sol 2/10,47.5,2964000,0.029,4.1325,125.7,1508.36,6033450,0.08265
+Hermes frontera,Hermes,Clase Fable/Astra 8/40,47.5,2964000,0.114,16.245,494.12,5929.43,23717700,0.3249
+Hermes ligero (meta),Hermes,DeepSeek V4.1 Flash pico,25.0,275000,0.001365,0.0682,2.08,24.91,99645,0.001365
