@@ -47,7 +47,7 @@ No magic: 7API is an aggregator with different routes per model.
 
 Daily: `glm-5.3-flash` (clean, 22 input tokens, 1.95 s,
 US$0.025/M). Automatic fallback:
-`deepseek-v4-flash-0731 → kimi-k3.1-pro → deepseek-v4.1-flash`.
+`deepseek-v4-flash-0731 → deepseek-v4.1-flash` (kimi-k3.1-pro left after the head-to-head: 11/25 HTTP 503).
 `mimo-v2.6-flash` is out (403 in every shape) and
 `deepseek-v4.1-flash` drops from daily to last fallback while it
 stays on 503. An owner list via `CHASE_FALLBACK_MODELS` always wins.
@@ -71,3 +71,43 @@ Repeat the probe when 7API changes the catalog: being listed in
   (gemini-4-neon, *-uncensored, gpt-5.6-terra, gpt-6-astra,
   gpt-6.2-sol), slow ones (claude-haiku-5-5, 28.4 s) and
   abliterated/uncensored variants as defaults, unverified quality.
+
+## Serious head-to-head (2026-12-15, US$1 cap)
+
+The 4 candidates against the 25 multi-step tasks Chase failed
+offline (exact prompt, temperature 0, low reasoning,
+`max_tokens=1500`, one repetition). Estimated cost US$0.109368 of
+the authorized US$1 (balance US$9.2747 → US$9.1637 with concurrent
+use). Raw data and reproducible harness:
+`benchmarks/cara-a-cara-modelos-2026-12-15/`. Scoring verified by a
+different agent: the original parser punished space thousands
+separators, Unicode minus and LaTeX separators; fixed and re-scored
+without spending API (Claude went from 15/25 to 24/25: it was not
+failing math, it was failing format).
+
+| Model | Correct | Values | Input/output tokens | Cost US$ | US$/correct | Median latency | Empty/errors |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| gpt-6.3-astra | 25/25 | 97/97 | 115,982 / 13,785 | 0.084349 | 0.003374 | 9.45 s | 0/0 |
+| claude-opus-5-5 | 24/25 | 93/97 | 8,698 / 21,871 | 0.021398 | 0.000892 | 23.63 s | 1/0 |
+| glm-5.3-flash | 21/25 | 83/97 | 4,164 / 9,758 | 0.000348 | 0.000017 | 5.55 s | 2/0 |
+| kimi-k3.1-pro | 13/25 | 51/97 | 3,740 / 7,170 | 0.003273 | 0.000252 | 6.87 s | 12/11 |
+
+Honest reading:
+
+- **Astra confirms the strong tier**: the only 25/25, and it solved
+  FIN-06, where the other three burned their output reasoning and
+  returned empty. But its route inflates input to 3,598–6,244
+  tokens per call (median 3,646) for the same prompt that costs the
+  others 161–350: 89% of its cost is hidden input. It stays pocket
+  money (US$0.003374 per correct serious task) only because it is
+  used sparingly and explicitly; never daily.
+- **Opus is a real strong alternative**: 24/25 (100% of answered)
+  and 3.8× cheaper per correct than Astra, but slow (23.63 s
+  median) and also empty on FIN-06.
+- **GLM stays daily**: 21/25, fastest, ~200× cheaper per correct
+  than Astra; its 2 truncation empties already fall through to the
+  automatic fallback.
+- **Kimi leaves the fallback chain**: 13/13 of answered correct,
+  but 11/25 returned HTTP 503 after retries. A fallback unavailable
+  44% of the time is no fallback. New chain:
+  `deepseek-v4-flash-0731 → deepseek-v4.1-flash`.

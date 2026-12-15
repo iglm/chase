@@ -45,7 +45,7 @@ No es magia: 7API es un agregador con rutas distintas por modelo.
 
 Diario: `glm-5.3-flash` (limpio, 22 tokens de entrada, 1,95 s,
 US$0,025/M). Respaldo automático:
-`deepseek-v4-flash-0731 → kimi-k3.1-pro → deepseek-v4.1-flash`.
+`deepseek-v4-flash-0731 → deepseek-v4.1-flash` (kimi-k3.1-pro salió tras el cara a cara: 11/25 HTTP 503).
 Sale `mimo-v2.6-flash` (403 en todas las formas) y
 `deepseek-v4.1-flash` baja de diario a último respaldo mientras
 siga en 503. Lista propia con `CHASE_FALLBACK_MODELS` siempre manda.
@@ -69,3 +69,43 @@ Repetir la sonda cuando 7API cambie el catálogo: estar en
   (gemini-4-neon, *-uncensored, gpt-5.6-terra, gpt-6-astra,
   gpt-6.2-sol), lentos (claude-haiku-5-5, 28,4 s) y variantes
   abliterated/uncensored como defecto, por calidad no verificada.
+
+## Cara a cara serio (2026-12-15, tope US$1)
+
+Los 4 candidatos contra las 25 tareas multi-paso que Chase falló
+offline (prompt exacto, temperatura 0, razonamiento bajo,
+`max_tokens=1500`, una repetición). Costo estimado US$0,109368 de
+US$1 autorizado (saldo US$9,2747 → US$9,1637 con uso concurrente).
+Datos crudos y arnés reproducible:
+`benchmarks/cara-a-cara-modelos-2026-12-15/`. Puntuación verificada
+por agente distinto: el parser original castigaba miles con espacio,
+menos Unicode y separador LaTeX; corregido y re-puntuado sin gastar
+API (Claude pasó de 15/25 a 24/25: no fallaba matemática, fallaba
+formato).
+
+| Modelo | Aciertos | Valores | Tokens entrada/salida | Costo US$ | US$/correcta | Latencia mediana | Vacías/errores |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| gpt-6.3-astra | 25/25 | 97/97 | 115.982 / 13.785 | 0,084349 | 0,003374 | 9,45 s | 0/0 |
+| claude-opus-5-5 | 24/25 | 93/97 | 8.698 / 21.871 | 0,021398 | 0,000892 | 23,63 s | 1/0 |
+| glm-5.3-flash | 21/25 | 83/97 | 4.164 / 9.758 | 0,000348 | 0,000017 | 5,55 s | 2/0 |
+| kimi-k3.1-pro | 13/25 | 51/97 | 3.740 / 7.170 | 0,003273 | 0,000252 | 6,87 s | 12/11 |
+
+Lectura honesta:
+
+- **Astra confirma el nivel fuerte**: único 25/25 y resolvió FIN-06,
+  donde los otros tres quemaron la salida razonando y devolvieron
+  vacío. Pero su ruta infla la entrada a 3.598–6.244 tokens por
+  llamada (mediana 3.646) con el mismo prompt que a los demás les
+  cuesta 161–350: el 89 % de su costo es entrada oculta. Sigue
+  siendo de bolsillo (US$0,003374 por tarea seria correcta) solo
+  porque se usa escaso y explícito; nunca diario.
+- **Opus es alternativa fuerte real**: 24/25 (100 % de las que
+  respondió) y 3,8× más barato por correcta que Astra, pero lento
+  (mediana 23,63 s) y también vacío en FIN-06.
+- **GLM se queda diario**: 21/25, el más rápido y ~200× más barato
+  por correcta que Astra; sus 2 vacías por truncamiento ya caen al
+  fallback automático.
+- **Kimi sale del respaldo**: acertó 13/13 de las que respondió,
+  pero 11/25 dieron HTTP 503 tras reintentos. Un respaldo que no
+  está disponible el 44 % de las veces no respalda. Cadena nueva:
+  `deepseek-v4-flash-0731 → deepseek-v4.1-flash`.

@@ -327,7 +327,7 @@ func TestDefault7APIFallbackChain(t *testing.T) {
 	if len(c.Fallbacks) != 2 || c.Fallbacks[0].Model != "barato-1" {
 		t.Fatalf("custom chain: %+v", c.Fallbacks)
 	}
-	if len(Default7APIFallbackModels) != 3 {
+	if len(Default7APIFallbackModels) != 2 {
 		t.Fatalf("default chain: %v", Default7APIFallbackModels)
 	}
 }

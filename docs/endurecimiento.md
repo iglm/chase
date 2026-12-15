@@ -82,7 +82,7 @@ Proveedor: el preset es **7API**. Google Gemini (tier gratis oficial, clave de A
   (`CHASE_FALLBACK_MODELS`, del más barato al siguiente) → otras
   APIs (`CHASE_FALLBACKS`). Sin configuración de respaldo en la
   base por defecto 7API, aplica la cadena flash incorporada
-  `deepseek-v4-flash-0731 → kimi-k3.1-pro → deepseek-v4.1-flash`
+  `deepseek-v4-flash-0731 → deepseek-v4.1-flash`
   (verificados en el listado `/models` de 7API el 2026-12-15);
   `CHASE_FALLBACK_MODELS=none` la apaga y una lista propia manda.
   Un 400 que nombra `reasoning_effort` o `max_tokens` reintenta

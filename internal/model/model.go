@@ -246,13 +246,15 @@ func FromEnv() *Client {
 // Default7APIFallbackModels is the built-in same-API chain used
 // when the owner configured no fallback models on the default 7API
 // base: models probed live on 2026-12-15 (docs/modelos-7api.md).
-// mimo-v2.6-flash was removed: 403 unavailable in every shape. It guarantees Lucas's rule
+// mimo-v2.6-flash was removed: 403 unavailable in every shape.
+// kimi-k3.1-pro was removed 2026-12-15: 11/25 HTTP 503 in the
+// head-to-head (docs/modelos-7api.md); accurate when it answers,
+// but a fallback must be available. It guarantees Lucas's rule
 // "if the current model fails, fall automatically to the next
 // cheaper one, and so on" even with zero fallback configuration.
 // Owner list (CHASE_FALLBACK_MODELS) always wins; =none disables.
 var Default7APIFallbackModels = []string{
 	"deepseek-v4-flash-0731",
-	"kimi-k3.1-pro",
 	"deepseek-v4.1-flash",
 }
 
