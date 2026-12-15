@@ -390,9 +390,17 @@ func formatNumber(v float64) string {
 		s := strconv.FormatFloat(v, 'g', 10, 64)
 		return strings.Replace(s, ".", ",", 1)
 	}
-	s := strconv.FormatFloat(v, 'f', 10, 64)
-	s = strings.TrimRight(s, "0")
-	s = strings.TrimRight(s, ".")
+	// Shortest round-trip form first: a total like 23038519.10 is
+	// stored as 23038519.1000000015 in binary, and fixed 10-decimal
+	// formatting would print that noise in Spanish totals
+	// ("23.038.519,1000000015"). Only genuinely long fractions
+	// (1/3) fall back to 10 decimals.
+	s := strconv.FormatFloat(v, 'f', -1, 64)
+	if i := strings.IndexByte(s, '.'); i >= 0 && len(s)-i-1 > 10 {
+		s = strconv.FormatFloat(v, 'f', 10, 64)
+		s = strings.TrimRight(s, "0")
+		s = strings.TrimRight(s, ".")
+	}
 	neg := strings.HasPrefix(s, "-")
 	s = strings.TrimPrefix(s, "-")
 	intPart, fracPart := s, ""

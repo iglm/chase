@@ -198,3 +198,25 @@ func TestChainLoanInsurance(t *testing.T) {
 		t.Errorf("sin seguros no debe inventar seguro:\n%s", out)
 	}
 }
+
+// Spanish totals must not print binary float noise:
+// 23.038.519,1 never 23.038.519,1000000015.
+func TestSpanishTotalsNoFloatNoise(t *testing.T) {
+	out, ok := Try("Calcula: crédito de 18000000 COP en 36 cuotas mensuales con interés de 1,4% mensual y seguro de vida de 15000 COP mensual, cuota y total con seguro")
+	if !ok {
+		t.Fatal("no reclamó")
+	}
+	for _, bad := range []string{"1000000015", "0999999996", ",1000000"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("ruido flotante %q en totales ES:\n%s", bad, out)
+		}
+	}
+	for _, want := range []string{"23.038.519,1 COP", "23.578.519,1 COP", "654.958,86 COP"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("falta total ES %q en:\n%s", want, out)
+		}
+	}
+	if got := formatNumber(23038519.10); got != "23.038.519,1" {
+		t.Errorf("formatNumber = %q", got)
+	}
+}

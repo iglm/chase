@@ -71,7 +71,7 @@ docs/              full design ES/EN
 
 ## Status
 
-Stable release v0.9.0 tested with `go vet`, `go test ./...` and a `-dry`
+Stable release v0.9.1 tested with `go vet`, `go test ./...` and a `-dry`
 run in CI. Telegram channel ready (long polling, private chats,
 pairing: the owner approves codes/IDs with `/approve` from their
 own Telegram, like Hermes): see [docs/telegram.en.md](docs/telegram.en.md). It needs its
@@ -111,7 +111,7 @@ Universal and mobile without depending on any store (Android: AlarmManager, Work
 
 Current status (tools in the binary today, how it cites its sources, and what is still pending, announcing nothing that does not exist): [docs/ESTADO.en.md](docs/ESTADO.en.md).
 
-Stable release v0.9.0 notes: [docs/version-0.9.0.en.md](docs/version-0.9.0.en.md). Previous notes: [docs/version-0.8.0.en.md](docs/version-0.8.0.en.md).
+Stable release v0.9.1 notes: [docs/version-0.9.1.en.md](docs/version-0.9.1.en.md). v0.9.0 notes: [docs/version-0.9.0.en.md](docs/version-0.9.0.en.md). Previous notes: [docs/version-0.8.0.en.md](docs/version-0.8.0.en.md).
 
 Local semantic memory for heavy folders/books (BM25 + ES/EN concepts, persistent int8 vectors, 0 tokens) and a 2-minute first folder with no commands ("my first folder is ~/Books" → "search fertilizer in my folder"): [docs/memoria-semantica-primera-carpeta.en.md](docs/memoria-semantica-primera-carpeta.en.md).
 Real 14-day savings measurement (ledger with turns and provider spend, natural-language and CLI report, estimated avoidance with a declared baseline): [docs/medicion-ahorro.en.md](docs/medicion-ahorro.en.md).
