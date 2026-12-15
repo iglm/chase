@@ -84,9 +84,10 @@ the opt-out, and sanitization:
   a check or simulate a human.
 - Disable with `CHASE_SOCIAL_LINKS=off`.
 
-Natural language too: "can you browse?" answers truthfully (yes,
-with `web:`/`lee:`/`investiga:`) and "busca en internet <topic>"
-searches without a prefix.
+All natural, no commands to learn: "search who is…", "search
+coffee price", pasting a link, "remind me tomorrow at 7…" and
+"ask Gemini to…" run by themselves. See
+[natural-y-texto-largo.en.md](natural-y-texto-largo.en.md).
 
 ## X and Facebook: search and own Page via official APIs
 

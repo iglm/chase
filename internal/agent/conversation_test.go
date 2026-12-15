@@ -149,7 +149,7 @@ func TestConversationCanYouBrowse(t *testing.T) {
 			t.Fatal(err)
 		}
 		if rep.Input+rep.Output != 0 || !strings.Contains(rep.Text, "Sí navego") ||
-			!strings.Contains(rep.Text, "web:") || !strings.Contains(rep.Text, "lee:") {
+			!strings.Contains(rep.Text, "busca quién es") {
 			t.Fatalf("%q -> %+v", msg, rep)
 		}
 		if strings.Contains(rep.Text, "No, por defecto no navego") {

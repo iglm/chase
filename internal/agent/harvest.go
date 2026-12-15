@@ -35,20 +35,33 @@ func permissionFor(action string) string {
 
 func classifyPermission(msg string) string {
 	low := strings.ToLower(strings.TrimSpace(msg))
+	// Natural intent classifies exactly like the legacy prefixes:
+	// permissions cannot be bypassed by phrasing it in plain words.
 	switch {
-	case strings.HasPrefix(low, "x:") || strings.HasPrefix(low, "twitter:"):
+	case strings.HasPrefix(low, "x:") || strings.HasPrefix(low, "twitter:") ||
+		xSearchRe.MatchString(msg):
 		return "x"
-	case strings.HasPrefix(low, "facebook:") || strings.HasPrefix(low, "fb:"):
+	case strings.HasPrefix(low, "facebook:") || strings.HasPrefix(low, "fb:") ||
+		fbPageRe.MatchString(msg):
 		return "facebook"
-	case strings.HasPrefix(low, "web:") || strings.HasPrefix(low, "investiga:") ||
-		strings.HasPrefix(low, "lee:") || strings.HasPrefix(low, "fetch:") ||
-		strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://"):
-		return "web"
+	case naturalDelegateRe.MatchString(msg) ||
+		strings.HasPrefix(low, "tarea grande:") || strings.HasPrefix(low, "encargo:"):
+		return "delegate"
+	case cronListRe.MatchString(msg) || cronCancelRe.MatchString(msg) ||
+		strings.HasPrefix(low, "programa:") || strings.HasPrefix(low, "schedule:"):
+		return "schedule"
 	case strings.HasPrefix(low, "gembridge:"):
 		return "gembridge"
-	case strings.HasPrefix(low, "tarea grande:") || strings.HasPrefix(low, "encargo:"):
-		return "delegate"
-	case strings.HasPrefix(low, "programa:") || strings.HasPrefix(low, "schedule:"):
+	case strings.HasPrefix(low, "web:") || strings.HasPrefix(low, "investiga:") ||
+		strings.HasPrefix(low, "lee:") || strings.HasPrefix(low, "fetch:") ||
+		strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") ||
+		naturalWebRe.MatchString(msg) || urlInMsgRe.MatchString(msg):
+		return "web"
+	}
+	if _, _, ok := naturalWebIntent(msg); ok {
+		return "web"
+	}
+	if _, _, ok := (&Agent{}).naturalSchedule(msg); ok {
 		return "schedule"
 	}
 	return "model"

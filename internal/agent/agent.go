@@ -144,7 +144,7 @@ func (a *Agent) identityLine(lang string) string {
 	}
 	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
 		"Para preguntas abiertas uso %s vía %s%s. Saludos, estado, hora y búsqueda en memoria nunca llegan al modelo: 0 tokens. "+
-		"Sí navego internet: «web: <consulta>» busca, «lee: <url>» lee páginas y enlaces de X/Facebook compartidos, «investiga: <consulta>» sintetiza citando fuentes.",
+		"Sí navego internet y no necesitas comandos: dime «busca quién es…», pégame un enlace o «recuérdame mañana a las 7…» y yo ejecuto.",
 		a.Client.Cheap, a.providerName(), strong)
 }
 
@@ -333,6 +333,32 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 		return Reply{Text: "El espacio conjunto no está configurado todavía (CHASE_SHARED_DIR). " +
 			"Con `chase setup` lo conectas: ahí dejo las tareas grandes para que Gemini las reclame con lease y las ejecute, sin quemar tus tokens.", Route: "delegate"}
 	}
+	// Natural delegation, no prefix to learn: "encárgale a Gemini
+	// que…", "deja una tarea grande para Gemini…".
+	if m := naturalDelegateRe.FindStringSubmatch(trimmed); m != nil {
+		desc := ""
+		for _, g := range m[1:] {
+			if len(strings.TrimSpace(g)) > len(desc) {
+				desc = strings.TrimSpace(g)
+			}
+		}
+		if desc != "" {
+			if a.Shared == nil || !a.Shared.Enabled() {
+				return sharedOff(), true
+			}
+			task, err := a.Shared.Create(desc)
+			if err != nil {
+				return Reply{Text: "No pude dejar el encargo: " + err.Error(), Route: "delegate"}, true
+			}
+			return Reply{Text: fmt.Sprintf("Encargo dejado en el espacio conjunto 🐶\n%s\n"+
+				"Gemini lo reclama con lease atómico, lo ejecuta y entrega %s.resultado.md con evidencia; "+
+				"yo verifico con «verifica %s». Esto costó 0 tokens.", a.Shared.Describe(task), task.ID, task.ID),
+				Route: "delegate"}, true
+		}
+	}
+	if delegateListRe.MatchString(trimmed) {
+		low = "encargos"
+	}
 	for _, prefix := range []string{"tarea grande:", "encargo:", "delega:", "big task:", "delegate:"} {
 		if strings.HasPrefix(low, prefix) {
 			if a.Shared == nil || !a.Shared.Enabled() {
@@ -439,13 +465,21 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.longTextAnswer(msg, strong); ok {
+		return rep, nil
+	}
 	if rep, ok := a.delegateAnswer(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.webSocialAnswer(msg, strong); ok {
+	// Schedule before web: "recuérdame mañana buscar el precio…"
+	// is a cron, not an immediate search.
+	if rep, ok := a.naturalScheduleAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := a.scheduleAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.webSocialAnswer(msg, strong); ok {
 		return rep, nil
 	}
 	if res := a.Router.Route(msg); res.Handled {

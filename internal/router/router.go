@@ -168,7 +168,8 @@ func (r *Router) Route(msg string) Result {
 			return det("Today is " + now().Format("2006-01-02") + ".")
 		}
 		return det("Hoy es " + now().Format("2006-01-02") + ".")
-	case isBudgetQuestion(q):
+	case isBudgetQuestion(q) && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "busca:") &&
+		!strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "search:"):
 		if r.BudgetToday != nil {
 			used, limit := r.BudgetToday()
 			pct := 0.0
@@ -181,7 +182,11 @@ func (r *Router) Route(msg string) Result {
 			return det(fmt.Sprintf("Tokens hoy: %d de %d (%.0f%%). Lo frecuente cuesta 0 y lo abierto va con presupuesto cerrado.", used, limit, pct))
 		}
 		return det(r.status(lang))
-	case strings.HasPrefix(q, "busca ") || strings.HasPrefix(q, "search "):
+	case strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "busca:") ||
+		strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "search:"):
+		// "busca <tema>" without colon is natural WEB search and is
+		// handled by the agent before the router; only the explicit
+		// "busca:" / "busca en tu memoria" forms mean cerebro memory.
 		topic := msg
 		if i := strings.Index(msg, ":"); i >= 0 {
 			topic = strings.TrimSpace(msg[i+1:])
@@ -248,7 +253,11 @@ func (r *Router) help(lang string) string {
 			"• /status — real status: model, today's tokens, memory\n" +
 			"• \"what model are you?\" — identity and configured model\n" +
 			"• \"what time is it?\" / \"what day is it?\"\n" +
-			"• \"search: <topic>\" — search the cerebro memory\n" +
+			"• \"search who is…\" / \"search coffee price\" — web, cited, no commands to learn\n" +
+			"• paste any link — I read it (X/Facebook too, no account, 0 tokens)\n" +
+			"• \"remind me tomorrow at 7 to…\" — safe cron, no shell\n" +
+			"• \"ask Gemini to…\" — big task in the shared workspace (lease + verification)\n" +
+			"• \"search: <topic>\" — cerebro memory only\n" +
 			"• \"gembridge: status\" — optional server hands, read-only\n" +
 			"• \"big task: <description>\" — leave it in the shared workspace for Gemini (lease + verification)\n" +
 			"• \"web: <query>\" / \"research: <query>\" / \"fetch: <url>\" — internet, cited, cheap\n" +
@@ -260,7 +269,11 @@ func (r *Router) help(lang string) string {
 		"• /status — estado real: modelo, tokens de hoy, memoria\n" +
 		"• «¿qué modelo eres?» — identidad y modelo configurado\n" +
 		"• «¿qué hora es?» / «¿qué día es hoy?»\n" +
-		"• «busca: <tema>» — buscar en la memoria cerebro\n" +
+		"• «busca quién es…» / «busca precio del café» — web citada, sin comandos que aprender\n" +
+		"• pégame cualquier enlace — lo leo (X/Facebook también, sin cuenta, 0 tokens)\n" +
+		"• «recuérdame mañana a las 7…» — cron seguro, sin shell\n" +
+		"• «encárgale a Gemini que…» — tarea grande en el espacio conjunto (lease + verificación)\n" +
+		"• «busca: <tema>» — solo memoria cerebro\n" +
 		"• «web: <consulta>» / «investiga: <consulta>» / «lee: <url>» — internet citado y barato\n" +
 		"• «x: <consulta>» / «facebook:» — solo APIs oficiales, lectura, sin cookies\n" +
 		"• «programa: diario 07:00 :: web: <consulta>» / «crons» — cron seguro, sin shell\n" +

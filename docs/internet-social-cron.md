@@ -89,9 +89,10 @@ plataforma, el apagado y el saneamiento:
   evade una verificación ni se simula humano.
 - Apagar con `CHASE_SOCIAL_LINKS=off`.
 
-También natural: «¿puedes navegar?» responde la verdad (sí, con
-`web:`/`lee:`/`investiga:`) y «busca en internet <tema>» busca sin
-necesitar prefijo.
+Todo natural, sin comandos que aprender: «busca quién es…»,
+«busca precio del café», pegar un enlace, «recuérdame mañana a
+las 7…» y «encárgale a Gemini que…» ejecutan solos. Ver
+[natural-y-texto-largo.md](natural-y-texto-largo.md).
 
 ## X y Facebook: búsqueda y página propia por APIs oficiales
 

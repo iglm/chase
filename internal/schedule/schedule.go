@@ -158,6 +158,13 @@ func ParseSpec(words string) (string, error) {
 			return "daily:" + hm, nil
 		}
 	}
+	if strings.HasPrefix(w, "once ") {
+		when := strings.TrimSpace(w[len("once "):])
+		if _, err := time.Parse("2006-01-02 15:04", when); err != nil {
+			return "", fmt.Errorf("fecha inválida (ej. once 2026-12-16 07:00)")
+		}
+		return "once:" + when, nil
+	}
 	if strings.HasPrefix(w, "cron ") {
 		expr := strings.TrimSpace(w[len("cron "):])
 		if _, err := parseCron(expr); err != nil {
@@ -199,6 +206,12 @@ func (s *Store) Next(spec string, after time.Time) (time.Time, error) {
 			next = next.AddDate(0, 0, 1)
 		}
 		return next, nil
+	case strings.HasPrefix(spec, "once:"):
+		when, err := time.ParseInLocation("2006-01-02 15:04", spec[len("once:"):], loc)
+		if err != nil {
+			return time.Time{}, err
+		}
+		return when, nil
 	case strings.HasPrefix(spec, "cron:"):
 		c, err := parseCron(spec[len("cron:"):])
 		if err != nil {
@@ -298,8 +311,9 @@ func (s *Store) MarkRun(id string, ranAt time.Time, route string, inTok, outTok 
 		if jobs[i].ID == id {
 			jobs[i].LastRun = ranAt
 			jobs[i].LastNote = note
-			next, err := s.Next(jobs[i].Spec, ranAt)
-			if err != nil {
+			if strings.HasPrefix(jobs[i].Spec, "once:") {
+				jobs[i].Enabled = false // one-shot reminder: done
+			} else if next, err := s.Next(jobs[i].Spec, ranAt); err != nil {
 				jobs[i].Enabled = false
 			} else {
 				jobs[i].NextRun = next

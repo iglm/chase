@@ -91,3 +91,5 @@ Internet, X/Facebook oficiales y cron seguro: [docs/internet-social-cron.md](doc
 ## Instalación
 
 Linux, Windows, macOS y Termux/Android, sin Python: [docs/instalacion.md](docs/instalacion.md). Binarios en [Releases](https://github.com/iglm/chase/releases).
+
+Sin comandos que aprender: intención natural (web, enlaces, cron, Gemini) y texto largo por trozos: [docs/natural-y-texto-largo.md](docs/natural-y-texto-largo.md).

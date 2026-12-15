@@ -108,11 +108,10 @@ func (a *Agent) capabilityAnswer(msg string) (Reply, bool) {
 	if !capabilityRe.MatchString(msg) {
 		return Reply{}, false
 	}
-	return Reply{Text: "Sí navego internet 🐶, sin navegador pesado y cuidando tokens:\n" +
-		"• «web: <consulta>» — busco y te traigo título, enlace y resumen (0 tokens de modelo)\n" +
-		"• «lee: <url>» o pégame la URL sola — leo cualquier enlace público con mi motor lectura-web-universal (metadatos primero); también X y Facebook sin cuenta (0 tokens)\n" +
-		"• «investiga: <consulta>» — busco, leo las mejores fuentes y sintetizo citando enlaces\n" +
-		"• O pídemelo natural: «busca en internet precio del café»\n" +
+	return Reply{Text: "Sí navego internet 🐶, sin navegador pesado, sin comandos que aprender y cuidando tokens. Pídemelo natural:\n" +
+		"• «busca quién es…» / «busca precio del café» — busco en la web y te traigo fuentes citadas\n" +
+		"• Pégame cualquier enlace, solo o en una frase — lo leo con mi motor lectura-web-universal; también X y Facebook sin cuenta (0 tokens)\n" +
+		"• «investiga sobre…» — busco, leo las mejores fuentes y sintetizo citando enlaces\n" +
 		"Estado web: " + a.webStatus("es"), Route: "deterministic"}, true
 }
 
@@ -127,18 +126,60 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 		return rep, true
 	}
 	if m := naturalWebRe.FindStringSubmatch(trimmed); m != nil && strings.TrimSpace(m[4]) != "" {
-		results, provider, err := a.webClient().Search(ctx, strings.TrimSpace(m[4]))
-		if err != nil {
-			return Reply{Text: "🌐 " + err.Error(), Route: "web"}, true
-		}
-		return Reply{Text: formatResults(results, provider), Route: "web"}, true
+		topic := strings.TrimSpace(m[4])
+		research := strings.HasPrefix(normLow(m[1]), "investiga")
+		return a.naturalSearchAnswer(ctx, topic, research, strong), true
 	}
-	// URL embedded in a sentence ("mira esto https://x.com/..."):
-	// read that one shared link, social first.
+	// Explicit memory search stays memory: "busca en tu memoria…".
+	if m := memorySearchRe.FindStringSubmatch(trimmed); m != nil {
+		return a.memoryFallback(strings.TrimSpace(m[5]), ""), true
+	}
+	// "busca en X …" / "mira mi facebook": official APIs, natural.
+	if m := xSearchRe.FindStringSubmatch(trimmed); m != nil {
+		posts, err := a.socialClient().SearchX(ctx, strings.TrimSpace(m[4]))
+		if err != nil {
+			return Reply{Text: "𝕏 " + err.Error(), Route: "social"}, true
+		}
+		if len(posts) == 0 {
+			return Reply{Text: "𝕏 Sin resultados recientes para: " + strings.TrimSpace(m[4]), Route: "social"}, true
+		}
+		var b strings.Builder
+		b.WriteString("𝕏 X vía API oficial (solo lectura):\n")
+		for _, p := range posts {
+			fmt.Fprintf(&b, "\n@%s · %s\n%s\n%s\n", p.Author, p.When, p.Text, p.URL)
+		}
+		return Reply{Text: b.String(), Route: "social"}, true
+	}
+	if fbPageRe.MatchString(trimmed) {
+		posts, err := a.socialClient().PagePosts(ctx)
+		if err != nil {
+			return Reply{Text: "📘 " + err.Error(), Route: "social"}, true
+		}
+		if len(posts) == 0 {
+			return Reply{Text: "📘 Tu página no tiene publicaciones recientes legibles.", Route: "social"}, true
+		}
+		var b strings.Builder
+		b.WriteString("📘 Tu página de Facebook vía Graph API oficial (solo lectura):\n")
+		for _, p := range posts {
+			fmt.Fprintf(&b, "\n%s\n%s\n%s\n", p.When, p.Text, p.URL)
+		}
+		return Reply{Text: b.String(), Route: "social"}, true
+	}
+	// URL embedded in a sentence ("mira esto https://…", "qué dice
+	// este enlace https://…"): read that one shared link, social
+	// first, then the universal reader. No prefix needed.
 	if u := urlInMsgRe.FindString(trimmed); u != "" && len(strings.Fields(trimmed)) > 1 {
 		if rep, ok := a.socialLinkAnswer(ctx, u); ok {
 			return rep, true
 		}
+		if readLinkRe.MatchString(trimmed) || len(strings.Fields(trimmed)) <= 6 {
+			return a.fetchAnswer(ctx, u), true
+		}
+	}
+	// Natural search, no prefix: "busca quién es…", "busca precio
+	// del café", "quién es Lucas Mateo Tabares Franco".
+	if query, research, ok := naturalWebIntent(trimmed); ok {
+		return a.naturalSearchAnswer(ctx, query, research, strong), true
 	}
 
 	if q, ok := cutAny(trimmed, "investiga:", "investigar:", "research:"); ok {
@@ -368,6 +409,20 @@ func classifyAction(payload string) (action, rest string) {
 		return schedule.ActionFetch, strings.TrimSpace(payload[strings.Index(payload, ":")+1:])
 	case strings.HasPrefix(low, "tarea grande:") || strings.HasPrefix(low, "encargo:"):
 		return schedule.ActionDelegate, strings.TrimSpace(payload[strings.Index(payload, ":")+1:])
+	case strings.HasPrefix(low, "busca ") || strings.HasPrefix(low, "buscar ") ||
+		strings.HasPrefix(low, "investiga ") || strings.HasPrefix(low, "consulta "):
+		// Natural payload ("buscar el precio del café") runs as a
+		// direct web search at fire time, 0 model tokens.
+		q := strings.TrimSpace(payload[strings.Index(payload, " ")+1:])
+		q = strings.TrimPrefix(q, "el ")
+		return schedule.ActionWeb, q
+	case strings.HasPrefix(low, "lee ") || strings.HasPrefix(low, "abre "):
+		if u := urlInMsgRe.FindString(payload); u != "" {
+			return schedule.ActionFetch, u
+		}
+		return schedule.ActionMessage, payload
+	case strings.Contains(low, "gemini") && (strings.Contains(low, "encarg") || strings.Contains(low, "tarea")):
+		return schedule.ActionDelegate, payload
 	default:
 		return schedule.ActionMessage, payload
 	}

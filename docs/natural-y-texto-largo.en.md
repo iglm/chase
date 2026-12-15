@@ -1,0 +1,50 @@
+# Chase without commands: natural intent and long text
+
+[Español](natural-y-texto-largo.md) · [English](natural-y-texto-largo.en.md)
+
+Nobody has to learn prefixes. Chase infers the route from plain
+words, with deterministic classifiers that cost 0 tokens. The old
+prefixes (`web:`, `fetch:`, `schedule:`…) keep working as an
+optional shortcut, never as a requirement.
+
+## Natural intent
+
+| You say naturally | Chase runs |
+|---|---|
+| "search who is Lucas Mateo Tabares Franco" | Web search + cited synthesis |
+| "search coffee parchment price" | Web search, cited results, 0 model tokens |
+| "who is Lucas Mateo Tabares Franco?" | Web (proper name), not memory |
+| "research coffee leaf rust" | Search, read top sources, synthesise |
+| Paste a link, alone or in a sentence | Reads it with lectura-web-universal (X/Facebook, no account) |
+| "look at this link https://…" | Reads that link |
+| "search X for coffee" / "check my Facebook" | Official APIs, read-only |
+| "remind me tomorrow at 7 to search the coffee price" | One-shot safe cron |
+| "every day at 7 tell me the coffee price" | Daily cron |
+| "what do you have scheduled" / "cancel CRON-XXXXXX" | List / cancel jobs |
+| "ask Gemini to audit the book" | Big task in the shared workspace, under lease |
+| "search your memory for budget" / "search: budget" | Cerebro memory only |
+
+Anti-hijack rules: an ordinary question with no action verb and no
+current-info signal still goes to memory/model as before; "tomorrow
+at 7 I leave for the farm" is conversation, not a cron (a reminder
+verb or daily phrase is required). With no web search provider,
+Chase says so and answers from memory instead of a dead end.
+`allow/ask/deny` permissions classify natural phrasing exactly like
+prefixes: they cannot be bypassed by wording it nicely.
+
+## Long text: the cap is per call, not for you
+
+The 2000 tokens are the input cap **per model call**, not a limit
+on what you paste. A long text is split into paragraph/sentence
+chunks that fit (~4200 chars each), each chunk is summarised with
+one budgeted call (map), and the notes are synthesised into a final
+answer (reduce). Every call is checked against the daily budget
+and recorded in the ledger; the reply states chars, chunks and
+tokens spent.
+
+With no model, more than 10 chunks, or insufficient daily budget,
+Chase produces a **deterministic extractive summary** of all chunks
+at 0 tokens and says so. Nothing is silently truncated. Start with
+"summarize this:", "explain this:", or paste the text as-is.
+
+Author: Lucas Mateo Tabares Franco · MIT License
