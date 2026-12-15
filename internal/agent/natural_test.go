@@ -69,6 +69,12 @@ func TestNaturalBuscaQuienEsUsesWeb(t *testing.T) {
 		"busca quién es Lucas Mateo Tabares Franco",
 		"¿quién es Lucas Mateo Tabares Franco?",
 		"investiga sobre Lucas Mateo Tabares Franco",
+		// Exact phrasing Lucas used 2026-12-15 (topic first, verb
+		// last, "laweb" typo): fell to the model, which claimed
+		// no public figure. Must hit web research.
+		"lucas Mateo Tabares búscalo en laweb",
+		"Lucas Mateo Tabares Franco, búscalo en la web",
+		"búscalo en la web: Lucas Mateo Tabares",
 	} {
 		rep, err := a.Answer(msg, false)
 		if err != nil {

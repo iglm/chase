@@ -49,7 +49,13 @@ var (
 	readLinkRe     = regexp.MustCompile(`(?i)\b(lee|leer|abre|abrir|mira|mirar|revisa|revisar|resume|resumeme|resúmeme|que dice|qué dice|fetch|read|open)\b`)
 	memorySearchRe = regexp.MustCompile(`(?i)^(busca|buscar|search)\s+(en\s+)?(tu\s+|la\s+)?(memoria|cerebro)\s*[:,-]?\s*(.+)$`)
 	xSearchRe      = regexp.MustCompile(`(?i)^(busca|buscar|mira|revisa)\s+(en\s+)?(x|twitter)\s*[:,-]?\s*(.+)$`)
-	fbPageRe       = regexp.MustCompile(`(?i)\b(mi facebook|mi pagina de facebook|mi página de facebook|que hay en mi facebook|qué hay en mi facebook|publicaciones de mi pagina|publicaciones de mi página)\b`)
+	// Topic first, verb last — how Lucas actually writes it:
+	// "lucas Mateo Tabares búscalo en laweb". Without this the
+	// message fell to the model, which pretended it had searched
+	// and claimed there was no public figure. Never again.
+	suffixSearchRe   = regexp.MustCompile(`(?i)^(.+?)[ ,]+(buscalo|búscalo|buscala|búscala|buscame eso|búscame eso|busca eso|investígalo|investígalo|googlealo|googleálo)\s*(en\s+(la\s*web|internet|google))?\s*[.!?]*$`)
+	prefixLoSearchRe = regexp.MustCompile(`(?i)^(buscalo|búscalo|buscala|búscala)\s+en\s+(la\s*web|internet|google)\s*[:,-]?\s*(.+)$`)
+	fbPageRe         = regexp.MustCompile(`(?i)\b(mi facebook|mi pagina de facebook|mi página de facebook|que hay en mi facebook|qué hay en mi facebook|publicaciones de mi pagina|publicaciones de mi página)\b`)
 )
 
 // naturalWebIntent returns (query, research, ok). research=true
@@ -57,6 +63,14 @@ var (
 // plain search returns cited results at 0 model tokens.
 func naturalWebIntent(msg string) (string, bool, bool) {
 	trimmed := strings.TrimSpace(msg)
+	if m := suffixSearchRe.FindStringSubmatch(trimmed); m != nil {
+		if topic := strings.TrimSpace(m[1]); topic != "" {
+			return topic, true, true
+		}
+	}
+	if m := prefixLoSearchRe.FindStringSubmatch(trimmed); m != nil {
+		return strings.TrimSpace(m[3]), true, true
+	}
 	if m := whoIsRe.FindStringSubmatch(trimmed); m != nil {
 		return strings.TrimSpace(m[1]), true, true
 	}

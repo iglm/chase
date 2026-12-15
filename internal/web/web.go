@@ -25,11 +25,11 @@ import (
 	"html"
 	"regexp"
 
-	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"net/http"
 	"net/url"
@@ -68,32 +68,32 @@ type Page struct {
 // Client holds provider configuration. Zero value = fetch only;
 // search needs at least one provider (see FromEnv / chase setup).
 type Client struct {
-	SearXNGURL   string // e.g. http://127.0.0.1:8080 (owner's instance)
-	BraveKey     string
-	TavilyKey    string
-	Timeout      time.Duration
-	MaxResults   int
-	MaxBytes     int64
-	MaxChars     int
-	AllowPrivate bool         // owner opt-in: fetch LAN/localhost targets
-	NoDefaultSearch bool      // owner opt-out of built-in no-key search
-	DDGURL       string       // override DuckDuckGo Lite endpoint (tests)
-	WikiURL      string       // override Wikipedia API endpoint (tests)
-	HTTP         *http.Client // search providers only; reading is lector's
+	SearXNGURL      string // e.g. http://127.0.0.1:8080 (owner's instance)
+	BraveKey        string
+	TavilyKey       string
+	Timeout         time.Duration
+	MaxResults      int
+	MaxBytes        int64
+	MaxChars        int
+	AllowPrivate    bool         // owner opt-in: fetch LAN/localhost targets
+	NoDefaultSearch bool         // owner opt-out of built-in no-key search
+	DDGURL          string       // override DuckDuckGo Lite endpoint (tests)
+	WikiURL         string       // override Wikipedia API endpoint (tests)
+	HTTP            *http.Client // search providers only; reading is lector's
 }
 
 // FromEnv builds the client from CHASE_WEB_* / provider variables.
 // Keys live only in the environment, never in files in the repo.
 func FromEnv() *Client {
 	c := &Client{
-		SearXNGURL:   strings.TrimRight(os.Getenv("CHASE_SEARXNG_URL"), "/"),
-		BraveKey:     os.Getenv("CHASE_BRAVE_API_KEY"),
-		TavilyKey:    os.Getenv("CHASE_TAVILY_API_KEY"),
-		Timeout:      12 * time.Second,
-		MaxResults:   5,
-		MaxBytes:     2 << 20,
-		MaxChars:     6000,
-		AllowPrivate: os.Getenv("CHASE_WEB_ALLOW_PRIVATE") == "1",
+		SearXNGURL:      strings.TrimRight(os.Getenv("CHASE_SEARXNG_URL"), "/"),
+		BraveKey:        os.Getenv("CHASE_BRAVE_API_KEY"),
+		TavilyKey:       os.Getenv("CHASE_TAVILY_API_KEY"),
+		Timeout:         12 * time.Second,
+		MaxResults:      5,
+		MaxBytes:        2 << 20,
+		MaxChars:        6000,
+		AllowPrivate:    os.Getenv("CHASE_WEB_ALLOW_PRIVATE") == "1",
 		NoDefaultSearch: os.Getenv("CHASE_WEB_DEFAULT_SEARCH") == "off",
 	}
 	if v := os.Getenv("CHASE_WEB_MAX_RESULTS"); v != "" {
@@ -183,6 +183,17 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, string, er
 		case "wikipedia":
 			res, err = c.searchWikipedia(ctx, query)
 		}
+		// Drop malformed hits (e.g. SearXNG/Brave redirect URLs
+		// with empty host "http:///go/..."): they cannot be read
+		// or cited and poison synthesis into "not found".
+		var clean []Result
+		for _, r := range res {
+			if u, perr := url.Parse(r.URL); perr == nil && u.Host != "" &&
+				(u.Scheme == "http" || u.Scheme == "https") {
+				clean = append(clean, r)
+			}
+		}
+		res = clean
 		if err == nil && len(res) > 0 {
 			if len(res) > c.MaxResults {
 				res = res[:c.MaxResults]
@@ -403,7 +414,6 @@ func (c *Client) searchWikipedia(ctx context.Context, q string) ([]Result, error
 	}
 	return out, nil
 }
-
 
 func stripTags(s string) string {
 	for {

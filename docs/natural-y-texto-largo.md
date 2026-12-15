@@ -52,3 +52,7 @@ silencio. Puedes empezar con «resume esto:», «explícame esto:» o
 pegar el texto tal cual.
 
 Autor: Lucas Mateo Tabares Franco · Licencia MIT
+
+## Corrección 2026-12-15: tema primero, verbo al final
+
+«lucas Mateo Tabares búscalo en laweb» ahora se reconoce como búsqueda web con síntesis citada, igual que «búscalo en la web: <tema>». Antes caía al modelo sin buscar, y el modelo afirmaba sin fuentes que no había figura pública. Además: los resultados con URL malformada (sin host) se descartan, si las fuentes traen el nombre exacto la síntesis nunca niega la presencia pública, y si el modelo devuelve vacío se entregan las fuentes citadas en vez de un blanco.

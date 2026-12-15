@@ -48,3 +48,7 @@ at 0 tokens and says so. Nothing is silently truncated. Start with
 "summarize this:", "explain this:", or paste the text as-is.
 
 Author: Lucas Mateo Tabares Franco · MIT License
+
+## Fix 2026-12-15: topic first, verb last
+
+"lucas Mateo Tabares búscalo en laweb" is now recognised as a web search with cited synthesis, as is "búscalo en la web: <topic>". Before, it fell through to the model without searching, and the model claimed with no sources that there was no public figure. Also: malformed result URLs (no host) are dropped, when sources carry the exact name the synthesis never denies public presence, and an empty model reply falls back to the cited sources instead of blank.
