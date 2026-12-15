@@ -58,6 +58,7 @@ internal/budget/   topes y ledger de tokens
 internal/model/    cliente OpenAI-compatible, niveles barato/fuerte
 internal/agent/    núcleo compartido CLI/Telegram
 internal/telegram/ canal Telegram, allowlist que falla cerrado
+internal/whatsapp/ canal WhatsApp, webhook + allowlist
 examples/cerebro/  memoria de ejemplo (ficticia)
 docs/              diseño completo ES/EN
 ```
@@ -68,5 +69,5 @@ Prototipo v0.2.0 probado con `go vet`, `go test ./...` y corrida
 `-dry` en CI. Canal Telegram listo (long polling, allowlist,
 chats privados): ver [docs/telegram.md](docs/telegram.md). Necesita
 un bot propio de BotFather; no reutilizar el token de otro bot en
-marcha. Pendiente: WhatsApp, herramientas con lista blanca y
+marcha. WhatsApp listo en paralelo (webhook localhost, allowlist): ver [docs/whatsapp.md](docs/whatsapp.md). Pendiente: número propio, herramientas con lista blanca y
 aprobación, compactación de sesión.

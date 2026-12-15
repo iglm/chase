@@ -1,0 +1,19 @@
+[Unit]
+Description=Chase - agente liviano, canal WhatsApp (webhook localhost, allowlist)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/chase
+EnvironmentFile=/etc/chase/chase.env
+ExecStart=/opt/chase/chase -whatsapp -cerebro /opt/chase/cerebro -ledger /var/lib/chase/ledger.jsonl
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/chase
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

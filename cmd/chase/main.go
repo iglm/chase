@@ -18,6 +18,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/telegram"
+	"github.com/iglm/chase/internal/whatsapp"
 )
 
 func main() {
@@ -25,6 +26,7 @@ func main() {
 	ledgerPath := flag.String("ledger", "", "token ledger JSONL (default <cerebro>/.ledger.jsonl)")
 	strong := flag.Bool("strong", false, "use the strong model tier")
 	dry := flag.Bool("dry", false, "show the packed prompt and token estimate, call nothing")
+	wa := flag.Bool("whatsapp", false, "run the WhatsApp webhook channel (CHASE_WHATSAPP_*)")
 	tg := flag.Bool("telegram", false, "run the Telegram channel (CHASE_TELEGRAM_BOT_TOKEN + CHASE_TELEGRAM_ALLOWED_IDS)")
 	flag.Parse()
 	if *ledgerPath == "" {
@@ -34,6 +36,16 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	if *wa {
+		ch := whatsapp.New(whatsapp.FromEnv(), a)
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := ch.Run(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "whatsapp:", err)
+			os.Exit(2)
+		}
+		return
 	}
 	if *tg {
 		offset := filepath.Join(filepath.Dir(*ledgerPath), ".telegram-offset")
@@ -48,7 +60,7 @@ func main() {
 	}
 	msg := strings.Join(flag.Args(), " ")
 	if msg == "" {
-		fmt.Fprintln(os.Stderr, "uso: chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram")
+		fmt.Fprintln(os.Stderr, "uso: chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram | chase -whatsapp")
 		os.Exit(2)
 	}
 	if *dry {
