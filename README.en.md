@@ -101,4 +101,8 @@ Hardening (second opinion) and configurable official free Gemini option (7API st
 
 Daily use (round 2): reminders with snooze, notes/lists/tasks vault, voice notes, weather/headlines/TRM, office files and one-phrase backup: [docs/uso-diario.en.md](docs/uso-diario.en.md).
 
+Local tools embedded in Go (tool-first router, source citations, same `libchase.so` on Android with no rebuild except at release): [docs/herramientas-locales.en.md](docs/herramientas-locales.en.md).
+
+Chase as a mini operating system inside the installable (layers, router kernel, permissions, memory, channels, updates and Android/Play limits): [docs/sistema-operativo-chase.en.md](docs/sistema-operativo-chase.en.md).
+
 Stable release v0.7.0 notes: [docs/version-0.7.0.en.md](docs/version-0.7.0.en.md).

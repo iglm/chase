@@ -1,0 +1,408 @@
+package tools
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"strings"
+)
+
+// Safe calculator: a hand-written recursive-descent parser over a
+// whitelist grammar. There is no eval, no reflection and no way to
+// reach anything outside arithmetic:
+//
+//	expr    := term (('+' | '-') term)*
+//	term    := factor (('*' | '/' | '%') factor)*
+//	factor  := unary ('^' factor)?          // right-associative
+//	unary   := ('-' | '+') unary | postfix
+//	postfix := primary ('!' | '²' | '³')*
+//	primary := number | 'pi' | 'e' | func '(' expr ')' | '(' expr ')'
+//	func    := sqrt|raiz|abs|ln|log10|log|sen|sin|cos|tan|redondear|round
+//
+// Trig functions take degrees (what a person typing "sen(30)" in a
+// chat means). 'x' and '×' multiply, '÷' divides, decimal comma and
+// point both work. Length, nesting depth and exponent magnitude are
+// capped; division by zero and non-finite results are errors, never
+// silent Inf/NaN answers.
+
+const (
+	maxExprRunes = 500
+	maxDepth     = 64
+	maxExponent  = 1000
+)
+
+var errCalc = errors.New("expresión no válida")
+
+type parser struct {
+	s     []rune
+	pos   int
+	depth int
+}
+
+// calcPrefixes are the natural-language lead-ins that turn the rest
+// of the message into an expression ("cuánto es 2+2").
+var calcPrefixes = []string{
+	"cuanto es ", "cuanto da ", "calcula ", "calcular ", "calc ",
+	"how much is ", "calculate ", "what is ",
+}
+
+// bareMathRe decides whether a whole message is just an expression:
+// only digits, operators, parentheses, decimal marks, spaces and the
+// whitelisted function/constant names. Anything else (ordinary
+// words) means conversation, not math, and Try must not claim it.
+var bareMathRe = regexp.MustCompile(`^[0-9\s+\-*/%^().,!²³×÷x]+$`)
+
+var mathWords = []string{
+	"sqrt", "raiz", "abs", "ln", "log10", "log", "sen", "sin",
+	"cos", "tan", "redondear", "round", "pi",
+}
+
+// tryCalc handles "cuánto es …", "calcula …", "raíz de N" and bare
+// expressions like "2+2" or "(15+5)*3".
+func tryCalc(orig, folded string) (string, bool) {
+	// "raíz (cuadrada) de 144" / "square root of 144"
+	for _, kw := range []string{"raiz cuadrada de ", "raiz de ", "square root of "} {
+		if rest, ok := payloadAfter(folded, folded, kw); ok {
+			if v, ok := parseNumber(strings.TrimSpace(rest)); ok {
+				if v < 0 {
+					return "No se puede sacar raíz cuadrada de un número negativo.", true
+				}
+				return fmt.Sprintf("√%s = %s", formatNumber(v), formatNumber(math.Sqrt(v))), true
+			}
+			return "", false
+		}
+	}
+
+	expr := ""
+	for _, p := range calcPrefixes {
+		if strings.HasPrefix(folded, p) {
+			expr = strings.TrimSpace(string([]rune(orig)[len([]rune(p)):]))
+			break
+		}
+	}
+	if expr == "" {
+		if isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded) {
+			return "", false
+		}
+		// Bare expression: strip whitelisted math words, then the
+		// remainder must be pure math symbols and contain at least
+		// one operator or function, so a lone number or a year in
+		// conversation is never claimed.
+		rest := folded
+		hasFunc := false
+		for _, w := range mathWords {
+			if strings.Contains(rest, w) {
+				hasFunc = true
+				rest = strings.ReplaceAll(rest, w, "")
+			}
+		}
+		if !bareMathRe.MatchString(rest) {
+			return "", false
+		}
+		if !hasFunc && !strings.ContainsAny(folded, "+*/%^!²³×÷") &&
+			!regexp.MustCompile(`\d\s*-\s*\d`).MatchString(folded) {
+			return "", false
+		}
+		expr = orig
+	}
+
+	v, err := evalExpr(expr)
+	if err != nil {
+		// A bare expression that fails to parse might be something
+		// else entirely (a date range, a phone number); only report
+		// the error when the user explicitly asked to calculate.
+		if expr == orig {
+			return "", false
+		}
+		return "No pude calcular eso: " + err.Error() + ".", true
+	}
+	return fmt.Sprintf("%s = %s", strings.TrimSpace(expr), formatNumber(v)), true
+}
+
+// evalExpr parses and evaluates one expression, rejecting anything
+// outside the whitelist grammar.
+func evalExpr(expr string) (float64, error) {
+	expr = strings.TrimSpace(expr)
+	if expr == "" || len([]rune(expr)) > maxExprRunes {
+		return 0, errCalc
+	}
+	e := fold(expr)
+	for w, op := range map[string]string{" por ": "*", " mas ": "+", " menos ": "-", " entre ": "/", " dividido ": "/"} {
+		e = strings.ReplaceAll(e, w, op)
+	}
+	p := &parser{s: []rune(e)}
+	v, err := p.parseExpr()
+	if err != nil {
+		return 0, err
+	}
+	p.skipSpaces()
+	if p.pos != len(p.s) {
+		return 0, errCalc
+	}
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, errors.New("el resultado no es un número finito")
+	}
+	return v, nil
+}
+
+func (p *parser) skipSpaces() {
+	for p.pos < len(p.s) && p.s[p.pos] == ' ' {
+		p.pos++
+	}
+}
+
+func (p *parser) peek() (rune, bool) {
+	p.skipSpaces()
+	if p.pos >= len(p.s) {
+		return 0, false
+	}
+	return p.s[p.pos], true
+}
+
+func (p *parser) parseExpr() (float64, error) {
+	p.depth++
+	if p.depth > maxDepth {
+		return 0, errCalc
+	}
+	defer func() { p.depth-- }()
+	left, err := p.parseTerm()
+	if err != nil {
+		return 0, err
+	}
+	for {
+		c, ok := p.peek()
+		if !ok || (c != '+' && c != '-') {
+			return left, nil
+		}
+		p.pos++
+		right, err := p.parseTerm()
+		if err != nil {
+			return 0, err
+		}
+		if c == '+' {
+			left += right
+		} else {
+			left -= right
+		}
+	}
+}
+
+func (p *parser) parseTerm() (float64, error) {
+	left, err := p.parseFactor()
+	if err != nil {
+		return 0, err
+	}
+	for {
+		c, ok := p.peek()
+		if !ok {
+			return left, nil
+		}
+		op := c
+		switch c {
+		case '*', 'x', '×':
+			op = '*'
+		case '/', '÷':
+			op = '/'
+		case '%':
+			op = '%'
+		default:
+			return left, nil
+		}
+		p.pos++
+		right, err := p.parseFactor()
+		if err != nil {
+			return 0, err
+		}
+		switch op {
+		case '*':
+			left *= right
+		case '/':
+			if right == 0 {
+				return 0, errors.New("división entre cero")
+			}
+			left /= right
+		case '%':
+			if right == 0 {
+				return 0, errors.New("módulo entre cero")
+			}
+			left = math.Mod(left, right)
+		}
+	}
+}
+
+func (p *parser) parseFactor() (float64, error) {
+	base, err := p.parseUnary()
+	if err != nil {
+		return 0, err
+	}
+	if c, ok := p.peek(); ok && c == '^' {
+		p.pos++
+		exp, err := p.parseFactor() // right-associative
+		if err != nil {
+			return 0, err
+		}
+		if math.Abs(exp) > maxExponent {
+			return 0, errors.New("exponente demasiado grande")
+		}
+		return math.Pow(base, exp), nil
+	}
+	return base, nil
+}
+
+func (p *parser) parseUnary() (float64, error) {
+	if c, ok := p.peek(); ok && (c == '-' || c == '+') {
+		p.pos++
+		v, err := p.parseUnary()
+		if err != nil {
+			return 0, err
+		}
+		if c == '-' {
+			return -v, nil
+		}
+		return v, nil
+	}
+	return p.parsePostfix()
+}
+
+func (p *parser) parsePostfix() (float64, error) {
+	v, err := p.parsePrimary()
+	if err != nil {
+		return 0, err
+	}
+	for {
+		c, ok := p.peek()
+		if !ok {
+			return v, nil
+		}
+		switch c {
+		case '!':
+			p.pos++
+			if v < 0 || v != math.Trunc(v) || v > 170 {
+				return 0, errors.New("factorial solo para enteros entre 0 y 170")
+			}
+			f := 1.0
+			for i := 2.0; i <= v; i++ {
+				f *= i
+			}
+			v = f
+		case '²':
+			p.pos++
+			v = v * v
+		case '³':
+			p.pos++
+			v = v * v * v
+		default:
+			return v, nil
+		}
+	}
+}
+
+func (p *parser) parsePrimary() (float64, error) {
+	c, ok := p.peek()
+	if !ok {
+		return 0, errCalc
+	}
+	switch {
+	case c == '(':
+		p.pos++
+		v, err := p.parseExpr()
+		if err != nil {
+			return 0, err
+		}
+		if c, ok := p.peek(); !ok || c != ')' {
+			return 0, errCalc
+		}
+		p.pos++
+		return v, nil
+	case c >= '0' && c <= '9' || c == '.':
+		// Consume digits and separators together so thousands
+		// groups ("1.000.000,25") tokenize as one number;
+		// parseNumber rejects malformed groupings.
+		start := p.pos
+		for p.pos < len(p.s) {
+			d := p.s[p.pos]
+			if d >= '0' && d <= '9' || d == '.' || d == ',' {
+				p.pos++
+			} else {
+				break
+			}
+		}
+		v, ok := parseNumber(string(p.s[start:p.pos]))
+		if !ok {
+			return 0, errCalc
+		}
+		return v, nil
+	case c >= 'a' && c <= 'z':
+		start := p.pos
+		for p.pos < len(p.s) && p.s[p.pos] >= 'a' && p.s[p.pos] <= 'z' {
+			p.pos++
+		}
+		// log10 carries its digits in the name.
+		if string(p.s[start:p.pos]) == "log" && p.pos+1 < len(p.s) &&
+			p.s[p.pos] == '1' && p.s[p.pos+1] == '0' {
+			p.pos += 2
+		}
+		name := string(p.s[start:p.pos])
+		switch name {
+		case "pi":
+			return math.Pi, nil
+		case "e":
+			return math.E, nil
+		}
+		fn, known := calcFuncs[name]
+		if !known {
+			return 0, errCalc
+		}
+		if c, ok := p.peek(); !ok || c != '(' {
+			return 0, errCalc
+		}
+		p.pos++
+		arg, err := p.parseExpr()
+		if err != nil {
+			return 0, err
+		}
+		if c, ok := p.peek(); !ok || c != ')' {
+			return 0, errCalc
+		}
+		p.pos++
+		return fn(arg)
+	}
+	return 0, errCalc
+}
+
+func sqrtFn(v float64) (float64, error) {
+	if v < 0 {
+		return 0, errors.New("raíz cuadrada de un número negativo")
+	}
+	return math.Sqrt(v), nil
+}
+
+func log10Fn(v float64) (float64, error) {
+	if v <= 0 {
+		return 0, errors.New("logaritmo de un número no positivo")
+	}
+	return math.Log10(v), nil
+}
+
+var calcFuncs = map[string]func(float64) (float64, error){
+	"sqrt": sqrtFn,
+	"raiz": sqrtFn,
+	"abs":  func(v float64) (float64, error) { return math.Abs(v), nil },
+	"ln": func(v float64) (float64, error) {
+		if v <= 0 {
+			return 0, errors.New("logaritmo de un número no positivo")
+		}
+		return math.Log(v), nil
+	},
+	"log":   log10Fn,
+	"log10": log10Fn,
+	"sen":   func(v float64) (float64, error) { return math.Sin(v * math.Pi / 180), nil },
+	"sin":   func(v float64) (float64, error) { return math.Sin(v * math.Pi / 180), nil },
+	"cos":   func(v float64) (float64, error) { return math.Cos(v * math.Pi / 180), nil },
+	"tan":   func(v float64) (float64, error) { return math.Tan(v * math.Pi / 180), nil },
+	"redondear": func(v float64) (float64, error) {
+		return math.Round(v), nil
+	},
+	"round": func(v float64) (float64, error) { return math.Round(v), nil },
+}

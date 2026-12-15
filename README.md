@@ -102,4 +102,8 @@ Endurecimiento (segunda opinión) y opción Gemini gratis oficial configurable (
 
 Uso diario (ronda 2): recordatorios con snooze, bóveda de notas/listas/tareas, notas de voz, clima/titulares/TRM, ofimática y copia en una frase: [docs/uso-diario.md](docs/uso-diario.md).
 
+Herramientas locales embebidas en Go (router tool-first, citas de fuentes, mismo `libchase.so` en Android sin recompilar salvo release): [docs/herramientas-locales.md](docs/herramientas-locales.md).
+
+Chase como mini sistema operativo dentro del instalable (capas, kernel router, permisos, memoria, canales, actualización y límites Android/Play): [docs/sistema-operativo-chase.md](docs/sistema-operativo-chase.md).
+
 Notas de la versión estable v0.7.0: [docs/version-0.7.0.md](docs/version-0.7.0.md).

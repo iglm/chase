@@ -1,0 +1,356 @@
+// Package tools is Chase's embedded catalog of safe, local,
+// deterministic tools: calculator, unit conversions (including the
+// Colombian coffee arroba/carga), dates, percentages, simple and
+// compound interest, planting density, fertilizer dose, text
+// utilities, SHA-256, UUIDs, generated passwords, JSON, Base64 and
+// URL encoding.
+//
+// Everything here is pure Go standard library, runs in-process and
+// costs 0 tokens: no shell, no external scripts, no network, no
+// filesystem access. The agent can offer Try() every incoming
+// message before spending model tokens; Try only claims a message
+// when it clearly matches a tool (a bare arithmetic expression, an
+// explicit "convierte…", "sha256 de…", …) and returns ok=false for
+// ordinary conversation so the model still gets it. When the intent
+// is clear but the data is invalid (division by zero, a broken JSON,
+// an unknown unit), Try returns ok=true with a Spanish error message
+// instead of letting the model improvise a wrong answer.
+//
+// The natural-language parser is deliberately basic Spanish/English:
+// keyword patterns over accent-folded text, numbers with decimal
+// comma or point. It is a fast path, not an NLP engine.
+package tools
+
+import (
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+)
+
+// Tool describes one embedded tool for catalogs, help text and the
+// agent's routing decisions. Every tool in this package is local, so
+// CostTokens is always 0 and NeedsNetwork always false; the fields
+// exist so the catalog can sit next to network/model tools in one
+// uniform listing.
+type Tool struct {
+	Name         string
+	Aliases      []string
+	Description  string
+	Examples     []string
+	CostTokens   int
+	NeedsNetwork bool
+}
+
+// Catalog returns the full list of embedded tools. The slice is a
+// fresh copy on every call; callers may sort or filter it freely.
+func Catalog() []Tool {
+	src := catalog
+	out := make([]Tool, len(src))
+	for i, t := range src {
+		out[i] = t
+		out[i].Aliases = append([]string(nil), t.Aliases...)
+		out[i].Examples = append([]string(nil), t.Examples...)
+	}
+	return out
+}
+
+var catalog = []Tool{
+	{
+		Name:        "calculadora",
+		Aliases:     []string{"calculator", "calcular", "cuanto es", "cuánto es", "how much is"},
+		Description: "Calculadora segura: + - * / % ^, paréntesis, raíz, sqrt, abs, ln, log10, sen/cos/tan (grados), pi. Sin shell ni eval.",
+		Examples:    []string{"2+2", "cuánto es (15+5)*3", "raíz de 144", "sqrt(2)^2"},
+	},
+	{
+		Name:        "conversiones",
+		Aliases:     []string{"convertir", "convierte", "convert", "unidades", "units"},
+		Description: "Conversión de unidades: longitud, masa (incluye arroba = 12,5 kg y carga de café = 125 kg), volumen, temperatura y área (incluye hectárea y fanegada = 6.400 m²).",
+		Examples:    []string{"convierte 5 km a millas", "10 arrobas a kg", "convert 100 f to c", "2 hectáreas en fanegadas"},
+	},
+	{
+		Name:        "fechas",
+		Aliases:     []string{"dates", "dias entre", "días entre", "days between"},
+		Description: "Días entre dos fechas, día de la semana de una fecha, sumar/restar días a una fecha y días que faltan para una fecha.",
+		Examples:    []string{"días entre 2026-01-01 y 2026-02-01", "qué día es 2026-12-25", "suma 30 días a 2026-12-15"},
+	},
+	{
+		Name:        "porcentaje",
+		Aliases:     []string{"percent", "percentage", "%"},
+		Description: "Porcentaje de una cantidad, qué porcentaje es una parte del total, aumento y descuento porcentual.",
+		Examples:    []string{"15% de 200", "qué porcentaje es 30 de 200", "200 con 15% de descuento"},
+	},
+	{
+		Name:        "interes-simple",
+		Aliases:     []string{"interés simple", "simple interest"},
+		Description: "Interés simple: capital, tasa anual y plazo en años o meses; devuelve interés y total.",
+		Examples:    []string{"interés simple de 1000000 al 12% anual por 2 años"},
+	},
+	{
+		Name:        "interes-compuesto",
+		Aliases:     []string{"interés compuesto", "compound interest"},
+		Description: "Interés compuesto anual: capital, tasa anual y plazo en años o meses; devuelve interés y total.",
+		Examples:    []string{"interés compuesto de 1000000 al 12% anual por 2 años"},
+	},
+	{
+		Name:        "densidad-siembra",
+		Aliases:     []string{"densidad de siembra", "planting density", "plantas por hectárea"},
+		Description: "Plantas por hectárea según distancia entre surcos y entre plantas (cuadro o tresbolillo).",
+		Examples:    []string{"densidad de siembra 1,5 x 1 m", "densidad tresbolillo a 2 m"},
+	},
+	{
+		Name:        "dosis-fertilizante",
+		Aliases:     []string{"dosis de fertilizante", "fertilizer dose", "bultos por hectárea"},
+		Description: "Dosis en kg/ha llevada a kilos totales y bultos para un área, o a gramos por planta según densidad.",
+		Examples:    []string{"dosis 200 kg/ha en 2 hectáreas", "dosis 200 kg/ha con 5000 plantas/ha"},
+	},
+	{
+		Name:        "regla-de-tres",
+		Aliases:     []string{"regla de 3", "rule of three"},
+		Description: "Regla de tres simple directa: si a equivale a b, cuánto equivale c.",
+		Examples:    []string{"regla de tres: 5 kg cuestan 20000, cuánto cuestan 8"},
+	},
+	{
+		Name:        "promedio",
+		Aliases:     []string{"average", "media"},
+		Description: "Promedio (media aritmética) de una lista de números.",
+		Examples:    []string{"promedio de 10, 20 y 30"},
+	},
+	{
+		Name:        "texto",
+		Aliases:     []string{"text", "contar palabras", "word count", "mayúsculas", "uppercase"},
+		Description: "Contar palabras/caracteres, pasar a mayúsculas, minúsculas o título e invertir un texto.",
+		Examples:    []string{"cuenta palabras: hola mundo cruel", "mayúsculas: hola mundo"},
+	},
+	{
+		Name:        "hash-sha256",
+		Aliases:     []string{"sha256", "hash"},
+		Description: "Hash SHA-256 (hexadecimal) de un texto.",
+		Examples:    []string{"sha256 de hola mundo"},
+	},
+	{
+		Name:        "uuid",
+		Aliases:     []string{"guid", "identificador único"},
+		Description: "Genera un UUID versión 4 aleatorio (crypto/rand).",
+		Examples:    []string{"genera un uuid"},
+	},
+	{
+		Name:        "contrasena",
+		Aliases:     []string{"contraseña", "password", "clave segura"},
+		Description: "Genera una contraseña aleatoria segura (crypto/rand), 16 caracteres por defecto, entre 8 y 128.",
+		Examples:    []string{"genera una contraseña de 20 caracteres"},
+	},
+	{
+		Name:        "json",
+		Aliases:     []string{"json válido", "formatear json", "validate json"},
+		Description: "Valida, formatea (indentado) o minifica un JSON.",
+		Examples:    []string{`json válido: {"a":1}`, `formatea json: {"a":1}`},
+	},
+	{
+		Name:        "base64",
+		Aliases:     []string{"b64"},
+		Description: "Codifica y decodifica Base64 (estándar, con relleno).",
+		Examples:    []string{"base64 codifica hola mundo", "decodifica base64 aG9sYQ=="},
+	},
+	{
+		Name:        "url",
+		Aliases:     []string{"url encode", "url decode", "codificar url"},
+		Description: "Codifica y decodifica texto para URL (percent-encoding, espacio como +).",
+		Examples:    []string{"url encode hola mundo", "url decode hola+mundo"},
+	},
+}
+
+// maxInputRunes caps every tool input. These are chat-sized helpers,
+// not document processors; anything bigger belongs to the model or a
+// dedicated package.
+const maxInputRunes = 8000
+
+// Try attempts to answer text with a local tool. It returns the
+// answer (or a Spanish error message when the intent was clear but
+// the data invalid) and true, or "", false when no tool clearly
+// matches and the caller should fall through to the model.
+func Try(text string) (string, bool) {
+	orig := strings.TrimSpace(text)
+	if orig == "" || len([]rune(orig)) > maxInputRunes {
+		return "", false
+	}
+	// Strip a trailing question/exclamation mark for matching; the
+	// payload tools re-extract from orig so their text stays intact
+	// except for that final mark, which is punctuation, not content.
+	trimmed := strings.TrimRight(orig, "?¿¡. ")
+	// A trailing "!" is sentence punctuation ("¡genera un uuid!")
+	// unless it follows a digit or ")" where it is factorial ("5!").
+	if strings.HasSuffix(trimmed, "!") {
+		r := []rune(trimmed)
+		if len(r) < 2 || (r[len(r)-2] < '0' || r[len(r)-2] > '9') && r[len(r)-2] != ')' {
+			trimmed = strings.TrimRight(trimmed, "! ")
+		}
+	}
+	if trimmed == "" {
+		return "", false
+	}
+	folded := fold(trimmed)
+
+	// Explicit keyword tools first: their payloads may contain
+	// numbers, operators or JSON that must not reach the calculator.
+	for _, h := range []func(string, string) (string, bool){
+		tryUUID, tryPassword, tryHash, tryBase64, tryURL, tryJSON, tryText,
+		tryDates, tryAgro, tryInterest, tryPercent, tryConvert,
+		tryRuleOfThree, tryAverage, tryCalc,
+	} {
+		if out, ok := h(trimmed, folded); ok {
+			return out, true
+		}
+	}
+	return "", false
+}
+
+// fold lowercases and strips accents rune by rune, preserving the
+// rune count so indices into the folded text map 1:1 onto the
+// original runes. That lets handlers match on folded text while
+// slicing payloads (hash input, JSON, …) out of the original.
+func fold(s string) string {
+	r := []rune(s)
+	for i, c := range r {
+		r[i] = foldRune(c)
+	}
+	return string(r)
+}
+
+func foldRune(c rune) rune {
+	c = unicode.ToLower(c)
+	switch c {
+	case 'á', 'à', 'ä', 'â':
+		return 'a'
+	case 'é', 'è', 'ë', 'ê':
+		return 'e'
+	case 'í', 'ì', 'ï', 'î':
+		return 'i'
+	case 'ó', 'ò', 'ö', 'ô':
+		return 'o'
+	case 'ú', 'ù', 'ü', 'û':
+		return 'u'
+	case 'ñ':
+		return 'n'
+	case 'ç':
+		return 'c'
+	}
+	return c
+}
+
+// payloadAfter returns the part of orig that follows the first
+// occurrence of keyword in folded (both rune-indexed), skipping a
+// separating colon and spaces. ok=false when keyword is absent.
+func payloadAfter(orig, folded, keyword string) (string, bool) {
+	idx := strings.Index(folded, keyword)
+	if idx < 0 {
+		return "", false
+	}
+	origRunes := []rune(orig)
+	start := len([]rune(folded[:idx])) + len([]rune(keyword))
+	if start > len(origRunes) {
+		return "", false
+	}
+	rest := strings.TrimSpace(string(origRunes[start:]))
+	rest = strings.TrimSpace(strings.TrimPrefix(rest, ":"))
+	return rest, true
+}
+
+// numberRe matches a number with decimal comma or point, optionally
+// signed, in folded text. Thousands separators are handled by
+// parseNumber when both '.' and ',' appear.
+var numberRe = regexp.MustCompile(`-?\d+(?:[.,]\d+)?`)
+
+var thousandsDotRe = regexp.MustCompile(`^-?\d{1,3}(?:\.\d{3})+$`)
+
+// parseNumber parses "3,5", "3.5", "1.000.000,25" (ES) and
+// "1,000,000.25" (EN): when both separators appear the last one is
+// the decimal mark; a lone comma is decimal; a lone point is decimal.
+func parseNumber(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+	hasDot := strings.Contains(s, ".")
+	hasComma := strings.Contains(s, ",")
+	switch {
+	case hasDot && hasComma:
+		if strings.LastIndex(s, ",") > strings.LastIndex(s, ".") {
+			s = strings.ReplaceAll(s, ".", "")
+			s = strings.Replace(s, ",", ".", 1)
+		} else {
+			s = strings.ReplaceAll(s, ",", "")
+		}
+	case hasDot && thousandsDotRe.MatchString(s):
+		// "1.000.000" with no decimal comma: Spanish thousands.
+		s = strings.ReplaceAll(s, ".", "")
+	case hasComma:
+		if strings.Count(s, ",") > 1 {
+			s = strings.ReplaceAll(s, ",", "")
+		} else {
+			s = strings.Replace(s, ",", ".", 1)
+		}
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, false
+	}
+	return v, true
+}
+
+// numbersIn extracts every number in folded text, in order.
+func numbersIn(folded string) []float64 {
+	var out []float64
+	for _, m := range numberRe.FindAllString(folded, -1) {
+		if v, ok := parseNumber(m); ok {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// formatNumber renders v Spanish-style: '.' thousands, ',' decimal,
+// at most 10 decimal places, trailing zeros trimmed. Very large or
+// tiny magnitudes fall back to scientific notation with comma.
+func formatNumber(v float64) string {
+	if v == 0 {
+		return "0"
+	}
+	av := math.Abs(v)
+	if av >= 1e15 || av < 1e-9 {
+		s := strconv.FormatFloat(v, 'g', 10, 64)
+		return strings.Replace(s, ".", ",", 1)
+	}
+	s := strconv.FormatFloat(v, 'f', 10, 64)
+	s = strings.TrimRight(s, "0")
+	s = strings.TrimRight(s, ".")
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	intPart, fracPart := s, ""
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		intPart, fracPart = s[:i], s[i+1:]
+	}
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	for i, c := range intPart {
+		if i > 0 && (len(intPart)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteRune(c)
+	}
+	if fracPart != "" {
+		b.WriteByte(',')
+		b.WriteString(fracPart)
+	}
+	return b.String()
+}
+
+// roundTo rounds v to the given decimal places, for display values
+// like plant density where ten decimals would be noise.
+func roundTo(v float64, places int) float64 {
+	p := math.Pow(10, float64(places))
+	return math.Round(v*p) / p
+}

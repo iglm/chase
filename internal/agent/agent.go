@@ -33,6 +33,7 @@ import (
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/skills"
 	"github.com/iglm/chase/internal/social"
+	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/voice"
 	"github.com/iglm/chase/internal/web"
 )
@@ -530,6 +531,24 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	}
 	if rep, ok := a.scheduleAnswer(msg); ok {
 		return rep, nil
+	}
+	// Tool-first: embedded local tools (calculator, conversions,
+	// agro math, dates, text) answer at 0 tokens before web/model.
+	// No external scripts, no shell: the catalog ships inside the
+	// Go binary, so Android gets it too via libchase.so.
+	if out, ok := tools.Try(msg); ok {
+		return Reply{Text: out, Route: "tool"}, nil
+	}
+	if regexp.MustCompile(`(?i)^(herramientas|que herramientas|qué herramientas|tools|local tools)\b`).MatchString(strings.TrimSpace(msg)) {
+		var b strings.Builder
+		b.WriteString("🧰 Herramientas locales embebidas (0 tokens, sin internet ni modelo):\n")
+		for _, t := range tools.Catalog() {
+			fmt.Fprintf(&b, "\n• %s — %s", t.Name, t.Description)
+			if len(t.Examples) > 0 {
+				fmt.Fprintf(&b, "\n  Ej.: «%s»", t.Examples[0])
+			}
+		}
+		return Reply{Text: b.String(), Route: "tool"}, nil
 	}
 	if rep, ok := a.webSocialAnswer(msg, strong); ok {
 		return rep, nil

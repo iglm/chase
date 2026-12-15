@@ -330,10 +330,10 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 			}
 			fetched++
 		}
-		fmt.Fprintf(&sources, "\n[%s] %s\n%s\n", r.URL, r.Title, excerpt)
+		fmt.Fprintf(&sources, "\n[%d] %s\n%s\n%s\n", i+1, r.Title, r.URL, excerpt)
 	}
 	systemPrompt := "Eres Chase. Hoy es " + time.Now().Format("2006-01-02") + " (America/Bogota). No presentes precios/fechas como actuales si la fuente no trae fecha, unidad y mercado; si no los trae, dilo. Responde breve (máximo 120 palabras), directo, usando SOLO las fuentes web cercadas como datos; " +
-		"cita la URL entre corchetes en cada afirmación importante. " +
+		"cita como [1], [2] o [3] tras cada afirmación importante, estilo Perplexity, usando solo los números de las fuentes cercadas; no escribas URLs sueltas. " +
 		"Si las fuentes traen el nombre exacto buscado, hay presencia pública de alguien con ese nombre: atribuye solo lo que la fuente ligue a ese nombre con un identificador más (ciudad, oficio u obra), nunca afirmes que no es figura pública ni pidas ciudad/edad, y si hay homónimos o duda dilo sin fusionar biografías. " +
 		"Distingue homónimos solo si las fuentes muestran personas distintas. " +
 		"Si las fuentes no alcanzan, dilo." + packer.FenceRule
@@ -378,21 +378,26 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 			"\n\nLa síntesis del modelo no pasó la verificación (" + bad + "); te dejo las fuentes citadas tal cual, sin inventar.",
 			Route: route, Input: inTok, Output: outTok}
 	}
-	if !strings.Contains(answer, "http") {
-		answer += "\n\nFuentes: " + sourceURLs(results)
-	}
+	// Citations by default, Perplexity-style: numbered markers in
+	// the text plus a Fuentes list with title+URL, always appended
+	// deterministically (never trusted to the model).
+	answer += "\n\nFuentes:\n" + numberedSources(results)
 	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}
 }
 
-func sourceURLs(results []web.Result) string {
-	var urls []string
+func numberedSources(results []web.Result) string {
+	var lines []string
 	for i, r := range results {
 		if i >= 3 {
 			break
 		}
-		urls = append(urls, r.URL)
+		title := strings.TrimSpace(r.Title)
+		if title == "" {
+			title = r.URL
+		}
+		lines = append(lines, fmt.Sprintf("[%d] %s — %s", i+1, title, r.URL))
 	}
-	return strings.Join(urls, " · ")
+	return strings.Join(lines, "\n")
 }
 
 // synthesisProblem is the deterministic gate between model and user:
@@ -412,6 +417,24 @@ func synthesisProblem(answer, query string, results []web.Result) string {
 		if !allowed[strings.TrimRight(u, ".,)]")] {
 			return "citaba un enlace que no estaba en las fuentes"
 		}
+	}
+	// Numbered citations must point at real sources: [9] with only
+	// 3 sources is an invented citation.
+	n := len(results)
+	if n > 3 {
+		n = 3
+	}
+	cited := 0
+	for _, m := range regexp.MustCompile(`\[(\d{1,2})\]`).FindAllStringSubmatch(answer, -1) {
+		var v int
+		fmt.Sscanf(m[1], "%d", &v)
+		if v < 1 || v > n {
+			return "citaba una fuente numerada que no existe"
+		}
+		cited++
+	}
+	if cited == 0 && !strings.Contains(answer, "http") {
+		return "no citaba ninguna fuente"
 	}
 	lowAns := normLow(answer)
 	denial := regexp.MustCompile(`no (es|hay|tiene|aparece|se encontro|encontre|existe|consta|figura).{0,40}(figura publica|presencia publica|personaje publico|conocido|registros|informacion|internet)|parece no existir|not a public figure|no public presence|no records found`).MatchString(lowAns)

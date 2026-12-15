@@ -98,7 +98,30 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 	if currentInfoRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 12 {
 		return trimmed, false, true
 	}
+	// Tool-first, Perplexity-style: a factual question goes to web
+	// research with cited sources by default, instead of the bare
+	// model answering from memory with no attribution. Opinion,
+	// creative, personal and arithmetic stay conversational.
+	if factualQuestion(trimmed) {
+		return trimmed, true, true
+	}
 	return "", false, false
+}
+
+var (
+	factualRe        = regexp.MustCompile(`^(que|quien|cuando|donde|cual|cuanto|cuanta|cuantos|cuantas|por que|es cierto que|explicame que es|que significa|what|who|when|where|which|how many|how much)\b`)
+	factualExcludeRe = regexp.MustCompile(`\b(opinas|opinion|piensas|deberia|escribe|poema|cuento|que sabes de|mi nombre|mis tareas|mis notas|como hago|como puedo|que tareas|que hora|que fecha|que dia|what time|what model|que modelo|quien eres|who are you|que eres|cuanto es [0-9]|cuanto es .*\b(mas|menos|por|entre)\b)`)
+)
+
+func factualQuestion(msg string) bool {
+	low := strings.Trim(normLow(msg), "¿?¡! ")
+	if factualExcludeRe.MatchString(low) || strings.Contains(low, "memoria") {
+		return false
+	}
+	if !factualRe.MatchString(low) {
+		return false
+	}
+	return len(strings.Fields(low)) >= 3
 }
 
 // naturalSearchAnswer runs web search/research with a memory
