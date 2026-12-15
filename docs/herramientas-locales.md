@@ -256,3 +256,36 @@ Sin cita, el dato no se presenta como hecho.
   encendido, como ya declara [android.md](android.md).
 - Lo que exija OCR, visión o transcripción usa modelo de forma
   declarada y acotada; el resto del flujo sigue a 0 tokens.
+
+## Suite avanzada Excel/PDF/repos (v0.15.0)
+
+14 herramientas deterministas más en `internal/tools`
+(`suite_avanzada.go`, `suite_avanzada_repo.go`), despacho solo por
+nombre explícito «nombre: datos» o «suite avanzada» para listar, a
+0 tokens, sin shell, sin red y sin dependencias nuevas en `go.mod`
+(reutiliza `internal/pdfread` e `internal/office` ya existentes):
+
+- **Excel/tablas:** `auditor-hojas-calculo` (tabla pegada o
+  XLSX/ODS/CSV de la raíz autorizada; encabezados duplicados,
+  errores de fórmula, sumas por columna), `diff-planillas` (por
+  clave, con variación numérica), `consolidador-tablas` (unión de
+  encabezados y deduplicación exacta) y `costos-desde-tabla`
+  (cantidad × precio, subtotal por grupo, IVA opcional). Números
+  en formato colombiano `1.234,56` y estándar `1,234.56`; lo
+  ambiguo no se adivina en silencio cuando falta el dato.
+- **PDF:** `buscar-en-pdf` (cita página y fragmento; si no está,
+  lo declara), `diagnostico-pdf` (texto extraíble o
+  escaneado/cifrado declarado, sin OCR inventado) y `tablas-pdf`
+  (filas tabulares heurísticas sobre el texto, declaradas como
+  heurística, no maquetación garantizada).
+- **Repos y flujo real:** `mapa-repo`, `extraer-reglas-repo`
+  (cita archivo:línea), `idea-a-plan-repo` (plan S/M/L),
+  `impacto-aplicacion`, `auditor-readme-secretos` (nunca muestra
+  el valor del secreto), `auditor-cerebros-sync` (solo metadatos,
+  pares ES/EN) y `selector-stack-ubuntu`.
+
+Seguridad: entrada acotada a 8.000 runas; toda ruta se resuelve
+con `filepath.Clean` + `EvalSymlinks` dentro de la raíz
+autorizada y sin raíz se deniega; el recorrido no sigue enlaces
+simbólicos y tiene topes de archivos y bytes. Notas:
+[version-0.15.0.md](version-0.15.0.md).

@@ -248,3 +248,38 @@ is. Without a citation, the datum is not presented as fact.
   as [android.en.md](android.en.md) already declares.
 - Whatever needs OCR, vision or transcription uses a model in a
   declared, bounded way; the rest of the flow stays at 0 tokens.
+
+## Advanced Excel/PDF/repo suite (v0.15.0)
+
+14 more deterministic tools in `internal/tools`
+(`suite_avanzada.go`, `suite_avanzada_repo.go`), dispatched only
+by explicit name «name: data» or «suite avanzada» to list them,
+at 0 tokens, with no shell, no network and no new `go.mod`
+dependencies (reusing the existing `internal/pdfread` and
+`internal/office` packages):
+
+- **Excel/tables:** `auditor-hojas-calculo` (pasted table or an
+  XLSX/ODS/CSV file in the authorized root; duplicate headers,
+  formula errors, per-column sums), `diff-planillas` (by key,
+  with numeric deltas), `consolidador-tablas` (header union and
+  exact deduplication) and `costos-desde-tabla` (quantity ×
+  price, subtotal by group, optional VAT). Numbers in Colombian
+  `1.234,56` and standard `1,234.56` formats; ambiguity is
+  never silently guessed when data is missing.
+- **PDF:** `buscar-en-pdf` (cites page and snippet; declares
+  when absent), `diagnostico-pdf` (extractable text or declared
+  scanned/encrypted, no invented OCR) and `tablas-pdf`
+  (heuristic tabular rows over extracted text, declared as a
+  heuristic, not guaranteed layout).
+- **Repos and real workflow:** `mapa-repo`,
+  `extraer-reglas-repo` (file:line citations),
+  `idea-a-plan-repo` (S/M/L plan), `impacto-aplicacion`,
+  `auditor-readme-secretos` (never shows the secret value),
+  `auditor-cerebros-sync` (metadata only, ES/EN pairs) and
+  `selector-stack-ubuntu`.
+
+Security: input capped at 8,000 runes; every path resolves with
+`filepath.Clean` + `EvalSymlinks` inside the authorized root and
+is denied without a root; walks never follow symlinks and are
+bounded in files and bytes. Notes:
+[version-0.15.0.en.md](version-0.15.0.en.md).

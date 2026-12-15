@@ -47,13 +47,16 @@ type Tool struct {
 // fresh copy on every call; callers may sort or filter it freely.
 func Catalog() []Tool {
 	src := catalog
-	out := make([]Tool, 0, len(src)+15)
+	out := make([]Tool, 0, len(src)+30)
 	for _, t := range src {
 		t.Aliases = append([]string(nil), t.Aliases...)
 		t.Examples = append([]string(nil), t.Examples...)
 		out = append(out, t)
 	}
 	for _, u := range UniversalCatalog() {
+		out = append(out, Tool{Name: u.Name, Aliases: []string{u.Name}, Description: u.Description, Examples: []string{u.Example}})
+	}
+	for _, u := range AdvancedCatalog() {
 		out = append(out, Tool{Name: u.Name, Aliases: []string{u.Name}, Description: u.Description, Examples: []string{u.Example}})
 	}
 	out = append(out, Tool{Name: "catalogo-maestro-120", Aliases: []string{"catalogo-120", "herramientas 120"}, Description: "120 herramientas deterministas en Go en 12 familias (contexto, decisión, búsqueda local, código, datos, documentos, tiempo, finanzas, salud referencia, viajes, aprendizaje, seguridad), despacho por nombre explícito «nombre: datos», 0 tokens. Escribe «catalogo-120» para la lista completa.", Examples: []string{"catalogo-120", "matriz-decision-ponderada: pesos=0.6,0.4 | A:9,6 | B:7,10"}})
@@ -225,6 +228,9 @@ func TryIn(text, allowedRoot string) (string, bool) {
 		return out, true
 	}
 	if out, ok := TryMasterCatalog120(payload, allowedRoot); ok {
+		return out, true
+	}
+	if out, ok := TryAdvancedSuite(payload, allowedRoot); ok {
 		return out, true
 	}
 	if out, ok := TryUniversal(payload, allowedRoot); ok {
