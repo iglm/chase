@@ -3,7 +3,6 @@ package tools
 import (
 	"fmt"
 	"regexp"
-	"strings"
 	"time"
 )
 
@@ -14,6 +13,29 @@ import (
 var (
 	isoDateRe   = regexp.MustCompile(`\b(\d{4})-(\d{1,2})-(\d{1,2})\b`)
 	slashDateRe = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})/(\d{4})\b`)
+)
+
+// Keyword patterns with word boundaries. Plain substring matching
+// hijacked ordinary words that merely CONTAIN a keyword: "entrega"
+// claimed the entre branch, "restaurante" the resta branch,
+// "mascota" the más branch, "sumamente" the suma branch and
+// "diario" counted as mentioning días. Folded text is ASCII, so \b
+// is exact here. Verb inflections people actually type (sumar,
+// restar, súmale…) stay, as whole words.
+var (
+	diaWordRe    = regexp.MustCompile(`\b(?:dia|dias|day|days)\b`)
+	entreWordRe  = regexp.MustCompile(`\b(?:entre|between)\b`)
+	sumaWordRe   = regexp.MustCompile(`\b(?:suma|sumar|sumale|sumarle|add|plus)\b`)
+	restaWordRe  = regexp.MustCompile(`\b(?:resta|restar|restale|restarle|subtract)\b`)
+	masWordRe    = regexp.MustCompile(`\b(?:mas|more)\b`)
+	menosWordRe  = regexp.MustCompile(`\b(?:menos|minus)\b`)
+	faltanWordRe = regexp.MustCompile(`\b(?:faltan|falta para|days until)\b`)
+	pasadoWordRe = regexp.MustCompile(`\b(?:han pasado|pasaron desde|days since)\b`)
+	queDiaWordRe = regexp.MustCompile(`\b(?:que dia|dia de la semana|what day)\b`)
+	todayPhrases = map[string]bool{
+		"que fecha es hoy": true, "fecha de hoy": true,
+		"que dia es hoy": true, "what is today's date": true,
+	}
 )
 
 var weekdayES = []string{
@@ -94,14 +116,13 @@ func formatDateES(t time.Time) string {
 //   - "cuántos días han pasado desde A"
 //   - "qué fecha es hoy" / "fecha de hoy"
 func tryDates(orig, folded string) (string, bool) {
-	if folded == "que fecha es hoy" || folded == "fecha de hoy" ||
-		folded == "que dia es hoy" || folded == "what is today's date" {
+	if todayPhrases[folded] {
 		now := time.Now()
 		return "Hoy es " + formatDateES(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)) + ".", true
 	}
 
 	dates, invalid := findDates(folded)
-	mentionsDays := strings.Contains(folded, "dia") || strings.Contains(folded, "day")
+	mentionsDays := diaWordRe.MatchString(folded)
 	if len(dates) == 0 {
 		if invalid && mentionsDays {
 			return "Esa fecha no existe en el calendario (revisa día y mes). Uso AAAA-MM-DD o DD/MM/AAAA.", true
@@ -110,7 +131,7 @@ func tryDates(orig, folded string) (string, bool) {
 	}
 
 	switch {
-	case strings.Contains(folded, "entre") || strings.Contains(folded, "between"):
+	case entreWordRe.MatchString(folded):
 		if invalid {
 			return "Una de esas fechas no existe en el calendario (revisa día y mes). Uso AAAA-MM-DD o DD/MM/AAAA.", true
 		}
@@ -126,8 +147,7 @@ func tryDates(orig, folded string) (string, bool) {
 			dates[0].Format("2006-01-02"), dates[1].Format("2006-01-02"),
 			formatNumber(float64(abs))), true
 
-	case strings.Contains(folded, "faltan") || strings.Contains(folded, "falta para") ||
-		strings.Contains(folded, "days until"):
+	case faltanWordRe.MatchString(folded):
 		now := time.Now()
 		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 		d := int(dates[0].Sub(today).Hours() / 24)
@@ -140,16 +160,14 @@ func tryDates(orig, folded string) (string, bool) {
 			return fmt.Sprintf("El %s ya pasó hace %s días.", formatDateES(dates[0]), formatNumber(float64(-d))), true
 		}
 
-	case strings.Contains(folded, "han pasado") || strings.Contains(folded, "pasaron desde") ||
-		strings.Contains(folded, "days since"):
+	case pasadoWordRe.MatchString(folded):
 		now := time.Now()
 		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 		d := int(today.Sub(dates[0]).Hours() / 24)
 		return fmt.Sprintf("Desde el %s han pasado %s días.", formatDateES(dates[0]), formatNumber(float64(d))), true
 
-	case mentionsDays && (strings.Contains(folded, "suma") || strings.Contains(folded, "resta") ||
-		strings.Contains(folded, "mas") || strings.Contains(folded, "menos") ||
-		strings.Contains(folded, "add") || strings.Contains(folded, "subtract")):
+	case mentionsDays && (sumaWordRe.MatchString(folded) || restaWordRe.MatchString(folded) ||
+		masWordRe.MatchString(folded) || menosWordRe.MatchString(folded)):
 		// The day count is the number that is not part of the date:
 		// strip the date text, then take the first remaining number.
 		rest := isoDateRe.ReplaceAllString(folded, " ")
@@ -158,13 +176,12 @@ func tryDates(orig, folded string) (string, bool) {
 		if len(nums) == 0 {
 			return "", false
 		}
-		n := int(nums[0])
-		if strings.Contains(folded, "resta") || strings.Contains(folded, "menos") ||
-			strings.Contains(folded, "subtract") {
-			n = -n
-		}
-		if n > 365000 || n < -365000 {
+		if nums[0] > 365000 || nums[0] < -365000 {
 			return "Ese salto de días es demasiado grande (máximo 365.000).", true
+		}
+		n := int(nums[0])
+		if restaWordRe.MatchString(folded) || menosWordRe.MatchString(folded) {
+			n = -n
 		}
 		result := dates[0].AddDate(0, 0, n)
 		sign := "+"
@@ -175,8 +192,7 @@ func tryDates(orig, folded string) (string, bool) {
 			dates[0].Format("2006-01-02"), sign,
 			formatNumber(float64(absInt(n))), formatDateES(result)), true
 
-	case strings.Contains(folded, "que dia") || strings.Contains(folded, "dia de la semana") ||
-		strings.Contains(folded, "what day"):
+	case queDiaWordRe.MatchString(folded):
 		return "El " + formatDateES(dates[0]) + ".", true
 	}
 	return "", false

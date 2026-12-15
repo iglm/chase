@@ -130,6 +130,11 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 	if regexp.MustCompile(`(?i)^(no|nunca|sin)\s+(busques|buscar|investigues|leas|abras|navegues)\b`).MatchString(trimmed) {
 		return Reply{Text: "Listo, no busco ni leo nada en internet 🐶. Pregúntame abierto o dime «busca…» cuando sí quieras que busque.", Route: "deterministic"}, true
 	}
+	// Solo Fuentes mode (Gemini second opinion, evaluated): search
+	// and return cited sources only, no model synthesis, 0 tokens.
+	if m := regexp.MustCompile(`(?i)^(solo fuentes|fuentes solas|sources only)[: ,]+(.+)$`).FindStringSubmatch(trimmed); m != nil {
+		return a.naturalSearchAnswer(ctx, strings.TrimSpace(m[2]), false, strong), true
+	}
 	if citeRe.MatchString(trimmed) && !strings.Contains(normLow(trimmed), "memoria") {
 		q := citeRe.ReplaceAllString(trimmed, "")
 		q = strings.Trim(q, " :,-¿?")

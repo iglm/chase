@@ -40,12 +40,31 @@ type parser struct {
 	depth int
 }
 
-// calcPrefixes are the natural-language lead-ins that turn the rest
-// of the message into an expression ("cuánto es 2+2").
-var calcPrefixes = []string{
-	"cuanto es ", "cuanto da ", "calcula ", "calcular ", "calc ",
-	"how much is ", "calculate ", "what is ",
+// Natural-language lead-ins that turn the rest of the message into
+// an expression ("cuánto es 2+2"). Two kinds:
+//   - explicit ("calcula…", "calculate…"): the user asked for a
+//     calculation, so a broken expression earns an error message.
+//   - generic ("cuánto es…", "what is…"): ordinary question words.
+//     They only claim the message when what follows actually looks
+//     like a mathematical expression; "¿cuánto es el precio del
+//     café?" and "what is the capital of Colombia?" are
+//     conversation for the model, not calculator errors.
+var explicitCalcPrefixes = []string{
+	"calcula ", "calcular ", "calc ", "calculate ",
 }
+
+var genericCalcPrefixes = []string{
+	"cuanto es ", "cuanto da ", "how much is ", "what is ",
+}
+
+// mathWordRe matches the whitelisted function/constant names as
+// whole words; mathOperatorWordRe the word operators evalExpr
+// understands. looksLikeMath strips both and requires the rest to
+// be pure math symbols.
+var (
+	mathWordRe         = regexp.MustCompile(`\b(?:sqrt|raiz|abs|ln|log10|log|sen|sin|cos|tan|redondear|round|pi|e)\b`)
+	mathOperatorWordRe = regexp.MustCompile(`\b(?:por|mas|menos|entre|dividido)\b`)
+)
 
 // bareMathRe decides whether a whole message is just an expression:
 // only digits, operators, parentheses, decimal marks, spaces and the
@@ -75,13 +94,40 @@ func tryCalc(orig, folded string) (string, bool) {
 	}
 
 	expr := ""
-	for _, p := range calcPrefixes {
+	explicit := false
+	prefixed := false
+	for _, p := range explicitCalcPrefixes {
 		if strings.HasPrefix(folded, p) {
 			expr = strings.TrimSpace(string([]rune(orig)[len([]rune(p)):]))
+			explicit, prefixed = true, true
 			break
 		}
 	}
-	if expr == "" {
+	if !prefixed {
+		for _, p := range genericCalcPrefixes {
+			if strings.HasPrefix(folded, p) {
+				// A date is not an expression: "cuánto es
+				// 2026-12-15" must not evaluate as 2026-12-15
+				// arithmetic, and "cuánto es 15/12/2026" is not
+				// a division. Dates belong to tryDates/the model.
+				if isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded) {
+					return "", false
+				}
+				if !looksLikeMath(strings.TrimSpace(folded[len(p):])) {
+					return "", false
+				}
+				expr = strings.TrimSpace(string([]rune(orig)[len([]rune(p)):]))
+				prefixed = true
+				break
+			}
+		}
+	}
+	if explicit && (isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded)) {
+		// Even an explicit "calcula 2026-12-15" is a date, not a
+		// subtraction chain; never evaluate it as arithmetic.
+		return "", false
+	}
+	if !prefixed {
 		if isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded) {
 			return "", false
 		}
@@ -106,18 +152,48 @@ func tryCalc(orig, folded string) (string, bool) {
 		}
 		expr = orig
 	}
+	// orig keeps a final "." for payload tools; for an expression
+	// it is sentence punctuation ("cuánto es 2+2.", "(2+2).").
+	expr = strings.TrimRight(strings.TrimSpace(expr), ". ")
 
 	v, err := evalExpr(expr)
 	if err != nil {
 		// A bare expression that fails to parse might be something
 		// else entirely (a date range, a phone number); only report
-		// the error when the user explicitly asked to calculate.
-		if expr == orig {
+		// the error when a prefix asked to calculate. A generic
+		// prefix reaching here did look like math, so its error
+		// (division by zero, unbalanced parens) is worth reporting.
+		if !prefixed {
 			return "", false
 		}
 		return "No pude calcular eso: " + err.Error() + ".", true
 	}
+	if !isFinite(v) {
+		return nonFiniteMsg, true
+	}
 	return fmt.Sprintf("%s = %s", strings.TrimSpace(expr), formatNumber(v)), true
+}
+
+// looksLikeMath reports whether folded text (the part after a
+// generic "cuánto es"/"what is" prefix) is a mathematical
+// expression rather than ordinary words. It needs an operand (a
+// digit, pi, e or a whitelisted function) and, once function names
+// and word operators are stripped, only math symbols may remain:
+// "2+2", "5 por 3", "sqrt(16)" and "pi*2" pass; "el precio del
+// café", "the capital of Colombia", "5 dólares" and "dos más dos"
+// (word numbers are not supported) fall through to the model.
+func looksLikeMath(folded string) bool {
+	if folded == "" {
+		return false
+	}
+	hasOperand := strings.ContainsAny(folded, "0123456789") ||
+		mathWordRe.MatchString(folded)
+	if !hasOperand {
+		return false
+	}
+	rest := mathWordRe.ReplaceAllString(folded, " ")
+	rest = mathOperatorWordRe.ReplaceAllString(rest, " ")
+	return bareMathRe.MatchString(rest)
 }
 
 // evalExpr parses and evaluates one expression, rejecting anything

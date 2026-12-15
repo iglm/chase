@@ -106,4 +106,8 @@ Herramientas locales embebidas en Go (router tool-first, citas de fuentes, mismo
 
 Chase como mini sistema operativo dentro del instalable (capas, kernel router, permisos, memoria, canales, actualización y límites Android/Play): [docs/sistema-operativo-chase.md](docs/sistema-operativo-chase.md).
 
+Chase en cada plataforma (Linux, macOS, Windows, Android APK y Termux: poderoso en todas, limitaciones Android honestas sin imponerlas al escritorio, Termux más libre que el APK, tabla de qué esperar en cada una): [docs/plataformas.md](docs/plataformas.md).
+
+Estado actual (herramientas en el binario hoy, cómo cita sus fuentes y qué sigue pendiente, sin anunciar nada que no exista): [docs/ESTADO.md](docs/ESTADO.md).
+
 Notas de la versión estable v0.7.0: [docs/version-0.7.0.md](docs/version-0.7.0.md).

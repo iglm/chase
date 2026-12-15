@@ -13,15 +13,15 @@ import (
 
 var (
 	// 15% de 200 / 15% of 200 / 15 por ciento de 200
-	percentOfRe = regexp.MustCompile(`(-?\d+(?:[.,]\d+)?)\s*(?:%|por ciento|percent)\s+(?:de|of)\s+(-?\d+(?:[.,]\d+)?)`)
+	percentOfRe = regexp.MustCompile(`(` + numberPattern + `)\s*(?:%|por ciento|percent)\s+(?:de|of)\s+(` + numberPattern + `)`)
 	// qué porcentaje es 30 de 200 / what percent is 30 of 200
-	whatPercentRe = regexp.MustCompile(`(?:que porcentaje es|what percent(?:age)? is)\s+(-?\d+(?:[.,]\d+)?)\s+(?:de|of)\s+(-?\d+(?:[.,]\d+)?)`)
+	whatPercentRe = regexp.MustCompile(`(?:que porcentaje es|what percent(?:age)? is)\s+(` + numberPattern + `)\s+(?:de|of)\s+(` + numberPattern + `)`)
 	// 200 con 15% de descuento / descuento del 15% a 200 / 15% off 200
-	discountRe  = regexp.MustCompile(`(-?\d+(?:[.,]\d+)?)\s+con\s+(?:un\s+)?(-?\d+(?:[.,]\d+)?)\s*(?:%|por ciento)\s+de descuento`)
-	discountRe2 = regexp.MustCompile(`descuento\s+(?:del\s+|de\s+)?(-?\d+(?:[.,]\d+)?)\s*(?:%|por ciento)\s+(?:a|sobre)\s+(-?\d+(?:[.,]\d+)?)`)
+	discountRe  = regexp.MustCompile(`(` + numberPattern + `)\s+con\s+(?:un\s+)?(` + numberPattern + `)\s*(?:%|por ciento)\s+de descuento`)
+	discountRe2 = regexp.MustCompile(`descuento\s+(?:del\s+|de\s+)?(` + numberPattern + `)\s*(?:%|por ciento)\s+(?:a|sobre)\s+(` + numberPattern + `)`)
 	// aumenta 200 en 15% / 200 más el 15% / increase 200 by 15%
-	increaseRe  = regexp.MustCompile(`(?:aumenta|incrementa|increase)\s+(-?\d+(?:[.,]\d+)?)\s+(?:en|by)\s+(?:un\s+)?(-?\d+(?:[.,]\d+)?)\s*(?:%|por ciento|percent)`)
-	increaseRe2 = regexp.MustCompile(`(-?\d+(?:[.,]\d+)?)\s+mas\s+(?:el\s+)?(-?\d+(?:[.,]\d+)?)\s*(?:%|por ciento)`)
+	increaseRe  = regexp.MustCompile(`(?:aumenta|incrementa|increase)\s+(` + numberPattern + `)\s+(?:en|by)\s+(?:un\s+)?(` + numberPattern + `)\s*(?:%|por ciento|percent)`)
+	increaseRe2 = regexp.MustCompile(`(` + numberPattern + `)\s+mas\s+(?:el\s+)?(` + numberPattern + `)\s*(?:%|por ciento)`)
 )
 
 func tryPercent(orig, folded string) (string, bool) {
@@ -31,8 +31,12 @@ func tryPercent(orig, folded string) (string, bool) {
 		if total == 0 {
 			return "No se puede sacar porcentaje sobre cero.", true
 		}
+		pct := part / total * 100
+		if !isFinite(pct) {
+			return nonFiniteMsg, true
+		}
 		return fmt.Sprintf("%s es el %s%% de %s.",
-			formatNumber(part), formatNumber(roundTo(part/total*100, 4)), formatNumber(total)), true
+			formatNumber(part), formatNumber(roundTo(pct, 4)), formatNumber(total)), true
 	}
 	if m := discountRe.FindStringSubmatch(folded); m != nil {
 		base, _ := parseNumber(m[1])
@@ -59,15 +63,22 @@ func tryPercent(orig, folded string) (string, bool) {
 		// tryInterest; a bare "% de" here is a plain percentage.
 		pct, _ := parseNumber(m[1])
 		base, _ := parseNumber(m[2])
+		result := base * pct / 100
+		if !isFinite(result) {
+			return nonFiniteMsg, true
+		}
 		return fmt.Sprintf("El %s%% de %s es %s.",
 			formatNumber(pct), formatNumber(base),
-			formatNumber(roundTo(base*pct/100, 6))), true
+			formatNumber(roundTo(result, 6))), true
 	}
 	return "", false
 }
 
 func discountAnswer(base, pct float64) string {
 	off := base * pct / 100
+	if !isFinite(off) || !isFinite(base-off) {
+		return nonFiniteMsg
+	}
 	return fmt.Sprintf("%s con %s%% de descuento queda en %s (descuento de %s).",
 		formatNumber(base), formatNumber(pct),
 		formatNumber(roundTo(base-off, 2)), formatNumber(roundTo(off, 2)))
@@ -75,6 +86,9 @@ func discountAnswer(base, pct float64) string {
 
 func increaseAnswer(base, pct float64) string {
 	up := base * pct / 100
+	if !isFinite(up) || !isFinite(base+up) {
+		return nonFiniteMsg
+	}
 	return fmt.Sprintf("%s aumentado en %s%% queda en %s (aumento de %s).",
 		formatNumber(base), formatNumber(pct),
 		formatNumber(roundTo(base+up, 2)), formatNumber(roundTo(up, 2)))
@@ -125,6 +139,9 @@ func tryInterest(orig, folded string) (string, bool) {
 	} else {
 		total = capital * (1 + annualRate*years)
 	}
+	if !isFinite(annualRate) || !isFinite(total) || !isFinite(total-capital) {
+		return nonFiniteMsg, true
+	}
 	return fmt.Sprintf("Interés %s: capital %s al %s por %s → interés %s, total %s.",
 		kind, formatNumber(capital), rateLabel, termLabel,
 		formatNumber(roundTo(total-capital, 2)), formatNumber(roundTo(total, 2))), true
@@ -132,32 +149,86 @@ func tryInterest(orig, folded string) (string, bool) {
 
 var (
 	// 1,5 x 1 m / 1.5 por 1 / 2x2
-	spacingRe = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:x|por)\s*(\d+(?:[.,]\d+)?)`)
+	spacingRe = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*(?:x|por)\s*(` + unsignedNumberPattern + `)`)
 	// distancia entre surcos 1,5 ... entre plantas 1
-	surcoRe  = regexp.MustCompile(`(?:surcos?|hileras?|rows?)\D{0,20}?(\d+(?:[.,]\d+)?)`)
-	plantaRe = regexp.MustCompile(`(?:plantas?|sitios?|plants?)\D{0,20}?(\d+(?:[.,]\d+)?)`)
+	surcoRe  = regexp.MustCompile(`(?:surcos?|hileras?|rows?)\D{0,20}?(` + unsignedNumberPattern + `)`)
+	plantaRe = regexp.MustCompile(`(?:plantas?|sitios?|plants?)\D{0,20}?(` + unsignedNumberPattern + `)`)
 	// "1,5 m entre surcos y 1 m entre plantas": number first.
-	surcoBeforeRe  = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*m?\s*entre\s+(?:surcos?|hileras?)`)
-	plantaBeforeRe = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*m?\s*entre\s+(?:plantas?|sitios?)`)
+	surcoBeforeRe  = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*m?\s*entre\s+(?:surcos?|hileras?)`)
+	plantaBeforeRe = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*m?\s*entre\s+(?:plantas?|sitios?)`)
 	// dosis 200 kg/ha en 2 hectáreas / para 3 ha, bultos de 50 kg
-	doseRe     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*kg\s*/\s*ha`)
-	areaRe     = regexp.MustCompile(`(?:en|para|de)\s+(\d+(?:[.,]\d+)?)\s*(?:ha|hectareas?)\b`)
-	bultoRe    = regexp.MustCompile(`bultos?\s+de\s+(\d+(?:[.,]\d+)?)\s*kg`)
-	densityRe  = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*plantas?\s*/\s*ha`)
-	gramsPerRe = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*g\s*/\s*planta`)
+	doseRe     = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*kg\s*/\s*ha`)
+	areaRe     = regexp.MustCompile(`(?:en|para|de)\s+(` + unsignedNumberPattern + `)\s*(?:ha|hectareas?)\b`)
+	bultoRe    = regexp.MustCompile(`bultos?\s+de\s+(` + unsignedNumberPattern + `)\s*kg`)
+	densityRe  = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*plantas?\s*/\s*ha`)
+	gramsPerRe = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*g\s*/\s*planta`)
+
+	// Symbolic dose/density units: their presence alone (even with
+	// no number yet, "dosis en kg/ha") is tool intent.
+	agroUnitRe = regexp.MustCompile(`(?:kg\s*/\s*ha|g\s*/\s*planta|plantas?\s*/\s*ha)`)
+	// Advice-seeking phrasing. A recommendation question belongs to
+	// the model, not to a deterministic calculator, unless it also
+	// carries a computable pattern (see tryAgro).
+	agroAdviceRe = regexp.MustCompile(`\b(?:recomiendas|recomienda|recomendar|recomendada|recomendado|recomendacion|sugieres|sugiere|aconsejas|aconseja|conviene|deberia|debo|que fertilizante|cual fertilizante|que dosis|cual dosis|que densidad|cual densidad|como fertilizar|what fertilizer|which fertilizer|what dose|which dose)\b`)
 )
 
 // tryAgro handles planting density and fertilizer dose.
+//
+// It only claims a message that carries numbers or symbolic units
+// to compute with. A bare keyword ("dosis de fertilizante",
+// "densidad de siembra") or a recommendation question ("¿qué
+// fertilizante me recomiendas para café?", "¿cuál dosis
+// recomiendas en 2 hectáreas?") falls through to the model: the
+// old behavior answered those with a missing-data lecture and
+// stole the question. An advice question that DOES carry a
+// computable pattern ("¿qué densidad da 1,5 x 1 m?", "dosis
+// recomendada de 200 kg/ha en 2 hectáreas, ¿cuántos bultos?")
+// still computes, and a numeric but incomplete attempt ("dosis
+// 200 en 2 hectáreas", no kg/ha) still gets the helpful error.
 func tryAgro(orig, folded string) (string, bool) {
-	if strings.Contains(folded, "densidad") || strings.Contains(folded, "plantas por hectarea") ||
-		strings.Contains(folded, "planting density") {
+	isDensity := strings.Contains(folded, "densidad") ||
+		strings.Contains(folded, "plantas por hectarea") ||
+		strings.Contains(folded, "planting density")
+	isDose := strings.Contains(folded, "dosis") ||
+		strings.Contains(folded, "fertilizante") ||
+		strings.Contains(folded, "fertilizer")
+	if !isDensity && !isDose {
+		return "", false
+	}
+	if !strings.ContainsAny(folded, "0123456789") && !agroUnitRe.MatchString(folded) {
+		return "", false
+	}
+	if agroAdviceRe.MatchString(folded) && !agroComputable(folded, isDensity) {
+		return "", false
+	}
+	if isDensity {
 		return plantingDensity(folded)
 	}
-	if strings.Contains(folded, "dosis") || strings.Contains(folded, "fertilizante") ||
-		strings.Contains(folded, "fertilizer") {
-		return fertilizerDose(folded)
+	return fertilizerDose(folded)
+}
+
+// agroComputable reports whether folded carries a pattern the
+// density/dose handlers can actually compute from, as opposed to
+// a stray number (an area, a plant count) inside an advice
+// question.
+func agroComputable(folded string, isDensity bool) bool {
+	if isDensity {
+		if spacingRe.MatchString(folded) {
+			return true
+		}
+		hasSurco := surcoBeforeRe.MatchString(folded) || surcoRe.MatchString(folded)
+		hasPlanta := plantaBeforeRe.MatchString(folded) || plantaRe.MatchString(folded)
+		if hasSurco && hasPlanta {
+			return true
+		}
+		tresbolillo := strings.Contains(folded, "tresbolillo") ||
+			strings.Contains(folded, "triangular") || strings.Contains(folded, "triangulo")
+		return tresbolillo && len(numbersIn(folded)) > 0
 	}
-	return "", false
+	if doseRe.MatchString(folded) {
+		return true
+	}
+	return gramsPerRe.MatchString(folded) && densityRe.MatchString(folded)
 }
 
 // plantingDensity: plantas/ha = 10.000 / (distancia surcos ×
@@ -194,11 +265,17 @@ func plantingDensity(folded string) (string, bool) {
 	if row <= 0 || plant <= 0 {
 		return "Para la densidad necesito las distancias en metros. Ejemplo: «densidad de siembra 1,5 x 1 m» (surcos x plantas).", true
 	}
+	if !isFinite(row * plant) {
+		return nonFiniteMsg, true
+	}
 	density := 10000 / (row * plant)
 	shape := "en cuadro"
 	if tresbolillo {
 		density *= 2 / math.Sqrt(3)
 		shape = "en tresbolillo"
+	}
+	if !isFinite(density) {
+		return nonFiniteMsg, true
 	}
 	return fmt.Sprintf("Densidad %s a %s m entre surcos y %s m entre plantas: %s plantas/ha.",
 		shape, formatNumber(row), formatNumber(plant),
@@ -218,6 +295,9 @@ func fertilizerDose(folded string) (string, bool) {
 	if m := gramsPerRe.FindStringSubmatch(folded); m != nil && density > 0 {
 		g, _ := parseNumber(m[1])
 		kgHa := g * density / 1000
+		if !isFinite(kgHa) {
+			return nonFiniteMsg, true
+		}
 		return fmt.Sprintf("%s g/planta con %s plantas/ha equivale a %s kg/ha.",
 			formatNumber(g), formatNumber(density), formatNumber(roundTo(kgHa, 2))), true
 	}
@@ -228,6 +308,9 @@ func fertilizerDose(folded string) (string, bool) {
 	dose, _ := parseNumber(m[1])
 	if density > 0 {
 		g := dose * 1000 / density
+		if !isFinite(g) {
+			return nonFiniteMsg, true
+		}
 		return fmt.Sprintf("Dosis de %s kg/ha con %s plantas/ha: %s g por planta.",
 			formatNumber(dose), formatNumber(density), formatNumber(roundTo(g, 1))), true
 	}
@@ -244,6 +327,9 @@ func fertilizerDose(folded string) (string, bool) {
 	}
 	totalKg := dose * area
 	bultos := totalKg / bulto
+	if !isFinite(totalKg) || !isFinite(bultos) {
+		return nonFiniteMsg, true
+	}
 	return fmt.Sprintf("Dosis de %s kg/ha en %s ha: %s kg en total, o sea %s bultos de %s kg.",
 		formatNumber(dose), formatNumber(area), formatNumber(roundTo(totalKg, 2)),
 		formatNumber(roundTo(bultos, 2)), formatNumber(bulto)), true
@@ -274,9 +360,13 @@ func tryRuleOfThree(orig, folded string) (string, bool) {
 	if a == 0 {
 		return "En la regla de tres el primer número no puede ser cero.", true
 	}
+	result := c * b / a
+	if !isFinite(result) {
+		return nonFiniteMsg, true
+	}
 	return fmt.Sprintf("Regla de tres: si %s equivale a %s, entonces %s equivale a %s.",
 		formatNumber(a), formatNumber(b), formatNumber(c),
-		formatNumber(roundTo(c*b/a, 6))), true
+		formatNumber(roundTo(result, 6))), true
 }
 
 // tryAverage: "promedio de 10, 20 y 30" / "average of 10 20 30".
@@ -302,9 +392,13 @@ func tryAverage(orig, folded string) (string, bool) {
 			for _, n := range nums {
 				sum += n
 			}
+			avg := sum / float64(len(nums))
+			if !isFinite(sum) || !isFinite(avg) {
+				return nonFiniteMsg, true
+			}
 			return fmt.Sprintf("Promedio de %s números: %s (suma %s).",
 				formatNumber(float64(len(nums))),
-				formatNumber(roundTo(sum/float64(len(nums)), 6)),
+				formatNumber(roundTo(avg, 6)),
 				formatNumber(roundTo(sum, 6))), true
 		}
 	}

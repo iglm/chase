@@ -175,18 +175,28 @@ func Try(text string) (string, bool) {
 	if orig == "" || len([]rune(orig)) > maxInputRunes {
 		return "", false
 	}
-	// Strip a trailing question/exclamation mark for matching; the
-	// payload tools re-extract from orig so their text stays intact
-	// except for that final mark, which is punctuation, not content.
-	trimmed := strings.TrimRight(orig, "?¿¡. ")
-	// A trailing "!" is sentence punctuation ("¡genera un uuid!")
-	// unless it follows a digit or ")" where it is factorial ("5!").
-	if strings.HasSuffix(trimmed, "!") {
-		r := []rune(trimmed)
-		if len(r) < 2 || (r[len(r)-2] < '0' || r[len(r)-2] > '9') && r[len(r)-2] != ')' {
-			trimmed = strings.TrimRight(trimmed, "! ")
-		}
+	// A leading "¿"/"¡" is sentence punctuation, not part of the
+	// command: "¿cuánto es 2+2?" and "¡genera un uuid!" must match
+	// the same handlers as the bare forms. Strip it (and any spaces
+	// after it) before matching. Only the message-initial marks go;
+	// a "¿" inside a payload ("mayúsculas: ¿hola") stays.
+	orig = strings.TrimLeft(orig, "¿¡ ")
+	if orig == "" {
+		return "", false
 	}
+	// Two views of the message, rune-aligned at the start:
+	//   - trimmed, for matching: trailing sentence punctuation
+	//     ("?", "!", ".") removed, so exact/anchored patterns work.
+	//   - payload, handed to handlers as orig: trailing "?" and "!"
+	//     removed, but a final "." KEPT. The period is content for
+	//     payload tools ("sha256 de hola." hashes "hola.", not
+	//     "hola"; "mayúsculas: hola mundo." keeps its period), so it
+	//     must not be mutilated here. Handlers whose payload cannot
+	//     contain a final period (calculator, JSON, Base64 decode)
+	//     trim it themselves. folded is fold(trimmed), a rune-prefix
+	//     of payload, so payloadAfter indices still line up.
+	trimmed := stripSentenceEnd(orig, true)
+	payload := stripSentenceEnd(orig, false)
 	if trimmed == "" {
 		return "", false
 	}
@@ -199,11 +209,31 @@ func Try(text string) (string, bool) {
 		tryDates, tryAgro, tryInterest, tryPercent, tryConvert,
 		tryRuleOfThree, tryAverage, tryCalc,
 	} {
-		if out, ok := h(trimmed, folded); ok {
+		if out, ok := h(payload, folded); ok {
 			return out, true
 		}
 	}
 	return "", false
+}
+
+// stripSentenceEnd removes trailing sentence punctuation. With
+// stripPeriod it also removes final periods (the matching view);
+// without it the final period survives (the payload view). A
+// trailing "!" is sentence punctuation ("¡genera un uuid!") unless
+// it follows a digit or ")" where it is factorial ("5!").
+func stripSentenceEnd(s string, stripPeriod bool) string {
+	cutset := "?¿¡ "
+	if stripPeriod {
+		cutset = "?¿¡. "
+	}
+	s = strings.TrimRight(s, cutset)
+	if strings.HasSuffix(s, "!") {
+		r := []rune(s)
+		if len(r) < 2 || (r[len(r)-2] < '0' || r[len(r)-2] > '9') && r[len(r)-2] != ')' {
+			s = strings.TrimRight(s, "! ")
+		}
+	}
+	return s
 }
 
 // fold lowercases and strips accents rune by rune, preserving the
@@ -257,10 +287,21 @@ func payloadAfter(orig, folded, keyword string) (string, bool) {
 	return rest, true
 }
 
-// numberRe matches a number with decimal comma or point, optionally
-// signed, in folded text. Thousands separators are handled by
-// parseNumber when both '.' and ',' appear.
-var numberRe = regexp.MustCompile(`-?\d+(?:[.,]\d+)?`)
+// Number patterns for folded text. Spanish thousands grouping with
+// '.' ("1.000.000", "1.000.000,25") must tokenize as ONE number:
+// a plain `\d+(?:[.,]\d+)?` would read "1.000.000" as 1000 followed
+// by 000, silently corrupting every numbersIn consumer (interest
+// capital, rule of three, averages, day counts). English grouping
+// with ',' is accepted only with two or more groups
+// ("1,000,000") or a '.' decimal ("1,000.25"), so a lone Spanish
+// decimal comma keeps its meaning ("3,500" is 3,5, not 3500).
+// parseNumber gives the grouped forms their value.
+const (
+	numberPattern         = `(?:-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|-?\d{1,3}(?:,\d{3})+\.\d+|-?\d+(?:[.,]\d+)?)`
+	unsignedNumberPattern = `(?:\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?|\d{1,3}(?:,\d{3})+\.\d+|\d+(?:[.,]\d+)?)`
+)
+
+var numberRe = regexp.MustCompile(numberPattern)
 
 var thousandsDotRe = regexp.MustCompile(`^-?\d{1,3}(?:\.\d{3})+$`)
 
@@ -310,10 +351,26 @@ func numbersIn(folded string) []float64 {
 	return out
 }
 
+// nonFiniteMsg is the shared error for a computation whose result
+// overflowed to ±Inf or went NaN. Handlers return it with ok=true
+// (the intent was clear, the numbers were not usable) instead of
+// dressing "+Inf"/"NaN" up as an answer.
+const nonFiniteMsg = "Ese cálculo da un resultado no finito (demasiado grande o demasiado pequeño); revisa los números."
+
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
 // formatNumber renders v Spanish-style: '.' thousands, ',' decimal,
 // at most 10 decimal places, trailing zeros trimmed. Very large or
 // tiny magnitudes fall back to scientific notation with comma.
+// A non-finite v never renders as a plausible number: handlers are
+// expected to check isFinite and return nonFiniteMsg first, and
+// this is the last line of defense if one forgets.
 func formatNumber(v float64) string {
+	if !isFinite(v) {
+		return "un valor no finito"
+	}
 	if v == 0 {
 		return "0"
 	}

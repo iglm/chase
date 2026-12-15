@@ -1,0 +1,119 @@
+# Chase's current status: tools and citations
+
+[Español](ESTADO.md) · [English](ESTADO.en.md)
+
+Author: Lucas Mateo Tabares Franco · MIT License
+
+An honest snapshot of Chase today: which tools already live in the
+binary, which ones cite external sources and how, and what is still
+pending. This document announces nothing that does not exist: "in
+the binary" means the code lives in an `internal/` package with
+tests; everything else is marked pending or candidate. Background
+design: [herramientas-locales.en.md](herramientas-locales.en.md) ·
+platforms: [plataformas.en.md](plataformas.en.md) · mini operating
+system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
+
+## Version and base
+
+- **Stable release v0.7.0**, tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.7.0.en.md](version-0.7.0.en.md).
+- **A single Go binary, standard library only**, no Python and no
+  dependencies. On Android the same binary is embedded in the APK as
+  `libchase.so` (arm64-v8a); there is no second implementation.
+- **Default provider 7API** (`https://7api.st/v1`, OpenAI-compatible),
+  daily model `deepseek-v4.1-flash`, with an automatic fallback chain
+  (`CHASE_FALLBACK_MODELS`, `CHASE_FALLBACKS`). Any OpenAI-compatible
+  API works by changing base, model and key. Google's API (official
+  free tier) is only a configurable compatibility option; 7API stays
+  the preset.
+- **With no model key, Chase still works**: deterministic + memory,
+  0 tokens. Hard per-turn and per-day budget, JSONL ledger that
+  never stores question text, fail-closed.
+- **Channels ready:** CLI, APK chat, Telegram (long polling,
+  owner-approved pairing), WhatsApp (webhook + allowlist), safe cron
+  with no shell. Optional GemBridge/Gemini for large tasks; without
+  it, Chase stays complete.
+
+## Tools in the binary today
+
+Tool-first router: a clear natural intent is resolved by a local
+tool **before** any prompt exists; the model enters only for
+open-ended questions or synthesis, under budget and with the sources
+the tool already cited. Everything in this table costs 0 tokens
+except where declared otherwise.
+
+| Category | What it does today | Package |
+|---|---|---|
+| Time and status | Time, date, greeting by hour, identity and real model, `/status`, budget and today's spend | `internal/router`, `internal/budget` |
+| Cerebro memory | `MEMORY.md` index <10 KB + topics + dailies + handoff + letter; BM25 search with a relevance gate (only snippets that fit the budget); memory never contaminates greetings or unrelated questions | `internal/memory`, `internal/packer` |
+| Thread and long text | Latest thread artifacts ("and that?" at 0 tokens), long text split into chunks under budget, natural intent with no commands to learn | `internal/session`, `internal/agent` |
+| Notes, lists and tasks | Notes/facts vault with clean replacement (active/replaced/archived), quick lists, flat tasks; "forget about…" archives | `internal/notes` |
+| Reminders and cron | ES/EN temporal parser ("tomorrow at 7", "every Monday", "business days"), snooze ("in half an hour", "done"), morning summary, `.ics` export, validated cron with no shell (a job cannot schedule another) | `internal/remind`, `internal/schedule` |
+| Files and documents | Staged PDF card and reading with word search; CSV/TSV/XLSX/ODS/DOCX/ODT/TXT/MD/HTML/JSON read from the binary (ZIP+XML), with sheets, columns, rows and totals/averages | `internal/pdfread`, `internal/office` |
+| Cited daily information | Open-Meteo weather with no key (45-minute cache), deduplicated RSS/Atom headlines, official TRM from datos.gov.co | `internal/daily` |
+| Web and links | Public link reading (metadata first, lectura-web-universal engine), DuckDuckGo Lite + Wikipedia search with no key, on by default in the APK, optional own SearXNG/Brave/Tavily, official X/Facebook | `internal/web`, `internal/social` |
+| Calculation and conversion | Safe calculator (no shell, no eval), percentages, simple/compound interest, unit conversion including arroba = 12.5 kg, coffee carga = 125 kg and fanegada = 6,400 m², planting density, fertilizer dose, dates and deadlines | `internal/tools` |
+| Local text and utilities | Text counting and utilities, SHA-256, UUIDs, generated passwords, JSON, Base64, URL encoding — all local, no network, no disk | `internal/tools` |
+| Voice | Voice-note validation (max 5 MiB / 3 min) and **one** declared transcription (it uses an STT model, stated up front); the resulting text enters the 0-token router. "I understood: …" echo | `internal/voice` |
+| Backup and portability | "Back up my data" → readable zip (memory, notes, reminders; **never secrets**); `.ics`/`.csv`/`.md` exports | daily use, see [uso-diario.en.md](uso-diario.en.md) |
+| Security and state | Atomic state with locks and 0600 permissions, anti-injection (external data fenced as untrusted), anti-SSRF, fail-closed allowlist, expiring pairing, circuit-breaker fallback | `internal/statefile`, `internal/agent`, `internal/model` |
+| Optional delegation | Large tasks to Gemini via GemBridge with lease and evidence-based verification; optional, never required | `internal/delegate`, `internal/gembridge` |
+
+## Citations: how Chase answers when the data comes from outside
+
+House rule: **without a citation, the data is not presented as
+fact.** Every tool that brings in external data answers saying where
+the data came from and as of when, like a good extensionist.
+
+- **Weather:** "Source: Open-Meteo, data as of 10:15,
+  America/Bogota", distinguishing observation from forecast; if it
+  comes from cache, the cache age is declared.
+- **Headlines:** outlet (feed source or domain), time in
+  America/Bogota, and a link for every headline used.
+- **TRM:** datos.gov.co source (official TRM) with its effective
+  date, and the honest clarification that it is the daily reference
+  rate, **not** a live market or exchange-house price.
+- **Web and links:** title and link for every result used; link
+  reading cites the page read. In local documents, file and page —
+  or sheet/row where applicable — are cited.
+- **Memory and notes:** "what did I tell you about the wifi" answers
+  citing the date it was saved; what Chase stores says where it came
+  from.
+- **Synthesis does not erase the citation:** if the model summarizes
+  what the tool brought, the sources travel with the summary. The
+  model cannot turn cited data into its own claim or add figures
+  without a source.
+- **No live source, declared:** "I could not check X right now" is
+  worth more than a plausible number. A citation, date or link is
+  never invented; a tool failure is a declared failure, not model
+  filler.
+
+## Pending and honest limits
+
+- **Own WhatsApp number** and **write tools with per-piece approval**
+  (sending to third parties, spending, publishing): declared pending,
+  not announced as done.
+- **Full session compaction:** pending; today the short thread and
+  its artifacts cover the frequent cases.
+- **24/7 bot from the phone alone: not promised.** The `dataSync`
+  foreground service caps at 6 h/24 h on Android 15+; permanent
+  presence lives on a machine that stays on. Background redesign and
+  Play debt (target API 36, 16 KB pages) in
+  [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
+- **No rebuild per change:** new tools accumulate and get tested
+  (`go vet`, `go test ./...`, CI verifies the APK), but installers
+  and APK are packaged only per stable release, with published
+  SHA-256.
+- **What does not enter, on purpose:** arbitrary shell, downloadable
+  plugins or scripts, scraping with session cookies, mandatory
+  vector databases, closed OAuth integrations as a requirement, and
+  actions toward third parties without the owner's confirmation.
+
+## How this status is verified
+
+`go vet` and `go test ./...` green, a `-dry` run in CI, and APK
+build verified in CI on every change to `android/`, `cmd/` or
+`internal/`. Whoever produces does not approve their own work: no
+capability is announced before it exists with code and tests, and
+this page is updated in the same change as the tool that affects it,
+in Spanish and English.

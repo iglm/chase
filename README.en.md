@@ -105,4 +105,8 @@ Local tools embedded in Go (tool-first router, source citations, same `libchase.
 
 Chase as a mini operating system inside the installable (layers, router kernel, permissions, memory, channels, updates and Android/Play limits): [docs/sistema-operativo-chase.en.md](docs/sistema-operativo-chase.en.md).
 
+Chase on every platform (Linux, macOS, Windows, Android APK and Termux: powerful everywhere, honest Android limits not imposed on the desktop, Termux freer than the APK, a what-to-expect table per platform): [docs/plataformas.en.md](docs/plataformas.en.md).
+
+Current status (tools in the binary today, how it cites its sources, and what is still pending, announcing nothing that does not exist): [docs/ESTADO.en.md](docs/ESTADO.en.md).
+
 Stable release v0.7.0 notes: [docs/version-0.7.0.en.md](docs/version-0.7.0.en.md).

@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -170,7 +171,10 @@ func TestAgro(t *testing.T) {
 	mustTry(t, "dosis 200 kg/ha en 3 ha con bultos de 25 kg", "24 bultos de 25 kg")
 	mustTry(t, "dosis 200 kg/ha con 5000 plantas/ha", "40 g por planta")
 	mustTry(t, "dosis 40 g/planta con 5000 plantas/ha", "200 kg/ha")
-	mustTry(t, "dosis de fertilizante", "kg/ha")
+	// Sin números ni unidades no reclama: es conversación/recomendación.
+	mustNotTry(t, "dosis de fertilizante")
+	// Con números pero incompleta sí reclama con el error útil.
+	mustTry(t, "dosis 200 en 2 hectáreas", "kg/ha")
 }
 
 func TestRuleOfThreeAndAverage(t *testing.T) {
@@ -291,7 +295,7 @@ func TestConversationFallsThrough(t *testing.T) {
 
 func TestParseAndFormatNumber(t *testing.T) {
 	for in, want := range map[string]float64{
-		"3,5": 3.5, "3.5": 3.5, "1.000.000,25": 1000000.25,
+		"3,5": 3.5, "3.5": 3.5, "1.000.000": 1000000, "1.000.000,25": 1000000.25,
 		"1,000,000.25": 1000000.25, "-2,5": -2.5, "42": 42,
 	} {
 		if v, ok := parseNumber(in); !ok || v != want {
@@ -306,4 +310,189 @@ func TestParseAndFormatNumber(t *testing.T) {
 			t.Fatalf("formatNumber(%v) = %q; esperaba %q", v, got, want)
 		}
 	}
+}
+
+// --- Casos de auditoría P1 -------------------------------------------------
+
+// 1) Fechas: entre/resta/mas/suma/dia con límites de palabra. Las
+// palabras que solo CONTIENEN la clave (entrega, restaurante,
+// mascota, sumamente, diario) no reclaman; las formas reales sí.
+func TestAuditDatesWordBoundaries(t *testing.T) {
+	for _, in := range []string{
+		"entrega el 2026-01-01 y el 2026-02-01", // "entre" en entrega
+		"restaurante: 10 días desde 2026-12-15", // "resta" en restaurante
+		"sumamente: 10 días desde 2026-12-15",   // "suma" en sumamente
+		"mascota: 10 días desde 2026-12-15",     // "mas" en mascota
+		"diario de 2026-02-30",                  // "dia" en diario, fecha inválida
+		"el mediodía del 2026-02-30",            // "dia" en mediodía
+		"entregas programadas el 2026-12-25 y 10 días de plazo",
+	} {
+		mustNotTry(t, in)
+	}
+	mustTry(t, "días entre 2026-01-01 y 2026-02-01", "31 días")
+	mustTry(t, "sumar 30 días a 2026-12-15", "14 de enero de 2027")
+	mustTry(t, "restar 15 días a 2026-01-10", "26 de diciembre de 2025")
+	mustTry(t, "2026-12-15 más 10 días", "25 de diciembre de 2026")
+	mustTry(t, "2026-12-15 menos 10 días", "5 de diciembre de 2026")
+	mustTry(t, "qué día es 2026-12-25", "viernes 25 de diciembre de 2026")
+}
+
+// 2) Agro: fertilizante/dosis/densidad solo reclama con
+// números/unidades computables; la pregunta de recomendación cae
+// al modelo.
+func TestAuditAgroRecommendationFallsThrough(t *testing.T) {
+	for _, in := range []string{
+		"¿qué fertilizante me recomiendas para café?",
+		"¿qué fertilizante uso para café en 2 hectáreas?",
+		"¿cuál dosis recomiendas en 2 hectáreas?",
+		"¿qué densidad de siembra recomiendas para café?",
+		"¿qué dosis en kg/ha recomiendas?",
+		"dosis de fertilizante",
+		"densidad de siembra",
+		"fertilizante para café",
+		"plantas por hectárea",
+	} {
+		mustNotTry(t, in)
+	}
+	// Con patrón computable sí reclama, aunque venga en pregunta.
+	mustTry(t, "fertilizante 200 kg/ha en 2 hectáreas", "400 kg en total")
+	mustTry(t, "densidad 1,5 x 1 m", "6.667 plantas/ha")
+	mustTry(t, "¿qué densidad da 1,5 x 1 m?", "6.667 plantas/ha")
+	mustTry(t, "dosis recomendada de 200 kg/ha en 2 hectáreas", "400 kg en total")
+	// Numérico pero incompleto: error útil, no silencio.
+	mustTry(t, "dosis 200 en 2 hectáreas", "kg/ha")
+	mustTry(t, "densidad de siembra 1,5 y 2", "necesito las distancias")
+	mustTry(t, "dosis en kg/ha", "kg/ha")
+}
+
+// 3) Calculadora: prefijo genérico cuanto es/what is sin expresión
+// matemática cae con ok=false; una fecha nunca se evalúa como
+// aritmética.
+func TestAuditCalcGenericPrefix(t *testing.T) {
+	for _, in := range []string{
+		"¿cuánto es el precio del café?",
+		"what is the capital of Colombia?",
+		"how much is the coffee?",
+		"what is your name?",
+		"cuánto es dos más dos",
+		"cuánto es 5 dólares",
+		"cuánto es 2026-12-15", // fecha ISO, no 2026-12-15 = 1999
+		"cuánto es 15/12/2026", // fecha con barras, no una división
+		"what is 2026-12-15",
+		"calcula 2026-12-15", // ni con prefijo explícito se evalúa la fecha
+	} {
+		mustNotTry(t, in)
+	}
+	mustTry(t, "¿cuánto es 2+2?", "= 4")
+	mustTry(t, "what is 6*7?", "= 42")
+	mustTry(t, "cuánto es 5 por 3", "= 15")
+	mustTry(t, "cuánto es 5/0", "división entre cero")
+	// El prefijo explícito sí reporta el error: pidió calcular.
+	mustTry(t, "calcula el precio", "No pude calcular")
+}
+
+// 4) numbersIn: miles en español 1.000.000 es UN número.
+func TestAuditNumbersInThousands(t *testing.T) {
+	for in, want := range map[string][]float64{
+		"capital 1.000.000 al 12": {1000000, 12},
+		"1.000.000,25 y 2.500":    {1000000.25, 2500},
+		"1,000,000.25":            {1000000.25},
+		"3,500 y 4,5":             {3.5, 4.5}, // coma decimal sola sigue decimal
+		"-1.000.000 y 1.000.000":  {-1000000, 1000000},
+	} {
+		got := numbersIn(in)
+		if len(got) != len(want) {
+			t.Fatalf("numbersIn(%q) = %v; esperaba %v", in, got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("numbersIn(%q) = %v; esperaba %v", in, got, want)
+			}
+		}
+	}
+	// Y a través de los handlers que consumen numbersIn/regex numéricas.
+	mustTry(t, "interés simple de 1.000.000 al 12% anual por 2 años",
+		"interés 240.000, total 1.240.000")
+	mustTry(t, "regla de tres: 2 kg cuestan 1.000.000, cuánto cuestan 4",
+		"equivale a 2.000.000")
+	mustTry(t, "promedio de 1.000.000 y 2.000.000",
+		"Promedio de 2 números: 1.500.000 (suma 3.000.000)")
+	mustTry(t, "15% de 1.000.000", "es 150.000")
+	mustTry(t, "convierte 1.000.000 gramos a kg", "= 1.000 kg")
+	mustTry(t, "dosis 1.000 kg/ha en 2 hectáreas", "2.000 kg en total")
+	mustTry(t, "suma 1.000.000 días a 2026-12-15", "demasiado grande")
+}
+
+// 5) formatNumber Inf/NaN no se entrega como bueno: los handlers
+// devuelven error explícito.
+func TestAuditNonFinite(t *testing.T) {
+	for _, v := range []float64{math.Inf(1), math.Inf(-1), math.NaN()} {
+		got := formatNumber(v)
+		if strings.Contains(got, "Inf") || strings.Contains(got, "NaN") {
+			t.Fatalf("formatNumber(%v) = %q; no debe parecer un número", v, got)
+		}
+	}
+	huge := strings.Repeat("9", 308) // ~1e308, finito; al operar desborda
+	tiny := "0," + strings.Repeat("0", 199) + "1"
+	for _, in := range []string{
+		"15% de " + huge,
+		"interés compuesto de " + huge + " al 12% anual por 2 años",
+		"convierte " + huge + " km a mm",
+		"promedio de " + huge + " y " + huge,
+		"regla de tres: 1, " + huge + ", " + huge,
+		"densidad de siembra " + tiny + " x " + tiny + " m",
+	} {
+		out := mustTry(t, in, "no finito")
+		if strings.Contains(out, "Inf") || strings.Contains(out, "NaN") {
+			t.Fatalf("Try(%.40q…) = %q; entregó Inf/NaN como bueno", in, out)
+		}
+	}
+}
+
+// 6) Try recorta ¿¡ inicial para matching sin mutilar el payload
+// hash/texto con punto final.
+func TestAuditLeadingMarksAndPayloadPeriod(t *testing.T) {
+	mustTry(t, "¿cuánto es 2+2?", "= 4")
+	mustTry(t, "¡genera un uuid!", "UUID: ")
+	mustTry(t, "¿genera un uuid?", "UUID: ")
+	mustTry(t, "¿días entre 2026-01-01 y 2026-02-01?", "31 días")
+	mustTry(t, "¿cuenta palabras: hola mundo cruel?", "3 palabras")
+
+	// Hash: el punto final es contenido; el ? final es puntuación.
+	out := mustTry(t, "sha256 de hola.", "")
+	if !strings.Contains(out, "3b952738efe124f6b34181cb9e608432741ab05df195462dc98b26f50f9ef217") {
+		t.Fatalf("sha256 de «hola.» incorrecto (¿mutiló el punto?): %q", out)
+	}
+	out = mustTry(t, "¿sha256 de hola?", "")
+	if !strings.Contains(out, "b221d9dbb083a7f33428d7c2a3c3198ae925614d70210e28716ccaa7cd4ddb79") {
+		t.Fatalf("sha256 de «hola» con ¿? incorrecto: %q", out)
+	}
+
+	// Texto: el punto final se conserva; el ¿ interior también.
+	if out := mustTry(t, "mayúsculas: hola mundo.", ""); out != "HOLA MUNDO." {
+		t.Fatalf("mayúsculas con punto final = %q", out)
+	}
+	if out := mustTry(t, "mayúsculas: ¿hola mundo?", ""); out != "¿HOLA MUNDO" {
+		t.Fatalf("mayúsculas con ¿ interior = %q", out)
+	}
+	if out := mustTry(t, "¡mayúsculas: hola!", ""); out != "HOLA" {
+		t.Fatalf("mayúsculas con ¡ inicial = %q", out)
+	}
+	mustTry(t, "cuenta palabras: hola mundo.", "2 palabras, 11 caracteres (10 sin espacios)")
+	mustTry(t, "invierte: abc.", ".cba")
+	mustTry(t, "base64 codifica hola.", "Base64: aG9sYS4=")
+	mustTry(t, "url encode hola mundo.", "hola+mundo.")
+
+	// Donde el punto no puede ser payload, es puntuación de frase.
+	mustTry(t, "decodifica base64 aG9sYQ==.", "Texto: hola")
+	mustTry(t, `json válido: {"a":1}.`, "válido")
+	mustTry(t, "cuánto es 2+2.", "2+2 = 4")
+	mustTry(t, "(2+2).", "(2+2) = 4")
+	mustTry(t, "5!.", "= 120")
+	// Y el punto final no rompe a los demás handlers.
+	mustTry(t, "promedio de 10, 20 y 30.", "Promedio de 3 números: 20")
+	mustTry(t, "dosis 200 kg/ha en 2 hectáreas.", "400 kg en total")
+	mustTry(t, "convierte 5 km a millas.", "3,106856 millas")
+	mustTry(t, "genera una contraseña de 20 caracteres.", "Contraseña de 20")
+	mustTry(t, "¿qué día es hoy?", "Hoy es")
 }

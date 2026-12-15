@@ -1,0 +1,119 @@
+# Estado actual de Chase: herramientas y citas
+
+[Español](ESTADO.md) · [English](ESTADO.en.md)
+
+Autor: Lucas Mateo Tabares Franco · Licencia MIT
+
+Foto honesta de Chase hoy: qué herramientas ya viven en el binario,
+cuáles citan fuentes externas y cómo, y qué sigue pendiente. Este
+documento no anuncia nada que no exista: «en el binario» significa
+que el código vive en un paquete `internal/` con pruebas; lo demás
+se marca como pendiente o candidato. Diseño de fondo:
+[herramientas-locales.md](herramientas-locales.md) ·
+plataformas: [plataformas.md](plataformas.md) ·
+mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md).
+
+## Versión y base
+
+- **Versión estable v0.7.0**, probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.7.0.md](version-0.7.0.md).
+- **Un solo binario en Go, solo biblioteca estándar**, sin Python ni
+  dependencias. En Android el mismo binario va embebido en el APK
+  como `libchase.so` (arm64-v8a); no hay segunda implementación.
+- **Proveedor por defecto 7API** (`https://7api.st/v1`, compatible
+  con OpenAI), modelo diario `deepseek-v4.1-flash`, con cadena de
+  respaldo automática (`CHASE_FALLBACK_MODELS`, `CHASE_FALLBACKS`).
+  Cualquier API compatible con OpenAI sirve cambiando base, modelo y
+  clave. La API de Google (tier gratis oficial) es solo una opción
+  de compatibilidad configurable; el preset sigue siendo 7API.
+- **Sin clave de modelo, Chase igual trabaja**: determinista +
+  memoria, 0 tokens. Presupuesto duro por turno y por día, ledger
+  JSONL que nunca guarda el texto de las preguntas, falla cerrado.
+- **Canales listos:** CLI, chat del APK, Telegram (long polling,
+  pairing aprobado por el dueño), WhatsApp (webhook + allowlist),
+  cron seguro sin shell. GemBridge/Gemini opcional para encargos
+  grandes; sin él, Chase sigue completo.
+
+## Herramientas en el binario hoy
+
+Router *tool-first*: la intención natural clara se resuelve con
+herramienta local **antes** de que exista prompt; el modelo solo
+entra en pregunta abierta o síntesis, con presupuesto y con las
+fuentes ya citadas por la herramienta. Todo lo de esta tabla cuesta
+0 tokens salvo donde se declara lo contrario.
+
+| Categoría | Qué hace hoy | Paquete |
+|---|---|---|
+| Tiempo y estado | Hora, fecha, saludo según la hora, identidad y modelo real, `/status`, presupuesto y gasto del día | `internal/router`, `internal/budget` |
+| Memoria cerebro | Índice `MEMORY.md` <10 KB + temas + diarios + handoff + carta; búsqueda BM25 con puerta de relevancia (solo fragmentos que caben en presupuesto); la memoria no contamina saludos ni preguntas ajenas | `internal/memory`, `internal/packer` |
+| Hilo y texto largo | Últimos artefactos del hilo («¿y eso?» a 0 tokens), texto largo partido en trozos bajo presupuesto, intención natural sin comandos que aprender | `internal/session`, `internal/agent` |
+| Notas, listas y tareas | Bóveda de notas/hechos con reemplazo limpio (activa/reemplazada/archivada), listas rápidas, tareas planas; «olvida lo de…» archiva | `internal/notes` |
+| Recordatorios y cron | Parser temporal ES/EN («mañana a las 7», «todos los lunes», «días hábiles»), snooze («en media hora», «listo»), resumen de la mañana, exportación `.ics`, cron validado sin shell (un trabajo no programa otro) | `internal/remind`, `internal/schedule` |
+| Archivos y documentos | Ficha y lectura de PDF por etapas con búsqueda por palabra; CSV/TSV/XLSX/ODS/DOCX/ODT/TXT/MD/HTML/JSON leídos desde el binario (ZIP+XML), con hojas, columnas, filas y totales/promedios | `internal/pdfread`, `internal/office` |
+| Información diaria citada | Clima Open-Meteo sin clave (caché 45 min), titulares RSS/Atom deduplicados, TRM oficial desde datos.gov.co | `internal/daily` |
+| Web y enlaces | Lectura de enlaces públicos (metadatos primero, motor lectura-web-universal), búsqueda DuckDuckGo Lite + Wikipedia sin clave encendida por defecto en el APK, SearXNG/Brave/Tavily propios opcionales, X/Facebook oficiales | `internal/web`, `internal/social` |
+| Cálculo y conversión | Calculadora segura (sin shell ni eval), porcentajes, interés simple/compuesto, conversión de unidades incluidas arroba = 12,5 kg, carga de café = 125 kg y fanegada = 6.400 m², densidad de siembra, dosis de fertilizante, fechas y plazos | `internal/tools` |
+| Texto y utilidades locales | Conteo y utilidades de texto, SHA-256, UUID, contraseñas generadas, JSON, Base64, codificación URL — todo local, sin red ni disco | `internal/tools` |
+| Voz | Validación de nota de voz (máx. 5 MiB / 3 min) y **una** transcripción declarada (usa modelo STT, se dice de frente); el texto resultante entra al router de 0 tokens. Eco «Entendí: …» | `internal/voice` |
+| Copia y portabilidad | «Haz copia de mis datos» → zip legible (memoria, notas, recordatorios; **nunca secretos**); exportaciones `.ics`/`.csv`/`.md` | uso diario, ver [uso-diario.md](uso-diario.md) |
+| Seguridad y estado | Estado atómico con locks y permisos 600, anti-inyección (datos externos cercados como no confiables), anti-SSRF, allowlist que falla cerrado, pairing con expiración, fallback con circuit breaker | `internal/statefile`, `internal/agent`, `internal/model` |
+| Delegación opcional | Encargos grandes a Gemini vía GemBridge con lease y verificación por evidencia; opcional, nunca requisito | `internal/delegate`, `internal/gembridge` |
+
+## Citas: cómo responde Chase cuando el dato viene de fuera
+
+Regla de la casa: **sin cita, el dato no se presenta como hecho.**
+Toda herramienta que trae datos externos responde diciendo de dónde
+salió el dato y de cuándo es, como un buen extensionista.
+
+- **Clima:** «Fuente: Open-Meteo, datos de las 10:15,
+  America/Bogota», distinguiendo observación de pronóstico; si viene
+  de caché, se declara la edad de la caché.
+- **Titulares:** medio (fuente del feed o dominio), hora en
+  America/Bogota y enlace de cada titular usado.
+- **TRM:** fuente datos.gov.co (TRM oficial) con su fecha de
+  vigencia, y la aclaración honesta de que es la tasa diaria de
+  referencia, **no** un precio de mercado en vivo ni de casa de
+  cambio.
+- **Web y enlaces:** título y enlace de cada resultado usado; la
+  lectura de enlaces cita la página leída. En documentos locales se
+  cita archivo y página, u hoja/fila cuando aplica.
+- **Memoria y notas:** «qué te dije del wifi» responde citando la
+  fecha en que se guardó; lo que Chase guarda dice de dónde salió.
+- **La síntesis no borra la cita:** si el modelo resume lo que trajo
+  la herramienta, las fuentes viajan con el resumen. El modelo no
+  puede convertir un dato citado en afirmación propia ni agregar
+  cifras sin fuente.
+- **Sin fuente viva, se declara:** «no pude consultar X ahora» vale
+  más que un número plausible. Nunca se inventa una cita, una fecha
+  ni un enlace; el fallo de herramienta es fallo declarado, no
+  relleno del modelo.
+
+## Pendiente y límites honestos
+
+- **Número propio de WhatsApp** y **herramientas de escritura con
+  aprobación** por pieza (enviar a terceros, gastar, publicar):
+  pendientes declarados, no anunciados como hechos.
+- **Compactación de sesión** completa: pendiente; hoy el hilo corto
+  y los artefactos resuelven lo frecuente.
+- **Bot 24/7 solo desde el teléfono: no se promete.** El servicio en
+  primer plano `dataSync` topa a 6 h/24 h en Android 15+; presencia
+  permanente vive en un equipo encendido. Rediseño de fondo y deuda
+  de Play (target API 36, páginas de 16 KB) en
+  [sistema-operativo-chase.md](sistema-operativo-chase.md).
+- **Sin recompilar por cada cambio:** herramientas nuevas se
+  acumulan y prueban (`go vet`, `go test ./...`, CI verifica el
+  APK), pero instaladores y APK solo se empaquetan por versión
+  estable, con SHA-256 publicado.
+- **Lo que no entra, a propósito:** shell arbitrario, plugins o
+  scripts descargables, scraping con cookies de sesión, bases
+  vectoriales obligatorias, integraciones OAuth cerradas como
+  requisito y acciones a terceros sin confirmación del dueño.
+
+## Cómo se verifica este estado
+
+`go vet` y `go test ./...` en verde, corrida `-dry` en CI y
+construcción del APK verificada en CI en cada cambio de `android/`,
+`cmd/` o `internal/`. Quien produce no se aprueba solo: ninguna
+capacidad se anuncia antes de existir con código y pruebas, y esta
+página se actualiza en el mismo cambio que la herramienta que la
+afecte, en español e inglés.

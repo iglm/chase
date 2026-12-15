@@ -268,6 +268,14 @@ func tryJSON(orig, folded string) (string, bool) {
 			if !ok || payload == "" {
 				return "", false
 			}
+			// orig keeps a final "." for hash/text payloads; after
+			// a JSON value it can only be sentence punctuation
+			// (a "." inside a JSON string is never the last byte
+			// of a well-formed payload), so trim it here.
+			payload = strings.TrimRight(payload, ". ")
+			if payload == "" {
+				return "", false
+			}
 			return m.run([]byte(payload))
 		}
 	}
@@ -300,6 +308,10 @@ func tryBase64(orig, folded string) (string, bool) {
 			if !ok || payload == "" {
 				return "", false
 			}
+			// "." is not in the Base64 alphabet: a final one is
+			// sentence punctuation kept for payload tools, not
+			// part of the token. (Encoding keeps it: it is text.)
+			payload = strings.TrimRight(payload, ". ")
 			raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(payload))
 			if err != nil {
 				// Tolerate missing padding and the URL-safe alphabet.

@@ -80,7 +80,7 @@ func init() {
 // filler words, so "5 km a millas por favor" still resolves.
 var convertRe = regexp.MustCompile(
 	`^(?:convierte|convertir|convert|pasame|pasa|cuanto es|cuantos|cuantas|how many|how much is)?\s*` +
-		`(-?\d+(?:[.,]\d+)?)\s*([a-z0-9°²³" ]+?)\s+(?:a|en|to|in)\s+([a-z0-9°²³" ]+)$`)
+		`(` + numberPattern + `)\s*([a-z0-9°²³" ]+?)\s+(?:a|en|to|in)\s+([a-z0-9°²³" ]+)$`)
 
 // tryConvert claims explicit conversion phrasing and the bare
 // "N unidad a unidad" shape. Unknown or cross-dimension units get a
@@ -88,7 +88,7 @@ var convertRe = regexp.MustCompile(
 // convertRe2 matches "cuántos kg son/hay en 10 arrobas" (target unit
 // first), the other natural Spanish order.
 var convertRe2 = regexp.MustCompile(
-	`^(?:cuantos|cuantas|how many)\s+([a-z0-9°²³" ]+?)\s+(?:son|hay en|es|are in)\s+(-?\d+(?:[.,]\d+)?)\s*([a-z0-9°²³" ]+)$`)
+	`^(?:cuantos|cuantas|how many)\s+([a-z0-9°²³" ]+?)\s+(?:son|hay en|es|are in)\s+(` + numberPattern + `)\s*([a-z0-9°²³" ]+)$`)
 
 func tryConvert(orig, folded string) (string, bool) {
 	if m2 := convertRe2.FindStringSubmatch(strings.TrimSpace(folded)); m2 != nil {
@@ -127,6 +127,9 @@ func tryConvert(orig, folded string) (string, bool) {
 		result = convertTemp(value, from.name, to.name)
 	} else {
 		result = value * from.factor / to.factor
+	}
+	if !isFinite(result) {
+		return nonFiniteMsg, true
 	}
 	note := ""
 	if from.name == "cargas de café" || to.name == "cargas de café" {
