@@ -34,12 +34,24 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 	}
 
 	// Proyecto
-	if strings.HasPrefix(low, "crea el proyecto ") || strings.HasPrefix(low, "crea proyecto ") || strings.HasPrefix(low, "nuevo proyecto ") {
+	if strings.HasPrefix(low, "crea el proyecto ") || strings.HasPrefix(low, "crea proyecto ") || strings.HasPrefix(low, "crea un proyecto ") || strings.HasPrefix(low, "nuevo proyecto ") {
 		rest := trim[strings.Index(low, "proyecto")+len("proyecto"):]
 		rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rest), ":"))
+		if strings.HasPrefix(normLow(rest), "llamado ") {
+			rest = strings.TrimSpace(rest[len("llamado "):])
+		}
+		if strings.HasPrefix(normLow(rest), "que se llame ") {
+			rest = strings.TrimSpace(rest[len("que se llame "):])
+		}
 		name, goal := rest, ""
 		if i := strings.Index(normLow(rest), " objetivo "); i >= 0 {
 			name, goal = strings.TrimSpace(rest[:i]), strings.TrimSpace(rest[i+len(" objetivo "):])
+		}
+		if goal == "" {
+			// "crea un proyecto llamado X" is a complete natural
+			// request; refusing for a missing goal was the bug.
+			// Create it and ask for the goal in the same breath.
+			goal = "por definir"
 		}
 		p, err := a.projectStore().Create(name, goal)
 		if err != nil {
@@ -126,7 +138,7 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 		}
 		return det(fmt.Sprintf("Documento creado 📄 %s (%d palabras). Dime «abre el documento %s», «resume el documento %s» o «exporta el documento %s a html».", d.Name, d.Words, d.Name, d.Name, d.Name))
 	}
-	if strings.Contains(low, "que documentos tengo") || strings.Contains(low, "qué documentos tengo") || low == "documentos" {
+	if strings.Contains(low, "que documentos tengo") || strings.Contains(low, "qué documentos tengo") || strings.Contains(low, "que documentos tienes") || low == "documentos" || low == "lista documentos" || low == "muestra mis documentos" || low == "mis documentos" {
 		ds, err := a.docStore().List()
 		if err != nil || len(ds) == 0 {
 			return det("No tienes documentos todavía. Dime «crea una carta …» o «crea un informe …».")
@@ -189,8 +201,13 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 		evs, _ := a.agendaStore().ThisWeek()
 		return det(describeEvents("Esta semana", evs))
 	}
-	if strings.HasPrefix(low, "crea evento ") || strings.HasPrefix(low, "agenda evento ") || strings.HasPrefix(low, "nuevo evento ") {
-		rest := strings.TrimSpace(trim[strings.Index(low, "evento")+6:])
+	if strings.HasPrefix(low, "crea evento ") || strings.HasPrefix(low, "agenda evento ") || strings.HasPrefix(low, "nuevo evento ") || strings.HasPrefix(low, "agenda manana") || strings.HasPrefix(low, "agenda mañana") || strings.HasPrefix(low, "agenda hoy") || strings.HasPrefix(low, "agenda:") {
+		rest := ""
+		if i := strings.Index(low, "evento"); i >= 0 {
+			rest = strings.TrimSpace(trim[i+6:])
+		} else {
+			rest = strings.TrimSpace(trim[len("agenda"):])
+		}
 		rest = strings.TrimSpace(strings.TrimPrefix(rest, ":"))
 		start, title := parseWhen(rest)
 		if title == "" {

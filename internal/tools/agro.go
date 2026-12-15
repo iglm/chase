@@ -157,7 +157,7 @@ var (
 	surcoBeforeRe  = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*m?\s*entre\s+(?:surcos?|hileras?)`)
 	plantaBeforeRe = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*m?\s*entre\s+(?:plantas?|sitios?)`)
 	// dosis 200 kg/ha en 2 hectáreas / para 3 ha, bultos de 50 kg
-	doseRe     = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*kg\s*/\s*ha`)
+	doseRe     = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*(?:kg\s*/\s*ha|kilos?\s+por\s+hectareas?)`)
 	areaRe     = regexp.MustCompile(`(?:en|para|de)\s+(` + unsignedNumberPattern + `)\s*(?:ha|hectareas?)\b`)
 	bultoRe    = regexp.MustCompile(`bultos?\s+de\s+(` + unsignedNumberPattern + `)\s*kg`)
 	densityRe  = regexp.MustCompile(`(` + unsignedNumberPattern + `)\s*plantas?\s*/\s*ha`)

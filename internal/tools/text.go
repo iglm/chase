@@ -31,7 +31,7 @@ func tryText(orig, folded string) (string, bool) {
 		run      func(string) string
 	}
 	actions := []action{
-		{[]string{"cuenta palabras", "contar palabras", "cuantas palabras tiene", "word count", "count words"}, false,
+		{[]string{"cuenta las palabras de", "cuenta las palabras", "cuenta palabras de", "cuenta palabras", "contar palabras", "cuantas palabras tiene el texto", "cuantas palabras tiene", "word count", "count words"}, false,
 			func(s string) string {
 				words := len(strings.Fields(s))
 				chars := len([]rune(s))
@@ -242,7 +242,7 @@ func tryJSON(orig, folded string) (string, bool) {
 				err := json.Unmarshal(raw, &v)
 				return fmt.Sprintf("No es un JSON válido: %v", err), true
 			}},
-		{[]string{"formatea json", "formatear json", "format json", "json formateado", "pretty json"},
+		{[]string{"json formatea", "json formatear", "formatea json", "formatear json", "format json", "json formateado", "pretty json"},
 			func(raw []byte) (string, bool) {
 				var buf bytes.Buffer
 				if err := json.Indent(&buf, raw, "", "  "); err != nil {
@@ -286,7 +286,7 @@ func tryJSON(orig, folded string) (string, bool) {
 // "decodifica base64 …", "base64 decode …".
 func tryBase64(orig, folded string) (string, bool) {
 	encode := []string{
-		"base64 codifica", "codifica en base64", "codifica base64",
+		"base64 codifica", "base64 de", "codifica en base64", "codifica base64",
 		"base64 encode", "encode base64", "a base64",
 	}
 	decode := []string{

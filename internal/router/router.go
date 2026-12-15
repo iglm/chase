@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/iglm/chase/internal/memory"
 )
@@ -138,7 +139,22 @@ func (r *Router) Route(msg string) Result {
 		lang = langOf(q)
 	}
 
+	// Explicit memory search is the agent's web/memory layer, not
+	// a budget readout: "busca en tu memoria presupuesto tokens"
+	// contains both words and must stay a memory search.
+	if has(q, "en tu memoria", "en la memoria", "busca en memoria") {
+		return Result{Handled: false, Route: "model"}
+	}
+
 	short := len(strings.Fields(q)) <= 6
+	// Emoji-only or one-letter noise gets a friendly pointer at
+	// 0 tokens, never a web search or a memory dump.
+	if q == "" || strings.IndexFunc(q, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0 || (len([]rune(q)) <= 2 && !strings.ContainsAny(q, "0123456789")) {
+		if lang == "en" {
+			return det("I'm Chase 🐶. Ask me in plain words — try /help, «what time is it?» or paste a link.")
+		}
+		return det("Soy Chase 🐶. Pregúntame en palabras normales: prueba /help, «¿qué hora es?» o pégame un enlace.")
+	}
 	switch {
 	case short && has(q, "gracias", "muchas gracias", "thanks", "thank you"):
 		if lang == "en" {
@@ -152,7 +168,7 @@ func (r *Router) Route(msg string) Result {
 		return det("¡Nos vemos! 🐶 Aquí quedo, atento y sin quemar tokens.")
 	case short && has(q, "ayuda", "help", "que puedes hacer", "what can you do", "para que sirves"):
 		return det(r.help(lang))
-	case has(q, "quien eres", "como te llamas", "que eres", "tu nombre", "who are you", "your name", "what are you"):
+	case has(q, "quien eres", "como te llamas", "que eres", "tu nombre", "cual es tu nombre", "eres hermes", "eres chase", "who are you", "your name", "what are you"):
 		return det(r.identity(lang))
 	case has(q, "que modelo", "cual modelo", "modelo eres", "modelo usas", "modelo tienes",
 		"what model", "which model", "que proveedor", "que api usas", "which provider"):

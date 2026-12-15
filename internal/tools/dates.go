@@ -13,6 +13,11 @@ import (
 var (
 	isoDateRe   = regexp.MustCompile(`\b(\d{4})-(\d{1,2})-(\d{1,2})\b`)
 	slashDateRe = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})/(\d{4})\b`)
+	// "25 de diciembre" / "1 de enero de 2027": the way people
+	// actually say dates in Colombia. Year defaults to this year;
+	// the faltan branch rolls to next year when it already passed.
+	spanishDateRe = regexp.MustCompile(`\b(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)(?: de (\d{4}))?\b`)
+	withinDaysRe  = regexp.MustCompile(`\bdentro de\s+(\d+)\s+dias\b`)
 )
 
 // Keyword patterns with word boundaries. Plain substring matching
@@ -64,6 +69,21 @@ func findDates(folded string) (dates []time.Time, invalid bool) {
 	}
 	for _, m := range slashDateRe.FindAllStringSubmatchIndex(folded, -1) {
 		d, mo, y := atoi(folded[m[2]:m[3]]), atoi(folded[m[4]:m[5]]), atoi(folded[m[6]:m[7]])
+		t, ok := makeDate(y, mo, d)
+		hits = append(hits, hit{m[0], t, ok})
+	}
+	for _, m := range spanishDateRe.FindAllStringSubmatchIndex(folded, -1) {
+		d := atoi(folded[m[2]:m[3]])
+		mo := 0
+		for i, name := range monthES {
+			if name == folded[m[4]:m[5]] {
+				mo = i
+			}
+		}
+		y := time.Now().Year()
+		if m[6] >= 0 {
+			y = atoi(folded[m[6]:m[7]])
+		}
 		t, ok := makeDate(y, mo, d)
 		hits = append(hits, hit{m[0], t, ok})
 	}
@@ -121,6 +141,16 @@ func tryDates(orig, folded string) (string, bool) {
 		return "Hoy es " + formatDateES(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)) + ".", true
 	}
 
+	if m := withinDaysRe.FindStringSubmatch(folded); m != nil {
+		n := atoi(m[1])
+		if n > 365000 {
+			return "Ese salto de días es demasiado grande (máximo 365.000).", true
+		}
+		now := time.Now()
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		return fmt.Sprintf("Dentro de %s días será el %s.", formatNumber(float64(n)), formatDateES(today.AddDate(0, 0, n))), true
+	}
+
 	dates, invalid := findDates(folded)
 	mentionsDays := diaWordRe.MatchString(folded)
 	if len(dates) == 0 {
@@ -150,12 +180,18 @@ func tryDates(orig, folded string) (string, bool) {
 	case faltanWordRe.MatchString(folded):
 		now := time.Now()
 		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-		d := int(dates[0].Sub(today).Hours() / 24)
+		target := dates[0]
+		// "faltan para el 25 de diciembre" said on the 26th means
+		// next Christmas, not a date already gone.
+		if target.Before(today) && !isoDateRe.MatchString(folded) && !slashDateRe.MatchString(folded) {
+			target = target.AddDate(1, 0, 0)
+		}
+		d := int(target.Sub(today).Hours() / 24)
 		switch {
 		case d == 0:
 			return fmt.Sprintf("El %s es hoy.", dates[0].Format("2006-01-02")), true
 		case d > 0:
-			return fmt.Sprintf("Faltan %s días para el %s.", formatNumber(float64(d)), formatDateES(dates[0])), true
+			return fmt.Sprintf("Faltan %s días para el %s.", formatNumber(float64(d)), formatDateES(target)), true
 		default:
 			return fmt.Sprintf("El %s ya pasó hace %s días.", formatDateES(dates[0]), formatNumber(float64(-d))), true
 		}

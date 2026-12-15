@@ -77,7 +77,7 @@ var (
 	noteAskRe    = regexp.MustCompile(`(?i)^(que|qué) (te dije|anotaste|guardaste)( de| sobre)?\s*(.*)$|^(que|qué) (sabes|recuerdas) de (mi|mí|mis notas)\b\s*(.*)$|^(busca|buscar) en (mis )?notas\s+(.+)$`)
 	noteForgetRe = regexp.MustCompile(`(?i)^(olvida|borra|elimina)( lo de| la nota de| la nota)\s+(.+)$`)
 	listAddRe    = regexp.MustCompile(`(?i)^(agrega|añade|anade|pon|mete)\s+(.+?)\s+(a|al|en)\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$`)
-	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) hay en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(del mercado|de mercado|de compras|de la compra)$`)
+	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) hay en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^(lista|muestra|ensename|enséñame)(me)?\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(del mercado|de mercado|de compras|de la compra)$`)
 	listDoneRe   = regexp.MustCompile(`(?i)^(ya compre|ya compré|compre|compré|tacha|marca comprado)\s+(.+)$`)
 	listCleanRe  = regexp.MustCompile(`(?i)^limpia(r)? (los )?comprados( de| del| en)?\s*(.*)$`)
 	taskAddRe    = regexp.MustCompile(`(?i)^(crea|crear|agrega|añade|anade|pon)( una)? tarea[:,-]?\s+(.+)$`)
@@ -149,6 +149,26 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(fmt.Sprintf("📝 Anotado en [%s]: %s%s", key, text, extra), "notes")
 	}
+	if low == "que notas tienes" || low == "qué notas tienes" || low == "mis notas" ||
+		low == "muestra mis notas" || low == "lista mis notas" || low == "que notas tengo" {
+		ns, err := a.notesStore().ListNotes("")
+		if err != nil {
+			return det("📝 "+err.Error(), "notes")
+		}
+		if len(ns) == 0 {
+			return det("📝 Todavía no tienes notas. Dime «anota que…» y queda guardado a 0 tokens.", "notes")
+		}
+		var b strings.Builder
+		b.WriteString("📝 Tus notas:\n")
+		for i, n := range ns {
+			if i >= 20 {
+				b.WriteString("… y más; pregúntame por un tema concreto.\n")
+				break
+			}
+			fmt.Fprintf(&b, "• %s (%s)\n", n.Text, n.UpdatedAt.Format("2006-01-02"))
+		}
+		return det(strings.TrimSpace(b.String()), "notes")
+	}
 	if m := noteAskRe.FindStringSubmatch(trimmed); m != nil {
 		q := strings.TrimSpace(m[4] + m[8] + m[11])
 		q = strings.Trim(q, " ?¿")
@@ -201,6 +221,10 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 	}
 	if m := listAskRe.FindStringSubmatch(trimmed); m != nil {
 		list := strings.TrimSpace(m[4])
+		if list == "" && len(m) > 9 {
+			list = strings.TrimSpace(m[9])
+		}
+		list = strings.TrimPrefix(list, "de ")
 		if list == "" {
 			list = "mercado"
 		}
@@ -317,6 +341,21 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 	// Office file by path: ficha first, 0 tokens.
 	if m := officePathRe.FindStringSubmatch(trimmed); m != nil {
 		path := strings.TrimSpace(m[1])
+		// "lee el archivo datos.csv" means the file in Chase's own
+		// space (cerebro first, then the state dir), not whatever
+		// directory the process happened to start in.
+		if _, err := os.Stat(path); err != nil && !filepath.IsAbs(path) {
+			for _, dir := range []string{a.Cerebro, filepath.Dir(a.LedgerPath)} {
+				if dir == "" {
+					continue
+				}
+				cand := filepath.Join(dir, path)
+				if _, err := os.Stat(cand); err == nil {
+					path = cand
+					break
+				}
+			}
+		}
 		if _, err := os.Stat(path); err == nil {
 			doc, err := office.Extract(path)
 			if err != nil {

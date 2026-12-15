@@ -532,8 +532,20 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	a.wireRouterInfo()
 	// One normalisation for every route: greetings/vocatives first
 	// must not break anchored intents ("hola, busca...", "Chase, anota...").
-	if stripped := regexp.MustCompile(`(?i)^(holaa?|holis|buenas tardes|buenas noches|buenos dias|buenos días|buenas|oye|parce|chase|por favor|porfa)[,\s]+`).ReplaceAllString(strings.TrimSpace(msg), ""); stripped != "" && normLow(stripped) != "tardes" && normLow(stripped) != "noches" && normLow(stripped) != "dias" {
+	// Repeatedly: "oye chase, herramientas" and "hola, por favor,
+	// estado" carry two vocatives; stripping only the first left
+	// the real intent anchored behind the second.
+	vocativeRe := regexp.MustCompile(`(?i)^(holaa?|holis|buenas tardes|buenas noches|buenos dias|buenos días|buenas|oye|parce|chase|por favor|porfa)[,\s]+`)
+	for {
+		stripped := vocativeRe.ReplaceAllString(strings.TrimSpace(msg), "")
+		if stripped == "" || stripped == strings.TrimSpace(msg) ||
+			normLow(stripped) == "tardes" || normLow(stripped) == "noches" || normLow(stripped) == "dias" {
+			break
+		}
 		msg = stripped
+	}
+	if rep, ok := safetyGate(msg); ok {
+		return rep, nil
 	}
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
@@ -609,11 +621,16 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 		return Reply{Text: b.String(), Route: "tool"}, nil
 	}
-	if rep, ok := a.webSocialAnswer(msg, strong); ok {
-		return rep, nil
-	}
+	// Deterministic router BEFORE web: "que puedes hacer" and
+	// "que modelo eres" are Chase answering about himself at
+	// 0 tokens; web search used to hijack them and report the
+	// search was off. Explicit "busca…" still reaches web below
+	// because the router does not claim it.
 	if res := a.Router.Route(msg); res.Handled {
 		return Reply{Text: res.Answer, Route: res.Route}, nil
+	}
+	if rep, ok := a.webSocialAnswer(msg, strong); ok {
+		return rep, nil
 	}
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(msg), "gembridge:"); ok {
 		rep, _ := a.bridgeAnswer(rest)

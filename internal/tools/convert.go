@@ -68,6 +68,15 @@ func init() {
 	defUnit("area", 4046.8564224, "acres", "acre", "acres")
 	defUnit("area", 6400, "fanegadas", "fanegada", "fanegadas")
 
+	// Tiempo, base: segundo. Frecuente en finca y oficina
+	// («90 minutos a horas»); antes caía como unidad desconocida.
+	defUnit("tiempo", 1, "segundos", "segundo", "segundos", "second", "seconds", "seg")
+	defUnit("tiempo", 60, "minutos", "minuto", "minutos", "minute", "minutes", "min")
+	defUnit("tiempo", 3600, "horas", "hora", "horas", "hour", "hours", "h")
+	defUnit("tiempo", 86400, "días", "dia", "dias", "day", "days")
+	defUnit("tiempo", 604800, "semanas", "semana", "semanas", "week", "weeks")
+	defUnit("tiempo", 31557600, "años", "ano", "anos", "year", "years")
+
 	// Temperatura (afín, sin factor).
 	defUnit("temperatura", 0, "°C", "c", "°c", "celsius", "centigrados", "grados celsius", "grados centigrados")
 	defUnit("temperatura", 0, "°F", "f", "°f", "fahrenheit", "grados fahrenheit")
@@ -114,7 +123,7 @@ func tryConvert(orig, folded string) (string, bool) {
 			if okFrom {
 				bad = strings.TrimSpace(m[3])
 			}
-			return fmt.Sprintf("No conozco la unidad «%s». Conozco longitud (mm, cm, m, km, pulgadas, pies, yardas, millas), masa (g, kg, toneladas, libras, onzas, arrobas, cargas de café, bultos), volumen (ml, litros, galones, m³), temperatura (°C, °F, K) y área (m², hectáreas, fanegadas, acres).", bad), true
+			return fmt.Sprintf("No conozco la unidad «%s». Conozco longitud (mm, cm, m, km, pulgadas, pies, yardas, millas), masa (g, kg, toneladas, libras, onzas, arrobas, cargas de café, bultos), volumen (ml, litros, galones, m³), temperatura (°C, °F, K), tiempo (segundos, minutos, horas, días, semanas, años) y área (m², hectáreas, fanegadas, acres).", bad), true
 		}
 		return "", false
 	}

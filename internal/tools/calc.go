@@ -63,14 +63,14 @@ var genericCalcPrefixes = []string{
 // be pure math symbols.
 var (
 	mathWordRe         = regexp.MustCompile(`\b(?:sqrt|raiz|abs|ln|log10|log|sen|sin|cos|tan|redondear|round|pi|e)\b`)
-	mathOperatorWordRe = regexp.MustCompile(`\b(?:por|mas|menos|entre|dividido)\b`)
+	mathOperatorWordRe = regexp.MustCompile(`\b(?:por|mas|menos|entre|dividido|multiplicado|elevado)\b`)
 )
 
 // bareMathRe decides whether a whole message is just an expression:
 // only digits, operators, parentheses, decimal marks, spaces and the
 // whitelisted function/constant names. Anything else (ordinary
 // words) means conversation, not math, and Try must not claim it.
-var bareMathRe = regexp.MustCompile(`^[0-9\s+\-*/%^().,!²³×÷x]+$`)
+var bareMathRe = regexp.MustCompile(`^[0-9\s+\-*/%^().,!²³×÷x√]+$`)
 
 var mathWords = []string{
 	"sqrt", "raiz", "abs", "ln", "log10", "log", "sen", "sin",
@@ -135,6 +135,21 @@ func tryCalc(orig, folded string) (string, bool) {
 		// remainder must be pure math symbols and contain at least
 		// one operator or function, so a lone number or a year in
 		// conversation is never claimed.
+		// Bare natural forms: "7 a la 3" and "√144" are whole
+		// expressions people type; claim them before the symbol
+		// whitelist rejects their words.
+		if regexp.MustCompile(`^\d+(?:[.,]\d+)?\s+a la\s+\d+$`).MatchString(folded) ||
+			regexp.MustCompile(`^√\d+(?:[.,]\d+)?$`).MatchString(folded) {
+			expr = orig
+			v, err := evalExpr(expr)
+			if err != nil {
+				return "", false
+			}
+			if !isFinite(v) {
+				return nonFiniteMsg, true
+			}
+			return fmt.Sprintf("%s = %s", strings.TrimSpace(expr), formatNumber(v)), true
+		}
 		rest := folded
 		hasFunc := false
 		for _, w := range mathWords {
@@ -191,7 +206,11 @@ func looksLikeMath(folded string) bool {
 	if !hasOperand {
 		return false
 	}
-	rest := mathWordRe.ReplaceAllString(folded, " ")
+	rest := folded
+	for _, phrase := range []string{"dividido entre", "multiplicado por", "elevado a", "a la"} {
+		rest = strings.ReplaceAll(rest, phrase, " ")
+	}
+	rest = mathWordRe.ReplaceAllString(rest, " ")
 	rest = mathOperatorWordRe.ReplaceAllString(rest, " ")
 	return bareMathRe.MatchString(rest)
 }
@@ -204,9 +223,19 @@ func evalExpr(expr string) (float64, error) {
 		return 0, errCalc
 	}
 	e := fold(expr)
-	for w, op := range map[string]string{" por ": "*", " mas ": "+", " menos ": "-", " entre ": "/", " dividido ": "/"} {
-		e = strings.ReplaceAll(e, w, op)
+	// Longest phrases first: "dividido entre" must not become
+	// "dividido /" and "multiplicado por" must not become
+	// "multiplicado *". Natural Spanish is the interface.
+	for _, pair := range [][2]string{
+		{" dividido entre ", "/"}, {" multiplicado por ", "*"},
+		{" elevado a ", "^"}, {" dividido ", "/"},
+		{" por ", "*"}, {" mas ", "+"}, {" menos ", "-"}, {" entre ", "/"},
+	} {
+		e = strings.ReplaceAll(e, pair[0], pair[1])
 	}
+	e = regexp.MustCompile(`(\d)\s+a la\s+(\d)`).ReplaceAllString(e, "$1^$2")
+	e = regexp.MustCompile(`√(\d+(?:[.,]\d+)?)`).ReplaceAllString(e, "sqrt($1)")
+	e = strings.ReplaceAll(e, "√", "sqrt")
 	p := &parser{s: []rune(e)}
 	v, err := p.parseExpr()
 	if err != nil {
