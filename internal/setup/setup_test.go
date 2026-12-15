@@ -217,7 +217,7 @@ func TestWizardSecretReaderIsUsed(t *testing.T) {
 	}
 	// API 7API defaults (key via secret reader), no channels,
 	// default paths, skip test, write.
-	input := "\n\n\n\n\nn\nn\nn\n\n\nn\ns\n"
+	input := "\n\n\n\n\nn\nn\nn\n\n\n\nn\ns\n"
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
