@@ -94,6 +94,9 @@ func (a *Agent) pdfAnswer(msg string, strong bool, sess *session.Session) (Reply
 		query = "resumen ideas principales"
 	}
 	hits := doc.Search(query, 5)
+	if len(hits) == 0 && rest != "" && !strings.Contains(restLow, "resum") {
+		return Reply{Text: ficha + "\n\nNo encontré coincidencias para «" + query + "» en lo indexado del PDF, así que no te invento una respuesta desde la introducción. Prueba con otras palabras o pídeme un resumen general.", Route: "pdf"}, true
+	}
 	if len(hits) == 0 {
 		// Fall back to the first chunks for a summary ask.
 		chunks := doc.Chunks(0)
@@ -128,5 +131,8 @@ func (a *Agent) pdfAnswer(msg string, strong bool, sess *session.Session) (Reply
 		return Reply{Text: ficha + "\n\nEl modelo falló (" + shortErr(err) + "); fragmentos relevantes:\n\n" + strings.TrimSpace(frag.String()), Route: "pdf"}, true
 	}
 	_ = a.Ledger.Record(budget.Entry{Model: "pdf", Input: in, Output: out, Route: "pdf"})
+	if strings.TrimSpace(ans) == "" {
+		return Reply{Text: ficha + "\n\nEl modelo no devolvió síntesis; fragmentos relevantes:\n\n" + strings.TrimSpace(frag.String()), Route: "pdf+cheap", Input: in, Output: out}, true
+	}
 	return Reply{Text: ficha + "\n\n" + strings.TrimSpace(ans), Route: "pdf+cheap", Input: in, Output: out}, true
 }

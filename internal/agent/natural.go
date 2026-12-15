@@ -41,11 +41,11 @@ func normLow(s string) string {
 var (
 	// busca/búscame/consulta/investiga/googlea/averigua + topic.
 	// Excludes "busca:" (memory), "busca en memoria", "busca en X".
-	naturalSearchRe = regexp.MustCompile(`(?i)^(busca|buscar|buscame|búscame|consulta|consultar|investiga|investigar|googlea|averigua|averiguar|search|find|look up)\s+(.+)$`)
+	naturalSearchRe = regexp.MustCompile(`(?i)^(?:por favor\s+|porfa\s+|en\s+(?:internet|la\s*web|google)\s+)?(busca|buscar|buscame|búscame|consulta|consultar|investiga|investigar|googlea|averigua|averiguar|search|find|look up)\s+(.+)$`)
 	// quién es/fue + Proper Name (2+ capitalised words).
-	whoIsRe = regexp.MustCompile(`^(?:¿?\s*)(?:quién|quien|who)\s+(?:es|fue|era|is|was)\s+([A-ZÁÉÍÓÚÑ][\p{L}'-]+(?:\s+(?:de|del|la|los|las)?\s*[A-ZÁÉÍÓÚÑ][\p{L}'-]+)+)\s*\??$`)
+	whoIsRe = regexp.MustCompile(`(?i)^(?:¿?\s*)(?:dime|sabes|cuentame|cuéntame)?\s*(?:quién|quien|who)\s+(?:es|fue|era|is|was)\s+([\p{L}][\p{L}'-]+(?:\s+(?:de|del|la|los|las)?\s*[\p{L}][\p{L}'-]+)+)\s*\??$`)
 	// Current-info signals that belong on the web, not in memory.
-	currentInfoRe  = regexp.MustCompile(`(?i)^(precio|clima|noticias|que paso|qué pasó|ultimas noticias|últimas noticias|dolar|dólar|trm)\b|\b(precio actual|clima hoy|noticias de hoy|que paso hoy|qué pasó hoy)\b`)
+	currentInfoRe  = regexp.MustCompile(`(?i)^(precio|clima|noticias|que paso|qué pasó|ultimas noticias|últimas noticias|dolar|dólar|trm)\b|\b(precio actual|precio de hoy|cuanto vale|cuánto vale|valor del|valor de la|cotizacion|cotización|a cuanto esta|a cuánto está|cuanto pagan|cuanto cuesta|cuánto cuesta|a como esta|a cómo está|clima hoy|noticias de hoy|que paso hoy|qué pasó hoy)\b|\b(precio|dolar|dólar|trm|clima)\b.{0,30}\b(hoy|actual|ahora)\b`)
 	readLinkRe     = regexp.MustCompile(`(?i)\b(lee|leer|abre|abrir|mira|mirar|revisa|revisar|resume|resumeme|resúmeme|que dice|qué dice|fetch|read|open)\b`)
 	memorySearchRe = regexp.MustCompile(`(?i)^(busca|buscar|search)\s+(en\s+)?(tu\s+|la\s+)?(memoria|cerebro)\s*[:,-]?\s*(.+)$`)
 	xSearchRe      = regexp.MustCompile(`(?i)^(busca|buscar|mira|revisa)\s+(en\s+)?(x|twitter)\s*[:,-]?\s*(.+)$`)
@@ -53,8 +53,8 @@ var (
 	// "lucas Mateo Tabares búscalo en laweb". Without this the
 	// message fell to the model, which pretended it had searched
 	// and claimed there was no public figure. Never again.
-	suffixSearchRe   = regexp.MustCompile(`(?i)^(.+?)[ ,]+(buscalo|búscalo|buscala|búscala|buscame eso|búscame eso|busca eso|investígalo|investígalo|googlealo|googleálo)\s*(en\s+(la\s*web|internet|google))?\s*[.!?]*$`)
-	prefixLoSearchRe = regexp.MustCompile(`(?i)^(buscalo|búscalo|buscala|búscala)\s+en\s+(la\s*web|internet|google)\s*[:,-]?\s*(.+)$`)
+	suffixSearchRe   = regexp.MustCompile(`(?i)^(.+?)[ ,]+(buscalo|búscalo|buscala|búscala|buskalo|busquenlo|búsquenlo|buscame eso|búscame eso|busca eso|investígalo|investígalo|investigalo|averigualo|averígualo|googlealo|googleálo|miralo|míralo)\s*(en\s*(la\s*web|internet|google)|enlaweb)?\s*(por favor|porfa)?\s*[.!?]*$`)
+	prefixLoSearchRe = regexp.MustCompile(`(?i)^(por favor\s+|porfa\s+)?(buscalo|búscalo|buscala|búscala|busca|buscar|investiga)\s+en\s*(la\s*web|internet|google|laweb)\s*[:,-]?\s*(.+)$`)
 	fbPageRe         = regexp.MustCompile(`(?i)\b(mi facebook|mi pagina de facebook|mi página de facebook|que hay en mi facebook|qué hay en mi facebook|publicaciones de mi pagina|publicaciones de mi página)\b`)
 )
 
@@ -69,7 +69,7 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 		}
 	}
 	if m := prefixLoSearchRe.FindStringSubmatch(trimmed); m != nil {
-		return strings.TrimSpace(m[3]), true, true
+		return strings.TrimSpace(m[4]), true, true
 	}
 	if m := whoIsRe.FindStringSubmatch(trimmed); m != nil {
 		return strings.TrimSpace(m[1]), true, true
@@ -302,6 +302,17 @@ func (a *Agent) naturalScheduleAnswer(msg string) (Reply, bool) {
 			return Reply{Text: "⏰ No existe el trabajo " + strings.ToUpper(m[2]) + ". Pregúntame «qué tienes programado».", Route: "schedule"}, true
 		}
 		return Reply{Text: "⏰ Cancelado " + strings.ToUpper(m[2]) + " 🐶.", Route: "schedule"}, true
+	}
+	if regexp.MustCompile(`(?i)^(cancela|borra|elimina|quita)\b.*\b(recordatorio|alarma|cron)\b`).MatchString(trimmed) && !cronCancelRe.MatchString(trimmed) {
+		jobs, _ := a.Schedule.List()
+		if len(jobs) == 0 {
+			return Reply{Text: "⏰ No tienes recordatorios programados, así que no cancelé nada.", Route: "schedule"}, true
+		}
+		var b strings.Builder
+		b.WriteString("⏰ ¿Cuál cancelo? No cancelé nada todavía:\n")
+		for _, j := range jobs { b.WriteString("• " + schedule.Describe(j) + "\n") }
+		b.WriteString("Dime «cancela el CRON-XXXXXX».")
+		return Reply{Text: b.String(), Route: "schedule"}, true
 	}
 	if cronListRe.MatchString(trimmed) {
 		jobs, err := a.Schedule.List()

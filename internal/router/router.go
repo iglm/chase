@@ -138,18 +138,19 @@ func (r *Router) Route(msg string) Result {
 		lang = langOf(q)
 	}
 
+	short := len(strings.Fields(q)) <= 6
 	switch {
-	case has(q, "gracias", "muchas gracias", "thanks", "thank you"):
+	case short && has(q, "gracias", "muchas gracias", "thanks", "thank you"):
 		if lang == "en" {
 			return det("You're welcome! 🐶 Anything else, just ask — the frequent stuff costs 0 tokens.")
 		}
 		return det("¡Con gusto! 🐶 Lo que necesites, pregúntame: lo frecuente cuesta 0 tokens.")
-	case has(q, "chao", "adios", "hasta luego", "nos vemos", "bye", "goodbye", "see you"):
+	case short && has(q, "chao", "adios", "hasta luego", "nos vemos", "bye", "goodbye", "see you"):
 		if lang == "en" {
 			return det("See you! 🐶 I'll be here, attentive and not burning tokens.")
 		}
 		return det("¡Nos vemos! 🐶 Aquí quedo, atento y sin quemar tokens.")
-	case has(q, "ayuda", "help", "que puedes hacer", "what can you do", "para que sirves"):
+	case short && has(q, "ayuda", "help", "que puedes hacer", "what can you do", "para que sirves"):
 		return det(r.help(lang))
 	case has(q, "quien eres", "como te llamas", "que eres", "tu nombre", "who are you", "your name", "what are you"):
 		return det(r.identity(lang))
@@ -158,12 +159,12 @@ func (r *Router) Route(msg string) Result {
 		return det(r.identity(lang))
 	case q == "status" || q == "estado" || has(q, "tu estado", "como va todo", "estado del agente", "agent status"):
 		return det(r.status(lang))
-	case has(q, "que hora", "la hora", "what time") || q == "hora":
+	case short && has(q, "que hora", "la hora", "what time") || q == "hora":
 		if lang == "en" {
 			return det("It's " + now().Format("15:04") + ".")
 		}
 		return det("Son las " + now().Format("15:04") + ".")
-	case has(q, "que dia", "que fecha", "la fecha", "what day", "what date") || q == "fecha":
+	case short && has(q, "que dia", "que fecha", "la fecha", "what day", "what date") || q == "fecha":
 		if lang == "en" {
 			return det("Today is " + now().Format("2006-01-02") + ".")
 		}

@@ -56,3 +56,7 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 ## Corrección 2026-12-15: tema primero, verbo al final
 
 «lucas Mateo Tabares búscalo en laweb» ahora se reconoce como búsqueda web con síntesis citada, igual que «búscalo en la web: <tema>». Antes caía al modelo sin buscar, y el modelo afirmaba sin fuentes que no había figura pública. Además: los resultados con URL malformada (sin host) se descartan, si las fuentes traen el nombre exacto la síntesis nunca niega la presencia pública, y si el modelo devuelve vacío se entregan las fuentes citadas en vez de un blanco.
+
+## Auditoría adversarial 2026-12-15 (M-154)
+
+Anticipando errores tipo «tema primero, verbo al final», se cerraron: nombres en minúscula y «dime quién es…», «en internet busca…», «por favor busca…», typos («buskalo», «enlaweb»), precios con «hoy» al final y «cuánto vale…». Negaciones («no busques…») no buscan. Un enlace pegado se lee aunque la frase sea larga. Secuestros diarios cerrados: «clima laboral», «qué sabes de café», «qué tareas hace…», «lista de precios», gracias/ayuda/hora dentro de preguntas largas, y «crea tarea mañana a las 7…» va a recordatorio. Cancelar un recordatorio sin ID pregunta cuál, sin fingir cancelación. La síntesis web pasa una puerta determinista: citas inventadas y negación de presencia contra fuentes con el nombre exacto se bloquean y se entregan las fuentes; sin citas se añaden las fuentes. El modelo general nunca afirma haber buscado/leído/programado sin resultado de herramienta, y una respuesta vacía se declara, no se entrega en blanco.

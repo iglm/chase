@@ -52,3 +52,7 @@ Author: Lucas Mateo Tabares Franco · MIT License
 ## Fix 2026-12-15: topic first, verb last
 
 "lucas Mateo Tabares búscalo en laweb" is now recognised as a web search with cited synthesis, as is "búscalo en la web: <topic>". Before, it fell through to the model without searching, and the model claimed with no sources that there was no public figure. Also: malformed result URLs (no host) are dropped, when sources carry the exact name the synthesis never denies public presence, and an empty model reply falls back to the cited sources instead of blank.
+
+## Adversarial audit 2026-12-15 (M-154)
+
+Anticipating "topic first, verb last" failures, we closed: lowercase names and "tell me who is…", "on the internet search…", "please search…", typos ("buskalo", "enlaweb"), prices with "today" at the end and "how much is…". Negations ("don't search…") do not search. A pasted link is read however long the sentence. Daily hijacks closed: "work climate", "what do you know about coffee", "what tasks does…", "price list", thanks/help/time inside long questions, and "create task tomorrow at 7…" becomes a reminder. Cancelling a reminder without an ID asks which one instead of pretending. Web synthesis passes a deterministic gate: invented citations and denial of presence against exact-name sources are blocked and the sources are delivered; missing citations get sources appended. The general model never claims it searched/read/scheduled without a tool result, and an empty reply is declared, never delivered blank.

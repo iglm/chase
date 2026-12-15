@@ -74,14 +74,14 @@ func (a *Agent) city() string {
 
 var (
 	noteSaveRe   = regexp.MustCompile(`(?i)^(anota|anótame|anotame|guarda|guardame|guárdame|recuerda|apunta)( que| esto)?[:,-]?\s+(.+)$`)
-	noteAskRe    = regexp.MustCompile(`(?i)^(que|qué) (te dije|anotaste|guardaste|sabes|recuerdas)( de| sobre)?\s*(.*)$|^(busca|buscar) en (mis )?notas\s+(.+)$`)
+	noteAskRe    = regexp.MustCompile(`(?i)^(que|qué) (te dije|anotaste|guardaste)( de| sobre)?\s*(.*)$|^(que|qué) (sabes|recuerdas) de (mi|mí|mis notas)\b\s*(.*)$|^(busca|buscar) en (mis )?notas\s+(.+)$`)
 	noteForgetRe = regexp.MustCompile(`(?i)^(olvida|borra|elimina)( lo de| la nota de| la nota)?\s+(.+)$`)
 	listAddRe    = regexp.MustCompile(`(?i)^(agrega|añade|anade|pon|mete)\s+(.+?)\s+(a|al|en)\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$`)
-	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) hay en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(de\s+)?([\p{L} ]+)$`)
+	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) hay en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(del mercado|de mercado|de compras|de la compra)$`)
 	listDoneRe   = regexp.MustCompile(`(?i)^(ya compre|ya compré|compre|compré|tacha|marca comprado)\s+(.+)$`)
 	listCleanRe  = regexp.MustCompile(`(?i)^limpia(r)? (los )?comprados( de| del| en)?\s*(.*)$`)
 	taskAddRe    = regexp.MustCompile(`(?i)^(crea|crear|agrega|añade|anade|pon)( una)? tarea[:,-]?\s+(.+)$`)
-	taskAskRe    = regexp.MustCompile(`(?i)^(que|qué|cuales|cuáles|lista|muestra).{0,20}tareas|^mis tareas$|^como va lo de\s+(.+)$|^cómo va lo de\s+(.+)$`)
+	taskAskRe    = regexp.MustCompile(`(?i)^(que|qué|cuales|cuáles) tareas (tengo|hay|quedan)|^(lista|muestra) (mis )?tareas|^mis tareas$|^como va lo de\s+(.+)$|^cómo va lo de\s+(.+)$`)
 	taskDoneRe   = regexp.MustCompile(`(?i)^(termina|termine|terminé|completa|marca hecha|ya hice)( la tarea)?\s+(.+)$`)
 	weatherRe    = regexp.MustCompile(`(?i)\b(clima|tiempo hace|va a llover|temperatura)\b`)
 	headlinesRe  = regexp.MustCompile(`(?i)^(que paso hoy|qué pasó hoy|noticias|titulares|que hay de nuevo|qué hay de nuevo)`)
@@ -150,7 +150,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		return det(fmt.Sprintf("📝 Anotado en [%s]: %s%s", key, text, extra), "notes")
 	}
 	if m := noteAskRe.FindStringSubmatch(trimmed); m != nil {
-		q := strings.TrimSpace(m[4] + m[6])
+		q := strings.TrimSpace(m[4] + m[8] + m[11])
 		q = strings.Trim(q, " ?¿")
 		hits, err := a.notesStore().Search(q, notes.SearchOptions{Limit: 5})
 		if err != nil {
@@ -200,7 +200,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		return det("🛒 Tachado: "+it.Text, "notes")
 	}
 	if m := listAskRe.FindStringSubmatch(trimmed); m != nil {
-		list := strings.TrimSpace(m[4] + m[6])
+		list := strings.TrimSpace(m[4]); if list == "" { list = "mercado" }
 		items, err := a.notesStore().ListItems(list)
 		if err != nil {
 			return det("🛒 "+err.Error(), "notes")
@@ -228,7 +228,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det("✅ Hecha: "+t.Title, "notes")
 	}
-	if m := taskAddRe.FindStringSubmatch(trimmed); m != nil {
+	if m := taskAddRe.FindStringSubmatch(trimmed); m != nil && !regexp.MustCompile(`(?i)\b(manana|mañana|hoy|a las \d|en \d+ (minutos|horas))\b`).MatchString(trimmed) {
 		title := strings.TrimSpace(m[3])
 		t, _, err := a.notesStore().AddTask(notes.TaskInput{Title: title})
 		if err != nil {
@@ -276,7 +276,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(text, "daily")
 	}
-	if weatherRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 10 {
+	if weatherRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 10 && !strings.Contains(low, "laboral") && !strings.Contains(low, "organizacional") && !strings.Contains(low, "clima de") {
 		city := a.city()
 		if i := strings.LastIndex(low, " en "); i >= 0 {
 			city = strings.Trim(strings.TrimSpace(trimmed[i+4:]), " ?¿")
@@ -294,7 +294,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(daily.FormatHeadlines(res.Headlines), "daily")
 	}
-	if rateRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 10 {
+	if rateRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 10 && (strings.Contains(low, "precio") || strings.Contains(low, "trm") || strings.Contains(low, "cuanto") || strings.Contains(low, "hoy") || strings.Contains(low, "vale") || len(strings.Fields(trimmed)) <= 3) {
 		r, err := a.dailyClient().USDToCOP(context.Background())
 		if err != nil {
 			return det("💵 No pude consultar la TRM ahora. Prueba «busca precio del dólar».", "daily")

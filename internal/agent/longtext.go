@@ -237,7 +237,9 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 		inTok += in
 		outTok += out
 		_ = a.Ledger.Record(budget.Entry{Model: "longtext-chunk", Input: in, Output: out, Route: "longtext"})
-		notes = append(notes, fmt.Sprintf("Trozo %d:\n%s", i+1, strings.TrimSpace(ans)))
+		note := strings.TrimSpace(ans)
+		if note == "" { note = extractiveSummary([]string{ch}) }
+		notes = append(notes, fmt.Sprintf("Trozo %d:\n%s", i+1, note))
 	}
 
 	// Reduce: one synthesis call over the chunk notes (they are
@@ -252,7 +254,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 	}
 	answer := joined
 	if err := a.Ledger.Check(a.Limits, budget.EstimateTokens(prompt)); err == nil {
-		if ans, in, out, err := a.Client.Ask(prompt, strong, a.Limits.MaxOutputPerTurn); err == nil {
+		if ans, in, out, err := a.Client.Ask(prompt, strong, a.Limits.MaxOutputPerTurn); err == nil && strings.TrimSpace(ans) != "" {
 			answer = strings.TrimSpace(ans)
 			inTok += in
 			outTok += out

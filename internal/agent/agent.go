@@ -558,6 +558,9 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	if err != nil {
 		return Reply{Route: "model"}, fmt.Errorf("modelo: %w", err)
 	}
+	if strings.TrimSpace(answer) == "" {
+		answer = "El modelo no devolvió respuesta esta vez 🐶 y no te invento una. Repítemelo o dime «busca…» y lo traigo con fuentes."
+	}
 	route := "cheap"
 	if strong {
 		route = "strong"
