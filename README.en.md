@@ -1,0 +1,61 @@
+# Lightweight Go agent — cerebro memory, token budget
+
+[Español](README.md) · [English](README.en.md)
+
+Author: Lucas Mateo Tabares Franco · MIT License
+
+A personal agent that **does not burn tokens**: frequent requests are
+answered by deterministic scripts (0 tokens), memory lives in
+cerebro-style Markdown files, and only the snippets that fit a hard
+budget enter the prompt. Go, standard library only, single binary.
+
+## Why heavy agents burn tokens
+
+1. They stuff the full history into every turn.
+2. They load every skill and tool always, used or not.
+3. They call the model even to tell the time.
+4. They have no budget: context grows, the bill grows.
+
+## How this design avoids it
+
+| Piece | What it does | Saving |
+|---|---|---|
+| Deterministic router | Time, date, budget, memory search without a model | 100% on frequent asks |
+| Cerebro memory | `MEMORY.md` index <10 KB + topics + dailies + handoff + letter | Nothing loads whole |
+| BM25 search | Only relevant snippets, byte-capped | Minimal context |
+| Packer | Prompt = system line + snippets that fit + question | Hard budget |
+| Budget | Per-turn and per-day caps, JSONL ledger, fail-closed | No surprise spend |
+| Tiered models | Cheap for daily turns, strong only on request | Cost per task |
+| On-demand skills | One-line index; body loads only on trigger match | No giant catalog |
+
+## Usage
+
+```bash
+go build -o agente ./cmd/agente
+./agente "what time is it?"              # deterministic, 0 tokens
+./agente "search: token budget"          # memory, 0 tokens
+./agente -dry "how do I save tokens?"    # shows prompt + estimate
+AGENTE_API_KEY=... AGENTE_MODEL_CHEAP=... ./agente "open question"
+```
+
+The key comes from the environment, never from files or chat.
+Without a key, the agent runs deterministic + memory only.
+
+## Layout
+
+```
+cmd/agente/        CLI
+internal/router/   deterministic intents (0 tokens)
+internal/memory/   Markdown cerebro + BM25
+internal/packer/   minimal prompt under budget, on-demand skills
+internal/budget/   token caps and ledger
+internal/model/    OpenAI-compatible client, cheap/strong tiers
+examples/cerebro/  example memory (fictional)
+docs/              full design ES/EN
+```
+
+## Status
+
+Prototype v0.1.0 verified with `go vet`, `go test ./...` and a `-dry`
+run in CI. Pending: channels (WhatsApp/Telegram), allowlisted tools
+with approval, session compaction.
