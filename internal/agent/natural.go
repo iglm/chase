@@ -88,7 +88,7 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 // the old dead end ("no encontré nada en la memoria").
 func (a *Agent) naturalSearchAnswer(ctx context.Context, query string, research, strong bool) Reply {
 	if !a.webClient().SearchEnabled() {
-		return a.memoryFallback(query, "Todavía no tengo proveedor de búsqueda web configurado (se conecta en `chase setup`), así que no pude buscar en internet. ")
+		return a.memoryFallback(query, "La búsqueda web está apagada por configuración (CHASE_WEB_DEFAULT_SEARCH=off), así que no pude buscar en internet. ")
 	}
 	if research {
 		rep := a.researchAnswer(ctx, query, strong)

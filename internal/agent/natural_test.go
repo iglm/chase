@@ -98,12 +98,12 @@ func TestNaturalBuscaQuienEsUsesWeb(t *testing.T) {
 	}
 }
 
-// No web provider: honest note + memory fallback, never dead end.
+// Search explicitly off by owner: honest note + memory fallback.
 func TestNaturalSearchNoProviderFallsBack(t *testing.T) {
 	a, _ := naturalAgent(t)
-	a.Web = &web.Client{}
+	a.Web = &web.Client{NoDefaultSearch: true}
 	rep, _ := a.Answer("busca quien es Lucas Mateo Tabares", false)
-	if !strings.Contains(rep.Text, "no tengo proveedor de búsqueda") ||
+	if !strings.Contains(rep.Text, "búsqueda web está apagada") ||
 		strings.Contains(rep.Text, "No encontré nada en la memoria sobre: quien") {
 		t.Fatalf("fallback: %+v", rep)
 	}
