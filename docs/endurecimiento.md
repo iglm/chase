@@ -54,3 +54,37 @@ sin servidor y se usa hablando natural? Si no, no entra.
   eliminan.
 
 Proveedor: el preset es **7API**. Google Gemini (tier gratis oficial, clave de AI Studio) es solo una opción configurable en `chase setup` o con `GEMINI_API_KEY`; entra como respaldo, respetando límites, sin rotar claves ni evadir cuotas.
+
+## Cercado system/user, truncamiento y cadena de fallback (2026-12-15)
+
+- **Roles separados:** las instrucciones confiables viajan en el
+  rol `system`; la pregunta del usuario y los datos citados
+  (web, PDF, memoria, hilo, notas de texto largo) viajan en el
+  rol `user`, con los datos dentro de cercas
+  `<<<DATOS-NO-CONFIABLES-<nonce>>>` de nonce aleatorio por
+  llamada. El contenido cercado no puede forjar su cierre y los
+  marcadores de rol/plantilla de chat dentro se neutralizan.
+  Las skills del dueño son configuración confiable y van en
+  `system`. Aplica a chat, investigación web, PDF y texto largo.
+- **Truncamiento = fallo reintentable:** `finish_reason=length`,
+  contenido vacío o filtrado ya no se entrega como respuesta:
+  la cadena baja automáticamente al siguiente modelo. Si ninguno
+  responde completo, Chase entrega fuentes/fragmentos o resumen
+  extractivo, nunca una respuesta cortada como si estuviera bien.
+  El truncamiento no activa el circuit breaker (depende del
+  prompt, no de la salud del endpoint).
+- **Cadena automática al siguiente más barato:** si el modelo
+  actual falla (red, clave, límite, 5xx, modelo inexistente,
+  truncamiento, vacío), Chase prueba el siguiente de la cadena,
+  y así hasta 5 intentos, con backoff corto y circuit breaker.
+  Orden: principal → Gemini gratis oficial si el dueño puso
+  `GEMINI_API_KEY` → modelos de respaldo de la misma API
+  (`CHASE_FALLBACK_MODELS`, del más barato al siguiente) → otras
+  APIs (`CHASE_FALLBACKS`). Sin configuración de respaldo en la
+  base por defecto 7API, aplica la cadena flash incorporada
+  `deepseek-v4-flash-0731 → glm-5.3-flash → mimo-v2.6-flash`
+  (verificados en el listado `/models` de 7API el 2026-12-15);
+  `CHASE_FALLBACK_MODELS=none` la apaga y una lista propia manda.
+  Un 400 que nombra `reasoning_effort` o `max_tokens` reintenta
+  el mismo endpoint en su dialecto antes de bajar de modelo; un
+  400 genérico sigue sin quemar la cadena.

@@ -36,9 +36,13 @@ func naturalAgent(t *testing.T) (*Agent, *int) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		content := "Respuesta sintetizada con fuentes [https://example.invalid/lucasmateo.cloud]."
-		if len(req.Messages) > 0 && strings.Contains(strings.ToLower(req.Messages[0].Content), "notas por trozo") {
+		all := ""
+		for _, m := range req.Messages {
+			all += m.Content + "\n"
+		}
+		if strings.Contains(strings.ToLower(all), "notas por trozo") {
 			content = "Síntesis final del texto largo."
-		} else if len(req.Messages) > 0 && strings.Contains(req.Messages[0].Content, "trozo") {
+		} else if strings.Contains(all, "trozo") {
 			content = "• idea clave del trozo"
 		}
 		fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}],"usage":{"prompt_tokens":100,"completion_tokens":20}}`, content)

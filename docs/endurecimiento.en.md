@@ -54,3 +54,36 @@ server, and get used by speaking naturally? If not, it stays out.
   short thread and last artifacts reduce re-asking, not eliminate it.
 
 Provider: the preset is **7API**. Google Gemini (official free tier, AI Studio key) is only a configurable option in `chase setup` or via `GEMINI_API_KEY`; it joins as fallback, respecting limits, never rotating keys or evading quotas.
+
+## System/user fencing, truncation and fallback chain (2026-12-15)
+
+- **Separate roles:** trusted instructions travel in the `system`
+  role; the user question and quoted data (web, PDF, memory,
+  thread, long-text notes) travel in the `user` role, with data
+  inside `<<<DATOS-NO-CONFIABLES-<nonce>>>` fences whose nonce is
+  random per call. Fenced content cannot forge its own closing
+  fence, and role/chat-template markers inside are neutralized.
+  Owner skills are trusted configuration and go in `system`.
+  Applies to chat, web research, PDF and long text.
+- **Truncation = retryable failure:** `finish_reason=length`,
+  empty or filtered content is no longer delivered as an answer:
+  the chain automatically falls to the next model. If none
+  answers completely, Chase delivers sources/fragments or an
+  extractive summary, never a cut-off reply as if it were fine.
+  Truncation does not trip the circuit breaker (it depends on
+  the prompt, not endpoint health).
+- **Automatic chain to the next cheaper model:** if the current
+  model fails (network, key, rate limit, 5xx, model not found,
+  truncation, empty), Chase tries the next in the chain, and so
+  on up to 5 attempts, with short backoff and circuit breaker.
+  Order: primary → official free Gemini if the owner set
+  `GEMINI_API_KEY` → same-API fallback models
+  (`CHASE_FALLBACK_MODELS`, cheapest first) → other APIs
+  (`CHASE_FALLBACKS`). With no fallback configuration on the
+  default 7API base, the built-in flash chain applies:
+  `deepseek-v4-flash-0731 → glm-5.3-flash → mimo-v2.6-flash`
+  (verified in 7API's `/models` listing on 2026-12-15);
+  `CHASE_FALLBACK_MODELS=none` disables it and an owner list wins.
+  A 400 naming `reasoning_effort` or `max_tokens` retries the
+  same endpoint in its dialect before falling to the next model;
+  a generic 400 still does not burn the chain.

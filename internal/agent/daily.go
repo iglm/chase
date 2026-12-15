@@ -200,7 +200,10 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		return det("🛒 Tachado: "+it.Text, "notes")
 	}
 	if m := listAskRe.FindStringSubmatch(trimmed); m != nil {
-		list := strings.TrimSpace(m[4]); if list == "" { list = "mercado" }
+		list := strings.TrimSpace(m[4])
+		if list == "" {
+			list = "mercado"
+		}
 		items, err := a.notesStore().ListItems(list)
 		if err != nil {
 			return det("🛒 "+err.Error(), "notes")

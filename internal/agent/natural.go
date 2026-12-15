@@ -314,7 +314,9 @@ func (a *Agent) naturalScheduleAnswer(msg string) (Reply, bool) {
 		}
 		var b strings.Builder
 		b.WriteString("⏰ ¿Cuál cancelo? No cancelé nada todavía:\n")
-		for _, j := range jobs { b.WriteString("• " + schedule.Describe(j) + "\n") }
+		for _, j := range jobs {
+			b.WriteString("• " + schedule.Describe(j) + "\n")
+		}
 		b.WriteString("Dime «cancela el CRON-XXXXXX».")
 		return Reply{Text: b.String(), Route: "schedule"}, true
 	}

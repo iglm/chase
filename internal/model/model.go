@@ -10,6 +10,9 @@
 //     (default https://7api.st/v1, 7API), CHASE_MODEL_CHEAP
 //     (default deepseek-v4.1-flash), CHASE_MODEL_STRONG.
 //   - Same-API fallback models: CHASE_FALLBACK_MODELS=model-a,model-b
+//     (cheapest first). Unset on the default 7API base, a built-in
+//     flash-tier chain applies so a failing primary always falls
+//     to the next cheaper model; CHASE_FALLBACK_MODELS=none opts out.
 //   - Other OpenAI-compatible APIs: CHASE_FALLBACKS entries separated
 //     by ";" or newlines, each "https://api.example.com/v1|model|key".
 //   - Optional Google Gemini (official OpenAI-compatible endpoint,
@@ -222,13 +225,30 @@ func FromEnv() *Client {
 	case key != "" && hasGemini:
 		c.Fallbacks = append(c.Fallbacks, gemini)
 	}
-	for _, m := range strings.Split(os.Getenv("CHASE_FALLBACK_MODELS"), ",") {
-		if m = strings.TrimSpace(m); m != "" && c.APIKey != "" {
+	fallbackModels, fallbackSet := os.LookupEnv("CHASE_FALLBACK_MODELS")
+	if !fallbackSet && key != "" && c.BaseURL == "https://7api.st/v1" {
+		fallbackModels = strings.Join(Default7APIFallbackModels, ",")
+	}
+	for _, m := range strings.Split(fallbackModels, ",") {
+		if m = strings.TrimSpace(m); m != "" && m != "none" && m != "off" && c.APIKey != "" {
 			c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: c.BaseURL, Model: m, APIKey: c.APIKey})
 		}
 	}
 	c.Fallbacks = append(c.Fallbacks, ParseFallbacks(os.Getenv("CHASE_FALLBACKS"))...)
 	return c
+}
+
+// Default7APIFallbackModels is the built-in same-API chain used
+// when the owner configured no fallback models on the default 7API
+// base: flash-tier models, cheapest first, verified present in
+// 7API's /models listing on 2026-12-15. It guarantees Lucas's rule
+// "if the current model fails, fall automatically to the next
+// cheaper one, and so on" even with zero fallback configuration.
+// Owner list (CHASE_FALLBACK_MODELS) always wins; =none disables.
+var Default7APIFallbackModels = []string{
+	"deepseek-v4-flash-0731",
+	"glm-5.3-flash",
+	"mimo-v2.6-flash",
 }
 
 func getenv(k, def string) string {
@@ -272,14 +292,21 @@ func (c *Client) ChainNames() []string {
 	return out
 }
 
+// Message is one chat turn. Chase always separates the trusted
+// system instructions from the user turn, and untrusted web/PDF/
+// memory content travels fenced inside the user turn as data —
+// never merged into system, never as its own instruction turn.
+type Message struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
 type chatReq struct {
-	Model     string `json:"model"`
-	MaxTokens int    `json:"max_tokens"`
-	ReasoningEffort string `json:"reasoning_effort,omitempty"`
-	Messages  []struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
-	} `json:"messages"`
+	Model               string    `json:"model"`
+	MaxTokens           int       `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int       `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string    `json:"reasoning_effort,omitempty"`
+	Messages            []Message `json:"messages"`
 }
 
 type chatResp struct {
@@ -287,6 +314,7 @@ type chatResp struct {
 		Message struct {
 			Content string `json:"content"`
 		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
 		PromptTokens     int `json:"prompt_tokens"`
@@ -303,7 +331,23 @@ func (e *statusError) Error() string { return fmt.Sprintf("model API %d: %s", e.
 
 // retryable: worth trying the next endpoint in the chain. A 400
 // (bad request) would fail everywhere, so it does not burn the chain.
+// truncatedError: the model hit the output cap (finish_reason
+// "length") or returned empty/filtered content. That is a failure
+// of THIS model on THIS prompt, not an answer: retryable, so the
+// chain falls to the next cheaper model instead of delivering a
+// cut-off or blank reply. It does not trip the circuit breaker —
+// truncation depends on the prompt, the endpoint may be healthy
+// for the next message.
+type truncatedError struct{ reason string }
+
+func (e *truncatedError) Error() string {
+	return "respuesta truncada/vacía del modelo (finish_reason=" + e.reason + ")"
+}
+
 func retryable(err error) bool {
+	if _, ok := err.(*truncatedError); ok {
+		return true
+	}
 	se, ok := err.(*statusError)
 	if !ok {
 		return true // network/DNS/timeout: next API may work
@@ -353,7 +397,19 @@ func (c *Client) attempts(strong bool) []Endpoint {
 // rate-limited free tier is respected, not hammered. A 400 stops
 // the walk at once: the request itself is bad and would fail (and
 // bill) everywhere. maxOutput is a hard cap, not a hint.
-func (c *Client) Ask(prompt string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
+// Ask is the legacy single-prompt form (all user role). New code
+// uses AskMessages so system instructions stay separate from
+// fenced untrusted data in the user turn.
+func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, int, error) {
+	return c.AskMessages("", prompt, strong, maxOutput)
+}
+
+// AskMessages sends system (trusted instructions) and user
+// (question + fenced untrusted data) as separate roles, walking
+// the fallback chain cheapest-next on every retryable failure:
+// network, auth, rate limit, 5xx, model not found, truncation
+// (finish_reason=length), empty or filtered content.
+func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
@@ -369,7 +425,7 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (answer string, 
 			c.sleep(c.backoffFor(tried))
 		}
 		tried++
-		answer, inTok, outTok, err = c.askOne(ep, prompt, maxOutput)
+		answer, inTok, outTok, err = c.askOne(ep, system, user, maxOutput)
 		if err == nil {
 			c.clearBreaker(ep)
 			host := strings.TrimPrefix(strings.TrimPrefix(ep.BaseURL, "https://"), "http://")
@@ -383,7 +439,9 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (answer string, 
 		if !retryable(err) {
 			break
 		}
-		c.tripBreaker(ep)
+		if _, trunc := err.(*truncatedError); !trunc {
+			c.tripBreaker(ep)
+		}
 	}
 	if tried == 0 {
 		return "", 0, 0, fmt.Errorf("model chain en enfriamiento, sin intentos (%s)", strings.Join(errs, "; "))
@@ -402,15 +460,34 @@ func shortErr(err error) string {
 	return s
 }
 
-func (c *Client) askOne(ep Endpoint, prompt string, maxOutput int) (string, int, int, error) {
-	var req chatReq
-	req.Model = ep.Model
-	req.MaxTokens = maxOutput
-	req.ReasoningEffort = "low" // reasoning models must not burn the whole output cap thinking and return blank
-	req.Messages = append(req.Messages, struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
-	}{"user", prompt})
+func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int) (string, int, int, error) {
+	msgs := []Message{}
+	if strings.TrimSpace(system) != "" {
+		msgs = append(msgs, Message{Role: "system", Content: system})
+	}
+	msgs = append(msgs, Message{Role: "user", Content: user})
+	req := chatReq{Model: ep.Model, MaxTokens: maxOutput, ReasoningEffort: "low", Messages: msgs}
+	answer, inTok, outTok, err := c.postChat(ep, req)
+	// Some models/APIs reject reasoning_effort or max_tokens with a
+	// 400 that names the field. That is a dialect mismatch, not a
+	// dead endpoint: retry the SAME endpoint once in its dialect
+	// before falling to the next model. A generic 400 still stops
+	// the chain (bad request would fail and bill everywhere).
+	if se, ok := err.(*statusError); ok && se.code == 400 {
+		low := strings.ToLower(se.body)
+		switch {
+		case strings.Contains(low, "reasoning"):
+			req.ReasoningEffort = ""
+			return c.postChat(ep, req)
+		case strings.Contains(low, "max_tokens") || strings.Contains(low, "max_completion_tokens"):
+			req.MaxCompletionTokens, req.MaxTokens = req.MaxTokens, 0
+			return c.postChat(ep, req)
+		}
+	}
+	return answer, inTok, outTok, err
+}
+
+func (c *Client) postChat(ep Endpoint, req chatReq) (string, int, int, error) {
 	body, _ := json.Marshal(req)
 	httpReq, err := http.NewRequest("POST", strings.TrimRight(ep.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
@@ -433,7 +510,19 @@ func (c *Client) askOne(ep Endpoint, prompt string, maxOutput int) (string, int,
 	}
 	var cr chatResp
 	if err := json.Unmarshal(data, &cr); err != nil || len(cr.Choices) == 0 {
-		return "", 0, 0, fmt.Errorf("empty model response")
+		return "", 0, 0, &truncatedError{reason: "empty"}
 	}
-	return cr.Choices[0].Message.Content, cr.Usage.PromptTokens, cr.Usage.CompletionTokens, nil
+	content := cr.Choices[0].Message.Content
+	// Truncation/empty/filtered = retryable failure of this model:
+	// the chain falls to the next cheaper model; if none answers,
+	// the caller delivers sources/extractive fallback, never a
+	// cut-off or blank reply presented as complete.
+	switch cr.Choices[0].FinishReason {
+	case "length", "content_filter":
+		return "", cr.Usage.PromptTokens, cr.Usage.CompletionTokens, &truncatedError{reason: cr.Choices[0].FinishReason}
+	}
+	if strings.TrimSpace(content) == "" {
+		return "", cr.Usage.PromptTokens, cr.Usage.CompletionTokens, &truncatedError{reason: "empty"}
+	}
+	return content, cr.Usage.PromptTokens, cr.Usage.CompletionTokens, nil
 }

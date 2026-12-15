@@ -503,12 +503,18 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	lowMsg := strings.ToLower(strings.TrimSpace(msg))
 	for _, pre := range []string{"web:", "lee:", "leer:", "fetch:", "x:", "facebook:", "investiga:", "programa:", "schedule:"} {
 		if strings.HasPrefix(lowMsg, pre) {
-			if rep, ok := a.scheduleAnswer(msg); ok { return rep, nil }
-			if rep, ok := a.webSocialAnswer(msg, strong); ok { return rep, nil }
+			if rep, ok := a.scheduleAnswer(msg); ok {
+				return rep, nil
+			}
+			if rep, ok := a.webSocialAnswer(msg, strong); ok {
+				return rep, nil
+			}
 		}
 	}
 	if strings.HasPrefix(lowMsg, "busca:") || strings.HasPrefix(lowMsg, "search:") || strings.HasPrefix(lowMsg, "/") {
-		if res := a.Router.Route(msg); res.Handled { return Reply{Text: res.Answer, Route: res.Route}, nil }
+		if res := a.Router.Route(msg); res.Handled {
+			return Reply{Text: res.Answer, Route: res.Route}, nil
+		}
 	}
 	if rep, ok := a.delegateAnswer(msg); ok {
 		return rep, nil
@@ -545,7 +551,7 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 		// capped, inside the same budget (Claude/OpenCode/OpenClaw idea).
 		snips = append([]memory.Snippet{{Path: "skill:" + sk.Name, Text: sk.BodyCapped(1500)}}, snips...)
 	}
-	prompt, est := packer.PackAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"), sess.Context())
+	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"), sess.Context())
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
 	}
@@ -570,9 +576,9 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	}
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {
-		prompt += "\nFormato pedido: " + profileIns
+		systemPrompt += "\nFormato pedido: " + profileIns
 	}
-	answer, inTok, outTok, err := a.Client.Ask(prompt, strong, maxOut)
+	answer, inTok, outTok, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, maxOut)
 	if err != nil {
 		return Reply{Route: "model"}, fmt.Errorf("modelo: %w", err)
 	}
