@@ -197,7 +197,7 @@ func parseClock(m []string) (hour, min int, ok bool) {
 func (a *Agent) naturalSchedule(msg string) (string, string, bool) {
 	trimmed := strings.TrimSpace(msg)
 	m := scheduleVerbRe.FindStringSubmatch(trimmed)
-	hasVerb := m != nil
+	hasVerb := m != nil || regexp.MustCompile(`(?i)\b(dime|avisame|avísame|recuerdame|recuérdame)\b`).MatchString(trimmed)
 	rest := trimmed
 	if hasVerb {
 		rest = strings.TrimSpace(m[3])

@@ -481,8 +481,9 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	a.wireRouterInfo()
 	// One normalisation for every route: greetings/vocatives first
 	// must not break anchored intents ("hola, busca...", "Chase, anota...").
-	msg = regexp.MustCompile(`(?i)^(holaa?|holis|buenas|buenos dias|buenos días|buenas tardes|buenas noches|oye|parce|chase|por favor|porfa)[,\s]+`).ReplaceAllString(strings.TrimSpace(msg), "")
-	if msg == "" { msg = "hola" }
+	if stripped := regexp.MustCompile(`(?i)^(holaa?|holis|buenas tardes|buenas noches|buenos dias|buenos días|buenas|oye|parce|chase|por favor|porfa)[,\s]+`).ReplaceAllString(strings.TrimSpace(msg), ""); stripped != "" && normLow(stripped) != "tardes" && normLow(stripped) != "noches" && normLow(stripped) != "dias" {
+		msg = stripped
+	}
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
