@@ -58,3 +58,18 @@ Protocolo completo en [encargos.md](encargos.md).
 - **Token solo por entorno**, jamás en repo, archivos ni chat.
 - Cliente MCP streamable-HTTP (JSON-RPC 2.0, respuestas JSON o SSE),
   solo biblioteca estándar de Go, sin dependencias nuevas.
+
+## Producción en el servidor del dueño (2026-12-15)
+
+Cuando Chase corre en el mismo servidor que GemBridge, la ruta
+recomendada es local, sin salir a internet ni reemparejar nada:
+`CHASE_GEMBRIDGE_URL=http://127.0.0.1:8788/mcp`, token bearer solo
+en el entorno del servicio (600) y lista explícita de solo lectura
+en `CHASE_GEMBRIDGE_TOOLS` (cola/estado/salud; nada de
+`exec`/`write`/`delete`). `gembridge: estado` lista solo las
+herramientas invocables, no todo el catálogo del servidor. La
+búsqueda web en ese servidor usa su SearXNG propio publicado solo
+en localhost (`CHASE_SEARXNG_URL=http://127.0.0.1:18080`, formato
+JSON activo); ver [internet-social-cron.md](internet-social-cron.md).
+Sin servidor, Chase sigue completo en local: esto es un extra,
+nunca un requisito.

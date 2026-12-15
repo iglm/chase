@@ -35,6 +35,7 @@ import (
 // inject fakes; production uses gembridge.Client from the env.
 type Bridge interface {
 	Enabled() bool
+	AllowedTool(name string) bool
 	ListTools(ctx context.Context) ([]string, error)
 	CallTool(ctx context.Context, name string, args map[string]any) (string, error)
 }
@@ -275,13 +276,15 @@ func (a *Agent) bridgeAnswer(rest string) (Reply, bool) {
 				"GemBridge no respondió ("+shortErr(err)+"); sigo en local."+
 					" / GemBridge did not answer; answering locally."), true
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "GemBridge OK · %d herramientas (solo lectura invocable por defecto):", len(tools))
-		for i, t := range tools {
-			if i >= 50 {
-				b.WriteString("\n…")
-				break
+		var allowed []string
+		for _, t := range tools {
+			if a.Bridge.AllowedTool(t) {
+				allowed = append(allowed, t)
 			}
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "GemBridge OK · %d herramientas en el servidor, %d invocables por Chase (solo lectura):", len(tools), len(allowed))
+		for _, t := range allowed {
 			b.WriteString("\n- " + t)
 		}
 		return Reply{Text: b.String(), Route: "gembridge"}, true

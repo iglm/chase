@@ -20,6 +20,9 @@ type fakeBridge struct {
 }
 
 func (f *fakeBridge) Enabled() bool { return f.enabled }
+func (f *fakeBridge) AllowedTool(name string) bool {
+	return strings.Contains(name, "list") || strings.Contains(name, "brief")
+}
 func (f *fakeBridge) ListTools(context.Context) ([]string, error) {
 	f.calls++
 	return f.tools, f.err
@@ -82,5 +85,18 @@ func TestOrdinaryQuestionNeverTouchesBridge(t *testing.T) {
 	rep, _ := a.Answer("¿cómo ahorro tokens?", false)
 	if fb.calls != 0 {
 		t.Fatalf("bridge called %d times for ordinary question (route %s)", fb.calls, rep.Route)
+	}
+}
+
+func TestBridgeEstadoListsOnlyAllowed(t *testing.T) {
+	fb := &fakeBridge{enabled: true, tools: []string{
+		"workflow__workflow_queue_brief", "files_delete", "exec_tool"}}
+	a := testAgent(t, fb)
+	rep, err := a.Answer("gembridge: estado", false)
+	if err != nil || rep.Route != "gembridge" ||
+		!strings.Contains(rep.Text, "queue_brief") ||
+		strings.Contains(rep.Text, "files_delete") ||
+		strings.Contains(rep.Text, "exec_tool") {
+		t.Fatalf("estado must list only allowed: %+v %v", rep, err)
 	}
 }
