@@ -8,6 +8,12 @@ case "$OS" in
     if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then LABEL=termux-android-arm64
     elif [ "$ARCH" = x86_64 ]; then LABEL=linux-amd64
     elif [ "$ARCH" = aarch64 ] || [ "$ARCH" = arm64 ]; then LABEL=linux-arm64
+    elif [ "$ARCH" = armv7l ]; then LABEL=linux-armv7
+    elif [ "$ARCH" = armv6l ]; then LABEL=linux-armv6
+    elif [ "$ARCH" = i686 ] || [ "$ARCH" = i386 ]; then LABEL=linux-386
+    elif [ "$ARCH" = riscv64 ]; then LABEL=linux-riscv64
+    elif [ "$ARCH" = ppc64le ]; then LABEL=linux-ppc64le
+    elif [ "$ARCH" = s390x ]; then LABEL=linux-s390x
     else echo "Arquitectura no soportada: $ARCH"; exit 1; fi;;
   Darwin)
     if [ "$ARCH" = arm64 ]; then LABEL=macos-arm64; else LABEL=macos-amd64; fi;;

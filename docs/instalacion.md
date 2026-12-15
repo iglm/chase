@@ -74,3 +74,27 @@ compatible con OpenAI, o sin modelo), bot de Telegram propio
 Sin clave de API, Chase igual responde lo determinista y busca en su
 memoria con 0 tokens. Chase es capaz y económico solo, sin servidor;
 GemBridge solo desbloquea recursos extra para quien lo tenga.
+
+## Todos los Linux: binario estático y arquitecturas
+
+El binario Linux se compila con `CGO_ENABLED=0`: es **100 % estático**,
+sin dependencia de glibc ni de musl. El mismo binario corre en Debian,
+Ubuntu, Fedora, Arch, Alpine, openSUSE, NixOS (con `nix-ld` o empaquetado)
+y cualquier distro de su arquitectura, sin instalar librerías.
+
+Arquitecturas Linux en cada release: `amd64` (PC/servidor), `arm64`
+(Raspberry Pi 4/5, VPS ARM), `armv7` (Raspberry Pi 2/3, placas ARM),
+`armv6` (Raspberry Pi 1/Zero), `386` (PC viejo 32 bits), `riscv64`,
+`ppc64le` y `s390x`. El instalador por terminal detecta la arquitectura
+solo (`uname -m`).
+
+Paquetes `.deb` para Debian/Ubuntu y derivados (amd64, arm64, armhf,
+i386): descarga `chase-linux-<arquitectura>.deb` de Releases y:
+
+```bash
+sudo apt install ./chase-linux-amd64.deb
+chase setup
+```
+
+En Fedora/RHEL/Arch/Alpine usa el `.tar.gz` de tu arquitectura o el
+instalador por terminal: al ser estático, no necesita paquete nativo.

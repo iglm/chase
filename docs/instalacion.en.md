@@ -74,3 +74,27 @@ optional WhatsApp, owner ID and optional GemBridge. Without an API key,
 Chase still answers deterministic questions and searches its memory at
 0 tokens. Chase is capable and cheap on its own, no server required;
 GemBridge only unlocks extra resources for those who have it.
+
+## Every Linux: static binary and architectures
+
+The Linux binary is built with `CGO_ENABLED=0`: **100% static**, with no
+glibc or musl dependency. The same binary runs on Debian, Ubuntu,
+Fedora, Arch, Alpine, openSUSE and any distro of its architecture,
+with no libraries to install.
+
+Linux architectures in every release: `amd64` (PC/server), `arm64`
+(Raspberry Pi 4/5, ARM VPS), `armv7` (Raspberry Pi 2/3, ARM boards),
+`armv6` (Raspberry Pi 1/Zero), `386` (old 32-bit PC), `riscv64`,
+`ppc64le` and `s390x`. The terminal installer detects your architecture
+automatically (`uname -m`).
+
+`.deb` packages for Debian/Ubuntu and derivatives (amd64, arm64, armhf,
+i386): download `chase-linux-<arch>.deb` from Releases and run:
+
+```bash
+sudo apt install ./chase-linux-amd64.deb
+chase setup
+```
+
+On Fedora/RHEL/Arch/Alpine use the `.tar.gz` for your architecture or
+the terminal installer: being static, it needs no native package.
