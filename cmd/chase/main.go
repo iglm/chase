@@ -1,22 +1,23 @@
 // Chase: token-light personal agent over a cerebro memory.
 //
+// Channels: one-shot CLI and Telegram long polling (-telegram).
 // Flow per message: deterministic router (0 tokens) -> memory search
 // (0 tokens) -> packed prompt under a hard budget -> cheap model ->
 // ledger. The model never sees history, skill bodies or tool dumps.
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 
-	"github.com/iglm/chase/internal/budget"
-	"github.com/iglm/chase/internal/memory"
-	"github.com/iglm/chase/internal/model"
-	"github.com/iglm/chase/internal/packer"
-	"github.com/iglm/chase/internal/router"
+	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/telegram"
 )
 
 func main() {
@@ -24,61 +25,43 @@ func main() {
 	ledgerPath := flag.String("ledger", "", "token ledger JSONL (default <cerebro>/.ledger.jsonl)")
 	strong := flag.Bool("strong", false, "use the strong model tier")
 	dry := flag.Bool("dry", false, "show the packed prompt and token estimate, call nothing")
+	tg := flag.Bool("telegram", false, "run the Telegram channel (CHASE_TELEGRAM_BOT_TOKEN + CHASE_TELEGRAM_ALLOWED_IDS)")
 	flag.Parse()
-	msg := strings.Join(flag.Args(), " ")
-	if msg == "" {
-		fmt.Fprintln(os.Stderr, "uso: agente [-cerebro DIR] [-dry] [-strong] <mensaje>")
-		os.Exit(2)
-	}
 	if *ledgerPath == "" {
 		*ledgerPath = filepath.Join(*cerebro, ".ledger.jsonl")
 	}
-	lim := budget.Default()
-	ledger := budget.NewLedger(*ledgerPath)
-	store, err := memory.Load(*cerebro)
+	a, err := agent.New(*cerebro, *ledgerPath)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "memoria:", err)
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	r := &router.Router{Store: store, BudgetToday: func() (int, int) {
-		used, _ := ledger.TodayTotal()
-		return used, lim.MaxPerDay
-	}}
-	if res := r.Route(msg); res.Handled {
-		fmt.Println(res.Answer)
-		fmt.Fprintf(os.Stderr, "[ruta %s · 0 tokens]\n", res.Route)
-		return
-	}
-	snips := store.Search(msg, 6000)
-	prompt, est := packer.Pack(msg, snips, lim.MaxInputPerTurn)
-	if *dry {
-		fmt.Println(prompt)
-		fmt.Fprintf(os.Stderr, "[dry · ~%d tokens de entrada · %d fragmentos]\n", est, len(snips))
-		return
-	}
-	if err := ledger.Check(lim, est); err != nil {
-		fmt.Fprintln(os.Stderr, "presupuesto:", err)
-		os.Exit(1)
-	}
-	client := model.FromEnv()
-	if !client.Available() {
-		fmt.Println("Sin modelo configurado (SEVENAPI_API_KEY en el entorno). " +
-			"Memoria encontrada:")
-		for _, s := range snips {
-			fmt.Printf("[%s] %s\n\n", s.Path, s.Text)
+	if *tg {
+		offset := filepath.Join(filepath.Dir(*ledgerPath), ".telegram-offset")
+		bot := telegram.New(telegram.FromEnv(offset), a)
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := bot.Run(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "telegram:", err)
+			os.Exit(2)
 		}
 		return
 	}
-	answer, inTok, outTok, err := client.Ask(prompt, *strong, lim.MaxOutputPerTurn)
+	msg := strings.Join(flag.Args(), " ")
+	if msg == "" {
+		fmt.Fprintln(os.Stderr, "uso: chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram")
+		os.Exit(2)
+	}
+	if *dry {
+		prompt, est, n := a.Dry(msg)
+		fmt.Println(prompt)
+		fmt.Fprintf(os.Stderr, "[dry · ~%d tokens de entrada · %d fragmentos]\n", est, n)
+		return
+	}
+	rep, err := a.Answer(msg, *strong)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "modelo:", err)
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	route := "cheap"
-	if *strong {
-		route = "strong"
-	}
-	_ = ledger.Record(budget.Entry{Model: route, Input: inTok, Output: outTok, Route: route, Question: msg})
-	fmt.Println(answer)
-	fmt.Fprintf(os.Stderr, "[ruta %s · %d+%d tokens]\n", route, inTok, outTok)
+	fmt.Println(rep.Text)
+	fmt.Fprintf(os.Stderr, "[ruta %s · %d+%d tokens]\n", rep.Route, rep.Input, rep.Output)
 }
