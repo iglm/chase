@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -90,15 +91,16 @@ type Agent struct {
 	turnDepth     int
 }
 
+// sessionPath places sessions.json next to the token ledger.
+// It must use filepath, never manual "/" slicing: on Windows the
+// ledger path uses backslashes (e.g. examples\cerebro\.ledger.jsonl),
+// there is no "/" to find, and slicing by LastIndex panicked with
+// slice bounds out of range [:-1] before the chat could open.
 func sessionPath(ledgerPath string) string {
 	if ledgerPath == "" {
 		return ""
 	}
-	dir := ledgerPath[:len(ledgerPath)-len("/"+ledgerPath[strings.LastIndex(ledgerPath, "/")+1:])]
-	if dir == "" {
-		dir = "."
-	}
-	return dir + "/sessions.json"
+	return filepath.Join(filepath.Dir(ledgerPath), "sessions.json")
 }
 
 // New wires an agent over a cerebro directory and a ledger path.
