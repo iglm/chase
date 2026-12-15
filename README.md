@@ -19,6 +19,9 @@ binario único.
 3. Llama al modelo hasta para decir la hora.
 4. No tiene presupuesto: si el contexto crece, la factura crece.
 
+Arquitectura completa, instalador y correcciones de conversación:
+[docs/arquitectura.md](docs/arquitectura.md) · [docs/setup.md](docs/setup.md).
+
 ## Cómo lo evita este diseño
 
 | Pieza | Qué hace | Ahorro |

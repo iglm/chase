@@ -18,6 +18,9 @@ budget enter the prompt. Go, standard library only, single binary.
 3. They call the model even to tell the time.
 4. They have no budget: context grows, the bill grows.
 
+Full architecture, installer and conversation fixes:
+[docs/arquitectura.en.md](docs/arquitectura.en.md) · [docs/setup.en.md](docs/setup.en.md).
+
 ## How this design avoids it
 
 | Piece | What it does | Saving |
