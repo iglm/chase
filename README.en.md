@@ -92,3 +92,5 @@ Internet, official X/Facebook and safe cron: [docs/internet-social-cron.en.md](d
 Linux, Windows, macOS and Termux/Android, no Python: [docs/instalacion.en.md](docs/instalacion.en.md). Binaries in [Releases](https://github.com/iglm/chase/releases).
 
 No commands to learn: natural intent (web, links, cron, Gemini) and chunked long text: [docs/natural-y-texto-largo.en.md](docs/natural-y-texto-largo.en.md).
+
+Native Android (APK, no Termux): [docs/android.en.md](docs/android.en.md) — chat, Keystore-encrypted settings and Telegram/cron service on the phone.

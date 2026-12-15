@@ -1,0 +1,57 @@
+# Chase para Android (APK nativo)
+
+[Español](android.md) · [English](android.en.md)
+
+Chase también vive en el teléfono como **app Android nativa**, sin
+Termux, sin servidor y sin comandos que aprender. El binario Go
+real de Chase va embebido en el APK (`libchase.so`, arm64-v8a: los teléfonos reales)
+y la interfaz Java lo ejecuta en el propio teléfono: la memoria
+cerebro, el ledger de tokens, los encargos y el cron viven en el
+almacenamiento privado de la app.
+
+## Instalar
+
+Descarga `Chase.apk` desde
+[Releases](https://github.com/iglm/chase/releases) y ábrelo en el
+teléfono (Android pedirá permitir instalar desde esa fuente la
+primera vez). Requiere Android 8.0+ (API 26). Verifica el SHA-256
+publicado junto al APK.
+
+## Usar
+
+1. Abre Chase y toca **Configurar**: clave 7API, token de tu bot
+   propio de Telegram (BotFather) y tu ID numérico de dueño. Las
+   claves se guardan **cifradas con el Keystore de Android** y solo
+   entran al proceso de Chase; sin clave 7API responde determinista
+   y desde la memoria, 0 tokens.
+2. Escríbele natural: «busca quién es…», pégale un enlace,
+   «recuérdame mañana a las 7…», «encárgale a Gemini que…» o un
+   texto largo (se parte en trozos bajo presupuesto).
+3. **Telegram/cron** enciende el servicio en primer plano
+   (notificación visible, como exige Android): el bot atiende por
+   Telegram y los cronjobs corren solos desde el teléfono. Tócalo
+   otra vez para detenerlo.
+
+Búsqueda web en el teléfono: configura tu SearXNG propio o una
+clave Brave/Tavily en Configurar; leer enlaces funciona sin eso.
+
+## Compilar desde el código
+
+Sin Gradle: Go + JDK 17+ + Android SDK (platform 35, build-tools
+35).
+
+```bash
+bash android/build-apk.sh   # -> android/dist/Chase.apk + .sha256
+```
+
+El script compila Chase para `android/arm64`, lo
+embebe como librería nativa, compila la UI Java con `javac`, dexea
+con `d8`, empaqueta con `aapt2`, alinea y firma con `apksigner`.
+Sin `CHASE_KEYSTORE` genera una clave local de depuración; para
+publicar en Play se firma con la clave del dueño
+(`CHASE_KEYSTORE`, `CHASE_KEYSTORE_PASS`, `CHASE_KEY_ALIAS`) y se
+genera el AAB con la ficha completa. La CI
+(`.github/workflows/android.yml`) construye y verifica el APK en
+cada cambio de `android/`, `cmd/` o `internal/`.
+
+Autor: Lucas Mateo Tabares Franco · Licencia MIT
