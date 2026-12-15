@@ -27,10 +27,61 @@ func main() {
 	strong := flag.Bool("strong", false, "use the strong model tier")
 	dry := flag.Bool("dry", false, "show the packed prompt and token estimate, call nothing")
 	wa := flag.Bool("whatsapp", false, "run the WhatsApp webhook channel (CHASE_WHATSAPP_*)")
-	tg := flag.Bool("telegram", false, "run the Telegram channel (CHASE_TELEGRAM_BOT_TOKEN + CHASE_TELEGRAM_ALLOWED_IDS)")
+	tg := flag.Bool("telegram", false, "run the Telegram channel (CHASE_TELEGRAM_BOT_TOKEN; access by owner pairing)")
+	tgApprove := flag.String("telegram-approve", "", "approve a Telegram pairing code or user ID, then exit")
+	tgDeny := flag.String("telegram-deny", "", "deny a Telegram pairing code or user ID, then exit")
+	tgRevoke := flag.Int64("telegram-revoke", 0, "revoke an approved Telegram user ID, then exit")
+	tgOwner := flag.Int64("telegram-owner", 0, "enroll a Telegram user ID as owner (bootstrap), then exit")
+	tgUsers := flag.Bool("telegram-users", false, "list Telegram owners/approved/pending, then exit")
 	flag.Parse()
 	if *ledgerPath == "" {
 		*ledgerPath = filepath.Join(*cerebro, ".ledger.jsonl")
+	}
+	// Access management from the server shell: the owner approves
+	// pairing codes/IDs without Muse and without restarting the bot
+	// (it reloads the access file on every message).
+	if *tgApprove != "" || *tgDeny != "" || *tgRevoke != 0 || *tgOwner != 0 || *tgUsers {
+		offset := filepath.Join(filepath.Dir(*ledgerPath), ".telegram-offset")
+		store := &telegram.AccessStore{Path: telegram.DefaultStorePath(offset)}
+		var err error
+		switch {
+		case *tgApprove != "":
+			var uid int64
+			uid, _, err = store.Approve(*tgApprove)
+			if err == nil {
+				fmt.Printf("aprobado ID %d\n", uid)
+			}
+		case *tgDeny != "":
+			var uid int64
+			uid, _, err = store.Deny(*tgDeny)
+			if err == nil {
+				fmt.Printf("negado ID %d\n", uid)
+			}
+		case *tgRevoke != 0:
+			err = store.Revoke(*tgRevoke)
+			if err == nil {
+				fmt.Printf("revocado ID %d\n", *tgRevoke)
+			}
+		case *tgOwner != 0:
+			err = store.AddOwner(*tgOwner)
+			if err == nil {
+				fmt.Printf("dueño enrolado ID %d\n", *tgOwner)
+			}
+		case *tgUsers:
+			var st telegram.AccessState
+			st, err = store.Load()
+			if err == nil {
+				fmt.Printf("dueños: %v\naprobados: %v\npendientes: %d\n", st.Owners, st.Approved, len(st.Pending))
+				for _, p := range st.Pending {
+					fmt.Printf("  pendiente ID %d vence %s\n", p.UserID, p.ExpiresAt.Format("15:04"))
+				}
+			}
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "telegram-access:", err)
+			os.Exit(1)
+		}
+		return
 	}
 	a, err := agent.New(*cerebro, *ledgerPath)
 	if err != nil {

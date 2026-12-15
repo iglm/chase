@@ -95,7 +95,9 @@ func ParseAllowedNumbers(s string) map[string]bool {
 func (c Config) Allowed(number string) bool { return c.AllowedNumbers[Digits(number)] }
 
 // Sender delivers one reply. Injectable for tests.
-type Sender interface{ Send(number, text string) error }
+type Sender interface {
+	Send(number, text string) error
+}
 
 type logSender struct{ log *log.Logger }
 

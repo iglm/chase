@@ -25,15 +25,32 @@ import (
 	"github.com/iglm/chase/internal/agent"
 )
 
-// Config for the channel. Token and allowlist come from the
-// environment: CHASE_TELEGRAM_BOT_TOKEN and
-// CHASE_TELEGRAM_ALLOWED_IDS (comma-separated numeric user IDs).
+// Config for the channel. Token and seed allowlist come from the
+// environment: CHASE_TELEGRAM_BOT_TOKEN,
+// CHASE_TELEGRAM_ALLOWED_IDS and CHASE_TELEGRAM_OWNER_IDS
+// (comma-separated numeric user IDs). Day-to-day access is managed
+// by the owner through pairing (see access.go), persisted in
+// StorePath; env IDs always count and cannot be revoked from chat.
 type Config struct {
 	Token      string
 	AllowedIDs map[int64]bool
+	OwnerIDs   map[int64]bool
 	OffsetPath string // persists the getUpdates offset across restarts
+	StorePath  string // pairing/access state JSON (0600)
 	APIBase    string // default https://api.telegram.org
 	HTTP       *http.Client
+}
+
+// DefaultStorePath is the access file next to the ledger/offset,
+// overridable with CHASE_TELEGRAM_ACCESS_PATH.
+func DefaultStorePath(offsetPath string) string {
+	if p := os.Getenv("CHASE_TELEGRAM_ACCESS_PATH"); p != "" {
+		return p
+	}
+	if offsetPath == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(offsetPath), "telegram-access.json")
 }
 
 // FromEnv reads the channel configuration from the environment only.
@@ -41,7 +58,9 @@ func FromEnv(offsetPath string) Config {
 	return Config{
 		Token:      os.Getenv("CHASE_TELEGRAM_BOT_TOKEN"),
 		AllowedIDs: ParseAllowedIDs(os.Getenv("CHASE_TELEGRAM_ALLOWED_IDS")),
+		OwnerIDs:   ParseAllowedIDs(os.Getenv("CHASE_TELEGRAM_OWNER_IDS")),
 		OffsetPath: offsetPath,
+		StorePath:  DefaultStorePath(offsetPath),
 		APIBase:    "https://api.telegram.org",
 		HTTP:       &http.Client{Timeout: 70 * time.Second},
 	}
@@ -85,10 +104,54 @@ type Bot struct {
 	cfg   Config
 	agent *agent.Agent
 	log   *log.Logger
+	store *AccessStore
 }
 
 func New(cfg Config, a *agent.Agent) *Bot {
-	return &Bot{cfg: cfg, agent: a, log: log.New(os.Stderr, "chase-telegram ", log.LstdFlags)}
+	return &Bot{
+		cfg: cfg, agent: a,
+		log:   log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
+		store: &AccessStore{Path: cfg.StorePath},
+	}
+}
+
+// state reloads persisted access so CLI approvals apply live,
+// without restarting the bot.
+func (b *Bot) state() AccessState {
+	st, err := b.store.Load()
+	if err != nil {
+		b.log.Printf("access store: %v", err)
+	}
+	return st
+}
+
+// isOwner: env owners + owners enrolled in the store.
+func (b *Bot) isOwner(st AccessState, uid int64) bool {
+	return b.cfg.OwnerIDs[uid] || containsID(st.Owners, uid)
+}
+
+// isAllowed: owners, env allowlist and owner-approved IDs.
+func (b *Bot) isAllowed(st AccessState, uid int64) bool {
+	return b.isOwner(st, uid) || b.cfg.AllowedIDs[uid] || containsID(st.Approved, uid)
+}
+
+// ownerChats returns every owner ID to notify (private chat = ID).
+func (b *Bot) ownerChats(st AccessState) []int64 {
+	seen := map[int64]bool{}
+	var out []int64
+	for id := range b.cfg.OwnerIDs {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, id := range st.Owners {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func (b *Bot) api(method string, payload any) (json.RawMessage, error) {
@@ -157,9 +220,135 @@ func chunkText(s string, max int) []string {
 	return out
 }
 
-// handle applies the allowlist before any token is spent. /start from
-// an unknown ID only reveals that ID, so the owner can enroll it in
-// CHASE_TELEGRAM_ALLOWED_IDS; everything else from strangers is
+// command splits "/approve@bot CODE" into ("approve", "CODE").
+func command(text string) (string, string) {
+	if !strings.HasPrefix(text, "/") {
+		return "", ""
+	}
+	fields := strings.Fields(text)
+	name := strings.TrimPrefix(fields[0], "/")
+	if i := strings.Index(name, "@"); i >= 0 {
+		name = name[:i]
+	}
+	arg := ""
+	if len(fields) > 1 {
+		arg = fields[1]
+	}
+	return strings.ToLower(name), arg
+}
+
+var ownerCommands = map[string]bool{
+	"approve": true, "deny": true, "revoke": true,
+	"pending": true, "users": true,
+}
+
+// handleOwnerCommand runs /approve, /deny, /revoke, /pending and
+// /users. Only owners reach it; it never calls the model (0 tokens).
+func (b *Bot) handleOwnerCommand(chatID int64, cmd, arg string) {
+	switch cmd {
+	case "approve":
+		if arg == "" {
+			b.send(chatID, "Uso: /approve <código o ID>. El código te llega cuando alguien pide acceso con /start.")
+			return
+		}
+		uid, userChat, err := b.store.Approve(arg)
+		if err != nil {
+			b.send(chatID, "No pude aprobar: "+err.Error())
+			return
+		}
+		b.log.Printf("aprobado user=%d por el dueño", uid)
+		b.send(chatID, fmt.Sprintf("Listo: ID %d aprobado. Ya puede hablar conmigo.", uid))
+		if userChat != chatID {
+			b.send(userChat, "El dueño te aprobó. Soy Chase, tu agente liviano: pregúntame, lo frecuente cuesta 0 tokens.")
+		}
+	case "deny":
+		if arg == "" {
+			b.send(chatID, "Uso: /deny <código o ID>.")
+			return
+		}
+		uid, _, err := b.store.Deny(arg)
+		if err != nil {
+			b.send(chatID, "No pude negar: "+err.Error())
+			return
+		}
+		b.log.Printf("negado user=%d por el dueño", uid)
+		b.send(chatID, fmt.Sprintf("Solicitud del ID %d negada.", uid))
+	case "revoke":
+		id, err := strconv.ParseInt(arg, 10, 64)
+		if err != nil {
+			b.send(chatID, "Uso: /revoke <ID numérico>.")
+			return
+		}
+		if b.cfg.OwnerIDs[id] {
+			b.send(chatID, "Ese ID es dueño por entorno y no se revoca desde el chat.")
+			return
+		}
+		if err := b.store.Revoke(id); err != nil {
+			b.send(chatID, "No pude revocar: "+err.Error())
+			return
+		}
+		b.log.Printf("revocado user=%d por el dueño", id)
+		b.send(chatID, fmt.Sprintf("ID %d revocado: ya no puede hablar conmigo.", id))
+	case "pending":
+		st := b.state()
+		if len(st.Pending) == 0 {
+			b.send(chatID, "No hay solicitudes pendientes.")
+			return
+		}
+		var sb strings.Builder
+		sb.WriteString("Solicitudes pendientes (aprueba con /approve <ID>):\n")
+		for _, p := range st.Pending {
+			fmt.Fprintf(&sb, "· ID %d, vence %s\n", p.UserID, p.ExpiresAt.Format("15:04"))
+		}
+		b.send(chatID, sb.String())
+	case "users":
+		st := b.state()
+		var sb strings.Builder
+		sb.WriteString("Dueños:")
+		for _, id := range b.ownerChats(st) {
+			fmt.Fprintf(&sb, " %d", id)
+		}
+		sb.WriteString("\nAprobados:")
+		for id := range b.cfg.AllowedIDs {
+			fmt.Fprintf(&sb, " %d", id)
+		}
+		for _, id := range st.Approved {
+			fmt.Fprintf(&sb, " %d", id)
+		}
+		sb.WriteString("\nRevocar: /revoke <ID>")
+		b.send(chatID, sb.String())
+	}
+}
+
+// requestPairing answers a stranger's /start: one-time code for the
+// requester, notification with /approve to every owner, 0 tokens.
+func (b *Bot) requestPairing(chatID, uid int64) {
+	code, reused, err := b.store.RequestPairing(uid, chatID)
+	if err != nil {
+		b.log.Printf("pairing user=%d: %v", uid, err)
+		b.send(chatID, "No pude registrar tu solicitud ahora. Intenta más tarde.")
+		return
+	}
+	if reused {
+		b.send(chatID, fmt.Sprintf(
+			"Tu solicitud ya está pendiente (ID %d). El dueño la aprueba con el código que te di; si venció, espera unos minutos y envía /start otra vez.", uid))
+		return
+	}
+	b.log.Printf("pairing solicitado user=%d", uid)
+	b.send(chatID, fmt.Sprintf(
+		"Soy Chase. Todavía no estás en mi lista. Tu ID es %d y tu código de acceso es %s (vence en %d minutos): "+
+			"dáselo al dueño; él lo aprueba desde su Telegram con /approve %s y quedas adentro, sin reinicios.",
+		uid, code, int(PairingTTL.Minutes()), code))
+	st := b.state()
+	for _, owner := range b.ownerChats(st) {
+		b.send(owner, fmt.Sprintf(
+			"🔐 Solicitud de acceso a Chase: ID %d, código %s (vence en %d min).\nAprueba: /approve %s\nNiega: /deny %s",
+			uid, code, int(PairingTTL.Minutes()), code, code))
+	}
+}
+
+// handle applies access control before any token is spent. Strangers
+// only get the pairing flow on /start; everything else from them is
 // ignored silently. Group chats are ignored: private only.
 func (b *Bot) handle(u update) {
 	if u.Message == nil || u.Message.From == nil || u.Message.Text == "" {
@@ -169,18 +358,31 @@ func (b *Bot) handle(u update) {
 		return
 	}
 	uid := u.Message.From.ID
+	chatID := u.Message.Chat.ID
 	text := strings.TrimSpace(u.Message.Text)
-	if !b.cfg.Allowed(uid) {
-		if text == "/start" {
-			b.send(u.Message.Chat.ID, fmt.Sprintf(
-				"Soy Chase. Todavía no estás en mi lista. Tu ID de Telegram es %d: "+
-					"pídele al dueño que lo agregue a CHASE_TELEGRAM_ALLOWED_IDS y reinicie el servicio.", uid))
+	cmd, arg := command(text)
+	st := b.state()
+	if !b.isAllowed(st, uid) {
+		if cmd == "start" || cmd == "pair" {
+			b.requestPairing(chatID, uid)
 		}
 		b.log.Printf("ignorado user=%d (fuera de allowlist)", uid)
 		return
 	}
-	if text == "/start" {
-		b.send(u.Message.Chat.ID, "Soy Chase, tu agente liviano. Pregúntame; lo frecuente cuesta 0 tokens. Escribe «ayuda».")
+	if ownerCommands[cmd] {
+		if !b.isOwner(st, uid) {
+			b.send(chatID, "Ese comando es solo del dueño.")
+			return
+		}
+		b.handleOwnerCommand(chatID, cmd, arg)
+		return
+	}
+	if cmd == "start" || cmd == "pair" {
+		msg := "Soy Chase, tu agente liviano. Pregúntame; lo frecuente cuesta 0 tokens. Escribe «ayuda»."
+		if b.isOwner(st, uid) {
+			msg += "\nComo dueño puedes: /pending, /approve <código o ID>, /deny <código o ID>, /revoke <ID>, /users."
+		}
+		b.send(chatID, msg)
 		return
 	}
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
@@ -224,7 +426,9 @@ func (b *Bot) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	b.log.Printf("bot @%s en marcha, allowlist=%d ids", username, len(b.cfg.AllowedIDs))
+	st := b.state()
+	b.log.Printf("bot @%s en marcha, dueños=%d aprobados=%d pendientes=%d",
+		username, len(b.ownerChats(st)), len(b.cfg.AllowedIDs)+len(st.Approved), len(st.Pending))
 	offset := b.loadOffset()
 	backoff := time.Second
 	for {

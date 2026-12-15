@@ -20,22 +20,46 @@ its own bot:
 3. BotFather gives you a token. Never paste it in chat or repo
    files: it lives only in the server environment
    (`/etc/chase/chase.env`, mode 600).
-4. Send `/start` to your new bot. Since you are not on the list yet,
-   Chase replies only with your numeric Telegram ID.
-5. Add that ID to `CHASE_TELEGRAM_ALLOWED_IDS` in the environment
-   and restart the service. From then on it answers you.
+4. Enroll the owner once, either way:
+   `CHASE_TELEGRAM_OWNER_IDS=<your ID>` in the environment, or on
+   the server `chase -telegram-owner <your ID> -ledger /var/lib/chase/ledger.jsonl`.
+   Chase tells you your ID when you send it `/start`.
 
 ## Environment variables
 
 ```bash
 CHASE_TELEGRAM_BOT_TOKEN=<BotFather token, server only>
-CHASE_TELEGRAM_ALLOWED_IDS=<your numeric ID, or several comma-separated>
+CHASE_TELEGRAM_OWNER_IDS=<owner ID, or several comma-separated>
+CHASE_TELEGRAM_ALLOWED_IDS=<optional seed of approved IDs>
 SEVENAPI_API_KEY=<7API key, server only>
 ```
 
-Without a token the channel refuses to start. With an empty
-allowlist nobody gets in. Without a 7API key Chase answers only
-deterministic intents and memory (0 tokens).
+Without a token the channel refuses to start. With no owner and no
+approved IDs nobody gets in (pairing flow only). Without a 7API key
+Chase answers only deterministic intents and memory (0 tokens).
+
+## Granting access: owner-approved pairing (like Hermes)
+
+Nobody depends on Muse or on editing the environment to get in:
+
+1. The person sends `/start` to the bot. Chase replies with their ID
+   and an 8-character **pairing code** valid for 30 minutes, and
+   notifies the owner on Telegram.
+2. The owner approves from their own Telegram: `/approve <code>`
+   (`/approve <ID>` also works if they know the ID). The person is
+   approved instantly, no restart, and Chase notifies them.
+3. Owner commands: `/pending`, `/deny <code or ID>`,
+   `/revoke <ID>`, `/users` (owners and approved).
+4. The same from the server shell: `chase -telegram-approve
+   <code or ID>`, `-telegram-deny`, `-telegram-revoke <ID>`,
+   `-telegram-owner <ID>`, `-telegram-users` (with the service's
+   `-ledger` so it finds the access file).
+
+State lives in `telegram-access.json` next to the ledger (mode 600,
+codes stored only as hashes). Env IDs always count and cannot be
+revoked from chat. A stranger repeating `/start` creates no new
+codes or owner notices while their request is live, and pending
+requests are capped at 20.
 
 ## Parallel deployment
 
@@ -53,6 +77,7 @@ go build -o chase ./cmd/chase
 
 - Private chats only; groups ignored.
 - The allowlist is checked before any model call.
-- A stranger's `/start` only reveals their own ID so the owner can
-  enroll it. Everything else from strangers is ignored silently.
+- A stranger's `/start` only opens pairing (their ID + a short-lived
+  code). Everything else from strangers is ignored silently, and
+  pairing never reaches the model: 0 tokens.
 - The hard budget and ledger apply exactly as in the CLI.
