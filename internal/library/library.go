@@ -77,8 +77,10 @@ var (
 
 // IndexVersion is the on-disk JSON schema version. Load rejects
 // anything else; EnsureIndex treats a rejected index as stale and
-// rebuilds it from the folder.
-const IndexVersion = 1
+// rebuilds it from the folder. Bumped to 2 when the PDF extractor
+// learned ToUnicode: indexes built before that hold corrupted
+// citations and must be rebuilt, not reused.
+const IndexVersion = 2
 
 // DefaultIndexName is the index file Ensure drops inside the root.
 // It is hidden so a plain Scan of the same folder skips it too.

@@ -17,8 +17,10 @@
 // operators) is declared as such (Info.LooksScanned, ErrScanned, and
 // the Ficha says so in plain Spanish) instead of returning empty text
 // that looks like success. Encrypted PDFs are detected, not decrypted.
-// ToUnicode CMaps and custom font encodings are not interpreted, so
-// some PDFs yield garbled glyphs; text inside Form XObjects reached
+// ToUnicode CMaps are interpreted per font (Tf-tracked), so
+// subsetted Type0 books extract real text; glyphs with no map are
+// dropped and garbled lines filtered, never cited as prose. Text
+// inside Form XObjects reached
 // via Do is not followed; filters other than FlateDecode are skipped.
 // Page counts are estimates (see Info.Pages). Everything is bounded by
 // Limits so a hostile or huge file cannot blow up memory or context.
@@ -370,7 +372,8 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 		return &parsed{info: info}, fmt.Errorf("%w: ~%d páginas, límite %d", ErrTooManyPages, estimate, lim.MaxPages)
 	}
 
-	plan := pagePlan(uniq, byNum) // contents streams per page, in order
+	fr := &fontResolver{byNum: byNum, lim: lim, cache: map[int]*toUnicode{}}
+	plan := pagePlan(uniq, byNum, fr) // contents + fonts per page, in order
 	if len(plan) > info.Pages {
 		info.Pages = len(plan)
 	}
@@ -383,7 +386,7 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	// Pad unmapped pages (e.g. page dicts hidden in object streams)
 	// with empty slots so page numbers stay honest.
 	for len(plan) < info.Pages {
-		plan = append(plan, nil)
+		plan = append(plan, pagePlanEntry{})
 	}
 
 	p := &parsed{info: info}
@@ -403,7 +406,8 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 		decodedBudget = 16 << 20
 	}
 	var decodedTotal int64
-	for i, contents := range plan {
+	for i, pg := range plan {
+		contents := pg.contents
 		if i >= maxPagesScan {
 			break
 		}
@@ -414,7 +418,7 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 				continue
 			}
 			decodedTotal += int64(len(dec))
-			if t := extractContentText(dec); t != "" {
+			if t := extractContentText(dec, pg.fonts); t != "" {
 				if sb.Len() > 0 {
 					sb.WriteString("\n")
 				}
@@ -556,7 +560,12 @@ func (o *object) decode(lim Limits) ([]byte, error) {
 // /Type /Page objects in file order, and finally to treating each
 // content-like stream as a pseudo-page (page dicts hidden in object
 // streams). Scanned pages yield empty plans, never invented text.
-func pagePlan(uniq []*object, byNum map[int]*object) [][]*object {
+type pagePlanEntry struct {
+	contents []*object
+	fonts    map[string]*toUnicode
+}
+
+func pagePlan(uniq []*object, byNum map[int]*object, fr *fontResolver) []pagePlanEntry {
 	contents := func(o *object) []*object {
 		var out []*object
 		for _, n := range contentsRefs(o.dict) {
@@ -586,25 +595,26 @@ func pagePlan(uniq []*object, byNum map[int]*object) [][]*object {
 		walk(root, 0, map[int]bool{})
 		// The root itself is a leaf only if the tree is degenerate.
 		if len(leaves) > 0 && !(len(leaves) == 1 && leaves[0] == root && hasType(root.dict, "Pages")) {
-			plan := make([][]*object, len(leaves))
+			plan := make([]pagePlanEntry, len(leaves))
 			for i, leaf := range leaves {
-				plan[i] = contents(leaf)
+				plan[i] = pagePlanEntry{contents: contents(leaf), fonts: fr.pageFonts(leaf)}
 			}
 			return plan
 		}
 	}
-	var plan [][]*object
+	var plan []pagePlanEntry
 	for _, o := range uniq {
 		if hasType(o.dict, "Page") {
-			plan = append(plan, contents(o))
+			plan = append(plan, pagePlanEntry{contents: contents(o), fonts: fr.pageFonts(o)})
 		}
 	}
 	if len(plan) > 0 {
 		return plan
 	}
+	global := fr.globalFonts(uniq)
 	for _, o := range uniq {
 		if o.hasStrm && isContentLike(o) {
-			plan = append(plan, []*object{o})
+			plan = append(plan, pagePlanEntry{contents: []*object{o}, fonts: global})
 		}
 	}
 	return plan

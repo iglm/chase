@@ -13,7 +13,8 @@ import (
 // scanned page yields "" here, never invented text.
 
 type operand struct {
-	text  string
+	raw   []byte // string bytes, decoded through the current font
+	name  string // /Name operand (font selection with Tf)
 	num   float64
 	isNum bool
 	arr   []arrItem
@@ -21,18 +22,34 @@ type operand struct {
 }
 
 type arrItem struct {
-	text  string
+	raw   []byte
 	num   float64
 	isNum bool
 }
 
-func extractContentText(data []byte) string {
+// extractContentText decodes shown strings through fonts (resource
+// name -> ToUnicode CMap) following Tf selections. Without a CMap a
+// string falls back to WinAnsi/UTF-16BE, except 2-byte CID-looking
+// bytes in a document that has mapped fonts: those are unreadable
+// without their map and are dropped instead of shown as garbage.
+func extractContentText(data []byte, fonts map[string]*toUnicode) string {
 	var out strings.Builder
 	var stack []operand
+	curFont := ""
+	lastY, haveY := 0.0, false
+	decode := func(raw []byte) string {
+		if cm := fonts[curFont]; cm != nil {
+			return cm.decode(raw)
+		}
+		if len(fonts) > 0 && looksLikeCID(raw) {
+			return ""
+		}
+		return decodeTextBytes(raw)
+	}
 	lastText := func() string {
 		for i := len(stack) - 1; i >= 0; i-- {
-			if !stack[i].isNum && !stack[i].isArr {
-				return stack[i].text
+			if !stack[i].isNum && !stack[i].isArr && stack[i].name == "" {
+				return decode(stack[i].raw)
 			}
 		}
 		return ""
@@ -54,11 +71,11 @@ func extractContentText(data []byte) string {
 				i++
 			}
 		case c == '(':
-			s, next, ok := parseLiteralString(data, i)
+			s, next, ok := parseLiteralRaw(data, i)
 			if !ok {
 				return out.String()
 			}
-			stack = append(stack, operand{text: s})
+			stack = append(stack, operand{raw: s})
 			i = next
 		case c == '<' && i+1 < len(data) && data[i+1] == '<':
 			// Inline dictionary (e.g. marked content): skip to >>.
@@ -68,24 +85,26 @@ func extractContentText(data []byte) string {
 				return out.String()
 			}
 		case c == '<':
-			s, next, ok := parseHexString(data, i)
+			s, next, ok := parseHexRaw(data, i)
 			if !ok {
 				i++
 				continue
 			}
-			stack = append(stack, operand{text: s})
+			stack = append(stack, operand{raw: s})
 			i = next
 		case c == '[':
 			arr, next := parseArray(data, i)
 			stack = append(stack, operand{arr: arr, isArr: true})
 			i = next
-		case c == '/' || c == ']':
-			// Name or stray bracket: skip the token, keep stack clean
-			// of non-text operands that could confuse lastText.
+		case c == '/':
 			i++
+			start := i
 			for i < len(data) && !isWS(data[i]) && !strings.ContainsRune("()<>[]{}/%", rune(data[i])) {
 				i++
 			}
+			stack = append(stack, operand{name: decodeName(string(data[start:i]))})
+		case c == ']':
+			i++
 		case isNumberStart(data, i):
 			j := i
 			for j < len(data) && (data[j] >= '0' && data[j] <= '9' || data[j] == '.' || data[j] == '+' || data[j] == '-') {
@@ -116,12 +135,32 @@ func extractContentText(data []byte) string {
 			case "TJ":
 				for k := len(stack) - 1; k >= 0; k-- {
 					if stack[k].isArr {
-						out.WriteString(joinTJ(stack[k].arr))
+						out.WriteString(joinTJ(stack[k].arr, decode))
 						break
 					}
 				}
 			case "Td", "TD", "T*", "ET":
 				newline()
+			case "Tf":
+				for k := len(stack) - 1; k >= 0; k-- {
+					if stack[k].name != "" {
+						curFont = stack[k].name
+						break
+					}
+				}
+			case "Tm":
+				// Text matrix: a new y is a new line (WeasyPrint
+				// positions every line with Tm, never Td).
+				for k := len(stack) - 1; k >= 0; k-- {
+					if stack[k].isNum {
+						y := stack[k].num
+						if haveY && (y-lastY > 2 || lastY-y > 2) {
+							newline()
+						}
+						lastY, haveY = y, true
+						break
+					}
+				}
 			}
 			stack = stack[:0]
 		}
@@ -133,7 +172,7 @@ func extractContentText(data []byte) string {
 // of an em and are subtracted from the glyph position, so a large
 // negative number is a visible gap: below -100 we call it a word space
 // (heuristic, documented; letter-spacing adjustments are smaller).
-func joinTJ(arr []arrItem) string {
+func joinTJ(arr []arrItem, decode func([]byte) string) string {
 	var b strings.Builder
 	for _, it := range arr {
 		if it.isNum {
@@ -142,7 +181,7 @@ func joinTJ(arr []arrItem) string {
 			}
 			continue
 		}
-		b.WriteString(it.text)
+		b.WriteString(decode(it.raw))
 	}
 	return b.String()
 }
@@ -159,19 +198,19 @@ func parseArray(data []byte, i int) ([]arrItem, int) {
 		case c == ']':
 			return arr, i + 1
 		case c == '(':
-			s, next, ok := parseLiteralString(data, i)
+			s, next, ok := parseLiteralRaw(data, i)
 			if !ok {
 				return arr, len(data)
 			}
-			arr = append(arr, arrItem{text: s})
+			arr = append(arr, arrItem{raw: s})
 			i = next
 		case c == '<' && !(i+1 < len(data) && data[i+1] == '<'):
-			s, next, ok := parseHexString(data, i)
+			s, next, ok := parseHexRaw(data, i)
 			if !ok {
 				i++
 				continue
 			}
-			arr = append(arr, arrItem{text: s})
+			arr = append(arr, arrItem{raw: s})
 			i = next
 		case isNumberStart(data, i):
 			j := i
@@ -205,8 +244,16 @@ func isNumberStart(data []byte, i int) bool {
 // parentheses and the PDF escapes: \n \r \t \b \f \( \) \\, octal
 // \ddd, and backslash-newline line continuation.
 func parseLiteralString(data []byte, i int) (string, int, bool) {
+	raw, next, ok := parseLiteralRaw(data, i)
+	if !ok {
+		return "", next, false
+	}
+	return decodeTextBytes(raw), next, true
+}
+
+func parseLiteralRaw(data []byte, i int) ([]byte, int, bool) {
 	if i >= len(data) || data[i] != '(' {
-		return "", i, false
+		return nil, i, false
 	}
 	var raw []byte
 	depth := 1
@@ -217,7 +264,7 @@ func parseLiteralString(data []byte, i int) (string, int, bool) {
 		case '\\':
 			i++
 			if i >= len(data) {
-				return decodeTextBytes(raw), i, true
+				return raw, i, true
 			}
 			e := data[i]
 			switch {
@@ -265,7 +312,7 @@ func parseLiteralString(data []byte, i int) (string, int, bool) {
 			depth--
 			i++
 			if depth == 0 {
-				return decodeTextBytes(raw), i, true
+				return raw, i, true
 			}
 			raw = append(raw, c)
 		default:
@@ -273,13 +320,21 @@ func parseLiteralString(data []byte, i int) (string, int, bool) {
 			i++
 		}
 	}
-	return decodeTextBytes(raw), i, true // unterminated: keep what we have
+	return raw, i, true // unterminated: keep what we have
 }
 
 // parseHexString parses "<...>" at data[i] (not a << dict >>).
 func parseHexString(data []byte, i int) (string, int, bool) {
+	raw, next, ok := parseHexRaw(data, i)
+	if !ok {
+		return "", next, false
+	}
+	return decodeTextBytes(raw), next, true
+}
+
+func parseHexRaw(data []byte, i int) ([]byte, int, bool) {
 	if i >= len(data) || data[i] != '<' {
-		return "", i, false
+		return nil, i, false
 	}
 	var digits []byte
 	i++
@@ -290,7 +345,7 @@ func parseHexString(data []byte, i int) (string, int, bool) {
 		i++
 	}
 	if i >= len(data) {
-		return "", i, false
+		return nil, i, false
 	}
 	i++ // consume '>'
 	if len(digits)%2 == 1 {
@@ -300,7 +355,7 @@ func parseHexString(data []byte, i int) (string, int, bool) {
 	for k := range raw {
 		raw[k] = hexVal(digits[2*k])<<4 | hexVal(digits[2*k+1])
 	}
-	return decodeTextBytes(raw), i, true
+	return raw, i, true
 }
 
 func isHexDigit(c byte) bool {
@@ -376,9 +431,71 @@ func normalizeText(s string) string {
 	var lines []string
 	for _, line := range strings.Split(s, "\n") {
 		line = strings.Join(strings.Fields(line), " ")
-		if line != "" {
+		if line != "" && !isGarbledLine(line) {
 			lines = append(lines, line)
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// looksLikeCID reports 2-byte-code-looking bytes: even length, most
+// high bytes zero, and low bytes not mostly printable letters (that
+// would be UTF-16BE text, which decodeTextBytes handles).
+func looksLikeCID(raw []byte) bool {
+	if len(raw) < 4 || len(raw)%2 != 0 {
+		return false
+	}
+	if raw[0] == 0xFE && raw[1] == 0xFF {
+		return false // UTF-16BE with BOM: decodeTextBytes handles it
+	}
+	pairs, zeros, letters := len(raw)/2, 0, 0
+	for k := 0; k < len(raw); k += 2 {
+		if raw[k] == 0 {
+			zeros++
+		}
+		c := raw[k+1]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == ' ' || c >= 0xC0 {
+			letters++
+		}
+	}
+	_ = letters
+	return zeros*2 > pairs
+}
+
+// isGarbledLine is the second line of defence for fonts with no
+// ToUnicode map at all: a long line made mostly of single-character
+// tokens with many symbols or almost no vowels is mis-decoded glyph
+// codes ("& R Q J U H Y H V . $ 2 W F ..."), not prose. It is dropped
+// rather than cited. Short lines, tables and code survive: they
+// either have few tokens or real vowels.
+func isGarbledLine(line string) bool {
+	fields := strings.Fields(line)
+	if len(fields) < 8 {
+		return false
+	}
+	single, symbols, letters, vowels := 0, 0, 0, 0
+	for _, f := range fields {
+		r := []rune(f)
+		if len(r) == 1 {
+			single++
+			c := r[0]
+			switch {
+			case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0xC0 && c <= 0xFF:
+				letters++
+				if strings.ContainsRune("aeiouAEIOUáéíóúÁÉÍÓÚ", c) {
+					vowels++
+				}
+			case c >= '0' && c <= '9':
+			default:
+				symbols++
+			}
+		}
+	}
+	if single*100 < len(fields)*55 {
+		return false
+	}
+	if symbols*100 >= len(fields)*15 {
+		return true
+	}
+	return letters >= 8 && vowels*100 < letters*25
 }
