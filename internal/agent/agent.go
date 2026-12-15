@@ -613,7 +613,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// agro math, dates, text) answer at 0 tokens before web/model.
 	// No external scripts, no shell: the catalog ships inside the
 	// Go binary, so Android gets it too via libchase.so.
-	if out, ok := tools.Try(msg); ok {
+	if out, ok := tools.TryIn(msg, a.Cerebro); ok {
 		return Reply{Text: out, Route: "tool"}, nil
 	}
 	if regexp.MustCompile(`(?i)^(herramientas|que herramientas|qué herramientas|tools|local tools)\b`).MatchString(strings.TrimSpace(msg)) {

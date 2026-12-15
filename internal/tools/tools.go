@@ -47,11 +47,14 @@ type Tool struct {
 // fresh copy on every call; callers may sort or filter it freely.
 func Catalog() []Tool {
 	src := catalog
-	out := make([]Tool, len(src))
-	for i, t := range src {
-		out[i] = t
-		out[i].Aliases = append([]string(nil), t.Aliases...)
-		out[i].Examples = append([]string(nil), t.Examples...)
+	out := make([]Tool, 0, len(src)+15)
+	for _, t := range src {
+		t.Aliases = append([]string(nil), t.Aliases...)
+		t.Examples = append([]string(nil), t.Examples...)
+		out = append(out, t)
+	}
+	for _, u := range UniversalCatalog() {
+		out = append(out, Tool{Name: u.Name, Aliases: []string{u.Name}, Description: u.Description, Examples: []string{u.Example}})
 	}
 	return out
 }
@@ -176,7 +179,10 @@ const maxInputRunes = 8000
 // answer (or a Spanish error message when the intent was clear but
 // the data invalid) and true, or "", false when no tool clearly
 // matches and the caller should fall through to the model.
-func Try(text string) (string, bool) {
+func Try(text string) (string, bool) { return TryIn(text, "") }
+
+// TryIn is Try plus safe file inspection rooted at allowedRoot.
+func TryIn(text, allowedRoot string) (string, bool) {
 	orig := strings.TrimSpace(text)
 	if orig == "" || len([]rune(orig)) > maxInputRunes {
 		return "", false
@@ -214,8 +220,13 @@ func Try(text string) (string, bool) {
 	// claims when every input it needs is present.
 	// Explicit keyword tools next: their payloads may contain
 	// numbers, operators or JSON that must not reach the calculator.
+	if out, ok := tryChain(payload, folded); ok {
+		return out, true
+	}
+	if out, ok := TryUniversal(payload, allowedRoot); ok {
+		return out, true
+	}
 	for _, h := range []func(string, string) (string, bool){
-		tryChain,
 		tryUUID, tryPassword, tryHash, tryBase64, tryURL, tryJSON, tryText,
 		tryDates, tryAgro, tryInterest, tryPercent, tryConvert,
 		tryRuleOfThree, tryAverage, tryCalc,
