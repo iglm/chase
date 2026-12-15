@@ -80,10 +80,12 @@ func TestFetchAndSearchSearXNG(t *testing.T) {
 	}
 }
 
-func TestSearchWithoutProviderIsHonest(t *testing.T) {
-	c := &Client{Timeout: 5e9}
+func TestSearchOptOutIsHonest(t *testing.T) {
+	// Default search is ON with no provider; only an explicit
+	// owner opt-out disables it, and then the error says so.
+	c := &Client{Timeout: 5e9, NoDefaultSearch: true}
 	if _, _, err := c.Search(context.Background(), "café"); err == nil ||
-		!strings.Contains(err.Error(), "CHASE_SEARXNG_URL") {
+		!strings.Contains(err.Error(), "CHASE_WEB_DEFAULT_SEARCH=off") {
 		t.Fatalf("err=%v", err)
 	}
 }
