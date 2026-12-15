@@ -80,3 +80,12 @@ evidencia.
   deja, lista y verifica.
 - Todo queda auditable en disco: encargo, lease, resultado y
   veredicto, con fechas.
+
+## Cableado en vivo por GemBridge (2026-12-15)
+
+Gemini ya no necesita que nadie le pegue el encargo: conectado por
+GemBridge usa `workflow_chase_encargos` del companion Go —
+`list` → `claim` (lease atómico 30 min) → `heartbeat` → `deliver`
+con evidencia — sobre esta misma carpeta. Chase verifica solo al
+listar encargos (0 tokens). Sin servidor/GemBridge, Chase sigue
+100 % local y los encargos esperan en la carpeta.

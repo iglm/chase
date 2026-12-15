@@ -401,8 +401,8 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 				return Reply{Text: "No pude dejar el encargo: " + err.Error(), Route: "delegate"}, true
 			}
 			return Reply{Text: fmt.Sprintf("Encargo dejado en el espacio conjunto 🐶\n%s\n"+
-				"Gemini lo reclama con lease atómico, lo ejecuta y entrega %s.resultado.md con evidencia; "+
-				"yo verifico con «verifica %s». Esto costó 0 tokens.", a.Shared.Describe(task), task.ID, task.ID),
+				"Gemini lo reclama por GemBridge (workflow_chase_encargos claim), lo ejecuta y entrega con evidencia; "+
+				"yo verifico solo al listar encargos. Esto costó 0 tokens.", a.Shared.Describe(task)),
 				Route: "delegate"}, true
 		}
 	}
@@ -419,8 +419,8 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 				return Reply{Text: "No pude dejar el encargo: " + err.Error(), Route: "delegate"}, true
 			}
 			return Reply{Text: fmt.Sprintf("Encargo dejado en el espacio conjunto 🐶\n%s\n"+
-				"Gemini lo reclama con lease atómico, lo ejecuta y entrega %s.resultado.md con evidencia; "+
-				"yo verifico con «verifica %s». Esto costó 0 tokens.", a.Shared.Describe(task), task.ID, task.ID),
+				"Gemini lo reclama por GemBridge (workflow_chase_encargos claim), lo ejecuta y entrega con evidencia; "+
+				"yo verifico solo al listar encargos. Esto costó 0 tokens.", a.Shared.Describe(task)),
 				Route: "delegate"}, true
 		}
 	}
@@ -435,6 +435,15 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 		}
 		if len(tasks) == 0 {
 			return Reply{Text: "No hay encargos en el espacio conjunto. Deja uno con «tarea grande: <descripción>».", Route: "delegate"}, true
+		}
+		// Live wire: a delivered assignment is verified mechanically
+		// right here, 0 tokens, so nobody has to ask «verifica ENC-…».
+		for i, t := range tasks {
+			if t.State == "entregada" {
+				if vt, _, verr := a.Shared.Verify(t.ID); verr == nil {
+					tasks[i] = vt
+				}
+			}
 		}
 		var b strings.Builder
 		b.WriteString("Encargos en el espacio conjunto:\n")

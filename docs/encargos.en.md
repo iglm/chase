@@ -81,3 +81,13 @@ approves without evidence.
   lists and verifies.
 - Everything stays auditable on disk: assignment, lease, result
   and verdict, with dates.
+
+## Live wire through GemBridge (2026-12-15)
+
+Gemini no longer needs anyone to paste the assignment: connected
+through GemBridge it uses the Go companion's
+`workflow_chase_encargos` — `list` → `claim` (atomic 30-min lease)
+→ `heartbeat` → `deliver` with evidence — over this same folder.
+Chase verifies on its own when listing assignments (0 tokens).
+Without a server/GemBridge, Chase stays 100% local and assignments
+simply wait in the folder.
