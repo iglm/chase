@@ -138,3 +138,5 @@ cancela cron CRON-XXXXXX
 
 En servidor: servicio `deploy/chase-scheduler.service`, en paralelo
 a Telegram/WhatsApp, sin tocar a Hermes ni a Raquel.
+
+**Búsqueda por defecto, sin proveedor que configurar:** si no hay SearXNG/Brave/Tavily, Chase busca igual con DuckDuckGo Lite y Wikipedia (sin clave ni cuenta), en todo Chase y en el APK. Apagar: `CHASE_WEB_DEFAULT_SEARCH=off`.

@@ -66,3 +66,5 @@ primary fails (network, key, rate limit, 5xx), Chase walks the
 chain automatically, in order, Hermes-style. Android DNS is fixed
 too: when the system resolver is missing or loopback
 (`[::1]:53`), Chase uses public DNS (or `CHASE_DNS`).
+
+Web search is **on by default** in the APK (DuckDuckGo Lite + Wikipedia, no key); your own SearXNG/Brave/Tavily only improve it.

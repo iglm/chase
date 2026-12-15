@@ -69,3 +69,5 @@ la principal falla (red, clave, límite, 5xx), Chase prueba la
 cadena solo, en orden, como Hermes. En Android el DNS también va
 corregido: si el resolver del sistema no existe o apunta a
 loopback (`[::1]:53`), Chase usa DNS público (o `CHASE_DNS`).
+
+La búsqueda web viene **encendida por defecto** en el APK (DuckDuckGo Lite + Wikipedia, sin clave); SearXNG/Brave/Tavily propios solo la mejoran.

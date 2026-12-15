@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFetchMetadataFirstUniversalReader(t *testing.T) {
@@ -83,5 +84,21 @@ func TestSearchWithoutProviderIsHonest(t *testing.T) {
 	if _, _, err := c.Search(context.Background(), "café"); err == nil ||
 		!strings.Contains(err.Error(), "CHASE_SEARXNG_URL") {
 		t.Fatalf("err=%v", err)
+	}
+}
+
+func TestDefaultSearchNoProvider(t *testing.T) {
+	ddg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `<a class='result-link' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fcafe'>Café ejemplo</a>
+		<td class='result-snippet'>Precio del café pergamino</td>`)
+	}))
+	defer ddg.Close()
+	c := &Client{Timeout: 5 * time.Second, MaxResults: 5, DDGURL: ddg.URL + "/lite/"}
+	if !c.SearchEnabled() {
+		t.Fatal("default search must be on with no provider configured")
+	}
+	res, provider, err := c.Search(context.Background(), "precio cafe")
+	if err != nil || provider != "duckduckgo" || len(res) != 1 || res[0].URL != "https://example.com/cafe" {
+		t.Fatalf("default search: %+v %s %v", res, provider, err)
 	}
 }

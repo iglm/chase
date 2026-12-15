@@ -2,4 +2,4 @@ module github.com/iglm/chase
 
 go 1.23
 
-require github.com/iglm/lectura-web-universal v0.1.0
+require github.com/iglm/lectura-web-universal v0.1.1

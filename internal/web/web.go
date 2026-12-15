@@ -22,6 +22,9 @@
 package web
 
 import (
+	"html"
+	"regexp"
+
 	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
@@ -73,6 +76,9 @@ type Client struct {
 	MaxBytes     int64
 	MaxChars     int
 	AllowPrivate bool         // owner opt-in: fetch LAN/localhost targets
+	NoDefaultSearch bool      // owner opt-out of built-in no-key search
+	DDGURL       string       // override DuckDuckGo Lite endpoint (tests)
+	WikiURL      string       // override Wikipedia API endpoint (tests)
 	HTTP         *http.Client // search providers only; reading is lector's
 }
 
@@ -88,6 +94,7 @@ func FromEnv() *Client {
 		MaxBytes:     2 << 20,
 		MaxChars:     6000,
 		AllowPrivate: os.Getenv("CHASE_WEB_ALLOW_PRIVATE") == "1",
+		NoDefaultSearch: os.Getenv("CHASE_WEB_DEFAULT_SEARCH") == "off",
 	}
 	if v := os.Getenv("CHASE_WEB_MAX_RESULTS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 10 {
@@ -114,6 +121,12 @@ func (c *Client) SearchProviders() []string {
 	if c.TavilyKey != "" {
 		out = append(out, "tavily")
 	}
+	if !c.NoDefaultSearch {
+		// Built-in, no key, no account, no provider to configure:
+		// universal search works out of the box (APK included).
+		// Configured providers above still win when present.
+		out = append(out, "duckduckgo", "wikipedia")
+	}
 	return out
 }
 
@@ -125,12 +138,12 @@ func (c *Client) Status(lang string) string {
 	p := c.SearchProviders()
 	if lang == "en" {
 		if len(p) == 0 {
-			return "reads any public link via lectura-web-universal (search: no provider yet — chase setup)"
+			return "reads any public link via lectura-web-universal (search off by owner)"
 		}
 		return "search via " + strings.Join(p, "→") + " + reads links via lectura-web-universal"
 	}
 	if len(p) == 0 {
-		return "lee cualquier enlace público con lectura-web-universal (búsqueda: sin proveedor aún — chase setup)"
+		return "lee cualquier enlace público con lectura-web-universal (búsqueda apagada por el dueño)"
 	}
 	return "busca vía " + strings.Join(p, "→") + " + lee enlaces con lectura-web-universal"
 }
@@ -150,7 +163,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, string, er
 		return nil, "", fmt.Errorf("consulta vacía / empty query")
 	}
 	if !c.SearchEnabled() {
-		return nil, "", fmt.Errorf("sin proveedor de búsqueda: configura CHASE_SEARXNG_URL, CHASE_BRAVE_API_KEY o CHASE_TAVILY_API_KEY (chase setup) / no search provider configured")
+		return nil, "", fmt.Errorf("búsqueda apagada por el dueño (CHASE_WEB_DEFAULT_SEARCH=off) / search disabled by owner")
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
@@ -165,6 +178,10 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, string, er
 			res, err = c.searchBrave(ctx, query)
 		case "tavily":
 			res, err = c.searchTavily(ctx, query)
+		case "duckduckgo":
+			res, err = c.searchDuckDuckGo(ctx, query)
+		case "wikipedia":
+			res, err = c.searchWikipedia(ctx, query)
 		}
 		if err == nil && len(res) > 0 {
 			if len(res) > c.MaxResults {
@@ -283,6 +300,110 @@ func (c *Client) searchTavily(ctx context.Context, q string) ([]Result, error) {
 	}
 	return out, nil
 }
+
+// --- Built-in no-key search (default on, everywhere) ---------------
+//
+// No account, no API key, no provider to configure: DuckDuckGo Lite
+// HTML first, Wikipedia opensearch as fallback. Configured providers
+// (own SearXNG, Brave, Tavily) still run before these. Owner opt-out:
+// CHASE_WEB_DEFAULT_SEARCH=off. Results are title+URL+snippet only.
+
+var (
+	ddgLinkRe    = regexp.MustCompile(`(?is)<a[^>]+class='result-link'[^>]+href='([^']+)'[^>]*>(.*?)</a>`)
+	ddgSnippetRe = regexp.MustCompile(`(?is)<td[^>]+class='result-snippet'[^>]*>(.*?)</td>`)
+)
+
+func (c *Client) searchDuckDuckGo(ctx context.Context, q string) ([]Result, error) {
+	base := c.DDGURL
+	if base == "" {
+		base = "https://lite.duckduckgo.com/lite/"
+	}
+	u := base + "?q=" + url.QueryEscape(q) + "&kl=es-es"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Chase/0.6; +https://github.com/iglm/chase)")
+	req.Header.Set("Accept-Language", "es,en;q=0.8")
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, err
+	}
+	links := ddgLinkRe.FindAllStringSubmatch(string(data), -1)
+	snips := ddgSnippetRe.FindAllStringSubmatch(string(data), -1)
+	var out []Result
+	for i, m := range links {
+		href := html.UnescapeString(m[1])
+		// DDG wraps targets as //duckduckgo.com/l/?uddg=<encoded>
+		if parsed, err := url.Parse(href); err == nil {
+			if target := parsed.Query().Get("uddg"); target != "" {
+				href = target
+			} else if strings.HasPrefix(href, "//") {
+				href = "https:" + href
+			}
+		}
+		if !strings.HasPrefix(href, "http") || strings.Contains(href, "duckduckgo.com/y.js") {
+			continue
+		}
+		snip := ""
+		if i < len(snips) {
+			snip = trimSnippet(stripTags(html.UnescapeString(snips[i][1])))
+		}
+		out = append(out, Result{stripTags(html.UnescapeString(m[2])), href, snip})
+		if len(out) >= c.MaxResults {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("sin resultados")
+	}
+	return out, nil
+}
+
+func (c *Client) searchWikipedia(ctx context.Context, q string) ([]Result, error) {
+	base := c.WikiURL
+	if base == "" {
+		base = "https://es.wikipedia.org/w/api.php"
+	}
+	u := base + "?action=opensearch&format=json&limit=" + strconv.Itoa(c.MaxResults) +
+		"&search=" + url.QueryEscape(q)
+	var body []json.RawMessage
+	if err := c.getJSON(ctx, u, nil, &body); err != nil {
+		return nil, err
+	}
+	if len(body) < 4 {
+		return nil, fmt.Errorf("respuesta inesperada")
+	}
+	var titles, descs, urls []string
+	json.Unmarshal(body[1], &titles)
+	json.Unmarshal(body[2], &descs)
+	json.Unmarshal(body[3], &urls)
+	var out []Result
+	for i := range titles {
+		if i >= len(urls) {
+			break
+		}
+		snip := ""
+		if i < len(descs) {
+			snip = trimSnippet(descs[i])
+		}
+		out = append(out, Result{titles[i], urls[i], snip})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("sin resultados")
+	}
+	return out, nil
+}
+
 
 func stripTags(s string) string {
 	for {
