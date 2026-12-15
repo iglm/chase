@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/onboarding"
 	"io"
@@ -96,13 +97,13 @@ var es = texts{
 	geminiFallbackQ:     "¿Agregar la API de Google (tier gratis oficial) como respaldo? El preset sigue siendo tu proveedor principal",
 	geminiFallbackKey:   "Clave de Google AI Studio (oculta; respeta límites, sin rotar claves)",
 	geminiFallbackModel: "Modelo Google de respaldo",
-	stepTelegram:        "\n— Paso 2 de 5 · Telegram —\nChase necesita su propio bot: en Telegram habla con @BotFather, /newbot, nombre Chase y un usuario terminado en bot. No reutilices el token de Hermes ni de otro bot en marcha (Telegram daría conflicto a los dos).",
+	stepTelegram:        "\n— Paso 2 de 5 · Telegram (opcional, no lo necesitas para hablar con Chase) —\nSolo si quieres un bot además del chat local. Chase necesita su propio bot: en Telegram habla con @BotFather, /newbot, nombre Chase y un usuario terminado en bot. No reutilices el token de Hermes ni de otro bot en marcha (Telegram daría conflicto a los dos).",
 	telegramQ:           "¿Conectar Telegram ahora?",
 	telegramHelp:        "El token te lo entrega BotFather al crear el bot.",
 	telegramToken:       "Token del bot de BotFather (oculto)",
 	ownerID:             "Tu ID numérico de Telegram (dueño: aprueba usuarios con /approve; si no lo sabes, Enter y Chase te lo dice al escribirle /start)",
 	allowedIDs:          "IDs aprobados extra, separados por coma (opcional)",
-	stepWhatsApp:        "\n— Paso 3 de 5 · WhatsApp —\nRuta oficial de Meta con número dedicado (recomendada) o Evolution con instancia y número separados, nunca el número de otro agente.",
+	stepWhatsApp:        "\n— Paso 3 de 5 · WhatsApp (opcional) —\nRuta oficial de Meta con número dedicado (recomendada) o Evolution con instancia y número separados, nunca el número de otro agente.",
 	whatsappQ:           "¿Conectar WhatsApp ahora?",
 	waCloud:             "1) Cloud API oficial de Meta  2) Evolution API separada",
 	waEvolution:         "Evolution: instancia nueva y número sacrificable, emparejado por QR.",
@@ -132,7 +133,7 @@ var es = texts{
 	writeQ:              "¿Escribir la configuración en %s?",
 	written:             "✅ Configuración escrita en %s (permisos 600).",
 	backupNote:          "Copia del archivo anterior: %s (permisos 600).",
-	nextSteps:           "\nSiguientes pasos:\n  set -a; . %s; set +a\n  ./chase \"¿qué hora es?\"        # prueba de humo 5s: determinista, 0 tokens\n  ./chase doctor                  # salud completa sin gastar\n  ./chase -telegram              # si conectaste Telegram\n  ./chase -whatsapp              # si conectaste WhatsApp\nEn servidor con systemd, copia el archivo a /etc/chase/chase.env (600) y reinicia el servicio.\nPara dar acceso a alguien en Telegram: que le escriba /start al bot y tú apruebas con /approve <código>.",
+	nextSteps:           "\nListo. Habla con Chase sin Telegram ni WhatsApp:\n  chase            # chat en esta terminal, como Hermes\n  chase desktop    # chat de escritorio en tu navegador local\nLa configuración se carga sola; no tienes que cargar ningún archivo.\nTelegram/WhatsApp son opcionales: chase -telegram solo si los conectaste.",
 	yes:                 "s",
 	no:                  "n",
 	optional:            "opcional",
@@ -162,13 +163,13 @@ var en = texts{
 	geminiFallbackQ:     "Add the Google API (official free tier) as fallback? Your primary provider stays the preset",
 	geminiFallbackKey:   "Google AI Studio key (hidden; respect limits, no key rotation)",
 	geminiFallbackModel: "Google fallback model",
-	stepTelegram:        "\n— Step 2 of 5 · Telegram —\nChase needs its own bot: in Telegram talk to @BotFather, /newbot, name Chase and a username ending in bot. Never reuse the token of Hermes or any other running bot (Telegram would conflict both).",
+	stepTelegram:        "\n— Step 2 of 5 · Telegram (optional, not needed to talk to Chase) —\nOnly if you want a bot besides the local chat. Chase needs its own bot: in Telegram talk to @BotFather, /newbot, name Chase and a username ending in bot. Never reuse the token of Hermes or any other running bot (Telegram would conflict both).",
 	telegramQ:           "Connect Telegram now?",
 	telegramHelp:        "BotFather hands you the token when you create the bot.",
 	telegramToken:       "BotFather bot token (hidden)",
 	ownerID:             "Your numeric Telegram ID (owner: approves users with /approve; if unknown, Enter and Chase will tell you when you send /start)",
 	allowedIDs:          "Extra approved IDs, comma-separated (optional)",
-	stepWhatsApp:        "\n— Step 3 of 5 · WhatsApp —\nOfficial Meta Cloud API with a dedicated number (recommended), or Evolution with a separate instance and number — never another agent's number.",
+	stepWhatsApp:        "\n— Step 3 of 5 · WhatsApp (optional) —\nOfficial Meta Cloud API with a dedicated number (recommended), or Evolution with a separate instance and number — never another agent's number.",
 	whatsappQ:           "Connect WhatsApp now?",
 	waCloud:             "1) Official Meta Cloud API  2) Separate Evolution API",
 	waEvolution:         "Evolution: new instance and a sacrificial number, paired by QR.",
@@ -198,7 +199,7 @@ var en = texts{
 	writeQ:              "Write the configuration to %s?",
 	written:             "✅ Configuration written to %s (0600 permissions).",
 	backupNote:          "Backup of the previous file: %s (0600 permissions).",
-	nextSteps:           "\nNext steps:\n  set -a; . %s; set +a\n  ./chase \"what time is it?\"     # 5s smoke test: deterministic, 0 tokens\n  ./chase doctor                  # full health, no spend\n  ./chase -telegram              # if you connected Telegram\n  ./chase -whatsapp              # if you connected WhatsApp\nOn a systemd server, copy the file to /etc/chase/chase.env (0600) and restart the service.\nTo grant someone Telegram access: they send /start to the bot and you approve with /approve <code>.",
+	nextSteps:           "\nNext steps — talk to Chase with no Telegram or WhatsApp:\n  chase            # terminal chat, Hermes-style\n  chase desktop    # desktop chat in your local browser\nConfiguration loads by itself; you never source any file.\nTelegram/WhatsApp are optional: chase -telegram only if you connected them.",
 	yes:                 "y",
 	no:                  "n",
 	optional:            "optional",
@@ -340,6 +341,15 @@ var (
 	telegramTokenRe = regexp.MustCompile(`^[0-9]{5,}:[A-Za-z0-9_-]{20,}$`)
 	phoneRe         = regexp.MustCompile(`^\+?[0-9]{7,15}$`)
 )
+
+// cleanURL accepts a pasted Markdown link [url](url) or <url>.
+func cleanURL(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.Index(s, "]("); i >= 0 && strings.HasSuffix(s, ")") {
+		s = s[i+2 : len(s)-1]
+	}
+	return strings.Trim(s, "<> \t")
+}
 
 func validURL(s string) bool {
 	u, err := url.Parse(s)
@@ -486,7 +496,7 @@ func Run(cfg Config) (Result, error) {
 	if backup != "" {
 		fmt.Fprintf(w.out, w.t.backupNote+"\n", backup)
 	}
-	fmt.Fprintf(w.out, w.t.nextSteps+"\n", shellQuote(cfg.OutPath))
+	fmt.Fprintln(w.out, w.t.nextSteps)
 	return Result{Path: cfg.OutPath, Keys: append([]string{}, w.order...), Lang: w.lang}, nil
 }
 
@@ -527,27 +537,32 @@ func (w *wizard) stepAPI() error {
 	default:
 		w.println(w.t.apiCustom)
 	}
-	base, err := w.ask(w.t.baseURL, defBase, false, validURL)
-	if err != nil {
-		return err
-	}
-	cheap, err := w.ask(w.t.cheapModel, defCheap, false, nil)
-	if err != nil {
-		return err
-	}
-	strong, err := w.ask(w.t.strongModel, preset.DefaultStrong, true, nil)
-	if err != nil {
-		return err
+	// Known providers come ready: URL and models are automatic.
+	// The user only pastes the key — no complicated URLs, ever.
+	// Only the custom escape hatch asks for a base URL.
+	base, cheap, strong := defBase, defCheap, preset.DefaultStrong
+	fbModels, fbChain := "", ""
+	if preset.ID == "custom" {
+		var err error
+		base, err = w.ask(w.t.baseURL, defBase, false, func(v string) bool { return validURL(cleanURL(v)) })
+		if err != nil {
+			return err
+		}
+		base = cleanURL(base)
+		cheap, err = w.ask(w.t.cheapModel, defCheap, false, nil)
+		if err != nil {
+			return err
+		}
+		strong, err = w.ask(w.t.strongModel, preset.DefaultStrong, true, nil)
+		if err != nil {
+			return err
+		}
+	} else if w.lang == "en" {
+		w.println("✅ " + preset.Name + " is ready: URL and models are automatic. Just paste your key.")
+	} else {
+		w.println("✅ " + preset.Name + " viene listo: URL y modelos automáticos. Solo pega tu clave.")
 	}
 	key, err := w.askSecret(w.t.apiKey, preset.Local, nil)
-	if err != nil {
-		return err
-	}
-	fbModels, err := w.ask(w.t.fallbackModels, "", true, nil)
-	if err != nil {
-		return err
-	}
-	fbChain, err := w.askSecret(w.t.fallbackChain, true, nil)
 	if err != nil {
 		return err
 	}
@@ -590,7 +605,7 @@ func (w *wizard) stepAPI() error {
 
 func (w *wizard) stepTelegram() error {
 	w.println(w.t.stepTelegram)
-	ok, err := w.yesNo(w.t.telegramQ, true)
+	ok, err := w.yesNo(w.t.telegramQ, false)
 	if err != nil || !ok {
 		return err
 	}
@@ -677,13 +692,8 @@ func (w *wizard) stepGemBridge() error {
 		return err
 	}
 	if !ok {
-		// The shared assignments folder works on its own: Chase
-		// leaves big tasks there for Gemini even without GemBridge.
-		shared, err := w.ask(w.t.sharedDir, "", true, nil)
-		if err != nil {
-			return err
-		}
-		w.set("CHASE_SHARED_DIR", shared, false)
+		// No GemBridge, no more questions: Chase is complete local.
+		w.set("CHASE_SHARED_DIR", "", false)
 		return nil
 	}
 	gemURL, err := w.ask(w.t.gemURL, "", false, validURL)
@@ -710,19 +720,19 @@ func (w *wizard) stepGemBridge() error {
 }
 
 func (w *wizard) stepPaths() error {
-	w.println(w.t.stepPaths)
-	cerebro, err := w.ask(w.t.cerebroPath, "examples/cerebro", false, nil)
-	if err != nil {
+	// The cerebro folder is created by itself; never ask a desktop
+	// user for paths. Memory + ledger just work.
+	cerebro := envfile.DefaultCerebro()
+	if err := envfile.EnsureCerebro(cerebro); err != nil {
 		return err
 	}
-	ledger, err := w.ask(w.t.ledgerPath, "", true, nil)
-	if err != nil {
-		return err
-	}
-	// Paths are not env vars Chase reads today; keep them as comments
-	// via dedicated keys the owner can use in service units/scripts.
 	w.set("CHASE_CEREBRO", cerebro, false)
-	w.set("CHASE_LEDGER", ledger, false)
+	w.set("CHASE_LEDGER", "", false)
+	if w.lang == "en" {
+		w.println("\n— Step 5 of 5 · Memory — created automatically at " + cerebro)
+	} else {
+		w.println("\n— Paso 5 de 5 · Memoria — creada sola en " + cerebro)
+	}
 	return nil
 }
 

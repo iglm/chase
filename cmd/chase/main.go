@@ -1,12 +1,14 @@
 // Chase: token-light personal agent over a cerebro memory.
 //
-// Channels: one-shot CLI and Telegram long polling (-telegram).
+// Channels: terminal chat (`chase`), desktop chat (`chase desktop`),
+// one-shot CLI, and optional Telegram/WhatsApp. Telegram is never required.
 // Flow per message: deterministic router (0 tokens) -> memory search
 // (0 tokens) -> packed prompt under a hard budget -> cheap model ->
 // ledger. The model never sees history, skill bodies or tool dumps.
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"flag"
@@ -21,6 +23,8 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/desktop"
+	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/whatsapp"
@@ -34,17 +38,24 @@ func envOr(key, def string) string {
 }
 
 func main() {
-	// `chase setup` is the guided installer (Hermes-style wizard):
-	// API key, Telegram/WhatsApp channels, owner, optional GemBridge.
-	setupMode := false
-	if len(os.Args) > 1 && os.Args[1] == "setup" {
-		setupMode = true
-		os.Args = append(os.Args[:1], os.Args[2:]...)
+	// Load chase.env automatically: a Windows/desktop user must
+	// never source env files by hand.
+	envfile.LoadDefault()
+	// Subcommands, Hermes-style: `chase` = terminal chat,
+	// `chase desktop`, `chase setup`, `chase chat`.
+	mode := ""
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "setup", "chat", "desktop", "escritorio":
+			mode = os.Args[1]
+			os.Args = append(os.Args[:1], os.Args[2:]...)
+		}
 	}
-	cerebro := flag.String("cerebro", envOr("CHASE_CEREBRO", "examples/cerebro"), "cerebro memory directory")
+	setupMode := mode == "setup"
+	cerebro := flag.String("cerebro", envfile.DefaultCerebro(), "cerebro memory directory")
 	ledgerPath := flag.String("ledger", os.Getenv("CHASE_LEDGER"), "token ledger JSONL (default <cerebro>/.ledger.jsonl)")
 	setupFlag := flag.Bool("setup", false, "run the guided installer wizard")
-	setupOut := flag.String("setup-out", "chase.env", "env file the installer writes (0600)")
+	setupOut := flag.String("setup-out", envfile.DefaultSetupPath(), "env file the installer writes (0600)")
 	setupLang := flag.String("setup-lang", "", "installer language: es or en (default: ask)")
 	setupForce := flag.Bool("setup-force", false, "installer overwrites the env file without asking (backup kept)")
 	strong := flag.Bool("strong", false, "use the strong model tier")
@@ -125,6 +136,7 @@ func main() {
 		}
 		return
 	}
+	_ = envfile.EnsureCerebro(*cerebro)
 	a, err := agent.New(*cerebro, *ledgerPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -186,10 +198,19 @@ func main() {
 		}
 		return
 	}
+	if mode == "desktop" || mode == "escritorio" {
+		if err := desktop.New(a).Run(os.Getenv("CHASE_DESKTOP_NO_OPEN") == ""); err != nil {
+			fmt.Fprintln(os.Stderr, "desktop:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	msg := strings.Join(flag.Args(), " ")
-	if msg == "" {
-		fmt.Fprintln(os.Stderr, "uso: chase setup | chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -usage-days 14 [-usage-json] | chase -telegram | chase -whatsapp | chase -scheduler")
-		os.Exit(2)
+	if msg == "" || mode == "chat" {
+		// `chase` alone opens the terminal chat, like Hermes.
+		// No Telegram, no WhatsApp, no bot required.
+		runTerminalChat(a, *strong)
+		return
 	}
 	if *dry {
 		prompt, est, n := a.Dry(msg)
@@ -204,4 +225,36 @@ func main() {
 	}
 	fmt.Println(rep.Text)
 	fmt.Fprintf(os.Stderr, "[ruta %s · %d+%d tokens]\n", rep.Route, rep.Input, rep.Output)
+}
+
+// runTerminalChat is the interactive terminal chat: natural
+// language, short thread, route+tokens per answer.
+func runTerminalChat(a *agent.Agent, strong bool) {
+	fmt.Println("🐶 Chase — chat en terminal. Habla normal, sin comandos.")
+	fmt.Println("   Salir: salir · Escritorio: chase desktop · Lo frecuente cuesta 0 tokens.")
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+	for {
+		fmt.Print("\ntú> ")
+		if !sc.Scan() {
+			fmt.Println()
+			return
+		}
+		msg := strings.TrimSpace(sc.Text())
+		if msg == "" {
+			continue
+		}
+		switch strings.ToLower(msg) {
+		case "salir", "exit", "quit", "/salir":
+			fmt.Println("🐶 Hasta luego, Lucas.")
+			return
+		}
+		rep, err := a.AnswerInSession("terminal:local", msg, strong)
+		if err != nil {
+			fmt.Println("Chase:", err)
+			continue
+		}
+		fmt.Println("\nChase:", rep.Text)
+		fmt.Fprintf(os.Stderr, "[ruta %s · %d+%d tokens]\n", rep.Route, rep.Input, rep.Output)
+	}
 }

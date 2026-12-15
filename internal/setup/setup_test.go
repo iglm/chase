@@ -49,13 +49,8 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 	// test yes, write yes.
 	input := strings.Join([]string{
 		"1", // idioma
-		"",  // proveedor 7API
-		"",  // base
-		"",  // modelo barato
-		"",  // modelo fuerte omitido
+		"",  // proveedor 7API (URL y modelos automáticos)
 		fakeKey,
-		"",  // modelos respaldo
-		"",  // cadena respaldo
 		"",  // Google API respaldo: no
 		"s", // telegram
 		fakeToken,
@@ -72,8 +67,6 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"gem-secret",
 		"",                                // tools
 		"/srv/gembridge-fork-ws/encargos", // carpeta compartida
-		"",                                // cerebro
-		"",                                // ledger
 		"s",                               // probar
 		"s",                               // escribir
 		"",
@@ -115,7 +108,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"CHASE_WHATSAPP_EVOLUTION_INSTANCE='chase'",
 		"CHASE_GEMBRIDGE_URL='https://gembridge.example.com/mcp'",
 		"CHASE_SHARED_DIR='/srv/gembridge-fork-ws/encargos'",
-		"CHASE_CEREBRO='examples/cerebro'",
+		"CHASE_CEREBRO=",
 	} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("env missing %q:\n%s", want, env)
@@ -127,7 +120,7 @@ func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// English, no model, no Telegram, no WhatsApp, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n18\nn\nn\nn\n\n\n\ns\n"
+	input := "2\n18\nn\nn\nn\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -169,8 +162,6 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 		"modelo-barato",
 		"", // fuerte
 		fakeKey,
-		"",            // modelos respaldo
-		"",            // cadena respaldo
 		"",            // Google API respaldo: no
 		"s",           // telegram
 		"no-es-token", // token inválido
@@ -180,9 +171,6 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 		"",          // IDs extra
 		"n",         // whatsapp
 		"n",         // gembridge
-		"",          // carpeta compartida omitida
-		"",          // cerebro
-		"",          // ledger
 		"n",         // no probar
 		"s",         // escribir
 		"",
@@ -207,7 +195,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 
 func TestWizardSecretReaderIsUsed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	secrets := []string{fakeKey, ""}
+	secrets := []string{fakeKey}
 	asked := 0
 	cfg := Config{
 		OutPath: path, Lang: "en",
@@ -219,13 +207,13 @@ func TestWizardSecretReaderIsUsed(t *testing.T) {
 	}
 	// API 7API defaults (key via secret reader), no channels,
 	// default paths, skip test, write.
-	input := "\n\n\n\n\nn\nn\nn\nn\n\n\n\nn\ns\n"
+	input := "\nn\nn\nn\nn\nn\ns\n"
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
 	}
-	if asked != 2 {
-		t.Fatalf("secret reader asked %d times, want 2", asked)
+	if asked != 1 {
+		t.Fatalf("secret reader asked %d times, want 1", asked)
 	}
 	if strings.Contains(out, fakeKey) {
 		t.Fatal("secret leaked into output")
@@ -255,7 +243,7 @@ func TestValidators(t *testing.T) {
 
 func TestWizardGoogleFallbackKeeps7APIPreset(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	input := strings.Join([]string{"", "", "", "", fakeKey, "", "", "s", "clave-google", "", "n", "n", "n", "", "", "", "n", "s", ""}, "\n")
+	input := strings.Join([]string{"", fakeKey, "s", "clave-google", "", "n", "n", "n", "n", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -273,9 +261,9 @@ func TestWizardGoogleFallbackKeeps7APIPreset(t *testing.T) {
 
 func TestWizardOpenRouterDropdown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	// Provider 2 = OpenRouter, defaults, key, no fallbacks,
+	// Provider 2 = OpenRouter ready-made: only the key is asked,
 	// no Google fallback, no channels, default paths, test, write.
-	input := strings.Join([]string{"2", "", "", "", fakeKey, "", "", "n", "n", "n", "n", "", "", "", "s", "s", ""}, "\n")
+	input := strings.Join([]string{"2", fakeKey, "n", "n", "n", "n", "s", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
