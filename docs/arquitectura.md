@@ -45,7 +45,7 @@ mensaje (CLI / Telegram / WhatsApp)
 | Puerta de relevancia | Stopwords ES/EN fuera, términos deduplicados, fragmentos bajo el 35 % del mejor (o bajo el piso absoluto) se descartan | Un saludo o una pregunta ajena reciben **cero** memoria: sin contaminación |
 | Empacador (`internal/packer`) | Persona Chase + identidad/modelo real + solo memoria relevante que cabe en el presupuesto; sin memoria relevante, la sección ni existe | Prompt mínimo; el modelo puede decir qué modelo es sin alucinar |
 | Presupuesto y ledger (`internal/budget`) | Tope por turno (2000 entrada / 500 salida) y por día (50000), estimación conservadora, falla cerrado, ledger JSONL 600 **sin texto de preguntas** | Nunca gasto sorpresa; la contabilidad no contamina memoria ni registros |
-| Modelo por niveles (`internal/model`) | Cliente compatible con OpenAI; 7API por defecto (`deepseek-v4.1-flash`), fuerte opcional; clave solo por entorno | Costo por tarea, no por conversación |
+| Modelo por niveles (`internal/model`) | Cliente compatible con OpenAI; 7API por defecto (`glm-5.3-flash`), fuerte opcional; clave solo por entorno | Costo por tarea, no por conversación |
 | Android nativo (`android/`) | APK con el binario Go embebido como `libchase.so` arm64, UI Java, secretos cifrados con Keystore, servicio en primer plano Telegram/cron; sin Termux ni servidor | El teléfono es el anfitrión; mismo núcleo y presupuesto |
 | Skills bajo demanda | Índice de una línea (~15 tokens); el cuerpo carga solo si el tema coincide y cabe | Sin catálogo gigante en cada turno |
 | GemBridge opcional (`internal/gembridge`) | MCP en el servidor del dueño, explícito (`gembridge:`), solo lectura por defecto, timeout 5 s, circuit breaker, salida truncada, fallback local declarado | Manos poderosas sin depender del servidor ni cargar herramientas |
@@ -65,7 +65,7 @@ corregido y fijado con pruebas de conversación:
   es?» saluda y responde la pregunta real.
 - **Identidad y modelo veraces:** «¿qué modelo eres?» responde el
   modelo y proveedor realmente configurados (p. ej.
-  `deepseek-v4.1-flash` vía 7API), o admite que no hay modelo y cómo
+  `glm-5.3-flash` vía 7API), o admite que no hay modelo y cómo
   conectarlo. La misma identidad real va inyectada en el prompt.
 - **`/status` real:** modelo/proveedor, tokens de hoy contra el tope
   diario, topes por turno, tamaño de la memoria y GemBridge

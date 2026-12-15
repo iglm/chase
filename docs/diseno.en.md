@@ -61,7 +61,7 @@ tokens-per-question-type benchmark.
 ## Provider: 7API
 
 The client is OpenAI-compatible and points by default to 7API
-(`https://7api.st/v1`) with the daily model `deepseek-v4.1-flash`.
+(`https://7api.st/v1`) with the daily model `glm-5.3-flash`.
 The key is read only from the environment (`SEVENAPI_API_KEY`, with
 `CHASE_API_KEY` as fallback) and is never stored in files, repos
 or chat. `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` and

@@ -178,7 +178,7 @@ public final class MainActivity extends Activity {
         EditText apiBase = field("URL base API (7API por defecto)",
                 engine.plainOr("api_base", "https://7api.st/v1"), false);
         EditText modelCheap = field("Modelo diario",
-                engine.plainOr("model_cheap", "deepseek-v4.1-flash"), false);
+                engine.plainOr("model_cheap", "glm-5.3-flash"), false);
         EditText modelStrong = field("Modelo fuerte (opcional)",
                 engine.getPlain("model_strong"), false);
         EditText apiKey = field("Clave API (7API u otra compatible)", engine.getSecret("api_key"), true);

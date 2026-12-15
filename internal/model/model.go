@@ -8,7 +8,7 @@
 // Configuration (environment only, keys never in files or chat):
 //   - Primary: SEVENAPI_API_KEY (or CHASE_API_KEY), CHASE_API_BASE
 //     (default https://7api.st/v1, 7API), CHASE_MODEL_CHEAP
-//     (default deepseek-v4.1-flash), CHASE_MODEL_STRONG.
+//     (default glm-5.3-flash), CHASE_MODEL_STRONG.
 //   - Same-API fallback models: CHASE_FALLBACK_MODELS=model-a,model-b
 //     (cheapest first). Unset on the default 7API base, a built-in
 //     flash-tier chain applies so a failing primary always falls
@@ -212,7 +212,7 @@ func FromEnv() *Client {
 	c := &Client{
 		BaseURL: strings.TrimRight(getenv("CHASE_API_BASE", "https://7api.st/v1"), "/"),
 		APIKey:  key,
-		Cheap:   getenv("CHASE_MODEL_CHEAP", "deepseek-v4.1-flash"),
+		Cheap:   getenv("CHASE_MODEL_CHEAP", "glm-5.3-flash"),
 		Strong:  getenv("CHASE_MODEL_STRONG", ""),
 		HTTP:    httpx.Client(60 * time.Second),
 	}
@@ -240,15 +240,15 @@ func FromEnv() *Client {
 
 // Default7APIFallbackModels is the built-in same-API chain used
 // when the owner configured no fallback models on the default 7API
-// base: flash-tier models, cheapest first, verified present in
-// 7API's /models listing on 2026-12-15. It guarantees Lucas's rule
+// base: models probed live on 2026-12-15 (docs/modelos-7api.md).
+// mimo-v2.6-flash was removed: 403 unavailable in every shape. It guarantees Lucas's rule
 // "if the current model fails, fall automatically to the next
 // cheaper one, and so on" even with zero fallback configuration.
 // Owner list (CHASE_FALLBACK_MODELS) always wins; =none disables.
 var Default7APIFallbackModels = []string{
 	"deepseek-v4-flash-0731",
-	"glm-5.3-flash",
-	"mimo-v2.6-flash",
+	"kimi-k3.1-pro",
+	"deepseek-v4.1-flash",
 }
 
 func getenv(k, def string) string {
@@ -269,7 +269,7 @@ func (c *Client) Available() bool {
 }
 
 // ChainNames lists primary + fallback models for status/identity,
-// without keys: "deepseek-v4.1-flash → modelo-b → otro@api.example.com".
+// without keys: "glm-5.3-flash → modelo-b → otro@api.example.com".
 func (c *Client) ChainNames() []string {
 	if c == nil {
 		return nil

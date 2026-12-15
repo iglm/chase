@@ -19,7 +19,7 @@ func TestFromEnvDefaults7API(t *testing.T) {
 	if c.BaseURL != "https://7api.st/v1" {
 		t.Fatalf("base = %s", c.BaseURL)
 	}
-	if c.Cheap != "deepseek-v4.1-flash" {
+	if c.Cheap != "glm-5.3-flash" {
 		t.Fatalf("cheap = %s", c.Cheap)
 	}
 	if !c.Available() {

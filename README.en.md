@@ -45,7 +45,7 @@ CHASE_API_KEY=... CHASE_MODEL_CHEAP=... ./chase "open question"
 ```
 
 Default provider: **7API** (`https://7api.st/v1`, OpenAI-compatible),
-daily model `deepseek-v4.1-flash`. The key comes only from the
+daily model `glm-5.3-flash`. The key comes only from the
 `SEVENAPI_API_KEY` environment variable, never from files or chat;
 `.env.example` lists names only. Without a key, the agent runs
 deterministic + memory only. Override with `CHASE_API_BASE`,

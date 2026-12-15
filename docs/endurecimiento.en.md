@@ -81,7 +81,7 @@ Provider: the preset is **7API**. Google Gemini (official free tier, AI Studio k
   (`CHASE_FALLBACK_MODELS`, cheapest first) → other APIs
   (`CHASE_FALLBACKS`). With no fallback configuration on the
   default 7API base, the built-in flash chain applies:
-  `deepseek-v4-flash-0731 → glm-5.3-flash → mimo-v2.6-flash`
+  `deepseek-v4-flash-0731 → kimi-k3.1-pro → deepseek-v4.1-flash`
   (verified in 7API's `/models` listing on 2026-12-15);
   `CHASE_FALLBACK_MODELS=none` disables it and an owner list wins.
   A 400 naming `reasoning_effort` or `max_tokens` retries the

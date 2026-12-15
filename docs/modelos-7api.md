@@ -1,0 +1,54 @@
+# Modelos 7API: cuáles funcionan (sonda 2026-12-15)
+
+[English](modelos-7api.en.md)
+
+Sonda barata sobre los 44 modelos del catálogo vivo `/v1/models`:
+una llamada mínima por modelo (`Responde solo: OK`, `max_tokens=64`,
+`reasoning_effort=low`, temperatura 0) y un reintento ante 502/503.
+Datos crudos: `benchmarks/chase-vs-hermes-2026-12-15/sonda-7api.csv`.
+
+## Resultado
+
+| Clase | N | Modelos |
+|---|---:|---|
+| Funciona limpio | 21 | claude-haiku-5-5 (lento: 28,4 s), claude-opus-5-5, claude-opus-5-5-max (19,3 s), deepseek-v4.1-flash-1017-abliterated, deepseek-v4.1-flash-1017-abliterated-fast, deepseek-v4.1-flash-1214-abliterated, glm-5.3, glm-5.3-abliterated, glm-5.3-flash, gpt-5.5, gpt-5.6-luna, gpt-5.6-sol, gpt-6-luna, gpt-6-sol, gpt-6.1-sol, gpt-6.2-astra, gpt-6.3-astra, grok-4.6, grok-4.7, kimi-k3, kimi-k3.1-pro |
+| Funciona pero infla contexto | 6 | gemini-4-neon (6.924 tokens de entrada), glm-5.3-flash-uncensored (14.033), glm-5.3-uncensored (14.348), gpt-5.6-terra (3.475), gpt-6-astra (4.133), gpt-6.2-sol (5.082). La ruta inyecta un prompt oculto enorme: descartados para Chase. |
+| Vacío por razonamiento | 2 | deepseek-v4-flash-0731 y glm-5.2 quemaron los 64 tokens de salida razonando (`finish_reason=length`, contenido vacío). Con `max_tokens=500` deepseek-v4-flash-0731 sí responde: útil solo con tope amplio. |
+| No disponible | 15 | 503: claude-fable-5-2, claude-opus-4-6/4-7/4-8, deepseek-v4.1-flash, deepseek-v4.1-flash-1017, gemini-4-argon, grok-4.5. 403 «currently unavailable»: claude-opus-5, deepseek-v4.1-flash-1017-hq, mimo-v2.6-flash, mimo-v2.6-pro. 429/422 ocupado: claude-sonnet-5, gemini-4-carbon. Formato distinto: claude-sonnet-5-5. |
+
+## Por qué en un agente funciona y en otro no
+
+No es magia: 7API es un agregador con rutas distintas por modelo.
+
+1. **Formato de API distinto.** `claude-sonnet-5-5` rechaza
+   `/v1/chat/completions` (400 `unsupported_api_format`): solo acepta
+   `/v1/messages` formato Anthropic. Un agente que hable Anthropic lo
+   usa; uno OpenAI-compatible, no. Aun en su formato dio 429.
+2. **Tope de salida.** Chase pide máximo 500 tokens y razonamiento
+   bajo; Hermes pide miles y manda herramientas. Un modelo razonador
+   con tope corto devuelve vacío en Chase y responde en Hermes
+   (deepseek-v4-flash-0731: vacío a 64, OK a 500 en ambas formas).
+3. **Contexto inflado por ruta.** Algunas rutas inyectan prompts
+   ocultos de 3.500 a 14.348 tokens. En Hermes eso se esconde entre
+   sus 15.501 tokens; en Chase rompe el presupuesto y se nota.
+4. **Disponibilidad por ruta y momento.** 503/403/429 son del
+   proveedor aguas arriba, no del agente: deepseek-v4.1-flash y
+   mimo-v2.6-flash fallaron igual en forma Chase, forma Hermes con
+   herramientas y forma mínima. Kimi-k3 dio 502 en la sonda anterior
+   y OK en esta: es intermitencia, no incompatibilidad.
+5. **Parámetros.** Temperatura, `reasoning_effort`,
+   `max_tokens` vs `max_completion_tokens` y herramientas cambian
+   qué ruta acepta la petición; por eso Chase reintenta el dialecto
+   ante 400 y trata vacío/truncamiento como fallo reintentable.
+
+## Cadena de Chase tras la sonda
+
+Diario: `glm-5.3-flash` (limpio, 22 tokens de entrada, 1,95 s,
+US$0,025/M). Respaldo automático:
+`deepseek-v4-flash-0731 → kimi-k3.1-pro → deepseek-v4.1-flash`.
+Sale `mimo-v2.6-flash` (403 en todas las formas) y
+`deepseek-v4.1-flash` baja de diario a último respaldo mientras
+siga en 503. Lista propia con `CHASE_FALLBACK_MODELS` siempre manda.
+
+Repetir la sonda cuando 7API cambie el catálogo: estar en
+`/v1/models` no garantiza que el modelo responda.

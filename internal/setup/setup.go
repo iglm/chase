@@ -498,7 +498,7 @@ func (w *wizard) stepAPI() error {
 		w.println(w.t.apiNone)
 		return nil
 	}
-	defBase, defCheap := "https://7api.st/v1", "deepseek-v4.1-flash"
+	defBase, defCheap := "https://7api.st/v1", "glm-5.3-flash"
 	if n == 1 {
 		w.println(w.t.api7)
 	} else if n == 2 {

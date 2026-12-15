@@ -21,7 +21,7 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
   dependencies. On Android the same binary is embedded in the APK as
   `libchase.so` (arm64-v8a); there is no second implementation.
 - **Default provider 7API** (`https://7api.st/v1`, OpenAI-compatible),
-  daily model `deepseek-v4.1-flash`, with an automatic fallback chain
+  daily model `glm-5.3-flash`, with an automatic fallback chain
   (`CHASE_FALLBACK_MODELS`, `CHASE_FALLBACKS`). Any OpenAI-compatible
   API works by changing base, model and key. Google's API (official
   free tier) is only a configurable compatibility option; 7API stays

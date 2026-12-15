@@ -60,7 +60,7 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 En **Configurar** eliges la API y el modelo: **7API viene por
 defecto** (`https://7api.st/v1`, modelo diario
-`deepseek-v4.1-flash`), y para cualquier otra API compatible con
+`glm-5.3-flash`), y para cualquier otra API compatible con
 OpenAI solo cambias URL base, modelo y clave — sin listado infinito
 de proveedores. Puedes agregar **modelos de respaldo** en la misma
 API (separados por coma) y **otras APIs de respaldo**

@@ -46,7 +46,7 @@ CHASE_API_KEY=... CHASE_MODEL_CHEAP=... ./chase "pregunta abierta"
 ```
 
 Proveedor por defecto: **7API** (`https://7api.st/v1`, compatible con OpenAI),
-modelo diario `deepseek-v4.1-flash`. La clave va solo por la variable de
+modelo diario `glm-5.3-flash`. La clave va solo por la variable de
 entorno `SEVENAPI_API_KEY`, nunca en archivos ni en el chat; `.env.example`
 trae solo los nombres. Sin clave, el agente trabaja en modo determinista + memoria.
 Se puede cambiar con `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` y `CHASE_MODEL_STRONG`.

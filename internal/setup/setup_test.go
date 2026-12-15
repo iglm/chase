@@ -108,7 +108,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 	for _, want := range []string{
 		"SEVENAPI_API_KEY='" + fakeKey + "'",
 		"CHASE_API_BASE='https://7api.st/v1'",
-		"CHASE_MODEL_CHEAP='deepseek-v4.1-flash'",
+		"CHASE_MODEL_CHEAP='glm-5.3-flash'",
 		"CHASE_TELEGRAM_BOT_TOKEN='" + fakeToken + "'",
 		"CHASE_TELEGRAM_OWNER_IDS='810796748'",
 		"CHASE_WHATSAPP_ALLOWED_NUMBERS='573001234567'",

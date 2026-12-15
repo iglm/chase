@@ -57,7 +57,7 @@ Author: Lucas Mateo Tabares Franco · MIT License
 
 In **Settings** you choose the API and model: **7API is the
 default** (`https://7api.st/v1`, daily model
-`deepseek-v4.1-flash`), and for any other OpenAI-compatible API you
+`glm-5.3-flash`), and for any other OpenAI-compatible API you
 just change base URL, model and key — no infinite provider list.
 You can add **fallback models** on the same API (comma-separated)
 and **other fallback APIs**

@@ -62,7 +62,7 @@ soporte y benchmark de tokens por tipo de pregunta.
 ## Proveedor: 7API
 
 El cliente es compatible con OpenAI y apunta por defecto a 7API
-(`https://7api.st/v1`) con el modelo diario `deepseek-v4.1-flash`.
+(`https://7api.st/v1`) con el modelo diario `glm-5.3-flash`.
 La clave se lee solo del entorno (`SEVENAPI_API_KEY`, con
 `CHASE_API_KEY` como respaldo) y nunca se guarda en archivos,
 repos ni chat. `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` y

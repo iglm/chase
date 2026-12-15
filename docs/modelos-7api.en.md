@@ -1,0 +1,56 @@
+# 7API models: which ones work (probe 2026-12-15)
+
+[Español](modelos-7api.md)
+
+Cheap probe of all 44 models in the live `/v1/models` catalog: one
+minimal call per model (`Reply only: OK`, `max_tokens=64`,
+`reasoning_effort=low`, temperature 0) plus one retry on 502/503.
+Raw data: `benchmarks/chase-vs-hermes-2026-12-15/sonda-7api.csv`.
+
+## Result
+
+| Class | N | Models |
+|---|---:|---|
+| Works clean | 21 | claude-haiku-5-5 (slow: 28.4 s), claude-opus-5-5, claude-opus-5-5-max (19.3 s), deepseek-v4.1-flash-1017-abliterated, deepseek-v4.1-flash-1017-abliterated-fast, deepseek-v4.1-flash-1214-abliterated, glm-5.3, glm-5.3-abliterated, glm-5.3-flash, gpt-5.5, gpt-5.6-luna, gpt-5.6-sol, gpt-6-luna, gpt-6-sol, gpt-6.1-sol, gpt-6.2-astra, gpt-6.3-astra, grok-4.6, grok-4.7, kimi-k3, kimi-k3.1-pro |
+| Works but inflates context | 6 | gemini-4-neon (6,924 input tokens), glm-5.3-flash-uncensored (14,033), glm-5.3-uncensored (14,348), gpt-5.6-terra (3,475), gpt-6-astra (4,133), gpt-6.2-sol (5,082). The route injects a huge hidden prompt: discarded for Chase. |
+| Empty from reasoning | 2 | deepseek-v4-flash-0731 and glm-5.2 burned all 64 output tokens reasoning (`finish_reason=length`, empty content). With `max_tokens=500` deepseek-v4-flash-0731 does answer: useful only with a wide cap. |
+| Unavailable | 15 | 503: claude-fable-5-2, claude-opus-4-6/4-7/4-8, deepseek-v4.1-flash, deepseek-v4.1-flash-1017, gemini-4-argon, grok-4.5. 403 "currently unavailable": claude-opus-5, deepseek-v4.1-flash-1017-hq, mimo-v2.6-flash, mimo-v2.6-pro. 429/422 busy: claude-sonnet-5, gemini-4-carbon. Different format: claude-sonnet-5-5. |
+
+## Why it works in one agent and not another
+
+No magic: 7API is an aggregator with different routes per model.
+
+1. **Different API format.** `claude-sonnet-5-5` rejects
+   `/v1/chat/completions` (400 `unsupported_api_format`): it only
+   accepts Anthropic-format `/v1/messages`. An agent speaking
+   Anthropic can use it; an OpenAI-compatible one cannot. Even in
+   its own format it returned 429.
+2. **Output cap.** Chase asks for at most 500 tokens with low
+   reasoning; Hermes asks for thousands and sends tools. A reasoning
+   model with a short cap returns empty in Chase and answers in
+   Hermes (deepseek-v4-flash-0731: empty at 64, OK at 500 in both
+   shapes).
+3. **Route-inflated context.** Some routes inject hidden prompts of
+   3,500 to 14,348 tokens. In Hermes that hides inside its 15,501
+   tokens; in Chase it breaks the budget and shows.
+4. **Route and moment availability.** 503/403/429 come from the
+   upstream provider, not the agent: deepseek-v4.1-flash and
+   mimo-v2.6-flash failed identically in Chase shape, Hermes
+   tool shape and minimal shape. Kimi-k3 gave 502 in the previous
+   probe and OK in this one: intermittence, not incompatibility.
+5. **Parameters.** Temperature, `reasoning_effort`, `max_tokens`
+   vs `max_completion_tokens` and tools change which route accepts
+   the request; that is why Chase retries the dialect on 400 and
+   treats empty/truncation as a retryable failure.
+
+## Chase chain after the probe
+
+Daily: `glm-5.3-flash` (clean, 22 input tokens, 1.95 s,
+US$0.025/M). Automatic fallback:
+`deepseek-v4-flash-0731 → kimi-k3.1-pro → deepseek-v4.1-flash`.
+`mimo-v2.6-flash` is out (403 in every shape) and
+`deepseek-v4.1-flash` drops from daily to last fallback while it
+stays on 503. An owner list via `CHASE_FALLBACK_MODELS` always wins.
+
+Repeat the probe when 7API changes the catalog: being listed in
+`/v1/models` does not guarantee the model answers.
