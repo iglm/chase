@@ -44,6 +44,8 @@ type geocodingResponse struct {
 		Longitude float64 `json:"longitude"`
 		Country   string  `json:"country"`
 		Admin1    string  `json:"admin1"`
+		Admin2    string  `json:"admin2"`
+		Admin3    string  `json:"admin3"`
 		Timezone  string  `json:"timezone"`
 	} `json:"results"`
 }
@@ -120,9 +122,30 @@ type place struct {
 }
 
 func (c *Client) geocode(ctx context.Context, city string) (place, error) {
+	// "Sevilla, Valle del Cauca" must not resolve to Sevilla, Spain:
+	// query the bare city, fetch candidates and score the qualifiers
+	// against region/country instead of trusting the first hit.
+	parts := strings.Split(city, ",")
+	query := strings.TrimSpace(parts[0])
+	var qualifiers []string
+	for _, part := range parts[1:] {
+		if part = strings.TrimSpace(part); part != "" {
+			qualifiers = append(qualifiers, part)
+		}
+	}
+	// Natural phrasing without a comma: "Sevilla Valle del Cauca".
+	if len(qualifiers) == 0 {
+		for _, suffix := range []string{" Valle del Cauca", " Colombia"} {
+			if strings.HasSuffix(strings.ToLower(query), strings.ToLower(suffix)) && len(query) > len(suffix) {
+				qualifiers = append(qualifiers, strings.TrimSpace(suffix))
+				query = strings.TrimSpace(query[:len(query)-len(suffix)])
+				break
+			}
+		}
+	}
 	u := c.base(c.GeocodingBaseURL, defaultGeocodingBaseURL) + "/v1/search?" + url.Values{
-		"name":     {city},
-		"count":    {"1"},
+		"name":     {query},
+		"count":    {"10"},
 		"language": {"es"},
 		"format":   {"json"},
 	}.Encode()
@@ -137,8 +160,32 @@ func (c *Client) geocode(ctx context.Context, city string) (place, error) {
 	if len(resp.Results) == 0 {
 		return place{}, fmt.Errorf("%w: %q", ErrCityNotFound, city)
 	}
-	r := resp.Results[0]
-	return place{name: r.Name, region: r.Admin1, country: r.Country, timezone: r.Timezone, lat: r.Latitude, lon: r.Longitude}, nil
+	best, bestScore := resp.Results[0], -1
+	for _, r := range resp.Results {
+		score := 0
+		if normalizePlace(r.Name) == normalizePlace(query) {
+			score += 10
+		}
+		haystack := normalizePlace(strings.Join([]string{r.Admin1, r.Admin2, r.Admin3, r.Country}, " "))
+		for _, q := range qualifiers {
+			if strings.Contains(haystack, normalizePlace(q)) {
+				score += 100
+			}
+		}
+		if score > bestScore {
+			best, bestScore = r, score
+		}
+	}
+	if len(qualifiers) > 0 && bestScore < 100 {
+		return place{}, fmt.Errorf("%w: %q", ErrCityNotFound, city)
+	}
+	return place{name: best.Name, region: best.Admin1, country: best.Country, timezone: best.Timezone, lat: best.Latitude, lon: best.Longitude}, nil
+}
+
+func normalizePlace(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	replacer := strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
+	return strings.Join(strings.Fields(replacer.Replace(s)), " ")
 }
 
 func (c *Client) forecast(ctx context.Context, p place) (Weather, error) {

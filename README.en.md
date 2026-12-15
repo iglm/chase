@@ -71,7 +71,7 @@ docs/              full design ES/EN
 
 ## Status
 
-Prototype v0.4.0 tested with `go vet`, `go test ./...` and a `-dry`
+Stable release v0.7.0 tested with `go vet`, `go test ./...` and a `-dry`
 run in CI. Telegram channel ready (long polling, private chats,
 pairing: the owner approves codes/IDs with `/approve` from their
 own Telegram, like Hermes): see [docs/telegram.en.md](docs/telegram.en.md). It needs its
@@ -100,3 +100,5 @@ Your choice of API/model (7API by default, any OpenAI-compatible API, no infinit
 Hardening (second opinion) and configurable official free Gemini option (7API stays the preset): [docs/endurecimiento.en.md](docs/endurecimiento.en.md) — atomic state with locks, staged PDF, anti-injection, validated cron and circuit-breaker fallback, essence intact.
 
 Daily use (round 2): reminders with snooze, notes/lists/tasks vault, voice notes, weather/headlines/TRM, office files and one-phrase backup: [docs/uso-diario.en.md](docs/uso-diario.en.md).
+
+Stable release v0.7.0 notes: [docs/version-0.7.0.en.md](docs/version-0.7.0.en.md).

@@ -232,3 +232,29 @@ func TestFormatES(t *testing.T) {
 		}
 	}
 }
+
+func TestWeatherQualifiedCityPicksRegion(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/search", func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("name"); got != "Sevilla" {
+			t.Errorf("consulta geocoding = %q, esperaba Sevilla", got)
+		}
+		fmt.Fprint(w, `{"results":[`+
+			`{"name":"Sevilla","latitude":37.38,"longitude":-5.99,"country":"España","admin1":"Andalucía","timezone":"Europe/Madrid"},`+
+			`{"name":"Sevilla","latitude":4.27,"longitude":-75.93,"country":"Colombia","admin1":"Valle del Cauca","timezone":"America/Bogota"}]}`)
+	})
+	mux.HandleFunc("/v1/forecast", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"timezone":"America/Bogota","current":{"time":"2026-12-15T10:15","temperature_2m":24.6,"weather_code":2},"daily":{}}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	for _, city := range []string{"Sevilla, Valle del Cauca", "Sevilla Valle del Cauca"} {
+		w, err := testClient(srv).Weather(context.Background(), city)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w.Region != "Valle del Cauca" || w.Country != "Colombia" {
+			t.Fatalf("%q resolvió a %s, %s, %s", city, w.City, w.Region, w.Country)
+		}
+	}
+}

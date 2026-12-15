@@ -16,8 +16,8 @@ ROOT="$PWD"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-VERSION="${CHASE_VERSION:-0.6.2}"
-CODE="${CHASE_VERSION_CODE:-8}"
+VERSION="${CHASE_VERSION:-0.7.0}"
+CODE="${CHASE_VERSION_CODE:-9}"
 OUT="$ROOT/android/dist"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -25,7 +25,7 @@ mkdir -p "$OUT"
 
 echo "== Chase Go binaries for Android =="
 mkdir -p "$WORK/lib/arm64-v8a"
-CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w" \
+CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -trimpath -ldflags="-s -w -X github.com/iglm/chase/internal/buildinfo.Version=$VERSION" \
   -o "$WORK/lib/arm64-v8a/libchase.so" ./cmd/chase
 # android/amd64 needs cgo/NDK; real phones are arm64, so the APK
 # ships arm64-v8a only (documented in docs/android.md).

@@ -18,6 +18,7 @@ import (
 	_ "time/tzdata" // owner timezone must work on any server
 
 	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/daily"
 	"github.com/iglm/chase/internal/delegate"
 	"github.com/iglm/chase/internal/gembridge"
@@ -195,9 +196,9 @@ func (a *Agent) statusLine(lang string) string {
 		if shared {
 			gb += "; shared assignments on"
 		}
-		return fmt.Sprintf("🐶 Chase status\n• Model: %s\n• Tokens today: %d of %d (%.0f%%)\n"+
+		return fmt.Sprintf("🐶 Chase status\n• Version: %s\n• Model: %s\n• Tokens today: %d of %d (%.0f%%)\n"+
 			"• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Cron jobs: %d",
-			model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("en"), a.socialStatus("en"), a.cronCount())
+			buildinfo.Version, model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("en"), a.socialStatus("en"), a.cronCount())
 	}
 	model := "sin configurar (determinista + memoria, 0 tokens)"
 	if a.Client != nil && a.Client.Available() {
@@ -210,9 +211,9 @@ func (a *Agent) statusLine(lang string) string {
 	if shared {
 		gb += "; encargos compartidos activos"
 	}
-	return fmt.Sprintf("🐶 Estado de Chase\n• Modelo: %s\n• Tokens hoy: %d de %d (%.0f%%)\n"+
+	return fmt.Sprintf("🐶 Estado de Chase\n• Versión: %s\n• Modelo: %s\n• Tokens hoy: %d de %d (%.0f%%)\n"+
 		"• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Trabajos cron: %d",
-		model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("es"), a.socialStatus("es"), a.cronCount())
+		buildinfo.Version, model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("es"), a.socialStatus("es"), a.cronCount())
 }
 
 // wireRouterInfo injects identity/status into the router. Called by

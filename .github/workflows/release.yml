@@ -41,7 +41,8 @@ jobs:
         run: |
           EXT=""; [ "$GOOS" = windows ] && EXT=".exe"
           mkdir -p dist/chase
-          go build -trimpath -ldflags="-s -w" -o "dist/chase/chase$EXT" ./cmd/chase
+          TAG="${{ inputs.tag || github.ref_name }}"
+          go build -trimpath -ldflags="-s -w -X github.com/iglm/chase/internal/buildinfo.Version=${TAG#v}" -o "dist/chase/chase$EXT" ./cmd/chase
           cp README.md README.en.md LICENSE dist/chase/
           cp -r examples dist/chase/
           cp scripts/install.sh scripts/install.ps1 dist/chase/ 2>/dev/null || true
@@ -111,5 +112,5 @@ jobs:
           cd dist && sha256sum chase-* Chase.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
           gh release create "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
-            --notes "Chase sin comandos (intencion natural web/lee/cron/Gemini), texto largo por trozos y APK Android nativo. Binarios: Linux, Windows, macOS, Termux y Chase.apk. Ver docs/android.md y docs/natural-y-texto-largo.md" \
+            --notes "Chase $TAG / Chase $TAG: uso diario sin comandos (recordatorios, notas/listas/tareas, voz, clima/titulares/TRM y ofimatica), endurecimiento, navegador universal y APK Android nativo. Daily use without commands (reminders, notes/lists/tasks, voice, weather/headlines/FX and office files), hardening, universal web reader and native Android APK. Docs: docs/uso-diario.md, docs/uso-diario.en.md, docs/version-0.7.0.md, docs/version-0.7.0.en.md" \
           || gh release upload "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber

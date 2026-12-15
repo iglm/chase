@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/whatsapp"
@@ -53,8 +54,13 @@ func main() {
 	tgRevoke := flag.Int64("telegram-revoke", 0, "revoke an approved Telegram user ID, then exit")
 	tgOwner := flag.Int64("telegram-owner", 0, "enroll a Telegram user ID as owner (bootstrap), then exit")
 	tgUsers := flag.Bool("telegram-users", false, "list Telegram owners/approved/pending, then exit")
+	version := flag.Bool("version", false, "print Chase version and exit")
 	sched := flag.Bool("scheduler", false, "run the safe cron daemon (allowlisted actions, budget, JSONL log)")
 	flag.Parse()
+	if *version {
+		fmt.Println("Chase", buildinfo.Version)
+		return
+	}
 	if setupMode || *setupFlag {
 		if _, err := setup.Run(setup.Config{
 			Lang: *setupLang, OutPath: *setupOut, Force: *setupForce,
