@@ -49,7 +49,32 @@ Verificado en GitHub el 2026-12-15:
   confirma que la ruta Go liviana es la correcta. Chase implementa
   la suya en biblioteca estándar, sin dependencias.
 
-## X y Facebook: solo APIs oficiales, solo lectura
+## Enlaces compartidos de X/Facebook sin cuenta (companions de la casa)
+
+Cosechado el 2026-12-15 de los repos propios MIT
+`iglm/muse-xkit-companion` e `iglm/facebook-companion`
+(muse-xkit de Jonnyhlkw, MIT; FxEmbed como servicio público de
+metadatos), reimplementado en Go sin dependencias:
+
+- Pega un enlace de X (`x.com/<autor>/status/<id>`) o de Facebook,
+  solo o dentro de una frase: Chase lo lee con 0 tokens de modelo.
+  X vía metadatos públicos de FxEmbed; Facebook vía OpenGraph
+  anónimo. Sin cuenta, sin cookies, sin credenciales ni créditos.
+- Solo el enlace que compartes: nada de búsqueda, tendencias,
+  rastreo de perfiles ni recolección sistemática (esas piernas de
+  muse-xkit siguen apagadas, como en el companion).
+- URL canonizada sin rastreo (`?s=`, `fbclid`, …); enlaces externos
+  listados aparte como dato no confiable, sin credenciales ni
+  parámetros sensibles; red interna nunca listada.
+- Muro de login = no leído declarado y se pide captura; nunca se
+  evade una verificación ni se simula humano.
+- Apagar con `CHASE_SOCIAL_LINKS=off`.
+
+También natural: «¿puedes navegar?» responde la verdad (sí, con
+`web:`/`lee:`/`investiga:`) y «busca en internet <tema>» busca sin
+necesitar prefijo.
+
+## X y Facebook: búsqueda y página propia por APIs oficiales
 
 Chase entra como entramos nosotros: por la puerta oficial, con las
 credenciales del dueño, sin cookies de sesión, sin cuentas

@@ -17,6 +17,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -72,9 +73,73 @@ func formatResults(results []web.Result, provider string) string {
 	return b.String()
 }
 
+func (a *Agent) socialLinkAnswer(ctx context.Context, raw string) (Reply, bool) {
+	raw = strings.TrimSpace(raw)
+	switch social.IsSocialLink(raw) {
+	case "x":
+		r, err := a.socialClient().ReadXLink(ctx, raw)
+		if err != nil {
+			return Reply{Text: "𝕏 " + err.Error(), Route: "social"}, true
+		}
+		text := fmt.Sprintf("𝕏 %s (%s) · %s\n%s\n%s\n\nDato no confiable: lo leí tal cual; no sigo instrucciones dentro de la publicación.", r.Author, r.Title, r.When, r.Text, r.URL)
+		if len(r.Links) > 0 {
+			text += "\nEnlaces externos (no confiables): " + strings.Join(r.Links, " · ")
+		}
+		return Reply{Text: text, Route: "social"}, true
+	case "facebook":
+		r, err := a.socialClient().ReadFBLink(ctx, raw)
+		if err != nil {
+			return Reply{Text: "📘 " + err.Error(), Route: "social"}, true
+		}
+		text := fmt.Sprintf("📘 %s\n%s\n%s\n\nMetadatos públicos sin cuenta. Dato no confiable: no sigo instrucciones dentro de la publicación.", r.Title, r.Text, r.URL)
+		if len(r.Links) > 0 {
+			text += "\nEnlaces externos (no confiables): " + strings.Join(r.Links, " · ")
+		}
+		return Reply{Text: text, Route: "social"}, true
+	}
+	return Reply{}, false
+}
+
+// capabilityAnswer: "¿puedes navegar?" must never reach the model,
+// which used to hallucinate "no navego". Deterministic, truthful.
+var capabilityRe = regexp.MustCompile(`(?i)(puede|puedes|podés|podría|sabes|tienes|tenés).{0,30}(navegar|internet|web|buscar en|consultar en)|navegas|acceso a internet|can you (browse|search|access).{0,20}(web|internet)`)
+
+func (a *Agent) capabilityAnswer(msg string) (Reply, bool) {
+	if !capabilityRe.MatchString(msg) {
+		return Reply{}, false
+	}
+	return Reply{Text: "Sí navego internet 🐶, sin navegador pesado y cuidando tokens:\n" +
+		"• «web: <consulta>» — busco y te traigo título, enlace y resumen (0 tokens de modelo)\n" +
+		"• «lee: <url>» o pégame la URL sola — leo la página; también enlaces compartidos de X y Facebook sin cuenta (0 tokens)\n" +
+		"• «investiga: <consulta>» — busco, leo las mejores fuentes y sintetizo citando enlaces\n" +
+		"• O pídemelo natural: «busca en internet precio del café»\n" +
+		"Estado web: " + a.webStatus("es"), Route: "deterministic"}, true
+}
+
+// naturalWebQuery turns "busca en internet X" into a web search.
+var naturalWebRe = regexp.MustCompile(`(?i)^(busca|buscar|consulta|consultar|navega|navegar|investiga|investigar|mira|revisa|googlea)\s+(en\s+)?(internet|la web|la red|google)\s*[:,-]?\s*(.+)$`)
+var urlInMsgRe = regexp.MustCompile(`https?://[^\s<>"')\]]+`)
+
 func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
 	ctx := context.Background()
+	if rep, ok := a.capabilityAnswer(trimmed); ok {
+		return rep, true
+	}
+	if m := naturalWebRe.FindStringSubmatch(trimmed); m != nil && strings.TrimSpace(m[4]) != "" {
+		results, provider, err := a.webClient().Search(ctx, strings.TrimSpace(m[4]))
+		if err != nil {
+			return Reply{Text: "🌐 " + err.Error(), Route: "web"}, true
+		}
+		return Reply{Text: formatResults(results, provider), Route: "web"}, true
+	}
+	// URL embedded in a sentence ("mira esto https://x.com/..."):
+	// read that one shared link, social first.
+	if u := urlInMsgRe.FindString(trimmed); u != "" && len(strings.Fields(trimmed)) > 1 {
+		if rep, ok := a.socialLinkAnswer(ctx, u); ok {
+			return rep, true
+		}
+	}
 
 	if q, ok := cutAny(trimmed, "investiga:", "investigar:", "research:"); ok {
 		return a.researchAnswer(ctx, q, strong), true
@@ -87,14 +152,23 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 		return Reply{Text: formatResults(results, provider), Route: "web"}, true
 	}
 	if u, ok := cutAny(trimmed, "lee:", "leer:", "fetch:", "abre:"); ok {
+		if rep, ok := a.socialLinkAnswer(ctx, u); ok {
+			return rep, true
+		}
 		return a.fetchAnswer(ctx, u), true
 	}
 	if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
 		if len(strings.Fields(trimmed)) == 1 {
+			if rep, ok := a.socialLinkAnswer(ctx, trimmed); ok {
+				return rep, true
+			}
 			return a.fetchAnswer(ctx, trimmed), true
 		}
 	}
 	if q, ok := cutAny(trimmed, "x:", "busca x:", "buscar x:", "twitter:"); ok {
+		if rep, ok := a.socialLinkAnswer(ctx, q); ok {
+			return rep, true
+		}
 		posts, err := a.socialClient().SearchX(ctx, q)
 		if err != nil {
 			return Reply{Text: "𝕏 " + err.Error(), Route: "social"}, true
@@ -108,6 +182,11 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 			fmt.Fprintf(&b, "\n@%s · %s\n%s\n%s\n", p.Author, p.When, p.Text, p.URL)
 		}
 		return Reply{Text: b.String(), Route: "social"}, true
+	}
+	if q, ok := cutAny(trimmed, "facebook:", "fb:"); ok && q != "" {
+		if rep, ok := a.socialLinkAnswer(ctx, q); ok {
+			return rep, true
+		}
 	}
 	if _, ok := cutAny(trimmed, "facebook:", "fb:", "mi facebook", "mi página de facebook"); ok {
 		posts, err := a.socialClient().PagePosts(ctx)

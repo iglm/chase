@@ -54,6 +54,7 @@ type Client struct {
 	// Base URLs are fields so tests never touch the network.
 	XBase  string
 	FBBase string
+	FxBase string // FxEmbed public metadata for shared X links
 }
 
 // FromEnv builds the client; empty credentials = channel off, honestly.
@@ -71,6 +72,7 @@ func FromEnv() *Client {
 		Timeout:        12 * time.Second,
 		XBase:          "https://api.x.com/2",
 		FBBase:         "https://graph.facebook.com",
+		FxBase:         "https://api.fxtwitter.com",
 	}
 }
 
@@ -92,10 +94,18 @@ func (c *Client) Status(lang string) string {
 			fb = "Graph API (your Page)"
 		}
 	}
-	if lang == "en" {
-		return fmt.Sprintf("X: %s · Facebook: %s (official APIs, read-only, no cookies)", x, fb)
+	links := "enlaces compartidos sin cuenta"
+	if !c.LinksEnabled() {
+		links = "enlaces sociales apagados"
 	}
-	return fmt.Sprintf("X: %s · Facebook: %s (APIs oficiales, solo lectura, sin cookies)", x, fb)
+	if lang == "en" {
+		links = "shared links, no account"
+		if !c.LinksEnabled() {
+			links = "social links off"
+		}
+		return fmt.Sprintf("X: %s · Facebook: %s · %s (read-only, no cookies)", x, fb, links)
+	}
+	return fmt.Sprintf("X: %s · Facebook: %s · %s (solo lectura, sin cookies)", x, fb, links)
 }
 
 func (c *Client) httpClient() *http.Client {

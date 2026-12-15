@@ -47,7 +47,32 @@ Checked on GitHub on 2026-12-15:
   lightweight Go route. Chase implements its own, standard library
   only, zero dependencies.
 
-## X and Facebook: official APIs only, read-only
+## Shared X/Facebook links, no account (house companions)
+
+Harvested 2026-12-15 from Lucas's own MIT repos
+`iglm/muse-xkit-companion` and `iglm/facebook-companion`
+(muse-xkit by Jonnyhlkw, MIT; FxEmbed public metadata service),
+reimplemented in Go with no dependencies:
+
+- Paste an X link (`x.com/<author>/status/<id>`) or a Facebook
+  link, alone or inside a sentence: Chase reads it at 0 model
+  tokens. X via FxEmbed public metadata; Facebook via anonymous
+  OpenGraph. No account, no cookies, no credentials, no credits.
+- Only the link you share: no search, trends, profile crawling or
+  systematic collection (those muse-xkit legs stay off, as in the
+  companion).
+- Canonical URL without tracking (`?s=`, `fbclid`, …); external
+  links listed separately as untrusted data, without credentials
+  or sensitive parameters; internal network never listed.
+- Login wall = declared unread, ask for a screenshot; never evade
+  a check or simulate a human.
+- Disable with `CHASE_SOCIAL_LINKS=off`.
+
+Natural language too: "can you browse?" answers truthfully (yes,
+with `web:`/`lee:`/`investiga:`) and "busca en internet <topic>"
+searches without a prefix.
+
+## X and Facebook: search and own Page via official APIs
 
 Chase enters the way we do: through the official door, with the
 owner's credentials, no session cookies, no burner accounts, no

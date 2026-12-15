@@ -138,3 +138,26 @@ func TestDelegateBigTaskConversation(t *testing.T) {
 		t.Fatalf("disabled shared space: %+v", rep)
 	}
 }
+
+// Lucas 2026-12-15: Chase said "no navego la web" despite web:/lee:.
+// Capability questions are deterministic and truthful, 0 tokens.
+func TestConversationCanYouBrowse(t *testing.T) {
+	a := conversationAgent(t)
+	for _, msg := range []string{"puede navegar en la web?", "¿puedes navegar en internet?", "tienes acceso a internet?"} {
+		rep, err := a.Answer(msg, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Input+rep.Output != 0 || !strings.Contains(rep.Text, "Sí navego") ||
+			!strings.Contains(rep.Text, "web:") || !strings.Contains(rep.Text, "lee:") {
+			t.Fatalf("%q -> %+v", msg, rep)
+		}
+		if strings.Contains(rep.Text, "No, por defecto no navego") {
+			t.Fatalf("old denial: %s", rep.Text)
+		}
+	}
+	prompt, _, _ := a.Dry("hola")
+	if !strings.Contains(prompt, "nunca digas que no puedes navegar") {
+		t.Fatalf("persona missing capabilities:\n%s", prompt)
+	}
+}

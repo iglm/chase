@@ -127,7 +127,8 @@ func (a *Agent) identityLine(lang string) string {
 			a.Client.Cheap, a.providerName(), strong)
 	}
 	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
-		"Para preguntas abiertas uso %s vía %s%s. Saludos, estado, hora y búsqueda en memoria nunca llegan al modelo: 0 tokens.",
+		"Para preguntas abiertas uso %s vía %s%s. Saludos, estado, hora y búsqueda en memoria nunca llegan al modelo: 0 tokens. "+
+		"Sí navego internet: «web: <consulta>» busca, «lee: <url>» lee páginas y enlaces de X/Facebook compartidos, «investiga: <consulta>» sintetiza citando fuentes.",
 		a.Client.Cheap, a.providerName(), strong)
 }
 
