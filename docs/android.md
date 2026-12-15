@@ -58,11 +58,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 ## API, modelo y respaldo automático
 
-En **Configurar** eliges la API y el modelo: **7API viene por
-defecto** (`https://7api.st/v1`, modelo diario
-`glm-5.3-flash`), y para cualquier otra API compatible con
-OpenAI solo cambias URL base, modelo y clave — sin listado infinito
-de proveedores. Puedes agregar **modelos de respaldo** en la misma
+En **Configurar** eliges el proveedor en una **lista desplegable**:
+**7API viene por defecto**, y también están OpenRouter, 9Router
+local, OmniRouter.app, Google, OpenAI, Groq, Together, DeepSeek,
+Mistral, xAI, OmniRoute local, LiteLLM, Ollama Cloud/local,
+LM Studio y otro compatible con OpenAI. Al elegir se rellenan URL
+base y modelo inicial, editables. Los locales deben estar corriendo
+y alcanzables desde el teléfono. Tabla: [proveedores.md](proveedores.md). Puedes agregar **modelos de respaldo** en la misma
 API (separados por coma) y **otras APIs de respaldo**
 (`https://api.ejemplo.com/v1|modelo|clave`, separadas por `;`): si
 la principal falla (red, clave, límite, 5xx), Chase prueba la

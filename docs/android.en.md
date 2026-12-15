@@ -55,10 +55,13 @@ Author: Lucas Mateo Tabares Franco · MIT License
 
 ## API, model and automatic fallback
 
-In **Settings** you choose the API and model: **7API is the
-default** (`https://7api.st/v1`, daily model
-`glm-5.3-flash`), and for any other OpenAI-compatible API you
-just change base URL, model and key — no infinite provider list.
+In **Settings** you pick the provider from a **dropdown**:
+**7API is the default**, alongside OpenRouter, local 9Router,
+OmniRouter.app, Google, OpenAI, Groq, Together, DeepSeek, Mistral,
+xAI, local OmniRoute, LiteLLM, Ollama Cloud/local, LM Studio and
+any other OpenAI-compatible API. Choosing fills in editable base
+URL and starting model. Local gateways must be running and
+reachable from the phone. Table: [proveedores.en.md](proveedores.en.md).
 You can add **fallback models** on the same API (comma-separated)
 and **other fallback APIs**
 (`https://api.example.com/v1|model|key`, `;`-separated): if the

@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/onboarding"
 	"io"
 	"net/http"
@@ -81,11 +82,11 @@ var es = texts{
 	overwriteQ:          "Ya existe %s. ¿Reconfigurar? Se guarda una copia de respaldo (600) antes de reemplazarlo",
 	aborted:             "Instalación cancelada. No se escribió nada.",
 	stepAPI:             "\n— Paso 1 de 5 · Modelo (API) —\nSin clave, Chase responde solo lo determinista y la memoria (0 tokens). Puedes agregarla después.",
-	apiChoice:           "Proveedor: 1) 7API (recomendado)  2) Google Gemini (tier gratis oficial)  3) Otro compatible con OpenAI  4) Sin modelo por ahora",
+	apiChoice:           "Proveedor (lista desplegable; Enter = 7API recomendado)",
 	apiNone:             "Modo determinista + memoria. Nada de gasto.",
 	api7:                "7API: la clave la obtienes en tu cuenta de 7API; pégala aquí, no se verá.",
 	apiGemini:           "Gemini gratis oficial: crea tu clave en Google AI Studio (aistudio.google.com/apikey) y pégala aquí, no se verá. Respeta los límites del tier gratis; Chase no rota claves ni evade cuotas.",
-	apiCustom:           "Cualquier API compatible con OpenAI (base /v1).",
+	apiCustom:           "Cualquier API compatible con OpenAI (base /v1). Los locales (9Router, OmniRoute, LiteLLM, Ollama, LM Studio) deben estar corriendo en tu equipo o servidor; en Android, 127.0.0.1 es el teléfono.",
 	baseURL:             "URL base de la API",
 	cheapModel:          "Modelo diario (barato)",
 	strongModel:         "Modelo fuerte (opcional, Enter para omitir)",
@@ -147,11 +148,11 @@ var en = texts{
 	overwriteQ:          "%s already exists. Reconfigure? A backup copy (0600) is kept before replacing it",
 	aborted:             "Setup cancelled. Nothing was written.",
 	stepAPI:             "\n— Step 1 of 5 · Model (API) —\nWithout a key, Chase answers deterministic + memory only (0 tokens). You can add it later.",
-	apiChoice:           "Provider: 1) 7API (recommended)  2) Google Gemini (official free tier)  3) Other OpenAI-compatible  4) No model for now",
+	apiChoice:           "Provider (dropdown list; Enter = recommended 7API)",
 	apiNone:             "Deterministic + memory mode. Zero spend.",
 	api7:                "7API: get the key from your 7API account; paste it here, it will not be shown.",
 	apiGemini:           "Official free Gemini: create your key in Google AI Studio (aistudio.google.com/apikey) and paste it here, it will not be shown. Free-tier limits apply; Chase never rotates keys or evades quotas.",
-	apiCustom:           "Any OpenAI-compatible API (/v1 base).",
+	apiCustom:           "Any OpenAI-compatible API (/v1 base). Local ones (9Router, OmniRoute, LiteLLM, Ollama, LM Studio) must be running on your machine or server; on Android, 127.0.0.1 is the phone.",
 	baseURL:             "API base URL",
 	cheapModel:          "Daily (cheap) model",
 	strongModel:         "Strong model (optional, Enter to skip)",
@@ -491,23 +492,40 @@ func Run(cfg Config) (Result, error) {
 
 func (w *wizard) stepAPI() error {
 	w.println(w.t.stepAPI)
-	n, err := w.choice(w.t.apiChoice, 1, 4)
+	// Dropdown: canonical preset registry from internal/model,
+	// 7API first, then routers/cloud/local, custom, and no-model.
+	var menu strings.Builder
+	menu.WriteString(w.t.apiChoice)
+	for i, preset := range model.ProviderPresets {
+		note := preset.NoteES
+		if w.lang == "en" {
+			note = preset.NoteEN
+		}
+		fmt.Fprintf(&menu, "\n  %d) %s — %s", i+1, preset.Name, note)
+	}
+	noneChoice := len(model.ProviderPresets) + 1
+	if w.lang == "en" {
+		fmt.Fprintf(&menu, "\n  %d) No model for now", noneChoice)
+	} else {
+		fmt.Fprintf(&menu, "\n  %d) Sin modelo por ahora", noneChoice)
+	}
+	n, err := w.choice(menu.String(), 1, noneChoice)
 	if err != nil {
 		return err
 	}
-	if n == 4 {
+	if n == noneChoice {
 		w.println(w.t.apiNone)
 		return nil
 	}
-	defBase, defCheap := "https://7api.st/v1", "glm-5.3-flash"
-	if n == 1 {
+	preset := model.ProviderPresets[n-1]
+	defBase, defCheap := preset.BaseURL, preset.DefaultCheap
+	switch preset.ID {
+	case "7api":
 		w.println(w.t.api7)
-	} else if n == 2 {
+	case "google":
 		w.println(w.t.apiGemini)
-		defBase, defCheap = "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.1-flash-lite"
-	} else {
+	default:
 		w.println(w.t.apiCustom)
-		defBase, defCheap = "", ""
 	}
 	base, err := w.ask(w.t.baseURL, defBase, false, validURL)
 	if err != nil {
@@ -517,11 +535,11 @@ func (w *wizard) stepAPI() error {
 	if err != nil {
 		return err
 	}
-	strong, err := w.ask(w.t.strongModel, "", true, nil)
+	strong, err := w.ask(w.t.strongModel, preset.DefaultStrong, true, nil)
 	if err != nil {
 		return err
 	}
-	key, err := w.askSecret(w.t.apiKey, false, nil)
+	key, err := w.askSecret(w.t.apiKey, preset.Local, nil)
 	if err != nil {
 		return err
 	}
@@ -533,11 +551,16 @@ func (w *wizard) stepAPI() error {
 	if err != nil {
 		return err
 	}
-	if n == 2 {
+	w.set("CHASE_PROVIDER", preset.ID, false)
+	if preset.ID == "google" {
 		w.set("GEMINI_API_KEY", key, true)
 		w.set("CHASE_GEMINI_MODEL", cheap, false)
 	} else {
-		w.set("SEVENAPI_API_KEY", key, true)
+		keyEnv := preset.KeyEnv
+		if keyEnv == "" {
+			keyEnv = "CHASE_API_KEY"
+		}
+		w.set(keyEnv, key, true)
 		// Google API is only a compatibility option: offered as
 		// fallback, never replacing the 7API preset by itself.
 		addGemini, err := w.yesNo(w.t.geminiFallbackQ, false)
@@ -704,9 +727,15 @@ func (w *wizard) stepPaths() error {
 }
 
 func (w *wizard) testConnections() error {
-	key, hasKey := w.values["SEVENAPI_API_KEY"]
+	key, hasKey := "", false
+	for _, preset := range model.ProviderPresets {
+		if v, ok := w.values[preset.KeyEnv]; ok && v != "" {
+			key, hasKey = v, true
+			break
+		}
+	}
 	if !hasKey {
-		key, hasKey = w.values["GEMINI_API_KEY"]
+		key, hasKey = w.values["CHASE_API_KEY"]
 	}
 	token, hasToken := w.values["CHASE_TELEGRAM_BOT_TOKEN"]
 	if !hasKey && !hasToken {

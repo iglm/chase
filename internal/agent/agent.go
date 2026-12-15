@@ -149,14 +149,23 @@ func (a *Agent) providerName() string {
 	if a.Client == nil || a.Client.BaseURL == "" {
 		return ""
 	}
-	host := a.Client.BaseURL
-	if u, err := url.Parse(host); err == nil && u.Host != "" {
-		host = u.Host
+	if a.Client.Provider != "" {
+		if preset, ok := model.ProviderByID(a.Client.Provider); ok {
+			name := preset.Name
+			if i := strings.Index(name, " ("); i >= 0 {
+				name = name[:i]
+			}
+			host := a.Client.BaseURL
+			if u, err := url.Parse(host); err == nil && u.Host != "" {
+				host = u.Host
+			}
+			if host != "" {
+				return name + " (" + host + ")"
+			}
+			return name
+		}
 	}
-	if strings.Contains(host, "7api") {
-		return "7API (" + host + ")"
-	}
-	return host
+	return model.ProviderName(a.Client.BaseURL)
 }
 
 // identityLine is the one truthful identity/model sentence, shared

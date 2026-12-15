@@ -16,11 +16,13 @@ go build -o chase ./cmd/chase
 
 ## The 5 steps
 
-1. **Model (API).** Provider: 7API (recommended, base URL and daily
-   model pre-filled), another OpenAI-compatible API, or no model
-   (deterministic + memory mode, 0 tokens). Asks for base URL, cheap
-   model, optional strong model and the API key **hidden** (not
-   shown while typing).
+1. **Model (API).** Provider dropdown: 7API (recommended/preset),
+   OpenRouter, local 9Router, OmniRouter.app, Google, OpenAI, Groq,
+   Together, DeepSeek, Mistral, xAI, local OmniRoute, LiteLLM,
+   Ollama Cloud/local, LM Studio, another OpenAI-compatible API, or
+   no model (deterministic + memory, 0 tokens). Choosing fills in
+   editable base URL and starting model; the key is **hidden**.
+   Table: [proveedores.en.md](proveedores.en.md).
 2. **Telegram.** Explains creating your own bot with @BotFather
    (`/newbot`, username ending in `bot`, never reuse the token of
    Hermes or any other running bot), asks for the hidden token, the

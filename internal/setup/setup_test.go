@@ -127,7 +127,7 @@ func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// English, no model, no Telegram, no WhatsApp, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n4\nn\nn\nn\n\n\n\ns\n"
+	input := "2\n18\nn\nn\nn\n\n\n\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -162,8 +162,8 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 	// Invalid choices/URLs/IDs retry, then succeed; backup is kept.
 	input := strings.Join([]string{
 		"s",                          // reconfigurar
-		"9",                          // proveedor inválido
-		"2",                          // otro OpenAI-compatible
+		"99",                         // proveedor inválido
+		"17",                         // otro OpenAI-compatible
 		"http://evil.example.com/v1", // URL inválida (http no local)
 		"https://api.example.com/v1",
 		"modelo-barato",
@@ -268,5 +268,30 @@ func TestWizardGoogleFallbackKeeps7APIPreset(t *testing.T) {
 	}
 	if strings.Contains(out, "clave-google") {
 		t.Fatal("google key leaked")
+	}
+}
+
+func TestWizardOpenRouterDropdown(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	// Provider 2 = OpenRouter, defaults, key, no fallbacks,
+	// no Google fallback, no channels, default paths, test, write.
+	input := strings.Join([]string{"2", "", "", "", fakeKey, "", "", "n", "n", "n", "n", "", "", "", "s", "s", ""}, "\n")
+	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	data, _ := os.ReadFile(path)
+	for _, want := range []string{"CHASE_PROVIDER='openrouter'", "OPENROUTER_API_KEY=", "CHASE_API_BASE='https://openrouter.ai/api/v1'"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("missing %s:\n%s", want, data)
+		}
+	}
+	if strings.Contains(out, fakeKey) {
+		t.Fatal("openrouter key leaked")
+	}
+	for _, want := range []string{"OpenRouter", "9Router", "OmniRouter.app", "OmniRoute"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("dropdown missing %s", want)
+		}
 	}
 }

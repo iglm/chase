@@ -18,7 +18,10 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -44,6 +47,40 @@ public final class MainActivity extends Activity {
     private boolean voiceModeDisclosed = false;
     private static final int REQ_MIC = 2;
     private static final int REQ_IMAGE = 3;
+
+    // Provider dropdown, mirrored from internal/model/providers.go.
+    // 7API stays first/preset. Local gateways must be running on
+    // the owner's machine/server; on Android 127.0.0.1 is the phone.
+    private static final String[] PROVIDER_IDS = {
+            "7api", "openrouter", "9router", "omnirouter", "google",
+            "openai", "groq", "together", "deepseek", "mistral", "xai",
+            "omniroute", "litellm", "ollama-cloud", "ollama", "lmstudio", "custom"
+    };
+    private static final String[] PROVIDER_LABELS = {
+            "7API (recomendado)", "OpenRouter", "9Router (local)",
+            "OmniRouter.app", "Google Gemini (tier gratis oficial)",
+            "OpenAI", "Groq", "Together AI", "DeepSeek", "Mistral AI", "xAI",
+            "OmniRoute (local)", "LiteLLM Proxy (local)", "Ollama Cloud",
+            "Ollama (local)", "LM Studio (local)", "Otro compatible con OpenAI"
+    };
+    private static final String[] PROVIDER_BASES = {
+            "https://7api.st/v1", "https://openrouter.ai/api/v1",
+            "http://127.0.0.1:20128/v1", "https://omnirouter.app/api/v1",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "https://api.openai.com/v1", "https://api.groq.com/openai/v1",
+            "https://api.together.ai/v1", "https://api.deepseek.com",
+            "https://api.mistral.ai/v1", "https://api.x.ai/v1",
+            "http://127.0.0.1:20128/v1", "http://127.0.0.1:4000/v1",
+            "https://ollama.com/v1", "http://127.0.0.1:11434/v1",
+            "http://127.0.0.1:1234/v1", ""
+    };
+    private static final String[] PROVIDER_MODELS = {
+            "glm-5.3-flash", "openrouter/auto", "kr/claude-sonnet-4.5",
+            "Flux/claude-opus-5.5", "gemini-3.1-flash-lite", "gpt-4o-mini",
+            "openai/gpt-oss-20b", "openai/gpt-oss-20b", "deepseek-flash",
+            "mistral-small-latest", "grok-3-mini", "auto", "auto",
+            "gpt-oss:20b", "llama3.1", "local-model", ""
+    };
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -365,9 +402,22 @@ public final class MainActivity extends Activity {
         form.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
         form.setPadding(pad, pad, pad, 0);
-        // API/model of the owner's choice: 7API prefilled by
-        // default; any other OpenAI-compatible API = type its
-        // base URL + model name. No infinite provider list.
+        // Provider dropdown: 7API preset first, then routers,
+        // cloud APIs, local gateways and custom. Choosing fills
+        // base/model defaults; both stay editable below.
+        TextView providerLabel = new TextView(this);
+        providerLabel.setText("Proveedor de API (lista desplegable)");
+        Spinner provider = new Spinner(this);
+        ArrayAdapter<String> providerAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, PROVIDER_LABELS);
+        providerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        provider.setAdapter(providerAdapter);
+        String savedProvider = engine.plainOr("provider", "7api");
+        int savedIndex = 0;
+        for (int i = 0; i < PROVIDER_IDS.length; i++) {
+            if (PROVIDER_IDS[i].equals(savedProvider)) savedIndex = i;
+        }
+        provider.setSelection(savedIndex);
         EditText apiBase = field("URL base API (7API por defecto)",
                 engine.plainOr("api_base", "https://7api.st/v1"), false);
         EditText modelCheap = field("Modelo diario",
@@ -387,6 +437,8 @@ public final class MainActivity extends Activity {
         EditText owner = field("Tu ID numérico de Telegram (dueño)", engine.getPlain("owner_id"), false);
         EditText searxng = field("SearXNG propio (opcional, https://…)", engine.getPlain("searxng_url"), false);
         EditText brave = field("Clave Brave Search (opcional)", engine.getSecret("brave_key"), true);
+        form.addView(providerLabel);
+        form.addView(provider);
         form.addView(apiBase);
         form.addView(modelCheap);
         form.addView(modelStrong);
@@ -399,8 +451,19 @@ public final class MainActivity extends Activity {
         form.addView(owner);
         form.addView(searxng);
         form.addView(brave);
+
+        boolean[] firstSelection = {true};
+        provider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (firstSelection[0]) { firstSelection[0] = false; return; }
+                if (!PROVIDER_BASES[pos].isEmpty()) apiBase.setText(PROVIDER_BASES[pos]);
+                if (!PROVIDER_MODELS[pos].isEmpty()) modelCheap.setText(PROVIDER_MODELS[pos]);
+                if ("7api".equals(PROVIDER_IDS[pos])) modelStrong.setText("gpt-6.3-astra");
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
         TextView note = new TextView(this);
-        note.setText("7API es el preset por defecto; la API de Google es solo una opción compatible de respaldo (tier gratis oficial, respeta sus límites). para otra API compatible con OpenAI cambia URL base, modelo y clave. Si la principal falla, Chase prueba solo los respaldos en orden. Las claves se guardan cifradas con el Keystore de Android. Sin clave respondo determinista y desde la memoria, 0 tokens.");
+        note.setText("7API es el preset por defecto. OpenRouter y OmniRouter.app funcionan en la nube con tu clave; 9Router, OmniRoute, LiteLLM, Ollama y LM Studio son locales y deben estar corriendo en tu equipo o servidor (en Android, 127.0.0.1 es el teléfono). La API de Google es solo una opción compatible de respaldo. URL base y modelo quedan editables. Si la principal falla, Chase prueba solo los respaldos en orden. Las claves se guardan cifradas con el Keystore de Android. Sin clave respondo determinista y desde la memoria, 0 tokens.");
         form.addView(note);
         ScrollView sv = new ScrollView(this);
         sv.addView(form);
@@ -409,6 +472,7 @@ public final class MainActivity extends Activity {
                 .setView(sv)
                 .setPositiveButton("Guardar", (d, w) -> {
                     try {
+                        engine.putPlain("provider", PROVIDER_IDS[provider.getSelectedItemPosition()]);
                         engine.putPlain("api_base", apiBase.getText().toString());
                         engine.putPlain("model_cheap", modelCheap.getText().toString());
                         engine.putPlain("model_strong", modelStrong.getText().toString());

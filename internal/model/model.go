@@ -6,9 +6,17 @@
 // owner-configured — no infinite provider list.
 //
 // Configuration (environment only, keys never in files or chat):
-//   - Primary: SEVENAPI_API_KEY (or CHASE_API_KEY), CHASE_API_BASE
-//     (default https://7api.st/v1, 7API), CHASE_MODEL_CHEAP
-//     (default glm-5.3-flash), CHASE_MODEL_STRONG.
+//   - Provider dropdown: CHASE_PROVIDER=7api|openrouter|9router|
+//     omnirouter|omniroute|google|openai|groq|together|deepseek|
+//     mistral|xai|litellm|ollama-cloud|ollama|lmstudio|custom.
+//     7API stays the preset. Each preset supplies base URL, key
+//     env name and editable default models (providers.go).
+//   - Primary overrides always win: CHASE_API_BASE (or
+//     CHASE_BASE_URL), CHASE_MODEL_CHEAP (or CHASE_MODEL),
+//     CHASE_MODEL_STRONG and CHASE_API_KEY. Provider-specific key
+//     envs (OPENROUTER_API_KEY, NINE_ROUTER_API_KEY, OMNI_API_KEY,
+//     OMNIROUTE_API_KEY, ...) are read only for their own preset:
+//     a key is never silently sent to a different host.
 //   - Same-API fallback models: CHASE_FALLBACK_MODELS=model-a,model-b
 //     (cheapest first). Unset on the default 7API base, a built-in
 //     flash-tier chain applies so a failing primary always falls
@@ -58,6 +66,7 @@ type Endpoint struct {
 }
 
 type Client struct {
+	Provider  string // canonical preset ID (7api default)
 	BaseURL   string // default https://7api.st/v1 (7API, OpenAI-compatible)
 	APIKey    string
 	Cheap     string
@@ -204,25 +213,88 @@ func GeminiEndpoint() (ep Endpoint, ok bool) {
 // models and CHASE_FALLBACKS). attempts() dedupes, so also listing
 // it by hand in CHASE_FALLBACKS is harmless.
 func FromEnv() *Client {
-	key := os.Getenv("SEVENAPI_API_KEY")
+	preset, hasPreset := ProviderByID(os.Getenv("CHASE_PROVIDER"))
+	if !hasPreset {
+		// No explicit provider: keep the historical 7API preset,
+		// unless the owner configured exactly a provider-specific
+		// key and no 7API/generic key. Then that provider is the
+		// obvious primary (e.g. only OPENROUTER_API_KEY set).
+		preset, _ = ProviderByID("7api")
+		if os.Getenv("SEVENAPI_API_KEY") == "" && os.Getenv("CHASE_API_KEY") == "" {
+			for _, cand := range ProviderPresets {
+				if cand.ID == "7api" || cand.ID == "google" || cand.ID == "custom" {
+					continue
+				}
+				if cand.KeyEnv != "" && os.Getenv(cand.KeyEnv) != "" {
+					preset = cand
+					break
+				}
+			}
+		}
+	}
+	key := ""
+	if preset.KeyEnv != "" {
+		key = os.Getenv(preset.KeyEnv)
+	}
 	if key == "" {
 		key = os.Getenv("CHASE_API_KEY")
 	}
+	// Historical alias: a 7API key in SEVENAPI_API_KEY still counts
+	// when the owner explicitly chose another preset only if no
+	// provider/generic key exists AND no base override points
+	// elsewhere. Never send it to a different host silently.
+	baseOverride := os.Getenv("CHASE_API_BASE")
+	if baseOverride == "" {
+		baseOverride = os.Getenv("CHASE_BASE_URL")
+	}
+	if key == "" && preset.ID == "7api" {
+		key = os.Getenv("SEVENAPI_API_KEY")
+	}
 	gemini, hasGemini := GeminiEndpoint()
+	base := preset.BaseURL
+	if base == "" {
+		base = "https://7api.st/v1"
+	}
+	if baseOverride != "" {
+		base = baseOverride
+	}
+	cheap := os.Getenv("CHASE_MODEL_CHEAP")
+	if cheap == "" {
+		cheap = os.Getenv("CHASE_MODEL")
+	}
+	if cheap == "" {
+		cheap = preset.DefaultCheap
+	}
+	if cheap == "" {
+		cheap = "glm-5.3-flash"
+	}
 	c := &Client{
-		BaseURL: strings.TrimRight(getenv("CHASE_API_BASE", "https://7api.st/v1"), "/"),
-		APIKey:  key,
-		Cheap:   getenv("CHASE_MODEL_CHEAP", "glm-5.3-flash"),
-		Strong:  os.Getenv("CHASE_MODEL_STRONG"),
-		HTTP:    httpx.Client(60 * time.Second),
+		Provider: preset.ID,
+		BaseURL:  strings.TrimRight(base, "/"),
+		APIKey:   key,
+		Cheap:    cheap,
+		Strong:   os.Getenv("CHASE_MODEL_STRONG"),
+		HTTP:     httpx.Client(60 * time.Second),
+	}
+	if c.Strong == "" {
+		c.Strong = preset.DefaultStrong
+	}
+	// If the base was overridden to a known host, identity/headers
+	// follow the real host; explicit provider still wins for the
+	// 9Router/OmniRoute same-port ambiguity.
+	if os.Getenv("CHASE_PROVIDER") == "" {
+		if inferred, ok := ProviderForBase(c.BaseURL); ok {
+			c.Provider = inferred.ID
+		}
 	}
 	switch {
-	case key == "" && hasGemini:
+	case preset.ID != "google" && key == "" && !preset.Local && hasGemini && os.Getenv("CHASE_PROVIDER") == "":
 		// Gemini-only: it is the primary, with its own model name
 		// (CHASE_MODEL_CHEAP names a model on the primary API,
 		// which does not exist here).
+		c.Provider = "google"
 		c.BaseURL, c.APIKey, c.Cheap = gemini.BaseURL, gemini.APIKey, gemini.Model
-	case key != "" && hasGemini:
+	case preset.ID != "google" && key != "" && hasGemini:
 		c.Fallbacks = append(c.Fallbacks, gemini)
 	}
 	if c.Strong == "" && key != "" && c.BaseURL == "https://7api.st/v1" {
@@ -235,7 +307,7 @@ func FromEnv() *Client {
 		fallbackModels = strings.Join(Default7APIFallbackModels, ",")
 	}
 	for _, m := range strings.Split(fallbackModels, ",") {
-		if m = strings.TrimSpace(m); m != "" && m != "none" && m != "off" && c.APIKey != "" {
+		if m = strings.TrimSpace(m); m != "" && m != "none" && m != "off" && (c.APIKey != "" || isLoopbackBase(c.BaseURL)) {
 			c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: c.BaseURL, Model: m, APIKey: c.APIKey})
 		}
 	}
@@ -269,7 +341,7 @@ func (c *Client) Available() bool {
 	if c == nil {
 		return false
 	}
-	if c.APIKey != "" && c.Cheap != "" {
+	if c.Cheap != "" && (c.APIKey != "" || isLoopbackBase(c.BaseURL)) {
 		return true
 	}
 	return len(c.Fallbacks) > 0
@@ -374,7 +446,7 @@ func (c *Client) attempts(strong bool) []Endpoint {
 	seen := map[string]bool{}
 	add := func(e Endpoint) {
 		k := e.BaseURL + "|" + e.Model
-		if e.BaseURL == "" || e.Model == "" || e.APIKey == "" || seen[k] {
+		if e.BaseURL == "" || e.Model == "" || (e.APIKey == "" && !isLoopbackBase(e.BaseURL)) || seen[k] {
 			return
 		}
 		seen[k] = true
@@ -511,7 +583,12 @@ func (c *Client) postChat(ep Endpoint, req chatReq) (string, int, int, error) {
 		return "", 0, 0, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Authorization", "Bearer "+ep.APIKey)
+	if ep.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+ep.APIKey)
+	}
+	for k, v := range headersFor(ep.BaseURL) {
+		httpReq.Header.Set(k, v)
+	}
 	httpClient := c.HTTP
 	if httpClient == nil {
 		httpClient = httpx.Client(60 * time.Second)

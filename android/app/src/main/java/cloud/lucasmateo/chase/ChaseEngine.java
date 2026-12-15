@@ -161,11 +161,12 @@ public final class ChaseEngine {
         env.put("TMPDIR", ctx.getCacheDir().getAbsolutePath());
         env.put("CHASE_TZ", java.util.TimeZone.getDefault().getID());
         env.put("CHASE_SHARED_DIR", sharedDir().getAbsolutePath());
+        putEnv(env, "CHASE_PROVIDER", plainOr("provider", "7api"));
         putEnv(env, "SEVENAPI_API_KEY", getSecret("api_key"));
         putEnv(env, "CHASE_API_KEY", getSecret("api_key"));
-        // Owner-chosen API/model: 7API by default, any other
-        // OpenAI-compatible API by typing its base URL + model.
-        // No infinite provider list.
+        // Provider dropdown preset (7API default; OpenRouter,
+        // 9Router, OmniRouter.app, OmniRoute, local gateways...),
+        // with editable base URL + model below.
         putEnv(env, "CHASE_API_BASE", plainOr("api_base", "https://7api.st/v1"));
         putEnv(env, "CHASE_MODEL_CHEAP", plainOr("model_cheap", "glm-5.3-flash"));
         putEnv(env, "CHASE_MODEL_STRONG", getPlain("model_strong"));
