@@ -18,15 +18,20 @@ import (
 	"time"
 	_ "time/tzdata" // owner timezone must work on any server
 
+	"github.com/iglm/chase/internal/agenda"
+	"github.com/iglm/chase/internal/automations"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/daily"
 	"github.com/iglm/chase/internal/delegate"
+	"github.com/iglm/chase/internal/documents"
 	"github.com/iglm/chase/internal/gembridge"
+	"github.com/iglm/chase/internal/mailbox"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/project"
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/router"
 	"github.com/iglm/chase/internal/schedule"
@@ -71,6 +76,11 @@ type Agent struct {
 	Active        *remind.ActiveStore
 	City          string
 	LedgerPath    string
+	Documents     *documents.Store
+	Projects      *project.Store
+	Agenda        *agenda.Store
+	Mailbox       *mailbox.Store
+	Automations   *automations.Store
 	confirmedOnce bool
 	turnDepth     int
 }
@@ -566,6 +576,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Schedule before daily-info: "recuérdame mañana dime el clima"
 	// programmes, it does not answer today's weather; and
 	// "borra el CRON-..." cancels instead of archiving a note.
+	if rep, ok := a.handsAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.naturalScheduleAnswer(msg); ok {
 		return rep, nil
 	}
