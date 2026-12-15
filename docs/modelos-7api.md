@@ -52,3 +52,20 @@ siga en 503. Lista propia con `CHASE_FALLBACK_MODELS` siempre manda.
 
 Repetir la sonda cuando 7API cambie el catálogo: estar en
 `/v1/models` no garantiza que el modelo responda.
+
+## Modelo recomendado por nivel (no solo el barato)
+
+- **Diario: `glm-5.3-flash`.** Limpio, rápido y barato; lo frecuente
+  ni siquiera llega al modelo.
+- **Fuerte/frontera: `gpt-6.3-astra`** (defecto de
+  `CHASE_MODEL_STRONG`, solo cuando se pide nivel fuerte). En sonda
+  respondió limpio sin inflar contexto (21 tokens de entrada) y en
+  la labor de clasificar fue correcto. Como Chase empaca pocos
+  tokens, el modelo carísimo se usa escaso y rinde calidad de
+  frontera a costo de bolsillo.
+- **Alternativa fuerte: `claude-opus-5-5`** (limpio, 2,34 s).
+  Evitar su variante `-max` para diario: 19,3 s.
+- **Descartados aunque funcionen:** rutas que inflan contexto
+  (gemini-4-neon, *-uncensored, gpt-5.6-terra, gpt-6-astra,
+  gpt-6.2-sol), lentos (claude-haiku-5-5, 28,4 s) y variantes
+  abliterated/uncensored como defecto, por calidad no verificada.

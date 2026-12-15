@@ -213,7 +213,7 @@ func FromEnv() *Client {
 		BaseURL: strings.TrimRight(getenv("CHASE_API_BASE", "https://7api.st/v1"), "/"),
 		APIKey:  key,
 		Cheap:   getenv("CHASE_MODEL_CHEAP", "glm-5.3-flash"),
-		Strong:  getenv("CHASE_MODEL_STRONG", ""),
+		Strong:  os.Getenv("CHASE_MODEL_STRONG"),
 		HTTP:    httpx.Client(60 * time.Second),
 	}
 	switch {
@@ -224,6 +224,11 @@ func FromEnv() *Client {
 		c.BaseURL, c.APIKey, c.Cheap = gemini.BaseURL, gemini.APIKey, gemini.Model
 	case key != "" && hasGemini:
 		c.Fallbacks = append(c.Fallbacks, gemini)
+	}
+	if c.Strong == "" && key != "" && c.BaseURL == "https://7api.st/v1" {
+		// Frontier tier probed clean 2026-12-15; used sparingly,
+		// only when the strong tier is explicitly requested.
+		c.Strong = "gpt-6.3-astra"
 	}
 	fallbackModels, fallbackSet := os.LookupEnv("CHASE_FALLBACK_MODELS")
 	if !fallbackSet && key != "" && c.BaseURL == "https://7api.st/v1" {

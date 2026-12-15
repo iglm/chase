@@ -54,3 +54,20 @@ stays on 503. An owner list via `CHASE_FALLBACK_MODELS` always wins.
 
 Repeat the probe when 7API changes the catalog: being listed in
 `/v1/models` does not guarantee the model answers.
+
+## Recommended model per tier (not just the cheap one)
+
+- **Daily: `glm-5.3-flash`.** Clean, fast and cheap; frequent work
+  never reaches the model at all.
+- **Strong/frontier: `gpt-6.3-astra`** (default for
+  `CHASE_MODEL_STRONG`, only when the strong tier is requested). It
+  answered clean without inflating context (21 input tokens) and was
+  correct on the classification task. Because Chase packs few
+  tokens, the expensive model is used sparingly and delivers
+  frontier quality at pocket cost.
+- **Strong alternative: `claude-opus-5-5`** (clean, 2.34 s). Avoid
+  its `-max` variant for daily use: 19.3 s.
+- **Discarded even though they work:** context-inflating routes
+  (gemini-4-neon, *-uncensored, gpt-5.6-terra, gpt-6-astra,
+  gpt-6.2-sol), slow ones (claude-haiku-5-5, 28.4 s) and
+  abliterated/uncensored variants as defaults, unverified quality.
