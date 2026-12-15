@@ -72,7 +72,11 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 		return strings.TrimSpace(m[4]), true, true
 	}
 	if m := whoIsRe.FindStringSubmatch(trimmed); m != nil {
-		return strings.TrimSpace(m[1]), true, true
+		name := strings.TrimSpace(m[1])
+		first := normLow(strings.Fields(name)[0])
+		if first != "mi" && first != "tu" && first != "ese" && first != "esa" && first != "el" && first != "la" {
+			return name, true, true
+		}
 	}
 	if m := naturalSearchRe.FindStringSubmatch(trimmed); m != nil {
 		verb, topic := normLow(m[1]), strings.TrimSpace(m[2])
@@ -201,7 +205,7 @@ func (a *Agent) naturalSchedule(msg string) (string, string, bool) {
 	low := normLow(rest)
 
 	// cada X minutos/horas
-	if em := everyRe.FindStringSubmatchIndex(rest); em != nil {
+	if em := everyRe.FindStringSubmatchIndex(rest); em != nil && hasVerb {
 		n, _ := strconv.Atoi(rest[em[2]:em[3]])
 		unit := normLow(rest[em[4]:em[5]])
 		spec := fmt.Sprintf("cada %dm", n)
@@ -232,12 +236,12 @@ func (a *Agent) naturalSchedule(msg string) (string, string, bool) {
 	hm := fmt.Sprintf("%02d:%02d", hour, min)
 	payload := cleanPayload(rest, tmIdx)
 	// los lunes a las 7 …
-	if wm := weekdayRe.FindStringSubmatch(low); wm != nil {
+	if wm := weekdayRe.FindStringSubmatch(low); wm != nil && hasVerb {
 		payload = cleanPayload(payload, weekdayRe.FindStringIndex(payload))
 		return fmt.Sprintf("cron %d %d * * %d", min, hour, weekdayNum[wm[1]]), payload, true
 	}
 	// cada día / diario a las 7 …
-	if dailyRe.MatchString(low) {
+	if dailyRe.MatchString(low) && hasVerb {
 		payload = cleanPayload(payload, dailyRe.FindStringIndex(payload))
 		return "diario " + hm, payload, true
 	}

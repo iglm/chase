@@ -136,6 +136,9 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 			return a.naturalSearchAnswer(ctx, q, true, strong), true
 		}
 	}
+	if m := regexp.MustCompile(`(?i)^(puedes|podrias|podrías|me puedes|quiero que|tienes que)\s+(buscar|busques|investigar)\s+(en\s+(internet|la web|google)\s+)?(.+)$`).FindStringSubmatch(trimmed); m != nil {
+		return a.naturalSearchAnswer(ctx, strings.TrimSpace(m[5]), false, strong), true
+	}
 	if rep, ok := a.capabilityAnswer(trimmed); ok {
 		return rep, true
 	}

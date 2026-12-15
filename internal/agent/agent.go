@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 	_ "time/tzdata" // owner timezone must work on any server
@@ -417,7 +418,7 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 		return Reply{Text: strings.TrimSpace(b.String()), Route: "delegate"}, true
 	}
 	for _, prefix := range []string{"verifica ", "verificar ", "verify "} {
-		if strings.HasPrefix(low, prefix) {
+		if strings.HasPrefix(low, prefix) && strings.HasPrefix(strings.ToLower(strings.TrimSpace(trimmed[len(prefix):])), "enc-") {
 			id := strings.TrimSpace(trimmed[len(prefix):])
 			if a.Shared == nil || !a.Shared.Enabled() {
 				return sharedOff(), true
@@ -478,6 +479,10 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 
 func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, error) {
 	a.wireRouterInfo()
+	// One normalisation for every route: greetings/vocatives first
+	// must not break anchored intents ("hola, busca...", "Chase, anota...").
+	msg = regexp.MustCompile(`(?i)^(holaa?|holis|buenas|buenos dias|buenos días|buenas tardes|buenas noches|oye|parce|chase|por favor|porfa)[,\s]+`).ReplaceAllString(strings.TrimSpace(msg), "")
+	if msg == "" { msg = "hola" }
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
@@ -493,15 +498,27 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	if rep, ok := a.longTextAnswer(msg, strong); ok {
 		return rep, nil
 	}
+	// Explicit prefixes win over every heuristic.
+	lowMsg := strings.ToLower(strings.TrimSpace(msg))
+	for _, pre := range []string{"web:", "lee:", "leer:", "fetch:", "x:", "facebook:", "investiga:", "programa:", "schedule:"} {
+		if strings.HasPrefix(lowMsg, pre) {
+			if rep, ok := a.scheduleAnswer(msg); ok { return rep, nil }
+			if rep, ok := a.webSocialAnswer(msg, strong); ok { return rep, nil }
+		}
+	}
+	if strings.HasPrefix(lowMsg, "busca:") || strings.HasPrefix(lowMsg, "search:") || strings.HasPrefix(lowMsg, "/") {
+		if res := a.Router.Route(msg); res.Handled { return Reply{Text: res.Answer, Route: res.Route}, nil }
+	}
 	if rep, ok := a.delegateAnswer(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.dailyAnswer(msg, sess); ok {
+	// Schedule before daily-info: "recuérdame mañana dime el clima"
+	// programmes, it does not answer today's weather; and
+	// "borra el CRON-..." cancels instead of archiving a note.
+	if rep, ok := a.naturalScheduleAnswer(msg); ok {
 		return rep, nil
 	}
-	// Schedule before web: "recuérdame mañana buscar el precio…"
-	// is a cron, not an immediate search.
-	if rep, ok := a.naturalScheduleAnswer(msg); ok {
+	if rep, ok := a.dailyAnswer(msg, sess); ok {
 		return rep, nil
 	}
 	if rep, ok := a.scheduleAnswer(msg); ok {

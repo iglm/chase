@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	budgetAskRe  = regexp.MustCompile(`(?i)(cu[aá]nto (llevo|he gastado|gast[eé]|va)|gasto de hoy|tokens de hoy|cu[aá]nto me queda|presupuesto de hoy|how much (have i|did i) (spent|used)|tokens today)`)
+	budgetAskRe  = regexp.MustCompile(`(?i)(cu[aá]nto (llevo|he gastado|gast[eé])|gasto de hoy|tokens de hoy|cu[aá]nto me queda de presupuesto|presupuesto de hoy|presupuesto de tokens|how much (have i|did i) (spent|used)|tokens today)`)
 	privacyAskRe = regexp.MustCompile(`(?i)(qu[eé] (tienes|guardas|recuerdas) (guardado )?(de|en) (este chat|m[ií]|esta conversaci[oó]n)|what do you (have|store|remember) (about|from) (me|this chat))`)
 	briefRe      = regexp.MustCompile(`(?i)\b(en breve|respuesta corta|muy corto|res[uú]melo en una (frase|l[ií]nea)|briefly|short answer)\b`)
 	listRe       = regexp.MustCompile(`(?i)\b(en lista|lista accionable|en viñetas|bullet list|as a list)\b`)

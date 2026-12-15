@@ -75,7 +75,7 @@ func (a *Agent) city() string {
 var (
 	noteSaveRe   = regexp.MustCompile(`(?i)^(anota|anótame|anotame|guarda|guardame|guárdame|recuerda|apunta)( que| esto)?[:,-]?\s+(.+)$`)
 	noteAskRe    = regexp.MustCompile(`(?i)^(que|qué) (te dije|anotaste|guardaste)( de| sobre)?\s*(.*)$|^(que|qué) (sabes|recuerdas) de (mi|mí|mis notas)\b\s*(.*)$|^(busca|buscar) en (mis )?notas\s+(.+)$`)
-	noteForgetRe = regexp.MustCompile(`(?i)^(olvida|borra|elimina)( lo de| la nota de| la nota)?\s+(.+)$`)
+	noteForgetRe = regexp.MustCompile(`(?i)^(olvida|borra|elimina)( lo de| la nota de| la nota)\s+(.+)$`)
 	listAddRe    = regexp.MustCompile(`(?i)^(agrega|añade|anade|pon|mete)\s+(.+?)\s+(a|al|en)\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$`)
 	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) hay en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(del mercado|de mercado|de compras|de la compra)$`)
 	listDoneRe   = regexp.MustCompile(`(?i)^(ya compre|ya compré|compre|compré|tacha|marca comprado)\s+(.+)$`)
@@ -87,7 +87,7 @@ var (
 	headlinesRe  = regexp.MustCompile(`(?i)^(que paso hoy|qué pasó hoy|noticias|titulares|que hay de nuevo|qué hay de nuevo)`)
 	rateRe       = regexp.MustCompile(`(?i)\b(dolar|dólar|trm)\b`)
 	morningRe    = regexp.MustCompile(`(?i)^(resumen de la manana|resumen de la mañana|resumen del dia|resumen del día|mi agenda|agenda de hoy|que tengo hoy|qué tengo hoy)`)
-	backupRe     = regexp.MustCompile(`(?i)^(haz|hace|crea|crear)?\s*(una\s+)?copia de (mis )?datos|^respalda(r)? (mis )?datos|^backup$`)
+	backupRe     = regexp.MustCompile(`(?i)^(haz|hace|crea|crear)\s+(una\s+)?copia de (mis )?datos|^respalda(r)? (mis )?datos|^backup$`)
 	officePathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:xlsx|ods|docx|odt|csv|tsv|json|md|txt|html)|[\w~-]+\.(?:xlsx|ods|docx|odt|csv|tsv|json|md|txt|html))\b`)
 )
 
@@ -126,7 +126,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 	}
 
 	// Explicit notes vault.
-	if m := noteSaveRe.FindStringSubmatch(trimmed); m != nil && !strings.HasPrefix(low, "recuerda") || (m != nil && strings.HasPrefix(low, "recuerda que")) {
+	if m := noteSaveRe.FindStringSubmatch(trimmed); m != nil && (!strings.HasPrefix(low, "guarda") || strings.HasPrefix(low, "guarda que") || strings.HasPrefix(low, "guarda esto") || strings.HasPrefix(low, "guardame") || strings.HasPrefix(low, "guárdame")) && (!strings.HasPrefix(low, "recuerda") || strings.HasPrefix(low, "recuerda que") || strings.HasPrefix(low, "no olvides que")) {
 		text := strings.TrimSpace(m[3])
 		entity, topic := splitEntityTopic(text)
 		res, err := a.notesStore().Remember(entity, topic, text)
@@ -183,7 +183,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(fmt.Sprintf("🛒 Limpié %d comprados.", n), "notes")
 	}
-	if m := listAddRe.FindStringSubmatch(trimmed); m != nil {
+	if m := listAddRe.FindStringSubmatch(trimmed); m != nil && regexp.MustCompile(`(?i)lista|mercado|compras`).MatchString(trimmed) {
 		item, list := strings.TrimSpace(m[2]), strings.TrimSpace(m[6])
 		items := splitItems(item)
 		added, err := a.notesStore().AddItems(list, items)
@@ -276,7 +276,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(text, "daily")
 	}
-	if weatherRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 10 && !strings.Contains(low, "laboral") && !strings.Contains(low, "organizacional") && !strings.Contains(low, "clima de") {
+	if weatherRe.MatchString(trimmed) && !regexp.MustCompile(`(?i)^(por que|por qué|que es|qué es|como funciona|cómo funciona)`).MatchString(trimmed) && !strings.Contains(low, "temperatura de") && !strings.Contains(low, "temperatura necesita") && len(strings.Fields(trimmed)) <= 10 && !strings.Contains(low, "laboral") && !strings.Contains(low, "organizacional") && !strings.Contains(low, "clima de") {
 		city := a.city()
 		if i := strings.LastIndex(low, " en "); i >= 0 {
 			city = strings.Trim(strings.TrimSpace(trimmed[i+4:]), " ?¿")
@@ -287,14 +287,14 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(daily.FormatWeather(w), "daily")
 	}
-	if headlinesRe.MatchString(trimmed) {
+	if headlinesRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 6 {
 		res, err := a.dailyClient().FetchHeadlines(context.Background(), 5)
 		if err != nil || len(res.Headlines) == 0 {
 			return det("📰 No pude traer titulares ahora. Prueba «busca noticias de hoy» y lo busco en la web.", "daily")
 		}
 		return det(daily.FormatHeadlines(res.Headlines), "daily")
 	}
-	if rateRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 10 && (strings.Contains(low, "precio") || strings.Contains(low, "trm") || strings.Contains(low, "cuanto") || strings.Contains(low, "hoy") || strings.Contains(low, "vale") || len(strings.Fields(trimmed)) <= 3) {
+	if rateRe.MatchString(trimmed) && !regexp.MustCompile(`(?i)^(que es|qué es|por que|por qué)`).MatchString(trimmed) && !strings.Contains(low, "canadiense") && !strings.Contains(low, "en euros") && len(strings.Fields(trimmed)) <= 10 && (strings.Contains(low, "precio") || strings.Contains(low, "trm") || strings.Contains(low, "cuanto") || strings.Contains(low, "hoy") || strings.Contains(low, "vale") || len(strings.Fields(trimmed)) <= 3) {
 		r, err := a.dailyClient().USDToCOP(context.Background())
 		if err != nil {
 			return det("💵 No pude consultar la TRM ahora. Prueba «busca precio del dólar».", "daily")
