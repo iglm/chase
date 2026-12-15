@@ -120,3 +120,5 @@ Native voice and OCR on Android (system dictation and speech, on-device Tesserac
 ## Why Chase against the top agents
 
 Chase wins where cost per turn matters: local tools first, offline for frequent work, minimal context and a frontier model only sparingly. In the same measured task it spent 772 tokens versus Hermes at 15,565. Honest agent-by-agent comparison, weaknesses included: [docs/comparativa-agentes.en.md](docs/comparativa-agentes.en.md).
+
+Master catalog of 120 deterministic tools (12 families, dispatch by name, 0 tokens): [docs/version-0.13.0.en.md](docs/version-0.13.0.en.md).

@@ -122,3 +122,5 @@ Memoria semántica local para carpetas/libros pesados (BM25 + conceptos ES/EN, v
 ## Por qué Chase frente al top de agentes
 
 Chase gana donde importa el costo por turno: herramientas locales primero, offline en lo frecuente, contexto mínimo y modelo de frontera solo escaso. En la misma labor medida gastó 772 tokens frente a 15.565 de Hermes. Comparación honesta, agente por agente, con debilidades: [docs/comparativa-agentes.md](docs/comparativa-agentes.md).
+
+Catálogo maestro de 120 herramientas deterministas (12 familias, despacho por nombre, 0 tokens): [docs/version-0.13.0.md](docs/version-0.13.0.md).
