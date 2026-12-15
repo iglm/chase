@@ -15,6 +15,7 @@ import (
 	"github.com/iglm/chase/internal/planner"
 	"github.com/iglm/chase/internal/promptfix"
 	"github.com/iglm/chase/internal/tools"
+	"github.com/iglm/chase/internal/transfer"
 	"github.com/iglm/chase/internal/updater"
 )
 
@@ -298,6 +299,60 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 			}
 			return det("Dato recibido ✅, plan desbloqueado sin repetir lo hecho. Dime «sigue el plan»:\n\n" + p.Summary())
 		}
+	}
+
+	// --- /context-transfer: handoff anti-degradación, 6 puntos, 0 tokens ---
+	if low == "/context-transfer" || low == "context-transfer" || low == "transferencia de contexto" ||
+		strings.HasPrefix(low, "/context-transfer ") || strings.HasPrefix(low, "context-transfer: ") {
+		nota := ""
+		if i := strings.Index(trim, " "); i > 0 && (strings.HasPrefix(low, "/context-transfer ") || strings.HasPrefix(low, "context-transfer: ")) {
+			nota = strings.TrimSpace(strings.TrimPrefix(trim[i+1:], ":"))
+		}
+		in := transfer.Input{
+			Personas:   []string{"Dueño (decide y aprueba)", "Chase (ejecuta local a 0 tokens; no depende de servidor, GemBridge ni Gemini)"},
+			Decisiones: []string{"Herramienta local primero, modelo después: lo determinista cuesta 0 tokens", "Productor ≠ verificador: ningún paso se marca hecho sin evidencia"},
+			Nota:       nota,
+		}
+		if g, ok, err := a.goalStore().Current(); err == nil && ok {
+			in.Objetivo = g.Texto + " (meta " + string(g.Estado) + ")"
+			for i, s := range g.Pasos {
+				if s.Hecha {
+					in.Hechas = append(in.Hechas, fmt.Sprintf("Meta paso %d: %s", i+1, s.Texto))
+				} else {
+					in.Pendientes = append(in.Pendientes, fmt.Sprintf("Meta paso %d: %s", i+1, s.Texto))
+				}
+			}
+			for _, c := range g.Criterios {
+				in.Decisiones = append(in.Decisiones, "Criterio de la meta: "+c)
+			}
+		}
+		if p, err := planStore().Active(); err == nil {
+			if in.Objetivo == "" {
+				in.Objetivo = p.Objetivo
+			}
+			in.Referencias = append(in.Referencias, "plan_id: "+p.ID+" (tamaño "+p.Tamano+", estado "+p.Estado+")")
+			for _, s := range p.Pasos {
+				linea := fmt.Sprintf("Plan paso %d [%s/%s]: %s", s.Num, s.Ruta, s.Estado, s.Accion)
+				if s.Estado == plan.PasoHecho {
+					if s.Evidencia != "" {
+						linea += " — evidencia: " + s.Evidencia
+					}
+					in.Hechas = append(in.Hechas, linea)
+				} else if s.Estado != plan.PasoOmitido && s.Estado != plan.PasoObsoleto {
+					in.Pendientes = append(in.Pendientes, linea)
+				}
+			}
+			if nx := p.Next(); nx != nil {
+				in.Siguiente = fmt.Sprintf("ejecuta el plan (siguiente elegible: paso %d, ruta %s: %s)", nx.Num, nx.Ruta, nx.Accion)
+			} else if ok, _ := p.DoneCheck(); ok {
+				in.Siguiente = "verifica el plan (todos los pasos hechos con evidencia)"
+			}
+		}
+		if a.Cerebro != "" {
+			in.Referencias = append(in.Referencias, "cerebro local: "+a.Cerebro)
+		}
+		in.Referencias = append(in.Referencias, "repo: https://github.com/iglm/chase", "versión Chase: "+buildinfo.Version)
+		return det(transfer.Build(in).Render())
 	}
 
 	// --- Planificación previa ---
