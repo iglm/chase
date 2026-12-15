@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,7 +90,7 @@ func TestSearchWithoutProviderIsHonest(t *testing.T) {
 
 func TestDefaultSearchNoProvider(t *testing.T) {
 	ddg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `<a class='result-link' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fcafe'>Café ejemplo</a>
+		io.WriteString(w, `<a class='result-link' href='//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fcafe'>Café ejemplo</a>
 		<td class='result-snippet'>Precio del café pergamino</td>`)
 	}))
 	defer ddg.Close()
