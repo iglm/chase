@@ -106,6 +106,11 @@ public final class ChaseEngine {
         return prefs().getString(name, "");
     }
 
+    public String plainOr(String name, String def) {
+        String v = getPlain(name);
+        return v.trim().isEmpty() ? def : v.trim();
+    }
+
     private SecretKey keystoreKey() throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
@@ -157,6 +162,16 @@ public final class ChaseEngine {
         env.put("CHASE_TZ", java.util.TimeZone.getDefault().getID());
         env.put("CHASE_SHARED_DIR", sharedDir().getAbsolutePath());
         putEnv(env, "SEVENAPI_API_KEY", getSecret("api_key"));
+        putEnv(env, "CHASE_API_KEY", getSecret("api_key"));
+        // Owner-chosen API/model: 7API by default, any other
+        // OpenAI-compatible API by typing its base URL + model.
+        // No infinite provider list.
+        putEnv(env, "CHASE_API_BASE", plainOr("api_base", "https://7api.st/v1"));
+        putEnv(env, "CHASE_MODEL_CHEAP", plainOr("model_cheap", "deepseek-v4.1-flash"));
+        putEnv(env, "CHASE_MODEL_STRONG", getPlain("model_strong"));
+        // Automatic fallback chain, Hermes-style.
+        putEnv(env, "CHASE_FALLBACK_MODELS", getPlain("fallback_models"));
+        putEnv(env, "CHASE_FALLBACKS", getSecret("fallback_chain"));
         putEnv(env, "CHASE_TELEGRAM_BOT_TOKEN", getSecret("telegram_token"));
         putEnv(env, "CHASE_TELEGRAM_OWNER_IDS", getPlain("owner_id"));
         putEnv(env, "CHASE_TELEGRAM_ALLOWED_IDS", getPlain("owner_id"));

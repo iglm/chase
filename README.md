@@ -95,3 +95,5 @@ Linux, Windows, macOS y Termux/Android, sin Python: [docs/instalacion.md](docs/i
 Sin comandos que aprender: intención natural (web, enlaces, cron, Gemini) y texto largo por trozos: [docs/natural-y-texto-largo.md](docs/natural-y-texto-largo.md).
 
 Android nativo (APK, sin Termux): [docs/android.md](docs/android.md) — chat, configuración cifrada con Keystore y servicio Telegram/cron en el teléfono.
+
+API/modelo a elección (7API por defecto, cualquier compatible con OpenAI sin listado infinito) y **cadena de respaldo automática** tipo Hermes: `CHASE_FALLBACK_MODELS` y `CHASE_FALLBACKS` (`base|modelo|clave`).

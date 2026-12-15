@@ -54,6 +54,8 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"",  // modelo barato
 		"",  // modelo fuerte omitido
 		fakeKey,
+		"", // modelos respaldo
+		"", // cadena respaldo
 		"s", // telegram
 		fakeToken,
 		"810796748", // dueño
@@ -166,6 +168,8 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 		"modelo-barato",
 		"", // fuerte
 		fakeKey,
+		"",            // modelos respaldo
+		"",            // cadena respaldo
 		"s",           // telegram
 		"no-es-token", // token inválido
 		fakeToken,
@@ -201,7 +205,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 
 func TestWizardSecretReaderIsUsed(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	secrets := []string{fakeKey}
+	secrets := []string{fakeKey, ""}
 	asked := 0
 	cfg := Config{
 		OutPath: path, Lang: "en",
@@ -213,13 +217,13 @@ func TestWizardSecretReaderIsUsed(t *testing.T) {
 	}
 	// API 7API defaults (key via secret reader), no channels,
 	// default paths, skip test, write.
-	input := "\n\n\n\nn\nn\nn\n\n\n\nn\ns\n"
+	input := "\n\n\n\n\nn\nn\nn\n\n\nn\ns\n"
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
 	}
-	if asked != 1 {
-		t.Fatalf("secret reader asked %d times, want 1", asked)
+	if asked != 2 {
+		t.Fatalf("secret reader asked %d times, want 2", asked)
 	}
 	if strings.Contains(out, fakeKey) {
 		t.Fatal("secret leaked into output")

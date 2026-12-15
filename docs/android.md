@@ -55,3 +55,17 @@ genera el AAB con la ficha completa. La CI
 cada cambio de `android/`, `cmd/` o `internal/`.
 
 Autor: Lucas Mateo Tabares Franco · Licencia MIT
+
+## API, modelo y respaldo automático
+
+En **Configurar** eliges la API y el modelo: **7API viene por
+defecto** (`https://7api.st/v1`, modelo diario
+`deepseek-v4.1-flash`), y para cualquier otra API compatible con
+OpenAI solo cambias URL base, modelo y clave — sin listado infinito
+de proveedores. Puedes agregar **modelos de respaldo** en la misma
+API (separados por coma) y **otras APIs de respaldo**
+(`https://api.ejemplo.com/v1|modelo|clave`, separadas por `;`): si
+la principal falla (red, clave, límite, 5xx), Chase prueba la
+cadena solo, en orden, como Hermes. En Android el DNS también va
+corregido: si el resolver del sistema no existe o apunta a
+loopback (`[::1]:53`), Chase usa DNS público (o `CHASE_DNS`).

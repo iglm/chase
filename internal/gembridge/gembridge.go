@@ -12,6 +12,7 @@
 package gembridge
 
 import (
+	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -90,7 +91,7 @@ func New(cfg Config) *Client {
 	if cfg.MaxResultBytes <= 0 {
 		cfg.MaxResultBytes = 6000
 	}
-	return &Client{cfg: cfg, HTTP: &http.Client{Timeout: cfg.Timeout}, Now: time.Now}
+	return &Client{cfg: cfg, HTTP: httpx.Client(cfg.Timeout), Now: time.Now}
 }
 
 // FromEnvClient is the wiring used by the agent core.

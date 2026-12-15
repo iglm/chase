@@ -130,6 +130,13 @@ func (a *Agent) identityLine(lang string) string {
 			"Con `chase setup` me conectas una API (7API por defecto)."
 	}
 	strong := ""
+	if names := a.Client.ChainNames(); len(names) > 1 {
+		if lang == "en" {
+			strong += ", automatic fallback chain: " + strings.Join(names[1:], " → ")
+		} else {
+			strong += ", cadena de respaldo automática: " + strings.Join(names[1:], " → ")
+		}
+	}
 	if a.Client.Strong != "" {
 		if lang == "en" {
 			strong = fmt.Sprintf(", strong tier %s only when asked", a.Client.Strong)

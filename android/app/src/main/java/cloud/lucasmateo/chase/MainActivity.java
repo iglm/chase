@@ -172,18 +172,38 @@ public final class MainActivity extends Activity {
         form.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
         form.setPadding(pad, pad, pad, 0);
-        EditText apiKey = field("Clave 7API (SEVENAPI_API_KEY)", engine.getSecret("api_key"), true);
+        // API/model of the owner's choice: 7API prefilled by
+        // default; any other OpenAI-compatible API = type its
+        // base URL + model name. No infinite provider list.
+        EditText apiBase = field("URL base API (7API por defecto)",
+                engine.plainOr("api_base", "https://7api.st/v1"), false);
+        EditText modelCheap = field("Modelo diario",
+                engine.plainOr("model_cheap", "deepseek-v4.1-flash"), false);
+        EditText modelStrong = field("Modelo fuerte (opcional)",
+                engine.getPlain("model_strong"), false);
+        EditText apiKey = field("Clave API (7API u otra compatible)", engine.getSecret("api_key"), true);
+        EditText fallbackModels = field("Modelos de respaldo misma API, separados por coma (opcional)",
+                engine.getPlain("fallback_models"), false);
+        EditText fallbackChain = field("Otras APIs de respaldo: https://api.ejemplo.com/v1|modelo|clave ; … (opcional)",
+                engine.getSecret("fallback_chain"), true);
+        fallbackChain.setSingleLine(false);
+        fallbackChain.setMinLines(2);
         EditText tgToken = field("Token bot Telegram (BotFather, bot propio)", engine.getSecret("telegram_token"), true);
         EditText owner = field("Tu ID numérico de Telegram (dueño)", engine.getPlain("owner_id"), false);
         EditText searxng = field("SearXNG propio (opcional, https://…)", engine.getPlain("searxng_url"), false);
         EditText brave = field("Clave Brave Search (opcional)", engine.getSecret("brave_key"), true);
+        form.addView(apiBase);
+        form.addView(modelCheap);
+        form.addView(modelStrong);
         form.addView(apiKey);
+        form.addView(fallbackModels);
+        form.addView(fallbackChain);
         form.addView(tgToken);
         form.addView(owner);
         form.addView(searxng);
         form.addView(brave);
         TextView note = new TextView(this);
-        note.setText("Las claves se guardan cifradas con el Keystore de Android y solo entran al proceso de Chase. Sin clave 7API respondo determinista y desde la memoria, 0 tokens.");
+        note.setText("7API viene por defecto; para otra API compatible con OpenAI cambia URL base, modelo y clave. Si la principal falla, Chase prueba solo los respaldos en orden. Las claves se guardan cifradas con el Keystore de Android. Sin clave respondo determinista y desde la memoria, 0 tokens.");
         form.addView(note);
         ScrollView sv = new ScrollView(this);
         sv.addView(form);
@@ -192,6 +212,11 @@ public final class MainActivity extends Activity {
                 .setView(sv)
                 .setPositiveButton("Guardar", (d, w) -> {
                     try {
+                        engine.putPlain("api_base", apiBase.getText().toString());
+                        engine.putPlain("model_cheap", modelCheap.getText().toString());
+                        engine.putPlain("model_strong", modelStrong.getText().toString());
+                        engine.putPlain("fallback_models", fallbackModels.getText().toString());
+                        engine.putSecret("fallback_chain", fallbackChain.getText().toString());
                         engine.putSecret("api_key", apiKey.getText().toString());
                         engine.putSecret("telegram_token", tgToken.getText().toString());
                         engine.putSecret("brave_key", brave.getText().toString());

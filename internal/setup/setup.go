@@ -17,6 +17,7 @@
 package setup
 
 import (
+	"github.com/iglm/chase/internal/httpx"
 	"bufio"
 	"encoding/json"
 	"fmt"
@@ -58,6 +59,7 @@ type texts struct {
 	welcome, langQ, invalid, eofAbort, overwriteQ, aborted     string
 	stepAPI, apiChoice, apiNone, api7, apiCustom               string
 	baseURL, cheapModel, strongModel, apiKey                   string
+	fallbackModels, fallbackChain                              string
 	stepTelegram, telegramQ, telegramHelp, telegramToken       string
 	ownerID, allowedIDs                                        string
 	stepWhatsApp, whatsappQ, waCloud, waEvolution              string
@@ -86,6 +88,8 @@ var es = texts{
 	cheapModel:    "Modelo diario (barato)",
 	strongModel:   "Modelo fuerte (opcional, Enter para omitir)",
 	apiKey:        "Clave API (oculta)",
+	fallbackModels: "Modelos de respaldo en la misma API, separados por coma (opcional, Enter para omitir)",
+	fallbackChain:  "Otras APIs de respaldo, una por línea o separadas por ; con formato https://api.ejemplo.com/v1|modelo|clave (opcional, oculto, Enter para omitir)",
 	stepTelegram:  "\n— Paso 2 de 5 · Telegram —\nChase necesita su propio bot: en Telegram habla con @BotFather, /newbot, nombre Chase y un usuario terminado en bot. No reutilices el token de Hermes ni de otro bot en marcha (Telegram daría conflicto a los dos).",
 	telegramQ:     "¿Conectar Telegram ahora?",
 	telegramHelp:  "El token te lo entrega BotFather al crear el bot.",
@@ -146,6 +150,8 @@ var en = texts{
 	cheapModel:    "Daily (cheap) model",
 	strongModel:   "Strong model (optional, Enter to skip)",
 	apiKey:        "API key (hidden)",
+	fallbackModels: "Fallback models on the same API, comma-separated (optional, Enter to skip)",
+	fallbackChain:  "Other fallback APIs, one per line or ;-separated as https://api.example.com/v1|model|key (optional, hidden, Enter to skip)",
 	stepTelegram:  "\n— Step 2 of 5 · Telegram —\nChase needs its own bot: in Telegram talk to @BotFather, /newbot, name Chase and a username ending in bot. Never reuse the token of Hermes or any other running bot (Telegram would conflict both).",
 	telegramQ:     "Connect Telegram now?",
 	telegramHelp:  "BotFather hands you the token when you create the bot.",
@@ -507,7 +513,17 @@ func (w *wizard) stepAPI() error {
 	if err != nil {
 		return err
 	}
+	fbModels, err := w.ask(w.t.fallbackModels, "", true, nil)
+	if err != nil {
+		return err
+	}
+	fbChain, err := w.askSecret(w.t.fallbackChain, true, nil)
+	if err != nil {
+		return err
+	}
 	w.set("SEVENAPI_API_KEY", key, true)
+	w.set("CHASE_FALLBACK_MODELS", fbModels, false)
+	w.set("CHASE_FALLBACKS", fbChain, true)
 	w.set("CHASE_API_BASE", strings.TrimRight(base, "/"), false)
 	w.set("CHASE_MODEL_CHEAP", cheap, false)
 	w.set("CHASE_MODEL_STRONG", strong, false)
@@ -709,7 +725,7 @@ func testAPI(baseURL, apiKey string) error {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+apiKey)
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	resp, err := httpx.Client(10 * time.Second).Do(req)
 	if err != nil {
 		return fmt.Errorf("network error")
 	}
@@ -724,7 +740,7 @@ func testAPI(baseURL, apiKey string) error {
 // testTelegram calls getMe. The token travels in the URL path (Bot
 // API design) and is never included in errors or logs.
 func testTelegram(token string) (string, error) {
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get("https://api.telegram.org/bot" + token + "/getMe")
+	resp, err := httpx.Client(10 * time.Second).Get("https://api.telegram.org/bot" + token + "/getMe")
 	if err != nil {
 		return "", fmt.Errorf("network error")
 	}

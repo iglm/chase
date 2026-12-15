@@ -16,6 +16,7 @@
 package whatsapp
 
 import (
+	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -66,7 +67,7 @@ func FromEnv() Config {
 		EvolutionInst:  os.Getenv("CHASE_WHATSAPP_EVOLUTION_INSTANCE"),
 		EvolutionKey:   os.Getenv("CHASE_WHATSAPP_EVOLUTION_APIKEY"),
 		GraphBase:      "https://graph.facebook.com/v21.0",
-		HTTP:           &http.Client{Timeout: 30 * time.Second},
+		HTTP:           httpx.Client(30 * time.Second),
 	}
 }
 

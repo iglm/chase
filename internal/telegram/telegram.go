@@ -9,6 +9,7 @@
 package telegram
 
 import (
+	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -62,7 +63,7 @@ func FromEnv(offsetPath string) Config {
 		OffsetPath: offsetPath,
 		StorePath:  DefaultStorePath(offsetPath),
 		APIBase:    "https://api.telegram.org",
-		HTTP:       &http.Client{Timeout: 70 * time.Second},
+		HTTP:       httpx.Client(70 * time.Second),
 	}
 }
 

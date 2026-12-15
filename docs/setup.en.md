@@ -75,3 +75,9 @@ set -a; . ./chase.env; set +a
 On a server: `./chase setup -setup-out /etc/chase/chase.env`, then
 restart the service. The file never goes into the repo:
 `.env.example` lists variable names only.
+
+**Automatic fallback:** step 1 also accepts fallback models on the
+same API (`CHASE_FALLBACK_MODELS`) and other compatible APIs
+(`CHASE_FALLBACKS`, `base|model|key` entries separated by `;`). If
+the primary fails, Chase walks the chain in order, Hermes-style,
+capped at 5 attempts.

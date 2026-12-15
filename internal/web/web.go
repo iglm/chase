@@ -22,6 +22,7 @@
 package web
 
 import (
+	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -138,7 +139,7 @@ func (c *Client) httpClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: c.Timeout}
+	return httpx.Client(c.Timeout)
 }
 
 // Search tries providers in order and returns the first success.

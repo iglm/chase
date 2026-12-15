@@ -56,7 +56,7 @@ func has(q string, phrases ...string) bool {
 	return false
 }
 
-var greetingsES = []string{"hola", "buenas", "buenos dias", "buenas tardes", "buenas noches", "que tal", "como estas", "como va", "hey", "saludos"}
+var greetingsES = []string{"hola", "holis", "holi", "holas", "buenas", "buenos dias", "buenas tardes", "buenas noches", "que tal", "como estas", "como va", "hey", "saludos"}
 var greetingsEN = []string{"hello", "hi", "hey there", "good morning", "good afternoon", "good evening", "how are you"}
 
 // stripGreeting removes a leading greeting so "hola, ¿qué hora es?"

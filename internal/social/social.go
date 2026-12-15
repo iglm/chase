@@ -21,6 +21,7 @@
 package social
 
 import (
+	"github.com/iglm/chase/internal/httpx"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -112,7 +113,7 @@ func (c *Client) httpClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: c.Timeout}
+	return httpx.Client(c.Timeout)
 }
 
 func (c *Client) getJSON(ctx context.Context, rawurl, auth string, out any) error {

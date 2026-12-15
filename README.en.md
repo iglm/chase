@@ -94,3 +94,5 @@ Linux, Windows, macOS and Termux/Android, no Python: [docs/instalacion.en.md](do
 No commands to learn: natural intent (web, links, cron, Gemini) and chunked long text: [docs/natural-y-texto-largo.en.md](docs/natural-y-texto-largo.en.md).
 
 Native Android (APK, no Termux): [docs/android.en.md](docs/android.en.md) — chat, Keystore-encrypted settings and Telegram/cron service on the phone.
+
+Your choice of API/model (7API by default, any OpenAI-compatible API, no infinite list) plus a Hermes-style **automatic fallback chain**: `CHASE_FALLBACK_MODELS` and `CHASE_FALLBACKS` (`base|model|key`).

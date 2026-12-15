@@ -75,3 +75,9 @@ set -a; . ./chase.env; set +a
 En servidor: `./chase setup -setup-out /etc/chase/chase.env` y
 reiniciar el servicio. El archivo nunca va al repo: `.env.example`
 trae solo los nombres de variables.
+
+**Respaldo automático:** en el paso 1 también puedes dejar modelos
+de respaldo en la misma API (`CHASE_FALLBACK_MODELS`) y otras APIs
+compatibles (`CHASE_FALLBACKS`, formato `base|modelo|clave`
+separadas por `;`). Si la principal falla, Chase prueba la cadena
+en orden, como Hermes, con tope de 5 intentos.
