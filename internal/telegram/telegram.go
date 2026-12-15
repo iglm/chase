@@ -378,7 +378,7 @@ func (b *Bot) handle(u update) {
 		return
 	}
 	if cmd == "start" || cmd == "pair" {
-		msg := "Soy Chase, tu agente liviano. Pregúntame; lo frecuente cuesta 0 tokens. Escribe «ayuda»."
+		msg := "¡Hola! Soy Chase 🐶, tu agente liviano: pequeño, fiel y cuidadoso con los tokens. Pregúntame lo que necesites; saludos, /status, hora y búsqueda en memoria cuestan 0 tokens. Escribe /help para ver todo."
 		if b.isOwner(st, uid) {
 			msg += "\nComo dueño puedes: /pending, /approve <código o ID>, /deny <código o ID>, /revoke <ID>, /users."
 		}

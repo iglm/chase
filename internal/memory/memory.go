@@ -33,10 +33,48 @@ type Store struct {
 	df   map[string]int // document frequency per term
 }
 
+var accentFold = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
+
 func tokenize(s string) []string {
-	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+	return strings.FieldsFunc(accentFold.Replace(strings.ToLower(s)), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	})
+}
+
+// stopwords carry no topic: a question made only of these ("hola,
+// ¿cómo estás?") must return no memory at all instead of dragging
+// irrelevant snippets into the prompt — that contamination was a
+// real bad-experience bug.
+var stopwords = map[string]bool{
+	"a": true, "al": true, "algo": true, "como": true, "con": true,
+	"cual": true, "cuales": true, "cuando": true, "de": true, "del": true,
+	"donde": true, "el": true, "en": true, "eres": true, "es": true,
+	"esta": true, "estas": true, "esto": true, "gracias": true,
+	"hola": true, "la": true, "las": true, "lo": true, "los": true,
+	"me": true, "mi": true, "para": true, "por": true, "que": true,
+	"quien": true, "se": true, "si": true, "sin": true, "su": true,
+	"te": true, "tu": true, "un": true, "una": true, "y": true,
+	"ya": true, "yo": true,
+	"am": true, "an": true, "and": true, "are": true, "do": true,
+	"for": true, "hello": true, "hi": true, "how": true, "i": true,
+	"in": true, "is": true, "it": true, "my": true,
+	"of": true, "on": true, "the": true, "to": true, "what": true,
+	"when": true, "where": true, "which": true, "who": true,
+	"with": true, "you": true, "your": true,
+}
+
+// queryTerms dedupes and drops stopwords/short tokens.
+func queryTerms(query string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, t := range tokenize(query) {
+		if len(t) < 3 || stopwords[t] || seen[t] {
+			continue
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	return out
 }
 
 // Load walks dir for .md files. Index files (MEMORY.md, INDEX.md) are
@@ -74,7 +112,7 @@ func Load(dir string) (*Store, error) {
 // Search returns the best snippets for query within maxBytes total.
 // BM25 with k1=1.2, b=0.75 over paragraphs.
 func (s *Store) Search(query string, maxBytes int) []Snippet {
-	terms := tokenize(query)
+	terms := queryTerms(query)
 	if len(terms) == 0 || len(s.docs) == 0 {
 		return nil
 	}
@@ -106,6 +144,22 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Score > out[j].Score })
+	// Relevance gate: weak matches are contamination, not context.
+	// Keep only snippets scoring at least 35% of the best and above
+	// an absolute floor, so an unrelated question gets no memory.
+	if len(out) > 0 {
+		floor := out[0].Score * 0.35
+		if floor < 0.5 {
+			floor = 0.5
+		}
+		kept := out[:0]
+		for _, sn := range out {
+			if sn.Score >= floor {
+				kept = append(kept, sn)
+			}
+		}
+		out = kept
+	}
 
 	// Cap by bytes: relevance first, budget always.
 	var capped []Snippet

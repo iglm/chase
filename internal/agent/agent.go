@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/iglm/chase/internal/budget"
@@ -54,6 +55,7 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
 	}}
+	a.wireRouterInfo()
 	return a, nil
 }
 
@@ -63,6 +65,118 @@ type Reply struct {
 	Route  string // deterministic | memory | gembridge | gembridge-fallback | cheap | strong
 	Input  int
 	Output int
+}
+
+// providerName names the configured provider from its base URL host,
+// without ever exposing the key.
+func (a *Agent) providerName() string {
+	if a.Client == nil || a.Client.BaseURL == "" {
+		return ""
+	}
+	host := a.Client.BaseURL
+	if u, err := url.Parse(host); err == nil && u.Host != "" {
+		host = u.Host
+	}
+	if strings.Contains(host, "7api") {
+		return "7API (" + host + ")"
+	}
+	return host
+}
+
+// identityLine is the one truthful identity/model sentence, shared
+// by the deterministic router and the packed prompt.
+func (a *Agent) identityLine(lang string) string {
+	if a.Client == nil || !a.Client.Available() {
+		if lang == "en" {
+			return "I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. " +
+				"Right now no model is configured, so I answer deterministically and from memory at 0 tokens. " +
+				"Run `chase setup` to connect an API (7API by default)."
+		}
+		return "Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. " +
+			"Ahora mismo no tengo modelo configurado, así que respondo determinista y desde la memoria, con 0 tokens. " +
+			"Con `chase setup` me conectas una API (7API por defecto)."
+	}
+	strong := ""
+	if a.Client.Strong != "" {
+		if lang == "en" {
+			strong = fmt.Sprintf(", strong tier %s only when asked", a.Client.Strong)
+		} else {
+			strong = fmt.Sprintf(", nivel fuerte %s solo si se pide", a.Client.Strong)
+		}
+	}
+	if lang == "en" {
+		return fmt.Sprintf("I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. "+
+			"For open questions I use %s via %s%s. Greetings, status, time and memory search never reach the model: 0 tokens.",
+			a.Client.Cheap, a.providerName(), strong)
+	}
+	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
+		"Para preguntas abiertas uso %s vía %s%s. Saludos, estado, hora y búsqueda en memoria nunca llegan al modelo: 0 tokens.",
+		a.Client.Cheap, a.providerName(), strong)
+}
+
+// statusLine reports real state: model, provider, today's tokens,
+// memory size, GemBridge on/off and per-turn caps. No secrets.
+func (a *Agent) statusLine(lang string) string {
+	used := 0
+	if a.Ledger != nil {
+		used, _ = a.Ledger.TodayTotal()
+	}
+	paras, terms := 0, 0
+	if a.Store != nil {
+		paras, terms = a.Store.Stats()
+	}
+	bridge := a.Bridge != nil && a.Bridge.Enabled()
+	pct := 0.0
+	if a.Limits.MaxPerDay > 0 {
+		pct = 100 * float64(used) / float64(a.Limits.MaxPerDay)
+	}
+	if lang == "en" {
+		model := "not configured (deterministic + memory, 0 tokens)"
+		if a.Client != nil && a.Client.Available() {
+			model = fmt.Sprintf("%s via %s", a.Client.Cheap, a.providerName())
+		}
+		gb := "off (fully local)"
+		if bridge {
+			gb = "on (optional, read-only, local fallback)"
+		}
+		return fmt.Sprintf("🐶 Chase status\n• Model: %s\n• Tokens today: %d of %d (%.0f%%)\n"+
+			"• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s",
+			model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb)
+	}
+	model := "sin configurar (determinista + memoria, 0 tokens)"
+	if a.Client != nil && a.Client.Available() {
+		model = fmt.Sprintf("%s vía %s", a.Client.Cheap, a.providerName())
+	}
+	gb := "apagado (100 % local)"
+	if bridge {
+		gb = "encendido (opcional, solo lectura, fallback local)"
+	}
+	return fmt.Sprintf("🐶 Estado de Chase\n• Modelo: %s\n• Tokens hoy: %d de %d (%.0f%%)\n"+
+		"• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s",
+		model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb)
+}
+
+// wireRouterInfo injects identity/status into the router. Called by
+// New and lazily by Answer so hand-built agents behave the same.
+func (a *Agent) wireRouterInfo() {
+	if a.Router == nil {
+		a.Router = &router.Router{Store: a.Store}
+	}
+	if a.Router.Identity == nil {
+		a.Router.Identity = a.identityLine
+	}
+	if a.Router.Status == nil {
+		a.Router.Status = a.statusLine
+	}
+	if a.Router.BudgetToday == nil && a.Ledger != nil {
+		a.Router.BudgetToday = func() (int, int) {
+			used, _ := a.Ledger.TodayTotal()
+			return used, a.Limits.MaxPerDay
+		}
+	}
+	if a.Router.Store == nil {
+		a.Router.Store = a.Store
+	}
 }
 
 // localFallback answers from cerebro memory only (0 model tokens)
@@ -151,6 +265,7 @@ func shortErr(err error) string {
 
 // Answer runs the full flow for one message.
 func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
+	a.wireRouterInfo()
 	if res := a.Router.Route(msg); res.Handled {
 		return Reply{Text: res.Answer, Route: res.Route}, nil
 	}
@@ -159,16 +274,27 @@ func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 		return rep, nil
 	}
 	snips := a.Store.Search(msg, 6000)
-	prompt, est := packer.Pack(msg, snips, a.Limits.MaxInputPerTurn)
+	prompt, est := packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"))
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
 	}
-	if !a.Client.Available() {
+	if a.Client == nil || !a.Client.Available() {
+		// Friendly, honest, no raw memory dump: relevant snippets
+		// only, briefly, and how to connect a model.
 		var b strings.Builder
-		b.WriteString("Sin modelo configurado (SEVENAPI_API_KEY en el entorno). Memoria encontrada:")
-		for _, s := range snips {
-			fmt.Fprintf(&b, "\n\n[%s] %s", s.Path, s.Text)
+		b.WriteString("Eso es una pregunta abierta y ahora mismo no tengo modelo configurado, " +
+			"así que no te invento una respuesta 🐶.")
+		if len(snips) > 0 {
+			b.WriteString(" Esto sí lo tengo en la memoria:")
+			for i, s := range snips {
+				if i >= 2 {
+					break
+				}
+				fmt.Fprintf(&b, "\n\n[%s] %s", s.Path, s.Text)
+			}
 		}
+		b.WriteString("\n\nCon `chase setup` me conectas la API (7API por defecto) y respondo abierto con presupuesto cerrado. " +
+			"Mientras tanto: /status, «busca: <tema>» y lo frecuente cuestan 0 tokens.")
 		return Reply{Text: b.String(), Route: "memory"}, nil
 	}
 	answer, inTok, outTok, err := a.Client.Ask(prompt, strong, a.Limits.MaxOutputPerTurn)
@@ -179,13 +305,15 @@ func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 	if strong {
 		route = "strong"
 	}
-	_ = a.Ledger.Record(budget.Entry{Model: route, Input: inTok, Output: outTok, Route: route, Question: msg})
+	// Ledger records accounting only, never the question text:
+	// questions must not contaminate memory or logs.
+	_ = a.Ledger.Record(budget.Entry{Model: route, Input: inTok, Output: outTok, Route: route})
 	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}, nil
 }
 
 // Dry shows the packed prompt and estimate without calling anything.
 func (a *Agent) Dry(msg string) (prompt string, estTokens, snippets int) {
 	snips := a.Store.Search(msg, 6000)
-	prompt, estTokens = packer.Pack(msg, snips, a.Limits.MaxInputPerTurn)
+	prompt, estTokens = packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"))
 	return prompt, estTokens, len(snips)
 }

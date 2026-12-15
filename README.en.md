@@ -34,6 +34,7 @@ budget enter the prompt. Go, standard library only, single binary.
 
 ```bash
 go build -o chase ./cmd/chase
+./chase setup                          # guided installer, Hermes-style: API, Telegram, WhatsApp, owner, GemBridge
 ./chase "what time is it?"              # deterministic, 0 tokens
 ./chase "search: token budget"          # memory, 0 tokens
 ./chase -dry "how do I save tokens?"    # shows prompt + estimate
@@ -60,16 +61,23 @@ internal/agent/    shared CLI/Telegram core
 internal/telegram/ Telegram channel, owner-approved pairing
 internal/whatsapp/ WhatsApp channel, webhook + allowlist
 internal/gembridge/ optional GemBridge MCP, read-only + local fallback
+internal/setup/    bilingual guided installer (chase setup), hidden secrets, 0600 env
 examples/cerebro/  example memory (fictional)
 docs/              full design ES/EN
 ```
 
 ## Status
 
-Prototype v0.3.0 tested with `go vet`, `go test ./...` and a `-dry`
+Prototype v0.4.0 tested with `go vet`, `go test ./...` and a `-dry`
 run in CI. Telegram channel ready (long polling, private chats,
 pairing: the owner approves codes/IDs with `/approve` from their
 own Telegram, like Hermes): see [docs/telegram.en.md](docs/telegram.en.md). It needs its
 own BotFather bot; never reuse another running bot's token. WhatsApp ready in parallel (localhost webhook, allowlist): see [docs/whatsapp.en.md](docs/whatsapp.en.md). Optional GemBridge ready (hands on the server, read-only, local
 fallback with no dependency): see [docs/gembridge.en.md](docs/gembridge.en.md).
-Pending: own number, write tools with approval, session compaction.
+Guided installer ready (see [docs/setup.en.md](docs/setup.en.md)): walks
+through API, channels, owner and GemBridge step by step and writes the
+environment file with 0600. Greetings, identity, "what model are you?" and `/status` answer
+naturally and truthfully at 0 tokens; memory only enters when relevant
+(never contaminating greetings or unrelated questions) and the ledger
+never stores question text. Pending: own number, write tools with
+approval, session compaction.

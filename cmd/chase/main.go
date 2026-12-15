@@ -17,13 +17,32 @@ import (
 	"syscall"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/whatsapp"
 )
 
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
 func main() {
-	cerebro := flag.String("cerebro", "examples/cerebro", "cerebro memory directory")
-	ledgerPath := flag.String("ledger", "", "token ledger JSONL (default <cerebro>/.ledger.jsonl)")
+	// `chase setup` is the guided installer (Hermes-style wizard):
+	// API key, Telegram/WhatsApp channels, owner, optional GemBridge.
+	setupMode := false
+	if len(os.Args) > 1 && os.Args[1] == "setup" {
+		setupMode = true
+		os.Args = append(os.Args[:1], os.Args[2:]...)
+	}
+	cerebro := flag.String("cerebro", envOr("CHASE_CEREBRO", "examples/cerebro"), "cerebro memory directory")
+	ledgerPath := flag.String("ledger", os.Getenv("CHASE_LEDGER"), "token ledger JSONL (default <cerebro>/.ledger.jsonl)")
+	setupFlag := flag.Bool("setup", false, "run the guided installer wizard")
+	setupOut := flag.String("setup-out", "chase.env", "env file the installer writes (0600)")
+	setupLang := flag.String("setup-lang", "", "installer language: es or en (default: ask)")
+	setupForce := flag.Bool("setup-force", false, "installer overwrites the env file without asking (backup kept)")
 	strong := flag.Bool("strong", false, "use the strong model tier")
 	dry := flag.Bool("dry", false, "show the packed prompt and token estimate, call nothing")
 	wa := flag.Bool("whatsapp", false, "run the WhatsApp webhook channel (CHASE_WHATSAPP_*)")
@@ -34,6 +53,16 @@ func main() {
 	tgOwner := flag.Int64("telegram-owner", 0, "enroll a Telegram user ID as owner (bootstrap), then exit")
 	tgUsers := flag.Bool("telegram-users", false, "list Telegram owners/approved/pending, then exit")
 	flag.Parse()
+	if setupMode || *setupFlag {
+		if _, err := setup.Run(setup.Config{
+			Lang: *setupLang, OutPath: *setupOut, Force: *setupForce,
+			ReadSecret: readSecret,
+		}); err != nil {
+			fmt.Fprintln(os.Stderr, "setup:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *ledgerPath == "" {
 		*ledgerPath = filepath.Join(*cerebro, ".ledger.jsonl")
 	}
@@ -111,7 +140,7 @@ func main() {
 	}
 	msg := strings.Join(flag.Args(), " ")
 	if msg == "" {
-		fmt.Fprintln(os.Stderr, "uso: chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram | chase -whatsapp")
+		fmt.Fprintln(os.Stderr, "uso: chase setup | chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram | chase -whatsapp")
 		os.Exit(2)
 	}
 	if *dry {

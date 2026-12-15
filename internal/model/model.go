@@ -89,7 +89,11 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (answer string, 
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Authorization", "Bearer "+c.APIKey)
-	resp, err := c.HTTP.Do(httpReq)
+	httpClient := c.HTTP
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 60 * time.Second}
+	}
+	resp, err := httpClient.Do(httpReq)
 	if err != nil {
 		return "", 0, 0, err
 	}

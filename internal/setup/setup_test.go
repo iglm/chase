@@ -1,0 +1,245 @@
+package setup
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	fakeKey   = "sk-test-SECRETKEY-1234567890"
+	fakeToken = "123456789:AAEtestSECRETtoken_1234567890ab"
+)
+
+func runWizard(t *testing.T, input string, cfg Config) (Result, string, error) {
+	t.Helper()
+	var out bytes.Buffer
+	cfg.In = strings.NewReader(input)
+	cfg.Out = &out
+	if cfg.TestAPI == nil {
+		cfg.TestAPI = func(base, key string) error {
+			if key != fakeKey {
+				return fmt.Errorf("unexpected key")
+			}
+			return nil
+		}
+	}
+	if cfg.TestTelegram == nil {
+		cfg.TestTelegram = func(token string) (string, error) {
+			if token != fakeToken {
+				return "", fmt.Errorf("unexpected token")
+			}
+			return "chase_test_bot", nil
+		}
+	}
+	res, err := Run(cfg)
+	return res, out.String(), err
+}
+
+func TestWizardSpanishFullFlow(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sub", "chase.env")
+	// Lang ES, API 7API defaults, key, Telegram yes, token, owner,
+	// no extra IDs, WhatsApp Evolution, GemBridge yes, paths,
+	// test yes, write yes.
+	input := strings.Join([]string{
+		"1", // idioma
+		"",  // proveedor 7API
+		"",  // base
+		"",  // modelo barato
+		"",  // modelo fuerte omitido
+		fakeKey,
+		"s", // telegram
+		fakeToken,
+		"810796748", // dueño
+		"",          // IDs extra
+		"s",         // whatsapp
+		"2",         // evolution
+		"+573001234567",
+		"", // evolution URL
+		"", // instancia
+		"evo-secret-key",
+		"s", // gembridge
+		"https://gembridge.example.com/mcp",
+		"gem-secret",
+		"",  // tools
+		"",  // cerebro
+		"",  // ledger
+		"s", // probar
+		"s", // escribir
+		"",
+	}, "\n")
+	res, out, err := runWizard(t, input, Config{OutPath: path})
+	if err != nil {
+		t.Fatalf("wizard: %v\noutput:\n%s", err, out)
+	}
+	if res.Lang != "es" || res.Path != path {
+		t.Fatalf("result: %+v", res)
+	}
+	for _, secret := range []string{fakeKey, fakeToken, "evo-secret-key", "gem-secret"} {
+		if strings.Contains(out, secret) {
+			t.Fatalf("secret leaked into wizard output")
+		}
+	}
+	if !strings.Contains(out, "@chase_test_bot") {
+		t.Fatalf("telegram test result missing:\n%s", out)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("env perms = %o, want 600", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := string(data)
+	for _, want := range []string{
+		"SEVENAPI_API_KEY='" + fakeKey + "'",
+		"CHASE_API_BASE='https://7api.st/v1'",
+		"CHASE_MODEL_CHEAP='deepseek-v4.1-flash'",
+		"CHASE_TELEGRAM_BOT_TOKEN='" + fakeToken + "'",
+		"CHASE_TELEGRAM_OWNER_IDS='810796748'",
+		"CHASE_WHATSAPP_ALLOWED_NUMBERS='573001234567'",
+		"CHASE_WHATSAPP_EVOLUTION_INSTANCE='chase'",
+		"CHASE_GEMBRIDGE_URL='https://gembridge.example.com/mcp'",
+		"CHASE_CEREBRO='examples/cerebro'",
+	} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("env missing %q:\n%s", want, env)
+		}
+	}
+}
+
+func TestWizardEnglishMinimal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	// English, no model, no Telegram, no WhatsApp, no GemBridge,
+	// default paths, write yes. No test step (nothing to test).
+	input := "2\n3\nn\nn\nn\n\n\ns\n"
+	res, out, err := runWizard(t, input, Config{OutPath: path})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	if res.Lang != "en" {
+		t.Fatalf("lang = %s", res.Lang)
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Contains(string(data), "SEVENAPI_API_KEY") {
+		t.Fatalf("no-model mode must not write a key:\n%s", data)
+	}
+	if !strings.Contains(out, "Next steps") {
+		t.Fatalf("english next steps missing:\n%s", out)
+	}
+}
+
+func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	if err := os.WriteFile(path, []byte("OLD=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Lang preset ES; refuse reconfigure.
+	_, out, err := runWizard(t, "n\n", Config{OutPath: path, Lang: "es"})
+	if err == nil {
+		t.Fatalf("expected abort, output:\n%s", out)
+	}
+	data, _ := os.ReadFile(path)
+	if string(data) != "OLD=1\n" {
+		t.Fatalf("existing file modified on abort: %s", data)
+	}
+
+	// Invalid choices/URLs/IDs retry, then succeed; backup is kept.
+	input := strings.Join([]string{
+		"s",                          // reconfigurar
+		"9",                          // proveedor inválido
+		"2",                          // otro OpenAI-compatible
+		"http://evil.example.com/v1", // URL inválida (http no local)
+		"https://api.example.com/v1",
+		"modelo-barato",
+		"", // fuerte
+		fakeKey,
+		"s",           // telegram
+		"no-es-token", // token inválido
+		fakeToken,
+		"abc",       // dueño inválido
+		"810796748", // dueño
+		"",          // IDs extra
+		"n",         // whatsapp
+		"n",         // gembridge
+		"",          // cerebro
+		"",          // ledger
+		"n",         // no probar
+		"s",         // escribir
+		"",
+	}, "\n")
+	now := time.Date(2026, 12, 15, 1, 55, 0, 0, time.UTC)
+	_, out, err = runWizard(t, input, Config{
+		OutPath: path, Lang: "es",
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	backup := path + ".bak-20261215015500"
+	bdata, err := os.ReadFile(backup)
+	if err != nil || string(bdata) != "OLD=1\n" {
+		t.Fatalf("backup = %q, err %v", bdata, err)
+	}
+	if info, _ := os.Stat(backup); info.Mode().Perm() != 0o600 {
+		t.Fatalf("backup perms = %o", info.Mode().Perm())
+	}
+}
+
+func TestWizardSecretReaderIsUsed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	secrets := []string{fakeKey}
+	asked := 0
+	cfg := Config{
+		OutPath: path, Lang: "en",
+		ReadSecret: func(r *bufio.Reader, prompt string) (string, error) {
+			s := secrets[asked]
+			asked++
+			return s, nil
+		},
+	}
+	// API 7API defaults (key via secret reader), no channels,
+	// default paths, skip test, write.
+	input := "\n\n\n\nn\nn\nn\n\n\nn\ns\n"
+	_, out, err := runWizard(t, input, cfg)
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	if asked != 1 {
+		t.Fatalf("secret reader asked %d times, want 1", asked)
+	}
+	if strings.Contains(out, fakeKey) {
+		t.Fatal("secret leaked into output")
+	}
+}
+
+func TestValidators(t *testing.T) {
+	if !validURL("https://7api.st/v1") || !validURL("http://127.0.0.1:8080") {
+		t.Fatal("valid URLs rejected")
+	}
+	if validURL("http://example.com") || validURL("ftp://x") || validURL("not a url") {
+		t.Fatal("invalid URLs accepted")
+	}
+	if !telegramTokenRe.MatchString(fakeToken) || telegramTokenRe.MatchString("abc") {
+		t.Fatal("telegram token regex wrong")
+	}
+	if !validIDs("1, 2,3") || validIDs("1,x") {
+		t.Fatal("ID validation wrong")
+	}
+	if !validPhones("+573001234567, 573009876543") || validPhones("abc") {
+		t.Fatal("phone validation wrong")
+	}
+	if got := shellQuote("a'b"); got != `'a'\''b'` {
+		t.Fatalf("shellQuote = %s", got)
+	}
+}

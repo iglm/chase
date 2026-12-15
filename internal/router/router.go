@@ -1,7 +1,10 @@
 // Package router answers frequent intents deterministically, with
-// zero model tokens: time, date, budget status, memory search and
-// help. The model is the last resort, not the first step. This is
-// the single biggest token saver versus a history-stuffing agent.
+// zero model tokens: greetings and small talk, identity, which model
+// is configured, real status, time, date, budget, memory search and
+// help. The model is the last resort, not the first step — and a
+// greeting must never drag irrelevant memory snippets into a prompt.
+// This is the single biggest token saver versus a history-stuffing
+// agent, and it is also what makes Chase feel like Chase.
 package router
 
 import (
@@ -19,54 +22,267 @@ type Result struct {
 	Route   string // deterministic | memory | model
 }
 
-// Router holds the dependencies deterministic answers need.
+// Router holds the dependencies deterministic answers need. Identity
+// and Status are injected by the agent so "what model are you?" and
+// "/status" answer with the real configuration, never a guess.
 type Router struct {
 	Store       *memory.Store
 	BudgetToday func() (used, limit int)
 	Now         func() time.Time
+	Identity    func(lang string) string // who Chase is + configured model
+	Status      func(lang string) string // real status: model, budget, memory, bridge
 }
 
-var accents = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ñ", "n")
+var accents = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
 
+// norm lowercases, strips accents and punctuation for intent matching.
 func norm(s string) string {
-	return accents.Replace(strings.ToLower(strings.TrimSpace(s)))
+	s = accents.Replace(strings.ToLower(strings.TrimSpace(s)))
+	s = strings.Map(func(r rune) rune {
+		if strings.ContainsRune("¿?¡!.,;:()\"'«»", r) {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
 }
 
-// Route tries deterministic intents first, then memory search.
-// Only when both miss does the caller spend tokens on a model.
+func has(q string, phrases ...string) bool {
+	for _, p := range phrases {
+		if q == p || strings.Contains(" "+q+" ", " "+p+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+var greetingsES = []string{"hola", "buenas", "buenos dias", "buenas tardes", "buenas noches", "que tal", "como estas", "como va", "hey", "saludos"}
+var greetingsEN = []string{"hello", "hi", "hey there", "good morning", "good afternoon", "good evening", "how are you"}
+
+// stripGreeting removes a leading greeting so "hola, ¿qué hora es?"
+// still routes the real question instead of only greeting back.
+func stripGreeting(q string) (rest string, greeted bool) {
+	all := append(append([]string{}, greetingsES...), greetingsEN...)
+	// Exact match first, then longest prefix: "buenas tardes" is a
+	// greeting, not "buenas" + a question about "tardes".
+	for _, g := range all {
+		if q == g {
+			return "", true
+		}
+	}
+	best := ""
+	for _, g := range all {
+		if strings.HasPrefix(q, g+" ") && len(g) > len(best) {
+			best = g
+		}
+	}
+	if best != "" {
+		return strings.TrimSpace(strings.TrimPrefix(q, best)), true
+	}
+	return q, false
+}
+
+func langOf(q string) string {
+	if has(q, "hello", "hi", "what", "which", "who", "how", "thanks", "thank you", "help", "status", "good morning", "good afternoon") &&
+		!has(q, "hola", "que", "como", "gracias", "ayuda", "estado") {
+		return "en"
+	}
+	return "es"
+}
+
+func det(answer string) Result { return Result{true, answer, "deterministic"} }
+
+// Route tries deterministic intents first, then explicit memory
+// search. Only when both miss does the caller spend tokens.
 func (r *Router) Route(msg string) Result {
 	q := norm(msg)
+	lang := langOf(q)
 	now := time.Now
 	if r.Now != nil {
 		now = r.Now
 	}
+
+	// Slash commands are deterministic, always. An unknown command
+	// gets a friendly pointer, never a model call with memory dump.
+	if strings.HasPrefix(strings.TrimSpace(msg), "/") {
+		cmd := strings.Fields(q)
+		name := ""
+		if len(cmd) > 0 {
+			name = strings.TrimPrefix(cmd[0], "/")
+			if i := strings.Index(name, "@"); i >= 0 {
+				name = name[:i]
+			}
+		}
+		switch name {
+		case "start", "help", "ayuda":
+			return det(r.help(lang))
+		case "status", "estado":
+			return det(r.status(lang))
+		case "model", "modelo":
+			return det(r.identity(lang))
+		default:
+			if lang == "en" {
+				return det(fmt.Sprintf("I don't know /%s yet 🐶. Try /help or /status — both cost 0 tokens.", name))
+			}
+			return det(fmt.Sprintf("Ese comando no lo conozco todavía: /%s 🐶. Prueba /help o /status, que cuestan 0 tokens.", name))
+		}
+	}
+
+	rest, greeted := stripGreeting(q)
+	if greeted && rest == "" {
+		return det(r.greeting(lang, now()))
+	}
+	if greeted {
+		// Route the real question; prepend nothing, answer naturally.
+		q = rest
+		lang = langOf(q)
+	}
+
 	switch {
-	case q == "ayuda" || q == "help" || q == "/help":
-		return Result{true, "Puedo responder sin gastar tokens: hora, fecha, presupuesto, " +
-			"buscar en memoria (\"busca: <tema>\") y GemBridge opcional (\"gembridge: estado\"). Lo demás va al modelo con presupuesto cerrado.", "deterministic"}
-	case strings.Contains(q, "que hora") || q == "hora" || strings.Contains(q, "what time"):
-		return Result{true, "Son las " + now().Format("15:04") + ".", "deterministic"}
-	case strings.Contains(q, "que dia") || strings.Contains(q, "fecha") || strings.Contains(q, "what day"):
-		return Result{true, "Hoy es " + now().Format("2006-01-02") + ".", "deterministic"}
-	case strings.Contains(q, "presupuesto") || strings.Contains(q, "tokens") || strings.Contains(q, "budget"):
+	case has(q, "gracias", "muchas gracias", "thanks", "thank you"):
+		if lang == "en" {
+			return det("You're welcome! 🐶 Anything else, just ask — the frequent stuff costs 0 tokens.")
+		}
+		return det("¡Con gusto! 🐶 Lo que necesites, pregúntame: lo frecuente cuesta 0 tokens.")
+	case has(q, "chao", "adios", "hasta luego", "nos vemos", "bye", "goodbye", "see you"):
+		if lang == "en" {
+			return det("See you! 🐶 I'll be here, attentive and not burning tokens.")
+		}
+		return det("¡Nos vemos! 🐶 Aquí quedo, atento y sin quemar tokens.")
+	case has(q, "ayuda", "help", "que puedes hacer", "what can you do", "para que sirves"):
+		return det(r.help(lang))
+	case has(q, "quien eres", "como te llamas", "que eres", "tu nombre", "who are you", "your name", "what are you"):
+		return det(r.identity(lang))
+	case has(q, "que modelo", "cual modelo", "modelo eres", "modelo usas", "modelo tienes",
+		"what model", "which model", "que proveedor", "que api usas", "which provider"):
+		return det(r.identity(lang))
+	case q == "status" || q == "estado" || has(q, "tu estado", "como va todo", "estado del agente", "agent status"):
+		return det(r.status(lang))
+	case has(q, "que hora", "la hora", "what time") || q == "hora":
+		if lang == "en" {
+			return det("It's " + now().Format("15:04") + ".")
+		}
+		return det("Son las " + now().Format("15:04") + ".")
+	case has(q, "que dia", "que fecha", "la fecha", "what day", "what date") || q == "fecha":
+		if lang == "en" {
+			return det("Today is " + now().Format("2006-01-02") + ".")
+		}
+		return det("Hoy es " + now().Format("2006-01-02") + ".")
+	case isBudgetQuestion(q):
 		if r.BudgetToday != nil {
 			used, limit := r.BudgetToday()
-			return Result{true, fmt.Sprintf("Tokens hoy: %d de %d (%.0f%%).", used, limit,
-				100*float64(used)/float64(limit)), "deterministic"}
+			pct := 0.0
+			if limit > 0 {
+				pct = 100 * float64(used) / float64(limit)
+			}
+			if lang == "en" {
+				return det(fmt.Sprintf("Tokens today: %d of %d (%.0f%%). Frequent asks cost 0; open questions run under a hard budget.", used, limit, pct))
+			}
+			return det(fmt.Sprintf("Tokens hoy: %d de %d (%.0f%%). Lo frecuente cuesta 0 y lo abierto va con presupuesto cerrado.", used, limit, pct))
 		}
-	case strings.HasPrefix(q, "busca:") || strings.HasPrefix(q, "search:"):
-		topic := strings.TrimSpace(msg[strings.Index(msg, ":")+1:])
+		return det(r.status(lang))
+	case strings.HasPrefix(q, "busca ") || strings.HasPrefix(q, "search "):
+		topic := msg
+		if i := strings.Index(msg, ":"); i >= 0 {
+			topic = strings.TrimSpace(msg[i+1:])
+		} else {
+			topic = strings.TrimSpace(msg[strings.Index(msg, " ")+1:])
+		}
 		if r.Store != nil {
 			snips := r.Store.Search(topic, 4000)
 			if len(snips) == 0 {
-				return Result{true, "Sin resultados en memoria para: " + topic, "memory"}
+				if lang == "en" {
+					return Result{true, "Nothing in memory about: " + topic + ". Try other words, or ask me openly.", "memory"}
+				}
+				return Result{true, "No encontré nada en la memoria sobre: " + topic + ". Prueba con otras palabras o pregúntame abierto.", "memory"}
 			}
 			var b strings.Builder
+			if lang == "en" {
+				b.WriteString("From memory:\n")
+			} else {
+				b.WriteString("Esto encontré en la memoria:\n")
+			}
 			for _, s := range snips {
-				fmt.Fprintf(&b, "[%s] %s\n\n", s.Path, s.Text)
+				fmt.Fprintf(&b, "\n[%s] %s\n", s.Path, s.Text)
 			}
 			return Result{true, strings.TrimSpace(b.String()), "memory"}
 		}
 	}
 	return Result{Handled: false, Route: "model"}
+}
+
+// isBudgetQuestion matches spending questions only. "¿Cómo ahorro
+// tokens?" is an open question for the model, not a budget readout —
+// hijacking it was a real bad-experience bug.
+func isBudgetQuestion(q string) bool {
+	if has(q, "como ahorro", "como ahorrar", "how to save", "ahorrar tokens", "save tokens") {
+		return false
+	}
+	return has(q, "presupuesto", "budget", "cuantos tokens", "gasto de tokens",
+		"tokens hoy", "tokens gastados", "how many tokens", "token usage", "cuanto has gastado")
+}
+
+func (r *Router) greeting(lang string, now time.Time) string {
+	if lang == "en" {
+		return "Hi! I'm Chase 🐶, your lightweight agent — small, loyal and careful with tokens. " +
+			"Ask me anything: greetings, time, status and memory search cost 0 tokens, and open questions run under a hard budget. Try /status or /help."
+	}
+	saludo := "¡Hola!"
+	switch h := now.Hour(); {
+	case h < 12:
+		saludo = "¡Buenos días!"
+	case h < 19:
+		saludo = "¡Buenas tardes!"
+	default:
+		saludo = "¡Buenas noches!"
+	}
+	return saludo + " Soy Chase 🐶, tu agente liviano: pequeño, fiel y cuidadoso con los tokens. " +
+		"Pregúntame lo que necesites — saludos, hora, estado y búsqueda en memoria cuestan 0 tokens, y las preguntas abiertas van con presupuesto cerrado. Prueba /status o /help."
+}
+
+func (r *Router) help(lang string) string {
+	if lang == "en" {
+		return "I'm Chase 🐶. I answer the frequent stuff myself, at 0 tokens:\n" +
+			"• /status — real status: model, today's tokens, memory\n" +
+			"• \"what model are you?\" — identity and configured model\n" +
+			"• \"what time is it?\" / \"what day is it?\"\n" +
+			"• \"search: <topic>\" — search the cerebro memory\n" +
+			"• \"gembridge: status\" — optional server hands, read-only\n" +
+			"Anything else goes to the model with only the relevant memory snippets and a hard token budget."
+	}
+	return "Soy Chase 🐶. Lo frecuente lo respondo yo mismo, con 0 tokens:\n" +
+		"• /status — estado real: modelo, tokens de hoy, memoria\n" +
+		"• «¿qué modelo eres?» — identidad y modelo configurado\n" +
+		"• «¿qué hora es?» / «¿qué día es hoy?»\n" +
+		"• «busca: <tema>» — buscar en la memoria cerebro\n" +
+		"• «gembridge: estado» — manos opcionales en el servidor, solo lectura\n" +
+		"Lo demás va al modelo solo con los fragmentos de memoria relevantes y presupuesto cerrado de tokens."
+}
+
+func (r *Router) identity(lang string) string {
+	if r.Identity != nil {
+		return r.Identity(lang)
+	}
+	if lang == "en" {
+		return "I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. No model is wired into this router, so I answer deterministically."
+	}
+	return "Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. En este router no hay modelo conectado, así que respondo determinista."
+}
+
+func (r *Router) status(lang string) string {
+	if r.Status != nil {
+		return r.Status(lang)
+	}
+	used, limit := 0, 0
+	if r.BudgetToday != nil {
+		used, limit = r.BudgetToday()
+	}
+	paras, terms := 0, 0
+	if r.Store != nil {
+		paras, terms = r.Store.Stats()
+	}
+	if lang == "en" {
+		return fmt.Sprintf("🐶 Chase status\n• Tokens today: %d of %d\n• Memory: %d paragraphs, %d terms\n• Model: not wired into this router", used, limit, paras, terms)
+	}
+	return fmt.Sprintf("🐶 Estado de Chase\n• Tokens hoy: %d de %d\n• Memoria: %d párrafos, %d términos\n• Modelo: no conectado en este router", used, limit, paras, terms)
 }

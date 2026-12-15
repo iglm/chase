@@ -13,16 +13,34 @@ import (
 	"github.com/iglm/chase/internal/memory"
 )
 
-const SystemLine = "Eres un agente personal. Responde en español, natural y completo, " +
-	"solo con la memoria citada; si falta, dilo. Cita la fuente entre corchetes."
+// SystemLine is Chase's persona: identity first, natural tone, the
+// user's language, memory only when relevant (never dumped raw),
+// and no invented identity/model claims.
+const SystemLine = "Eres Chase, un agente personal liviano (pequeño, fiel y cuidadoso con los tokens). " +
+	"Responde natural y completo, en el idioma de la pregunta, como una conversación, no como un informe. " +
+	"Usa la memoria citada solo si es relevante para la pregunta y cita su fuente entre corchetes; " +
+	"si la memoria no aplica, ignórala sin mencionarla. Nunca vuelques fragmentos crudos de memoria. " +
+	"Si te preguntan quién eres o qué modelo usas, responde solo con la identidad indicada abajo."
 
-// Pack returns the prompt and its estimated input tokens. Snippets are
-// added by relevance until the budget fills; the question always fits.
+// Pack returns the prompt and its estimated input tokens.
 func Pack(question string, snippets []memory.Snippet, maxInputTokens int) (string, int) {
+	return PackAs(question, snippets, maxInputTokens, "")
+}
+
+// PackAs is Pack with the real identity/model line injected, so the
+// model can answer "what model are you?" truthfully. Snippets are
+// added by relevance until the budget fills; the question always fits.
+// With no relevant snippets the memory section is omitted entirely.
+func PackAs(question string, snippets []memory.Snippet, maxInputTokens int, identity string) (string, int) {
 	var b strings.Builder
 	b.WriteString(SystemLine)
-	b.WriteString("\n\nMemoria:\n")
-	used := budget.EstimateTokens(SystemLine) + budget.EstimateTokens(question) + 20
+	if identity != "" {
+		b.WriteString("\nIdentidad real: " + identity)
+	}
+	if len(snippets) > 0 {
+		b.WriteString("\n\nMemoria relevante:\n")
+	}
+	used := budget.EstimateTokens(b.String()) + budget.EstimateTokens(question) + 20
 	for _, s := range snippets {
 		line := fmt.Sprintf("[%s] %s\n", s.Path, s.Text)
 		cost := budget.EstimateTokens(line)

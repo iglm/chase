@@ -1,0 +1,77 @@
+# Instalador guiado de Chase (`chase setup`)
+
+[Español](setup.md) · [English](setup.en.md)
+
+Como en Hermes: quien instala Chase no tiene que saber qué variable
+va dónde. El asistente va mostrando cada paso y pidiendo cada dato,
+en español o inglés, y al final escribe un solo archivo de entorno
+con permisos 600.
+
+```bash
+go build -o chase ./cmd/chase
+./chase setup                      # pregunta idioma y guía todo
+./chase setup -setup-lang en       # directo en inglés
+./chase setup -setup-out /etc/chase/chase.env
+```
+
+## Los 5 pasos
+
+1. **Modelo (API).** Proveedor: 7API (recomendado, base y modelo
+   diario ya puestos), otro compatible con OpenAI, o sin modelo
+   (modo determinista + memoria, 0 tokens). Pide URL base, modelo
+   barato, modelo fuerte opcional y la clave API **oculta** (no se
+   ve al teclear).
+2. **Telegram.** Explica crear el bot propio con @BotFather
+   (`/newbot`, usuario terminado en `bot`, nunca reutilizar el token
+   de Hermes ni de otro bot en marcha), pide el token oculto, el ID
+   del dueño (aprueba usuarios con `/approve`, como Hermes) y IDs
+   aprobados extra opcionales. Si no sabes tu ID, se deja vacío y
+   Chase te lo dice al escribirle `/start`.
+3. **WhatsApp.** Ruta oficial Cloud API de Meta con número dedicado
+   (verify token, app secret, access token oculto, phone number ID)
+   o Evolution con instancia y número separados (URL, instancia,
+   API key oculta). Números permitidos con indicativo; la allowlist
+   falla cerrado.
+4. **GemBridge (opcional).** URL MCP, token oculto opcional y lista
+   de herramientas opcional. Sin GemBridge, Chase trabaja 100 %
+   local; con él, gana manos en el servidor sin depender de él.
+5. **Memoria y registro.** Carpeta del cerebro y archivo ledger de
+   tokens (`CHASE_CEREBRO` / `CHASE_LEDGER`, que el binario respeta
+   como valores por defecto).
+
+Enter acepta el valor entre `[corchetes]`. Todo valor se valida en
+el momento (URL https —http solo en localhost—, formato de token de
+Telegram, IDs numéricos, números con indicativo) y si algo está mal
+el asistente lo dice y vuelve a preguntar, sin abortar.
+
+## Prueba de conexión y resumen
+
+Antes de guardar, el asistente ofrece probar la API (`GET /models`
+con la clave, sin gastar tokens de modelo) y Telegram (`getMe`,
+muestra el usuario del bot). Si algo falla, avisa y pregunta si
+guardar igual: se corrige después reejecutando el instalador.
+
+El resumen final muestra cada variable con los secretos
+**enmascarados** (solo la cantidad de caracteres). Ningún secreto
+se imprime en pantalla, en errores ni en registros.
+
+## El archivo que escribe
+
+- Ruta por defecto `chase.env` (cambiable con `-setup-out`).
+- Permisos **600**, escritura atómica (temporal + renombre).
+- Si ya existía, pregunta antes de reconfigurar y guarda una copia
+  `chase.env.bak-AAAAMMDDHHMMSS` también con 600
+  (`-setup-force` omite la pregunta, no la copia).
+- Formato `CLAVE='valor'`, listo para cargar en la shell o como
+  `EnvironmentFile` de systemd:
+
+```bash
+set -a; . ./chase.env; set +a
+./chase "¿qué hora es?"     # determinista, 0 tokens
+./chase -telegram           # si conectaste Telegram
+./chase -whatsapp           # si conectaste WhatsApp
+```
+
+En servidor: `./chase setup -setup-out /etc/chase/chase.env` y
+reiniciar el servicio. El archivo nunca va al repo: `.env.example`
+trae solo los nombres de variables.

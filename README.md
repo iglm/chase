@@ -35,6 +35,7 @@ binario único.
 
 ```bash
 go build -o chase ./cmd/chase
+./chase setup                          # instalador guiado, como Hermes: API, Telegram, WhatsApp, dueño, GemBridge
 ./chase "¿qué hora es?"                 # determinista, 0 tokens
 ./chase "busca: presupuesto tokens"     # memoria, 0 tokens
 ./chase -dry "¿cómo ahorro tokens?"     # muestra prompt y estimación
@@ -60,18 +61,24 @@ internal/agent/    núcleo compartido CLI/Telegram
 internal/telegram/ canal Telegram, pairing aprobado por el dueño
 internal/whatsapp/ canal WhatsApp, webhook + allowlist
 internal/gembridge/ GemBridge MCP opcional, solo lectura + fallback local
+internal/setup/    instalador guiado bilingüe (chase setup), secretos ocultos, env 600
 examples/cerebro/  memoria de ejemplo (ficticia)
 docs/              diseño completo ES/EN
 ```
 
 ## Estado
 
-Prototipo v0.3.0 probado con `go vet`, `go test ./...` y corrida
+Prototipo v0.4.0 probado con `go vet`, `go test ./...` y corrida
 `-dry` en CI. Canal Telegram listo (long polling, chats privados,
 pairing: el dueño aprueba códigos/IDs con `/approve` desde su
 Telegram, como Hermes): ver [docs/telegram.md](docs/telegram.md). Necesita
 un bot propio de BotFather; no reutilizar el token de otro bot en
 marcha. WhatsApp listo en paralelo (webhook localhost, allowlist): ver [docs/whatsapp.md](docs/whatsapp.md). GemBridge opcional listo (manos en el servidor, solo lectura,
 fallback local sin dependencia): ver [docs/gembridge.md](docs/gembridge.md).
+Instalador guiado listo (ver [docs/setup.md](docs/setup.md)): va mostrando
+API, canales, dueño y GemBridge paso a paso y escribe el entorno con 600.
+Saludo, identidad, «¿qué modelo eres?» y `/status` responden natural y
+veraz con 0 tokens; la memoria solo entra si es relevante (sin
+contaminar saludos ni preguntas ajenas) y el ledger no guarda preguntas.
 Pendiente: número propio, herramientas de escritura con aprobación,
 compactación de sesión.

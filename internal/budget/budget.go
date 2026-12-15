@@ -40,12 +40,13 @@ func Default() Limits {
 
 // Entry is one ledger line: every model call is accounted.
 type Entry struct {
-	Time     string `json:"time"`
-	Model    string `json:"model"`
-	Input    int    `json:"input_tokens"`
-	Output   int    `json:"output_tokens"`
-	Route    string `json:"route"` // deterministic | cheap | strong
-	Question string `json:"question,omitempty"`
+	Time   string `json:"time"`
+	Model  string `json:"model"`
+	Input  int    `json:"input_tokens"`
+	Output int    `json:"output_tokens"`
+	Route  string `json:"route"` // deterministic | cheap | strong
+	// Deliberately no question text: accounting must never
+	// contaminate memory or logs with what the user asked.
 }
 
 // Ledger appends usage to a JSONL file and totals the current day.
@@ -65,7 +66,7 @@ func (l *Ledger) Record(e Entry) error {
 	if err := os.MkdirAll(filepath.Dir(l.path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
