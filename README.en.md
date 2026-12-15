@@ -107,6 +107,8 @@ Chase as a mini operating system inside the installable (layers, router kernel, 
 
 Chase on every platform (Linux, macOS, Windows, Android APK and Termux: powerful everywhere, honest Android limits not imposed on the desktop, Termux freer than the APK, a what-to-expect table per platform): [docs/plataformas.en.md](docs/plataformas.en.md).
 
+Universal and mobile without depending on any store (Android: AlarmManager, WorkManager and foreground service piece by piece, own-signed sideload APK, F-Droid, Termux and PWA/companion; future iPhone with `gomobile bind` → XCFramework and a SwiftUI shell, App Store/TestFlight/AltStore EU and iOS background limits upfront; Go `GOOS`/`GOARCH` build table; file size does not matter, the token budget does): [docs/universal-movil.en.md](docs/universal-movil.en.md).
+
 Current status (tools in the binary today, how it cites its sources, and what is still pending, announcing nothing that does not exist): [docs/ESTADO.en.md](docs/ESTADO.en.md).
 
 Stable release v0.7.0 notes: [docs/version-0.7.0.en.md](docs/version-0.7.0.en.md).
