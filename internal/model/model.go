@@ -46,7 +46,7 @@ func getenv(k, def string) string {
 	return def
 }
 
-func (c *Client) Available() bool { return c.APIKey != "" && c.Cheap != "" }
+func (c *Client) Available() bool { return c != nil && c.APIKey != "" && c.Cheap != "" }
 
 type chatReq struct {
 	Model     string `json:"model"`

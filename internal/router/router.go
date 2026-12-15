@@ -14,7 +14,7 @@ import (
 
 // Result of routing one message.
 type Result struct {
-	Handled bool   // true = answered without the model (0 tokens)
+	Handled bool // true = answered without the model (0 tokens)
 	Answer  string
 	Route   string // deterministic | memory | model
 }
@@ -43,7 +43,7 @@ func (r *Router) Route(msg string) Result {
 	switch {
 	case q == "ayuda" || q == "help" || q == "/help":
 		return Result{true, "Puedo responder sin gastar tokens: hora, fecha, presupuesto, " +
-			"buscar en memoria (\"busca: <tema>\"). Lo demás va al modelo con presupuesto cerrado.", "deterministic"}
+			"buscar en memoria (\"busca: <tema>\") y GemBridge opcional (\"gembridge: estado\"). Lo demás va al modelo con presupuesto cerrado.", "deterministic"}
 	case strings.Contains(q, "que hora") || q == "hora" || strings.Contains(q, "what time"):
 		return Result{true, "Son las " + now().Format("15:04") + ".", "deterministic"}
 	case strings.Contains(q, "que dia") || strings.Contains(q, "fecha") || strings.Contains(q, "what day"):

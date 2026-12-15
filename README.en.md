@@ -59,13 +59,16 @@ internal/model/    OpenAI-compatible client, cheap/strong tiers
 internal/agent/    shared CLI/Telegram core
 internal/telegram/ Telegram channel, fail-closed allowlist
 internal/whatsapp/ WhatsApp channel, webhook + allowlist
+internal/gembridge/ optional GemBridge MCP, read-only + local fallback
 examples/cerebro/  example memory (fictional)
 docs/              full design ES/EN
 ```
 
 ## Status
 
-Prototype v0.2.0 tested with `go vet`, `go test ./...` and a `-dry`
+Prototype v0.3.0 tested with `go vet`, `go test ./...` and a `-dry`
 run in CI. Telegram channel ready (long polling, allowlist, private
 chats): see [docs/telegram.en.md](docs/telegram.en.md). It needs its
-own BotFather bot; never reuse another running bot's token. WhatsApp ready in parallel (localhost webhook, allowlist): see [docs/whatsapp.en.md](docs/whatsapp.en.md). Pending: own number, allowlisted tools with approval, session compaction.
+own BotFather bot; never reuse another running bot's token. WhatsApp ready in parallel (localhost webhook, allowlist): see [docs/whatsapp.en.md](docs/whatsapp.en.md). Optional GemBridge ready (hands on the server, read-only, local
+fallback with no dependency): see [docs/gembridge.en.md](docs/gembridge.en.md).
+Pending: own number, write tools with approval, session compaction.
