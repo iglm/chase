@@ -275,6 +275,7 @@ func (c *Client) ChainNames() []string {
 type chatReq struct {
 	Model     string `json:"model"`
 	MaxTokens int    `json:"max_tokens"`
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	Messages  []struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
@@ -405,6 +406,7 @@ func (c *Client) askOne(ep Endpoint, prompt string, maxOutput int) (string, int,
 	var req chatReq
 	req.Model = ep.Model
 	req.MaxTokens = maxOutput
+	req.ReasoningEffort = "low" // reasoning models must not burn the whole output cap thinking and return blank
 	req.Messages = append(req.Messages, struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
