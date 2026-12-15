@@ -32,6 +32,7 @@ import (
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/plan"
 	"github.com/iglm/chase/internal/project"
 	"github.com/iglm/chase/internal/promptfix"
 	"github.com/iglm/chase/internal/remind"
@@ -84,6 +85,7 @@ type Agent struct {
 	Mailbox       *mailbox.Store
 	Automations   *automations.Store
 	Goals         *goal.Store
+	Plans         *plan.Store
 	confirmedOnce bool
 	turnDepth     int
 }
