@@ -1,8 +1,14 @@
 package cloud.lucasmateo.chase;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,11 +39,17 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private EditText input;
     private boolean serviceOn = false;
+    private NativeVoice voice;
+    private String lastAnswer = "";
+    private boolean voiceModeDisclosed = false;
+    private static final int REQ_MIC = 2;
+    private static final int REQ_IMAGE = 3;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         engine = new ChaseEngine(this);
+        voice = new NativeVoice(this);
         if (Build.VERSION.SDK_INT >= 33) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
@@ -65,6 +77,20 @@ public final class MainActivity extends Activity {
         buttons.addView(button("Estado", v -> send("/status")));
         buttons.addView(button("Telegram/cron", v -> toggleService()));
         root.addView(buttons);
+
+        // Native voice/OCR + savings: all local, 0 Chase tokens.
+        // Hablar = framework speech recognition (on-device when
+        // the phone offers it); Escuchar = local TTS; Leer foto =
+        // on-device OCR when the engine is bundled (declared
+        // honestly when it is not); Ahorro = the real 14-day
+        // measurement from the ledger.
+        LinearLayout buttons2 = new LinearLayout(this);
+        buttons2.setOrientation(LinearLayout.HORIZONTAL);
+        buttons2.addView(button("🎙 Hablar", v -> startVoice()));
+        buttons2.addView(button("🔊 Escuchar", v -> toggleSpeech()));
+        buttons2.addView(button("📷 Leer foto", v -> pickImage()));
+        buttons2.addView(button("Ahorro 14 días", v -> send("/ahorro14")));
+        root.addView(buttons2);
 
         scroll = new ScrollView(this);
         chat = new TextView(this);
@@ -97,7 +123,159 @@ public final class MainActivity extends Activity {
         append("Chase", "¡Hola! Soy Chase 🐶, corriendo nativo en este teléfono. " +
                 "Pídeme natural: «busca quién es…», pégame un enlace, " +
                 "«recuérdame mañana a las 7…» o «encárgale a Gemini que…». " +
+                "También puedes tocar 🎙 Hablar y dictarme, 📷 Leer foto para OCR en el teléfono, " +
+                "o Ahorro 14 días para ver la medición real de tokens. " +
                 "Si aún no me conectas la API, toca Configurar.");
+        handleShareIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShareIntent(intent);
+    }
+
+    /** Photo shared from gallery/camera: OCR it locally. */
+    private void handleShareIntent(Intent intent) {
+        if (intent == null) return;
+        if (Intent.ACTION_SEND.equals(intent.getAction())
+                && intent.getType() != null && intent.getType().startsWith("image/")) {
+            Uri uri = Build.VERSION.SDK_INT >= 33
+                    ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                    : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (uri != null) runOcr(uri);
+        }
+    }
+
+    private String localeTag() {
+        String tag = java.util.Locale.getDefault().toLanguageTag();
+        return tag == null || tag.isEmpty() ? "es-CO" : tag;
+    }
+
+    private void startVoice() {
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        listenNow();
+    }
+
+    private void listenNow() {
+        if (!voiceModeDisclosed) {
+            voiceModeDisclosed = true;
+            append("Chase", "🎙 Escuchando con " + voice.modeLabel()
+                    + ". Lo que digas entra igual que si lo escribieras: lo frecuente cuesta 0 tokens.");
+        } else {
+            append("Chase", "🎙 Escuchando…");
+        }
+        voice.startListening(localeTag(), new NativeVoice.Listener() {
+            @Override public void onPartial(String text) {
+                runOnUiThread(() -> input.setText(text));
+            }
+            @Override public void onFinal(String text) {
+                runOnUiThread(() -> {
+                    input.setText("");
+                    send(text);
+                });
+            }
+            @Override public void onError(String plainMessage) {
+                runOnUiThread(() -> append("Chase", "🎙 " + plainMessage));
+            }
+        });
+    }
+
+    private void toggleSpeech() {
+        if (voice.isSpeaking()) {
+            voice.stopSpeaking();
+            return;
+        }
+        if (lastAnswer.trim().isEmpty()) {
+            Toast.makeText(this, "Todavía no hay respuesta para leer", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!voice.speak(lastAnswer, localeTag())) {
+            Toast.makeText(this, "Este teléfono no tiene motor de voz instalado", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void pickImage() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("image/*");
+        try {
+            startActivityForResult(pick, REQ_IMAGE);
+        } catch (Exception e) {
+            append("Chase", "📷 No pude abrir el selector de fotos en este teléfono.");
+        }
+    }
+
+    private void runOcr(Uri uri) {
+        append("Chase", "📷 Leyendo la foto con " + NativeOcr.engineLabel() + "…");
+        io.execute(() -> NativeOcr.recognize(this, uri, new NativeOcr.Callback() {
+            @Override public void onText(OcrText.Cleaned cleaned, int confidence) {
+                runOnUiThread(() -> showOcrPreview(cleaned, confidence));
+            }
+            @Override public void onError(String plainMessage) {
+                runOnUiThread(() -> append("Chase", "📷 " + plainMessage));
+            }
+        }));
+    }
+
+    /**
+     * OCR text is confirmed by the owner before anything acts on
+     * it. Default actions are free; asking the model is explicit.
+     */
+    private void showOcrPreview(OcrText.Cleaned cleaned, int confidence) {
+        EditText preview = new EditText(this);
+        preview.setText(cleaned.text);
+        preview.setMinLines(4);
+        preview.setMaxLines(12);
+        String title = cleaned.truncated
+                ? "Texto leído (recortado a " + OcrText.MAX_OCR_CHARS + " caracteres)"
+                : "Texto leído de la foto";
+        if (confidence >= 0) {
+            title += " · confianza " + confidence + "%";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage("Revísalo y corrígelo si hace falta. Guardarlo como nota cuesta 0 tokens; "
+                        + "preguntar usa el modelo solo si tú lo pides.")
+                .setView(preview)
+                .setPositiveButton("Guardar nota (0 tokens)", (d, w) ->
+                        send(OcrText.noteCommand(preview.getText().toString())))
+                .setNeutralButton("Preguntar…", (d, w) ->
+                        input.setText(OcrText.questionPrefill(preview.getText().toString())))
+                .setNegativeButton("Copiar", (d, w) -> {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("OCR Chase", preview.getText().toString()));
+                        Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQ_MIC) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+                listenNow();
+            } else {
+                append("Chase", "🎙 Sin permiso de micrófono no puedo escucharte. Escríbemelo y lo hago igual, a 0 tokens en lo frecuente.");
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            runOcr(data.getData());
+        }
     }
 
     private int dp(int v) {
@@ -128,6 +306,7 @@ public final class MainActivity extends Activity {
                 answer = "No pude ejecutar Chase: " + e.getMessage();
             }
             String a = answer;
+            lastAnswer = a;
             runOnUiThread(() -> {
                 String current = chat.getText().toString();
                 int i = current.lastIndexOf("Chase: …");
@@ -240,6 +419,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (voice != null) voice.shutdown();
         io.shutdownNow();
         super.onDestroy();
     }

@@ -83,6 +83,7 @@ func Load(indexPath string, opts ...Option) (*Library, error) {
 	}
 	lib.Limits = lib.Limits.normalized()
 	lib.Reindex()
+	lib.semanticPath = SemanticIndexPath(indexPath)
 	return &lib, nil
 }
 

@@ -72,6 +72,7 @@ type Agent struct {
 	City          string
 	LedgerPath    string
 	confirmedOnce bool
+	turnDepth     int
 }
 
 func sessionPath(ledgerPath string) string {
@@ -93,6 +94,12 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	}
 	lim := budget.Default()
 	ledger := budget.NewLedger(ledgerPath)
+	// Day boundaries in the owner's timezone: the daily budget and
+	// the 14-day report must agree with the owner's calendar, not
+	// reset at 19:00 Bogotá (midnight UTC).
+	if loc, err := time.LoadLocation(envOrTZ()); err == nil {
+		ledger.Loc = loc
+	}
 	a := &Agent{Store: store, Ledger: ledger, Limits: lim, Client: model.FromEnv(),
 		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv(),
 		Web: web.FromEnv(), Social: social.FromEnv(), Schedule: schedule.FromEnv(ledgerPath),
@@ -104,6 +111,13 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	}}
 	a.wireRouterInfo()
 	return a, nil
+}
+
+func envOrTZ() string {
+	if tz := os.Getenv("CHASE_TZ"); tz != "" {
+		return tz
+	}
+	return "America/Bogota"
 }
 
 // Reply is one answer plus its accounting.
@@ -466,12 +480,14 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 	switch low {
 	case "/nuevo", "nuevo hilo", "olvida la conversación", "olvida la conversacion", "new thread":
 		a.Sessions.Clear(sessionID)
+		a.recordTurn("deterministic", sessionID)
 		return Reply{Text: "Hilo olvidado 🐶. Empezamos de cero; pregúntame lo que necesites.", Route: "deterministic"}, nil
 	case "¿de qué hablamos?", "de qué hablamos", "de que hablamos", "/hilo", "hilo":
+		a.recordTurn("deterministic", sessionID)
 		return Reply{Text: a.Sessions.Get(sessionID).Describe(), Route: "deterministic"}, nil
 	}
 	sess := a.Sessions.Get(sessionID)
-	rep, err := a.answer(msg, strong, sess)
+	rep, err := a.answerChat(msg, strong, sess, sessionID)
 	if err == nil && rep.Text != "" {
 		a.Sessions.Record(sessionID, msg, rep.Text, rep.Route)
 	}
@@ -479,6 +495,30 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 }
 
 func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, error) {
+	return a.answerChat(msg, strong, sess, "")
+}
+
+// answerChat is the single funnel every answered turn passes
+// through, so the turn marker for the savings measurement is
+// written exactly once per user turn. The depth guard keeps the
+// confirmed-permission recursion (answerConfirmed -> Answer) from
+// counting one user turn twice.
+func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat string) (Reply, error) {
+	if a.turnDepth > 0 {
+		return a.answerInner(msg, strong, sess)
+	}
+	a.turnDepth++
+	rep, err := a.answerInner(msg, strong, sess)
+	a.turnDepth--
+	route := rep.Route
+	if route == "" && err != nil {
+		route = "error"
+	}
+	a.recordTurn(route, chat)
+	return rep, err
+}
+
+func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Reply, error) {
 	a.wireRouterInfo()
 	// One normalisation for every route: greetings/vocatives first
 	// must not break anchored intents ("hola, busca...", "Chase, anota...").
@@ -489,6 +529,9 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 		return rep, nil
 	}
 	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.usageReportAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := a.budgetPrivacyAnswer(msg, sess); ok {
@@ -602,7 +645,12 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	}
 	answer, inTok, outTok, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, maxOut)
 	if err != nil {
-		return Reply{Route: "model"}, fmt.Errorf("modelo: %w", err)
+		// Failed/truncated attempts were billed too: record the
+		// real usage the provider reported for them.
+		if inTok+outTok > 0 {
+			a.recordModel("cheap", est, "", inTok, outTok)
+		}
+		return Reply{Route: "model", Input: inTok, Output: outTok}, fmt.Errorf("modelo: %w", err)
 	}
 	if strings.TrimSpace(answer) == "" {
 		answer = "El modelo no devolvió respuesta esta vez 🐶 y no te invento una. Repítemelo o dime «busca…» y lo traigo con fuentes."
@@ -613,7 +661,7 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 	}
 	// Ledger records accounting only, never the question text:
 	// questions must not contaminate memory or logs.
-	_ = a.Ledger.Record(budget.Entry{Model: route, Input: inTok, Output: outTok, Route: route})
+	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
 	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}, nil
 }
 

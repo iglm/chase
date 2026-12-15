@@ -15,8 +15,8 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Stable release v0.8.0**, tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.8.0.en.md](version-0.8.0.en.md).
+- **Stable release v0.9.0**, tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.9.0.en.md](version-0.9.0.en.md).
 - **A single Go binary, standard library only**, no Python and no
   dependencies. On Android the same binary is embedded in the APK as
   `libchase.so` (arm64-v8a); there is no second implementation.
@@ -54,7 +54,9 @@ except where declared otherwise.
 | Web and links | Public link reading (metadata first, lectura-web-universal engine), DuckDuckGo Lite + Wikipedia search with no key, on by default in the APK, optional own SearXNG/Brave/Tavily, official X/Facebook | `internal/web`, `internal/social` |
 | Calculation and conversion | Safe calculator (no shell, no eval), percentages, simple/compound interest, unit conversion including arroba = 12.5 kg, coffee carga = 125 kg and fanegada = 6,400 m², planting density, fertilizer dose, dates and deadlines | `internal/tools` |
 | Local text and utilities | Text counting and utilities, SHA-256, UUIDs, generated passwords, JSON, Base64, URL encoding — all local, no network, no disk | `internal/tools` |
-| Voice | Voice-note validation (max 5 MiB / 3 min) and **one** declared transcription (it uses an STT model, stated up front); the resulting text enters the 0-token router. "I understood: …" echo | `internal/voice` |
+| Voice | Voice-note validation (max 5 MiB / 3 min) and **one** declared transcription (it uses an STT model, stated up front); the resulting text enters the 0-token router. "I understood: …" echo | `internal/voice`, `android/` |
+| Savings measurement | Ledger with turns + provider spend (failed attempts included; marked estimate when the API is silent), real 14-day report in natural language/CLI/APK button, estimated avoidance with declared baseline and partial coverage declared | `internal/budget`, `internal/agent` |
+| On-device OCR | Photo via picker/share, Spanish Tesseract loaded only when its AAR is bundled (payload for the next stable release); without the engine it is declared and the photo never leaves the phone. Owner-confirmed text, save-as-note at 0 tokens | `android/` |
 | Backup and portability | "Back up my data" → readable zip (memory, notes, reminders; **never secrets**); `.ics`/`.csv`/`.md` exports | daily use, see [uso-diario.en.md](uso-diario.en.md) |
 | Security and state | Atomic state with locks and 0600 permissions, anti-injection (external data fenced as untrusted), anti-SSRF, fail-closed allowlist, expiring pairing, circuit-breaker fallback | `internal/statefile`, `internal/agent`, `internal/model` |
 | Optional delegation | Large tasks to Gemini via GemBridge with lease and evidence-based verification; optional, never required | `internal/delegate`, `internal/gembridge` |

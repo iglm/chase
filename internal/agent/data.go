@@ -5,7 +5,6 @@ import (
 	"github.com/iglm/chase/internal/bookread"
 	"github.com/iglm/chase/internal/convert"
 	"github.com/iglm/chase/internal/datatable"
-	"github.com/iglm/chase/internal/library"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,29 +14,10 @@ import (
 var dataPathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:csv|tsv|json|epub|pdf|docx|odt|md|txt|html|xlsx|ods)|[\w~-]+\.(?:csv|tsv|json|epub|docx|odt|md|txt|html|xlsx|ods))\b`)
 
 func (a *Agent) dataAnswer(msg string) (Reply, bool) {
-	if strings.Contains(normLow(msg), "carpeta") {
-		if mm := regexp.MustCompile(`(?i)(?:carpeta|folder)\s+((?:/|~/|\./)[\w./~-]+)`).FindStringSubmatch(msg); mm != nil {
-			dir := mm[1]
-			if strings.HasPrefix(dir, "~/") {
-				h, _ := os.UserHomeDir()
-				dir = filepath.Join(h, dir[2:])
-			}
-			lib, rep, err := library.Ensure(dir)
-			if err != nil {
-				return det("📚 No pude leer la carpeta: "+err.Error(), "library")
-			}
-			text := lib.Ficha()
-			if rep != nil && rep.ErrorFiles > 0 {
-				text += fmt.Sprintf("\n⚠️ %d archivos con error, el resto sí se leyó.", rep.ErrorFiles)
-			}
-			if q := searchQueryIn(msg); q != "" {
-				hits := lib.SearchDiverse(q, 6, 2)
-				if len(hits) > 0 {
-					text += "\n" + library.FormatHits(hits)
-				}
-			}
-			return det(text, "library")
-		}
+	// Primera carpeta / carpeta recordada / búsqueda híbrida:
+	// onboarding.go, sin comandos. Antes que el archivo suelto.
+	if rep, ok := a.folderAnswer(msg); ok {
+		return rep, true
 	}
 	m := dataPathRe.FindStringSubmatch(msg)
 	if m == nil {

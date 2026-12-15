@@ -331,3 +331,28 @@ func TestDefault7APIFallbackChain(t *testing.T) {
 		t.Fatalf("default chain: %v", Default7APIFallbackModels)
 	}
 }
+
+// Usage accumulates across attempts: a truncated attempt was billed
+// too, so the ledger sees real spend, not just the winning attempt.
+func TestUsageAccumulatesAcrossAttempts(t *testing.T) {
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"cortada"},"finish_reason":"length"}],"usage":{"prompt_tokens":900,"completion_tokens":500}}`)
+	}))
+	defer bad.Close()
+	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"completa"},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":20}}`)
+	}))
+	defer good.Close()
+	c := &Client{BaseURL: bad.URL, APIKey: "k1", Cheap: "modelo-a",
+		Fallbacks: []Endpoint{{BaseURL: good.URL, Model: "modelo-b", APIKey: "k2"}},
+		Sleep:     func(time.Duration) {}}
+	ans, in, out, err := c.AskMessages("sistema", "pregunta", false, 100)
+	if err != nil || ans != "completa" || in != 1000 || out != 520 {
+		t.Fatalf("uso acumulado mal: ans=%q in=%d out=%d err=%v", ans, in, out, err)
+	}
+	// All attempts fail: usage still returned for the ledger.
+	c2 := &Client{BaseURL: bad.URL, APIKey: "k", Cheap: "modelo-a", Sleep: func(time.Duration) {}}
+	if _, in, out, err := c2.Ask("hola", false, 10); err == nil || in != 900 || out != 500 {
+		t.Fatalf("uso en error mal: in=%d out=%d err=%v", in, out, err)
+	}
+}

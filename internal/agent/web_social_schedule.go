@@ -360,15 +360,18 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 			"\n\nPresupuesto de tokens alcanzado; no sintetizo hoy.", Route: "budget"}
 	}
 	answer, inTok, outTok, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, a.Limits.MaxOutputPerTurn)
-	if err != nil {
-		return Reply{Text: formatResults(results, provider) +
-			"\n\nEl modelo falló (" + shortErr(err) + "); te dejo las fuentes.", Route: "web"}
-	}
 	route := "web+cheap"
 	if strong {
 		route = "web+strong"
 	}
-	_ = a.Ledger.Record(budget.Entry{Model: route, Input: inTok, Output: outTok, Route: route})
+	if err != nil {
+		if inTok+outTok > 0 {
+			a.recordModel(route, est, "", inTok, outTok)
+		}
+		return Reply{Text: formatResults(results, provider) +
+			"\n\nEl modelo falló (" + shortErr(err) + "); te dejo las fuentes.", Route: "web", Input: inTok, Output: outTok}
+	}
+	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
 	if strings.TrimSpace(answer) == "" {
 		// Reasoning models can burn the whole output cap thinking
 		// and return empty content (seen in production 2026-12-15:

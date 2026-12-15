@@ -95,7 +95,8 @@ func EnsureIndexContext(ctx context.Context, root, indexPath string, opts ...Opt
 	} else if !errors.Is(loadErr, os.ErrNotExist) {
 		loadNote = loadErr.Error()
 	}
-	lib, report, err := scan(ctx, root, prev, o, map[string]bool{absIndex: true})
+	semPath := SemanticIndexPath(absIndex)
+	lib, report, err := scan(ctx, root, prev, o, map[string]bool{absIndex: true, semPath: true})
 	if err != nil {
 		return nil, report, err
 	}
@@ -103,9 +104,19 @@ func EnsureIndexContext(ctx context.Context, root, indexPath string, opts ...Opt
 		report.RebuiltIndex = true
 		report.IndexLoadError = loadNote
 	}
+	lib.semanticPath = semPath
+	// Heavy folders: an unchanged library must not rewrite a
+	// multi-MB JSON index (nor touch its mtime) on every question.
+	// Only a real content/path/error change saves.
+	if prev != nil && prev.Root == lib.Root && sameIndexContent(prev, lib) {
+		lib.IndexedAt = prev.IndexedAt
+		report.SavedIndex = false
+		return lib, report, nil
+	}
 	if saveErr := lib.Save(indexPath); saveErr != nil {
 		return lib, report, fmt.Errorf("library: índice construido pero no se pudo guardar en %s: %w", indexPath, saveErr)
 	}
+	report.SavedIndex = true
 	return lib, report, nil
 }
 
@@ -502,7 +513,7 @@ func (w *walker) walk(ctx context.Context, dir, rel string, depth int) error {
 		if w.exclude[childAbs] {
 			continue
 		}
-		if rel == "" && name == DefaultIndexName {
+		if rel == "" && (name == DefaultIndexName || name == DefaultSemanticName) {
 			continue // our own index, even when hidden files are included
 		}
 		if !w.opts.IncludeHidden && strings.HasPrefix(name, ".") {
@@ -569,4 +580,41 @@ func (w *walker) walk(ctx context.Context, dir, rel string, depth int) error {
 		})
 	}
 	return nil
+}
+
+// sameIndexContent reports whether two indexes describe exactly the
+// same library (documents, alias paths with size+mtime, chunk
+// counts, errors, truncation, limits that shape content). It is the
+// gate for skipping the JSON rewrite on an unchanged heavy folder;
+// IndexedAt alone never forces a save.
+func sameIndexContent(a, b *Library) bool {
+	if a == nil || b == nil || a.Truncated != b.Truncated ||
+		len(a.Documents) != len(b.Documents) || len(a.Errors) != len(b.Errors) ||
+		a.Limits.extractionKey() != b.Limits.extractionKey() ||
+		a.Limits.globalKey() != b.Limits.globalKey() ||
+		strings.Join(a.LimitNotes, "\x00") != strings.Join(b.LimitNotes, "\x00") {
+		return false
+	}
+	for i := range a.Documents {
+		da, db := a.Documents[i], b.Documents[i]
+		if da.SHA256 != db.SHA256 || len(da.Chunks) != len(db.Chunks) ||
+			len(da.Paths) != len(db.Paths) || da.Truncated != db.Truncated {
+			return false
+		}
+		for j := range da.Paths {
+			pa, pb := da.Paths[j], db.Paths[j]
+			if pa.Path != pb.Path || pa.SizeBytes != pb.SizeBytes ||
+				pa.ModTime.UnixNano() != pb.ModTime.UnixNano() {
+				return false
+			}
+		}
+	}
+	for i := range a.Errors {
+		ea, eb := a.Errors[i], b.Errors[i]
+		if ea.Path != eb.Path || ea.Stage != eb.Stage || ea.Error != eb.Error ||
+			ea.SizeBytes != eb.SizeBytes || ea.ModTime.UnixNano() != eb.ModTime.UnixNano() {
+			return false
+		}
+	}
+	return true
 }

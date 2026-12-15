@@ -416,6 +416,12 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 // the fallback chain cheapest-next on every retryable failure:
 // network, auth, rate limit, 5xx, model not found, truncation
 // (finish_reason=length), empty or filtered content.
+//
+// inTok/outTok accumulate the provider-reported usage of EVERY
+// attempt, including failed and truncated ones: a truncated
+// attempt was billed exactly like a successful one, and the
+// ledger must record real spend, not just the winning attempt.
+// Callers record the totals even when err != nil.
 func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
@@ -423,6 +429,7 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 	}
 	var errs []string
 	tried := 0
+	spentIn, spentOut := 0, 0
 	for _, ep := range attempts {
 		if c.breakerOpen(ep) {
 			errs = append(errs, ep.Model+": circuit breaker abierto (enfriamiento)")
@@ -432,7 +439,10 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 			c.sleep(c.backoffFor(tried))
 		}
 		tried++
-		answer, inTok, outTok, err = c.askOne(ep, system, user, maxOutput)
+		var aIn, aOut int
+		answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput)
+		spentIn += aIn
+		spentOut += aOut
 		if err == nil {
 			c.clearBreaker(ep)
 			host := strings.TrimPrefix(strings.TrimPrefix(ep.BaseURL, "https://"), "http://")
@@ -440,7 +450,7 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 				host = host[:i]
 			}
 			c.LastUsed = ep.Model + "@" + host
-			return answer, inTok, outTok, nil
+			return answer, spentIn, spentOut, nil
 		}
 		errs = append(errs, ep.Model+": "+shortErr(err))
 		if !retryable(err) {
@@ -451,12 +461,12 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 		}
 	}
 	if tried == 0 {
-		return "", 0, 0, fmt.Errorf("model chain en enfriamiento, sin intentos (%s)", strings.Join(errs, "; "))
+		return "", spentIn, spentOut, fmt.Errorf("model chain en enfriamiento, sin intentos (%s)", strings.Join(errs, "; "))
 	}
 	if len(attempts) > 1 {
-		return "", 0, 0, fmt.Errorf("model chain exhausted (%s)", strings.Join(errs, "; "))
+		return "", spentIn, spentOut, fmt.Errorf("model chain exhausted (%s)", strings.Join(errs, "; "))
 	}
-	return "", 0, 0, err
+	return "", spentIn, spentOut, err
 }
 
 func shortErr(err error) string {

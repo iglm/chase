@@ -159,6 +159,12 @@ var catalog = []Tool{
 		Description: "Codifica y decodifica texto para URL (percent-encoding, espacio como +).",
 		Examples:    []string{"url encode hola mundo", "url decode hola+mundo"},
 	},
+	{
+		Name:        "encadenamiento-multi-paso",
+		Aliases:     []string{"multi-step chaining", "calculo encadenado", "vpn", "regresion", "credito cuotas"},
+		Description: "Problemas serios multi-paso resueltos encadenando herramientas locales sin modelo, con cada paso y su verificación: finanzas (crédito en cuotas, VPN, tasa real de Fisher, equilibrio, flujo de caja, matriz de utilidad, depreciación, recolectores, precio por carga), regresión y estadística (mínimos cuadrados, binomial, AUDPC, programación lineal) y dosis/café (nutrientes→fuentes→bultos→costo, densidad→mortalidad→resiembra, cereza→cargas→ingreso, broca, dilución, riego, secado, intercalado, lote trapezoidal, tanque de aplicación, conversión múltiple). Solo reclama el mensaje si todos los datos están presentes.",
+		Examples:    []string{"crédito de 18000000 en 36 cuotas mensuales al 1.4% mensual, calcula cuota, total e intereses", "x=[1200, 1400, 1600], y=[18, 22, 27], ajusta por mínimos cuadrados y predice a 1700"},
+	},
 }
 
 // maxInputRunes caps every tool input. These are chat-sized helpers,
@@ -202,9 +208,14 @@ func Try(text string) (string, bool) {
 	}
 	folded := fold(trimmed)
 
-	// Explicit keyword tools first: their payloads may contain
+	// Multi-step chains first: a complete serious problem (loan,
+	// regression, dose→bags→cost…) must be chained whole, never
+	// partially claimed by a single-step tool below. tryChain only
+	// claims when every input it needs is present.
+	// Explicit keyword tools next: their payloads may contain
 	// numbers, operators or JSON that must not reach the calculator.
 	for _, h := range []func(string, string) (string, bool){
+		tryChain,
 		tryUUID, tryPassword, tryHash, tryBase64, tryURL, tryJSON, tryText,
 		tryDates, tryAgro, tryInterest, tryPercent, tryConvert,
 		tryRuleOfThree, tryAverage, tryCalc,

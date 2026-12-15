@@ -49,8 +49,9 @@
 // SummarizeAll (extractive summary: real sentences lifted from the
 // documents, each with its citation, never invented text).
 //
-// Honest limits: no OCR, no DRM removal, no embeddings (BM25 is
-// lexical: synonyms that never appear in the text will not match),
+// Honest limits: no OCR, no DRM removal, no neural embeddings
+// (SearchHybrid adds local concept hashing over BM25: curated
+// ES/EN synonyms match, uncurated ones still will not),
 // tables flatten to "cell | cell" lines, and the persistent index
 // stores the extracted chunk text, so it can be as large as the
 // text it indexes — treat it with the same care as the documents.
@@ -401,6 +402,11 @@ type Library struct {
 	postings map[string][]posting
 	lens     []int
 	avgLen   float64
+	// Semantic sidecar (semantic.go): lazy int8 vectors + where
+	// they persist. Never marshalled into the JSON index.
+	semanticPath string
+	semVecs      []int8
+	semStats     SemanticStats
 }
 
 type flatChunk struct {
@@ -435,6 +441,7 @@ type Report struct {
 	Truncated          bool
 	LimitNotes         []string
 	RebuiltIndex       bool   // EnsureIndex: previous index missing/corrupt/stale-root
+	SavedIndex         bool   // EnsureIndex actually rewrote the JSON (false = unchanged heavy index left untouched)
 	IndexLoadError     string // why the previous index was not reused, if any
 }
 

@@ -1,0 +1,67 @@
+package cloud.lucasmateo.chase;
+
+/**
+ * Dependency-free checks for the pure voice/OCR text rules.
+ * Run: javac -d /tmp/chase-test android/app/src/main/java/cloud/lucasmateo/chase/VoiceText.java \
+ *        android/app/src/main/java/cloud/lucasmateo/chase/OcrText.java \
+ *        android/test/cloud/lucasmateo/chase/PureLogicTest.java
+ *      java -cp /tmp/chase-test cloud.lucasmateo.chase.PureLogicTest
+ */
+public final class PureLogicTest {
+    private static int checks = 0;
+
+    private static void eq(Object want, Object got, String what) {
+        checks++;
+        if (want == null ? got != null : !want.equals(got)) {
+            throw new AssertionError(what + ": want <" + want + "> got <" + got + ">");
+        }
+    }
+
+    private static void ok(boolean cond, String what) {
+        checks++;
+        if (!cond) throw new AssertionError(what);
+    }
+
+    public static void main(String[] args) {
+        // Transcript cleaning: whitespace collapse, null, cap.
+        eq("recuérdame mañana a las 7", VoiceText.cleanTranscript("  recuérdame\n mañana   a las 7 "), "transcript");
+        eq("", VoiceText.cleanTranscript(null), "transcript null");
+        eq("", VoiceText.cleanTranscript("   "), "transcript blank");
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 3000; i++) longText.append('a');
+        ok(VoiceText.cleanTranscript(longText.toString()).length() == VoiceText.MAX_TRANSCRIPT_CHARS,
+                "transcript cap");
+
+        // Speech preparation: no markdown, no spelled-out URLs, capped.
+        String speech = VoiceText.forSpeech("**Hola** 🐶 mira https://example.invalid/x\n- punto");
+        ok(!speech.contains("*") && !speech.contains("http") && speech.contains("enlace en pantalla"),
+                "speech cleanup: " + speech);
+        StringBuilder longAnswer = new StringBuilder();
+        for (int i = 0; i < 200; i++) longAnswer.append("Frase de prueba número ").append(i).append(". ");
+        String capped = VoiceText.forSpeech(longAnswer.toString());
+        ok(capped.endsWith("El resto está en pantalla."), "speech cap declared");
+        ok(VoiceText.wasCappedForSpeech(longAnswer.toString()), "wasCapped");
+        ok(!VoiceText.wasCappedForSpeech("corto"), "not capped");
+
+        // OCR cleaning: blank lines, cap declared.
+        OcrText.Cleaned c = OcrText.clean("Recibo\r\n\r\n\r\nTotal  50.000\r\n");
+        eq("Recibo\n\nTotal 50.000", c.text, "ocr clean");
+        ok(!c.truncated, "ocr not truncated");
+        StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 7000; i++) big.append('x');
+        OcrText.Cleaned bigClean = OcrText.clean(big.toString());
+        ok(bigClean.truncated && bigClean.text.length() == OcrText.MAX_OCR_CHARS, "ocr cap");
+
+        // Note command: deterministic, single line, capped.
+        String note = OcrText.noteCommand("Recibo de café\nTotal 50.000\nGracias");
+        eq("anota que Recibo de café · Total 50.000 · Gracias", note, "note command");
+        ok(!note.contains("\n"), "note single line");
+        ok(OcrText.noteCommand(big.toString()).length() <= OcrText.MAX_NOTE_CHARS + 20,
+                "note cap");
+
+        // Question prefill keeps the text for an explicit owner ask.
+        ok(OcrText.questionPrefill("Total 50.000").contains("Total 50.000"), "prefill");
+
+        System.out.println("PureLogicTest OK (" + checks + " checks)");
+    }
+}

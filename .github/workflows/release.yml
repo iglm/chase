@@ -88,6 +88,19 @@ jobs:
         run: |
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - name: Fetch pinned OCR payload (stable release only, hash-verified)
+        run: |
+          # Deliberate stable-release packaging (docs/voz-ocr-android.md,
+          # android/vendor/README.md): pinned coordinates + SHA-256,
+          # fail loud on mismatch. Never fetched at runtime or in
+          # default/local builds.
+          curl -fsSL -o android/vendor/tesseract4android-4.9.0.aar \
+            "https://jitpack.io/cz/adaptech/tesseract4android/tesseract4android/4.9.0/tesseract4android-4.9.0.aar"
+          mkdir -p android/app/src/main/assets/tessdata
+          curl -fsSL -o android/app/src/main/assets/tessdata/spa.traineddata \
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/spa.traineddata"
+          echo "bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a  android/vendor/tesseract4android-4.9.0.aar" | sha256sum -c -
+          echo "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464  android/app/src/main/assets/tessdata/spa.traineddata" | sha256sum -c -
       - name: Build APK
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
@@ -112,5 +125,5 @@ jobs:
           cd dist && sha256sum chase-* Chase.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
           gh release create "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
-            --notes "Chase $TAG / Chase $TAG: herramientas locales embebidas a 0 tokens, citas tipo Perplexity con puerta de verificacion y modo solo fuentes, plataformas sin imponer limites de Android a Linux/Mac/Windows/Termux, reto movil universal con iPhone futuro y sin depender de Google Play, APK Android nativo e instaladores. Embedded local tools at 0 tokens, Perplexity-style citations with verification gate and sources-only mode, platforms without imposing Android limits on Linux/Mac/Windows/Termux, universal mobile challenge with future iPhone and no Google Play dependency, native Android APK and installers. Docs: docs/version-0.8.0.md, docs/version-0.8.0.en.md, docs/herramientas-locales.md, docs/plataformas.md" \
+            --notes "Chase $TAG: encadenamiento multi-paso 25/25 a 0 tokens (finanzas, regresion, dosis/cafe), memoria semantica local y primera carpeta en 2 minutos sin comandos, medicion real de ahorro de 14 dias con ledger, voz nativa Android y OCR Tesseract en espanol empaquetado en el APK (payload fijado por SHA-256, foto nunca sale del telefono por defecto), APK Android nativo e instaladores. / Chase $TAG: multi-step chaining 25/25 at 0 tokens (finance, regression, dosing/coffee), local semantic memory and first folder in 2 minutes with no commands, real 14-day savings measurement from the ledger, native Android voice and Spanish Tesseract OCR bundled in the APK (SHA-256-pinned payload, photo never leaves the phone by default), native Android APK and installers. Docs: docs/version-0.9.0.md, docs/version-0.9.0.en.md, docs/encadenamiento-multi-paso.md, docs/memoria-semantica-primera-carpeta.md, docs/medicion-ahorro.md, docs/voz-ocr-android.md" \
           || gh release upload "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber

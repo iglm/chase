@@ -15,8 +15,8 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión estable v0.8.0**, probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.8.0.md](version-0.8.0.md).
+- **Versión estable v0.9.0**, probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.9.0.md](version-0.9.0.md).
 - **Un solo binario en Go, solo biblioteca estándar**, sin Python ni
   dependencias. En Android el mismo binario va embebido en el APK
   como `libchase.so` (arm64-v8a); no hay segunda implementación.
@@ -54,7 +54,9 @@ fuentes ya citadas por la herramienta. Todo lo de esta tabla cuesta
 | Web y enlaces | Lectura de enlaces públicos (metadatos primero, motor lectura-web-universal), búsqueda DuckDuckGo Lite + Wikipedia sin clave encendida por defecto en el APK, SearXNG/Brave/Tavily propios opcionales, X/Facebook oficiales | `internal/web`, `internal/social` |
 | Cálculo y conversión | Calculadora segura (sin shell ni eval), porcentajes, interés simple/compuesto, conversión de unidades incluidas arroba = 12,5 kg, carga de café = 125 kg y fanegada = 6.400 m², densidad de siembra, dosis de fertilizante, fechas y plazos | `internal/tools` |
 | Texto y utilidades locales | Conteo y utilidades de texto, SHA-256, UUID, contraseñas generadas, JSON, Base64, codificación URL — todo local, sin red ni disco | `internal/tools` |
-| Voz | Validación de nota de voz (máx. 5 MiB / 3 min) y **una** transcripción declarada (usa modelo STT, se dice de frente); el texto resultante entra al router de 0 tokens. Eco «Entendí: …» | `internal/voice` |
+| Voz | Validación de nota de voz (máx. 5 MiB / 3 min) y **una** transcripción declarada (usa modelo STT, se dice de frente); el texto resultante entra al router de 0 tokens. Eco «Entendí: …». En el APK: dictado y lectura nativos del sistema, 0 tokens (ver [voz-ocr-android.md](voz-ocr-android.md)) | `internal/voice`, `android/` |
+| Medición de ahorro | Ledger con turnos + gasto del proveedor (incluidos intentos fallidos; estimación marcada si la API calla), informe real de 14 días en lenguaje natural/CLI/botón APK, ahorro estimado con línea base declarada y cobertura parcial declarada | `internal/budget`, `internal/agent` |
+| OCR en el teléfono | Foto por selector/compartir, Tesseract en español cargado solo si su AAR viene empaquetado (payload de la próxima versión estable); sin motor, se declara y la foto no sale del teléfono. Texto confirmado por el dueño, guardar nota a 0 tokens | `android/` |
 | Copia y portabilidad | «Haz copia de mis datos» → zip legible (memoria, notas, recordatorios; **nunca secretos**); exportaciones `.ics`/`.csv`/`.md` | uso diario, ver [uso-diario.md](uso-diario.md) |
 | Seguridad y estado | Estado atómico con locks y permisos 600, anti-inyección (datos externos cercados como no confiables), anti-SSRF, allowlist que falla cerrado, pairing con expiración, fallback con circuit breaker | `internal/statefile`, `internal/agent`, `internal/model` |
 | Delegación opcional | Encargos grandes a Gemini vía GemBridge con lease y verificación por evidencia; opcional, nunca requisito | `internal/delegate`, `internal/gembridge` |

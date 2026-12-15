@@ -130,9 +130,12 @@ func (a *Agent) pdfAnswer(msg string, strong bool, sess *session.Session) (Reply
 	maxOut, _ := a.profileFor(msg)
 	ans, in, out, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, maxOut)
 	if err != nil {
-		return Reply{Text: ficha + "\n\nEl modelo falló (" + shortErr(err) + "); fragmentos relevantes:\n\n" + strings.TrimSpace(frag.String()), Route: "pdf"}, true
+		if in+out > 0 {
+			a.recordModel("pdf", budget.EstimateTokens(prompt), "", in, out)
+		}
+		return Reply{Text: ficha + "\n\nEl modelo falló (" + shortErr(err) + "); fragmentos relevantes:\n\n" + strings.TrimSpace(frag.String()), Route: "pdf", Input: in, Output: out}, true
 	}
-	_ = a.Ledger.Record(budget.Entry{Model: "pdf", Input: in, Output: out, Route: "pdf"})
+	in, out = a.recordModel("pdf", budget.EstimateTokens(prompt), ans, in, out)
 	if strings.TrimSpace(ans) == "" {
 		return Reply{Text: ficha + "\n\nEl modelo no devolvió síntesis; fragmentos relevantes:\n\n" + strings.TrimSpace(frag.String()), Route: "pdf+cheap", Input: in, Output: out}, true
 	}

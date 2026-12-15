@@ -1,3 +1,9 @@
 chase-copia-*.zip
 notes.json
 reminders-active.json
+
+# OCR vendor payload: fetched deliberately at release, hash-pinned
+# in android/vendor/README.md; never committed by accident.
+android/vendor/*.aar
+android/vendor/*.jar
+android/app/src/main/assets/tessdata/*.traineddata

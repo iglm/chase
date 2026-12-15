@@ -234,13 +234,18 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 		}
 		ans, in, out, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, chunkOutputCap)
 		if err != nil {
+			if in+out > 0 {
+				a.recordModel("longtext", est, "", in, out)
+				inTok += in
+				outTok += out
+			}
 			return Reply{Text: header + "El modelo falló en el trozo " + fmt.Sprint(i+1) +
 				" (" + shortErr(err) + "); te dejo el resumen extractivo completo:" +
 				extractiveSummary(chunks), Route: "longtext-extractive", Input: inTok, Output: outTok}
 		}
+		in, out = a.recordModel("longtext", est, ans, in, out)
 		inTok += in
 		outTok += out
-		_ = a.Ledger.Record(budget.Entry{Model: "longtext-chunk", Input: in, Output: out, Route: "longtext"})
 		note := strings.TrimSpace(ans)
 		if note == "" {
 			note = extractiveSummary([]string{ch})
@@ -265,9 +270,13 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 	if err := a.Ledger.Check(a.Limits, budget.EstimateTokens(prompt)); err == nil {
 		if ans, in, out, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, a.Limits.MaxOutputPerTurn); err == nil && strings.TrimSpace(ans) != "" {
 			answer = strings.TrimSpace(ans)
+			in, out = a.recordModel("longtext", budget.EstimateTokens(prompt), ans, in, out)
 			inTok += in
 			outTok += out
-			_ = a.Ledger.Record(budget.Entry{Model: "longtext-reduce", Input: in, Output: out, Route: "longtext"})
+		} else if in+out > 0 {
+			a.recordModel("longtext", budget.EstimateTokens(prompt), "", in, out)
+			inTok += in
+			outTok += out
 		}
 	}
 	route := "longtext+cheap"

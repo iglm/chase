@@ -10,3 +10,5 @@ Security: anti zip-bomb/XXE, anti formula injection, hard limits, original untou
 
 ## Local NotebookLM-style library
 "Lee la carpeta /path" recursively indexes PDF/EPUB/DOCX/ODT/MD/TXT/CSV/XLSX, dedupes by SHA-256, keeps an incremental index and searches multi-document BM25 with citations. On Android the folder is chosen via SAF/Share; on Termux/server direct path. Sibling repos merged: lectura-web-universal, muse-xkit/facebook companion, turbovec local semantic idea and Muse brain fragments.
+
+Hybrid semantic memory (synonyms BM25 misses, reusable int8 sidecar) and 2-minute first-folder onboarding with no commands: [memoria-semantica-primera-carpeta.en.md](memoria-semantica-primera-carpeta.en.md).

@@ -21,10 +21,10 @@
 package social
 
 import (
-	"github.com/iglm/chase/internal/httpx"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"net/http"
 	"net/url"

@@ -40,13 +40,34 @@ func Default() Limits {
 	return Limits{MaxInputPerTurn: 2000, MaxOutputPerTurn: 500, MaxPerDay: 50000}
 }
 
-// Entry is one ledger line: every model call is accounted.
+// Entry kinds. A "model" entry (the default, and every legacy line
+// without the field) is one billed model call and carries the real
+// token counts. A "turn" entry is one answered user turn and carries
+// NO tokens (Input/Output must be 0): it exists so the denominator
+// of the savings measurement — how many turns were answered at
+// 0 tokens versus with a model — is measured, not guessed. Keeping
+// the kinds separate means turn lines can never double-count spend.
+const (
+	KindModel = "model"
+	KindTurn  = "turn"
+)
+
+// Usage sources for model entries: where the token counts came from.
+const (
+	SourceProvider  = "provider"  // usage reported by the API response
+	SourceEstimated = "estimated" // API reported no usage; local estimate
+)
+
+// Entry is one ledger line: every model call and every answered
+// turn is accounted (see Kind).
 type Entry struct {
 	Time   string `json:"time"`
 	Model  string `json:"model"`
 	Input  int    `json:"input_tokens"`
 	Output int    `json:"output_tokens"`
-	Route  string `json:"route"` // deterministic | cheap | strong
+	Route  string `json:"route"`            // deterministic | cheap | strong | ...
+	Kind   string `json:"kind,omitempty"`   // model (default) | turn
+	Source string `json:"source,omitempty"` // provider | estimated (model only)
 	// Chat and Workspace attribute the spend (which conversation /
 	// cerebro paid) so totals can be broken down per chat. Optional:
 	// old ledger lines without them stay valid and simply belong to
@@ -65,8 +86,39 @@ func (e Entry) valid() bool {
 	if e.Input < 0 || e.Output < 0 {
 		return false
 	}
+	switch e.Kind {
+	case "", KindModel:
+		switch e.Source {
+		case "", SourceProvider, SourceEstimated:
+		default:
+			return false
+		}
+	case KindTurn:
+		// A turn line with tokens would double-count the model
+		// entries of that same turn; refuse it as corrupt.
+		if e.Input != 0 || e.Output != 0 || e.Source != "" {
+			return false
+		}
+	default:
+		return false
+	}
 	_, err := time.Parse(time.RFC3339, e.Time)
 	return err == nil
+}
+
+// IsTurn reports whether the entry is an answered-turn marker.
+func (e Entry) IsTurn() bool { return e.Kind == KindTurn }
+
+// ModelTurnRoute reports whether a turn route involved a model call
+// (cheap/strong tiers, web/pdf/longtext synthesis). Everything else
+// — deterministic, tool, memory, schedule, voice echo, permission —
+// was answered at 0 model tokens.
+func ModelTurnRoute(route string) bool {
+	switch route {
+	case "cheap", "strong", "model":
+		return true
+	}
+	return strings.HasSuffix(route, "+cheap") || strings.HasSuffix(route, "+strong")
 }
 
 // Ledger appends usage to a JSONL file and totals the current day.
@@ -76,6 +128,10 @@ func (e Entry) valid() bool {
 type Ledger struct {
 	mu   sync.Mutex
 	path string
+	// Loc is the owner's timezone for day boundaries (daily budget
+	// and the 14-day report). Nil = UTC, the historical behaviour.
+	// Entry times stay stored in UTC either way.
+	Loc *time.Location
 	// Lock tuning, fields so tests can shrink them; zero = defaults.
 	lockTimeout time.Duration
 	lockStale   time.Duration
@@ -158,17 +214,28 @@ func (l *Ledger) todayTotal(match func(Entry) bool) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	today := time.Now().UTC().Format("2006-01-02")
+	loc := l.location()
+	today := time.Now().In(loc).Format("2006-01-02")
 	total := 0
 	for _, e := range entries {
-		if strings.HasPrefix(e.Time, today) && match(e) {
+		t, err := time.Parse(time.RFC3339, e.Time)
+		if err == nil && t.In(loc).Format("2006-01-02") == today && match(e) {
 			total += e.Input + e.Output
 		}
 	}
 	return total, nil
 }
 
-// TodayTotal sums input+output tokens recorded today (UTC), all chats.
+func (l *Ledger) location() *time.Location {
+	if l != nil && l.Loc != nil {
+		return l.Loc
+	}
+	return time.UTC
+}
+
+// TodayTotal sums input+output tokens recorded today (owner
+// timezone when Loc is set, else UTC), all chats. Turn entries
+// carry no tokens, so they never inflate the total.
 func (l *Ledger) TodayTotal() (int, error) {
 	return l.todayTotal(func(Entry) bool { return true })
 }

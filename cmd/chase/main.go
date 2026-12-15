@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
@@ -56,6 +58,9 @@ func main() {
 	tgUsers := flag.Bool("telegram-users", false, "list Telegram owners/approved/pending, then exit")
 	version := flag.Bool("version", false, "print Chase version and exit")
 	sched := flag.Bool("scheduler", false, "run the safe cron daemon (allowlisted actions, budget, JSONL log)")
+	usageDays := flag.Int("usage-days", 0, "print the real savings measurement for the last N days (14 = standard) and exit; 0 tokens")
+	usageJSON := flag.Bool("usage-json", false, "with -usage-days, print the measurement as JSON instead of text")
+	usageLang := flag.String("usage-lang", "es", "language of the usage report: es or en")
 	flag.Parse()
 	if *version {
 		fmt.Println("Chase", buildinfo.Version)
@@ -125,6 +130,24 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	if *usageDays > 0 {
+		rep, err := a.Ledger.Report(*usageDays, time.Now(), budget.BaselineFromEnv())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "usage:", err)
+			os.Exit(1)
+		}
+		if *usageJSON {
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetIndent("", "  ")
+			if err := enc.Encode(rep); err != nil {
+				fmt.Fprintln(os.Stderr, "usage:", err)
+				os.Exit(1)
+			}
+			return
+		}
+		fmt.Println(agent.FormatUsageReport(rep, *usageLang))
+		return
+	}
 	if *sched {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
@@ -165,7 +188,7 @@ func main() {
 	}
 	msg := strings.Join(flag.Args(), " ")
 	if msg == "" {
-		fmt.Fprintln(os.Stderr, "uso: chase setup | chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -telegram | chase -whatsapp | chase -scheduler")
+		fmt.Fprintln(os.Stderr, "uso: chase setup | chase [-cerebro DIR] [-dry] [-strong] <mensaje> | chase -usage-days 14 [-usage-json] | chase -telegram | chase -whatsapp | chase -scheduler")
 		os.Exit(2)
 	}
 	if *dry {

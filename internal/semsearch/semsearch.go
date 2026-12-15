@@ -102,7 +102,7 @@ func Tokens(s string) []string {
 // semantic side (or BM25) under RRF instead of replacing it.
 type Hashing struct{ Dimension int }
 
-func (h Hashing) Name() string { return "hashing-es-en-v1" }
+func (h Hashing) Name() string { return "hashing-es-en-v2-conceptos" }
 func (h Hashing) Local() bool  { return true }
 func (h Hashing) Dim() int {
 	if h.Dimension <= 0 {
@@ -122,6 +122,22 @@ func (h Hashing) Embed(texts []string) ([][]float32, error) {
 		feats := append([]string{}, toks...)
 		for j := 0; j+1 < len(toks); j++ {
 			feats = append(feats, toks[j]+"_"+toks[j+1])
+		}
+		// Concept + light-stem features: the semantic side. A query
+		// for "abonado" must find a chapter that only says
+		// "fertilización", and "fertilizantes" must meet
+		// "fertilización" — BM25 alone misses both. Concepts weigh
+		// double (appended twice); stems are a 6-rune prefix, only
+		// a hashing-side hint, never a citation or a claim.
+		seenConcept := map[string]bool{}
+		for _, t := range toks {
+			if c, ok := conceptOf[t]; ok && !seenConcept[c] {
+				seenConcept[c] = true
+				feats = append(feats, "concept:"+c, "concept:"+c)
+			}
+			if r := []rune(t); len(r) >= 7 {
+				feats = append(feats, "stem:"+string(r[:6]))
+			}
 		}
 		for _, f := range feats {
 			hh := fnv.New64a()
@@ -321,4 +337,77 @@ func RRFFuse(rankings [][]string, weights []float64, k int) ([]string, error) {
 	}
 	sort.SliceStable(order, func(i, j int) bool { return scores[order[i]] > scores[order[j]] })
 	return order, nil
+}
+
+// conceptOf maps ES/EN surface words to one concept feature. It is a
+// small curated table (agro + daily life, Chase's actual corpora),
+// not a thesaurus and not a neural embedding: deterministic, local,
+// 0 tokens, and honest about its limits in the docs.
+var conceptOf = func() map[string]string {
+	groups := map[string][]string{
+		"fertilizacion": {"fertilizacion", "fertilizante", "fertilizantes", "abonado", "abono", "abonos", "nutricion", "nutriente", "nutrientes", "urea", "nitrogeno", "fosforo", "potasio", "fertilization", "fertilizer", "fertilizers", "nutrition", "nutrient", "nutrients", "nitrogen", "phosphorus", "potassium"},
+		"plaga":         {"plaga", "plagas", "insecto", "insectos", "broca", "acaro", "acaros", "gusano", "larva", "pest", "pests", "insect", "insects"},
+		"enfermedad":    {"enfermedad", "enfermedades", "hongo", "hongos", "roya", "sigatoka", "antracnosis", "patogeno", "infeccion", "disease", "diseases", "fungus", "fungi", "rust", "infection"},
+		"riego":         {"riego", "regar", "agua", "humedad", "goteo", "aspersion", "irrigation", "water", "humidity", "drip"},
+		"cosecha":       {"cosecha", "cosechar", "recoleccion", "recolectar", "recoger", "harvest", "harvesting", "picking"},
+		"suelo":         {"suelo", "suelos", "tierra", "sustrato", "acidez", "soil", "soils", "substrate", "acidity"},
+		"cafe":          {"cafe", "cafeto", "cafetos", "cafetal", "cafetero", "cafetera", "coffee"},
+		"platano":       {"platano", "platanos", "banano", "bananos", "musacea", "musaceas", "plantain", "banana", "bananas"},
+		"precio":        {"precio", "precios", "costo", "costos", "vale", "valor", "tarifa", "price", "prices", "cost", "costs", "value"},
+		"venta":         {"venta", "ventas", "vender", "mercado", "comercializacion", "sale", "sales", "sell", "market"},
+		"credito":       {"credito", "prestamo", "deuda", "financiacion", "loan", "credit", "debt", "financing"},
+		"clima":         {"clima", "lluvia", "lluvias", "temperatura", "sequia", "precipitacion", "weather", "rain", "temperature", "drought", "rainfall"},
+		"siembra":       {"semilla", "semillas", "siembra", "sembrar", "plantula", "vivero", "seed", "seeds", "sowing", "seedling", "nursery"},
+		"poda":          {"poda", "podar", "zoca", "zoqueo", "renovacion", "pruning", "prune", "renewal"},
+		"documento":     {"libro", "libros", "documento", "documentos", "archivo", "archivos", "carpeta", "book", "books", "document", "documents", "file", "files", "folder"},
+		"salud":         {"salud", "medico", "medica", "eps", "clinica", "health", "doctor", "clinic"},
+		"dinero":        {"dinero", "plata", "pago", "pagos", "factura", "money", "payment", "payments", "invoice"},
+	}
+	out := map[string]string{}
+	for concept, words := range groups {
+		for _, w := range words {
+			out[w] = concept
+		}
+	}
+	return out
+}()
+
+// ConceptOf returns the concept feature for a folded token, "" if
+// none. Exported so callers/tests can explain a semantic match.
+func ConceptOf(token string) string { return conceptOf[Fold(token)] }
+
+// Quantize packs a normalized vector into int8 (x127, clamped):
+// 128 dims = 128 bytes per chunk instead of 512 as float32, which
+// is what makes a persistent semantic sidecar for a heavy folder
+// cheap enough to keep next to the library index.
+func Quantize(v []float32) []int8 {
+	out := make([]int8, len(v))
+	for i, x := range v {
+		q := math.Round(float64(x) * 127)
+		if q > 127 {
+			q = 127
+		} else if q < -127 {
+			q = -127
+		}
+		out[i] = int8(q)
+	}
+	return out
+}
+
+// DotQuantized is cosine(query, dequantized row) for a normalized
+// query; a zero row (skipped/secret chunk) scores 0, never NaN.
+func DotQuantized(query []float32, row []int8) float64 {
+	if len(query) != len(row) || len(row) == 0 {
+		return 0
+	}
+	var dot, norm float64
+	for i := range row {
+		x := float64(row[i]) / 127
+		dot += float64(query[i]) * x
+		norm += x * x
+	}
+	if norm == 0 {
+		return 0
+	}
+	return dot / math.Sqrt(norm)
 }

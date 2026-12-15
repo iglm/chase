@@ -10,3 +10,5 @@ Seguridad: anti zip-bomb/XXE, anti inyección de fórmulas, límites duros, orig
 
 ## Biblioteca tipo NotebookLM local
 «Lee la carpeta /ruta» indexa recursivamente PDF/EPUB/DOCX/ODT/MD/TXT/CSV/XLSX, deduplica por SHA-256, guarda índice incremental y busca BM25 multi-documento con citas. En Android la carpeta se elige con SAF/Compartir; en Termux/servidor ruta directa. Repos hermanitos fundidos: lectura-web-universal, muse-xkit/facebook companion, turbovec idea semántica local y cerebro Muse por fragmentos.
+
+Memoria semántica híbrida (sinónimos que BM25 no ve, sidecar int8 reutilizable) y onboarding de primera carpeta en 2 minutos sin comandos: [memoria-semantica-primera-carpeta.md](memoria-semantica-primera-carpeta.md).

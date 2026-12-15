@@ -74,3 +74,7 @@ tier) as fallback with its AI Studio key and model
 (`gemini-3.1-flash-lite` by default). It is only a compatibility
 option: **7API stays the preset**. One key/account, no rotation or
 quota evasion.
+
+## Voice, OCR and savings on the phone
+
+Buttons **🎙 Hablar** (system dictation, on-device when the phone offers it), **🔊 Escuchar** (local speech), **📷 Leer foto** (on-device Tesseract OCR when its payload is bundled at the stable release; without the engine it is declared and the photo never leaves the phone) and **Ahorro 14 días** (real ledger measurement). Design, honest limits and why not ML Kit in this build: [voz-ocr-android.en.md](voz-ocr-android.en.md) · [medicion-ahorro.en.md](medicion-ahorro.en.md).

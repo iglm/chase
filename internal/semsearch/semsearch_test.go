@@ -51,3 +51,43 @@ func TestRRFFuse(t *testing.T) {
 		t.Fatal("zero weight accepted")
 	}
 }
+
+func TestConceptSynonymAndStem(t *testing.T) {
+	c, err := NewCorpus("libros", "privado", []Doc{
+		{ID: "cafe", Title: "Café", Text: "la fertilización del cafeto con urea"},
+		{ID: "platano", Title: "Plátano", Text: "manejo de sigatoka y deshoje"},
+	}, Hashing{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"abonado", "fertilizantes", "nutrition"} {
+		hits, err := c.Search(q, 1)
+		if err != nil || len(hits) != 1 || hits[0].Doc.ID != "cafe" || hits[0].Score <= 0 {
+			t.Fatalf("q=%q hits=%+v err=%v", q, hits, err)
+		}
+	}
+	if ConceptOf("Abonado") != "fertilizacion" || ConceptOf("xyzzy") != "" {
+		t.Fatal("ConceptOf wrong")
+	}
+}
+
+func TestQuantizeRoundTrip(t *testing.T) {
+	emb := Hashing{Dimension: 128}
+	vecs, err := emb.Embed([]string{"fertilización del café", "sigatoka en plátano"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := Quantize(vecs[0])
+	if len(row) != 128 {
+		t.Fatalf("row len=%d", len(row))
+	}
+	if self := DotQuantized(vecs[0], row); self < 0.99 {
+		t.Fatalf("self dot=%f", self)
+	}
+	if other := DotQuantized(vecs[1], row); other >= DotQuantized(vecs[0], row) {
+		t.Fatalf("other dot=%f must lose", other)
+	}
+	if DotQuantized(vecs[0], make([]int8, 128)) != 0 {
+		t.Fatal("zero row must score 0")
+	}
+}

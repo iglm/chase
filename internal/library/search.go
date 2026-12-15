@@ -58,6 +58,8 @@ func (lib *Library) Reindex() {
 	lib.mu.Lock()
 	defer lib.mu.Unlock()
 	lib.buildIndexLocked()
+	lib.semVecs = nil // documents may have changed; rebuild lazily
+	lib.semStats = SemanticStats{}
 }
 
 func (lib *Library) buildIndexLocked() {

@@ -71,7 +71,7 @@ docs/              diseño completo ES/EN
 
 ## Estado
 
-Versión estable v0.8.0 probada con `go vet`, `go test ./...` y corrida
+Versión estable v0.9.0 probada con `go vet`, `go test ./...` y corrida
 `-dry` en CI. Canal Telegram listo (long polling, chats privados,
 pairing: el dueño aprueba códigos/IDs con `/approve` desde su
 Telegram, como Hermes): ver [docs/telegram.md](docs/telegram.md). Necesita
@@ -110,6 +110,12 @@ Chase en cada plataforma (Linux, macOS, Windows, Android APK y Termux: poderoso 
 
 Universal y móvil sin depender de ninguna tienda (Android: AlarmManager, WorkManager y servicio en primer plano pieza por pieza, APK firmado propio por sideload, F-Droid, Termux y PWA/companion; iPhone futuro con `gomobile bind` → XCFramework y cáscara SwiftUI, App Store/TestFlight/AltStore UE y límites de fondo iOS de frente; tabla de compilación Go `GOOS`/`GOARCH`; el tamaño del archivo no importa, el presupuesto de tokens sí): [docs/universal-movil.md](docs/universal-movil.md).
 
+Medición real de ahorro de 14 días (ledger con turnos y gasto del proveedor, informe en lenguaje natural y CLI, ahorro estimado con línea base declarada): [docs/medicion-ahorro.md](docs/medicion-ahorro.md).
+
+Voz y OCR nativos en Android (dictado y lectura del sistema, OCR Tesseract en el teléfono empaquetable en la versión estable, sin inflar tokens y con límites honestos): [docs/voz-ocr-android.md](docs/voz-ocr-android.md).
+
 Estado actual (herramientas en el binario hoy, cómo cita sus fuentes y qué sigue pendiente, sin anunciar nada que no exista): [docs/ESTADO.md](docs/ESTADO.md).
 
-Notas de la versión estable v0.8.0: [docs/version-0.8.0.md](docs/version-0.8.0.md).
+Notas de la versión estable v0.9.0: [docs/version-0.9.0.md](docs/version-0.9.0.md). Notas anteriores: [docs/version-0.8.0.md](docs/version-0.8.0.md).
+
+Memoria semántica local para carpetas/libros pesados (BM25 + conceptos ES/EN, vectores int8 persistentes, 0 tokens) y primera carpeta en 2 minutos sin comandos («mi primera carpeta es ~/Libros» → «busca abonado en mi carpeta»): [docs/memoria-semantica-primera-carpeta.md](docs/memoria-semantica-primera-carpeta.md).

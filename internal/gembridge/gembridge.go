@@ -12,12 +12,12 @@
 package gembridge
 
 import (
-	"github.com/iglm/chase/internal/httpx"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"net/http"
 	"os"
