@@ -102,3 +102,31 @@ La tesis queda **apoyada en sonda y batería, pendiente de confirmación de
 siendo el lenguaje correcto para Chase: binario único universal
 Linux/Mac/Windows/Android/Termux y futuro iPhone; Rust solo si una pieza
 concreta lo exige.
+
+## Prueba C: misma labor en Kimi, Claude y otros (2026-12-15)
+
+Sonda directa 7API, prompt idéntico mínimo, `max_tokens=200`, temperatura 0,
+una llamada por modelo y un reintento solo en variantes. Costo total
+despreciable (<US$0,001). Tabla completa en `mediciones.csv`.
+
+| Modelo | Entrada | Salida | Resultado | Segundos |
+|---|---:|---:|---|---:|
+| glm-5.3-flash | 75 | 88 | correcto | 3,51 |
+| gpt-6.3-astra | 64 | 39 | correcto, duplicó respuesta | 4,89 |
+| claude-haiku-5-5 | 223 | 257 | correcto al reintento | 25,66 |
+| kimi-k3.1-pro | 162 | 200 | vacío: razonamiento quemó la salida | 2,65 |
+| deepseek-v4-flash-0731 | 73 | 200 | vacío: razonamiento quemó la salida | 1,72 |
+| gemini-4-neon | 6.972 | 193 | incompleto, contexto inflado | 12,02 |
+| kimi-k3 | — | — | error 502 | — |
+| claude-sonnet-5 | — | — | error 403 | — |
+| claude-fable-5-2 | — | — | error 503 | — |
+| deepseek-v4.1-flash | — | — | error 503 en esta sonda | — |
+
+Lectura: el nombre famoso no garantiza respuesta; fallos 502/503/403,
+razonamiento que quema el tope de salida y contextos inflados son reales.
+Por eso Chase fortalece: (1) herramientas locales primero —clasificar
+conocido no debería llamar modelo—, (2) fallback automático en cadena al
+siguiente modelo, (3) truncamiento/vacío como fallo reintentable y
+(4) razonamiento bajo por defecto. Go vs Rust: Go sigue correcto para
+Chase por binario único universal y compilación cruzada fácil; Rust solo
+si una pieza concreta lo exige.
