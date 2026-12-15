@@ -1,0 +1,65 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v0.5.0)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {goos: linux, goarch: amd64, label: linux-amd64}
+          - {goos: linux, goarch: arm64, label: linux-arm64}
+          - {goos: windows, goarch: amd64, label: windows-amd64}
+          - {goos: darwin, goarch: amd64, label: macos-amd64}
+          - {goos: darwin, goarch: arm64, label: macos-arm64}
+          - {goos: android, goarch: arm64, label: termux-android-arm64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.22"}
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          EXT=""; [ "$GOOS" = windows ] && EXT=".exe"
+          mkdir -p dist/chase
+          go build -trimpath -ldflags="-s -w" -o "dist/chase/chase$EXT" ./cmd/chase
+          cp README.md README.en.md LICENSE dist/chase/
+          cp -r examples dist/chase/
+          cp scripts/install.sh scripts/install.ps1 dist/chase/ 2>/dev/null || true
+          cd dist
+          if [ "$GOOS" = windows ]; then
+            zip -r "chase-${{ matrix.label }}.zip" chase
+          else
+            tar -czf "chase-${{ matrix.label }}.tar.gz" chase
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chase-${{ matrix.label }}
+          path: dist/chase-*
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: dist, merge-multiple: true}
+      - name: Checksums and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cd dist && sha256sum chase-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release create "$TAG" chase-* SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
+            --notes "Binarios multiplataforma: Linux, Windows, macOS y Termux/Android. / Multiplatform binaries: Linux, Windows, macOS and Termux/Android. Ver docs/instalacion.md" \
+          || gh release upload "$TAG" chase-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber

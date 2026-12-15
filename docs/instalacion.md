@@ -1,0 +1,76 @@
+# Instalar Chase en Linux, Windows, macOS y Termux (Android)
+
+[Español](instalacion.md) · [English](instalacion.en.md)
+
+Chase es **un solo binario en Go, sin Python y sin dependencias**: no
+necesitas instalar Python, Node ni compilar nada. Descargas el binario de
+tu sistema desde [Releases](https://github.com/iglm/chase/releases),
+lo ejecutas y `chase setup` te guía paso a paso (API, Telegram,
+WhatsApp, dueño, GemBridge opcional), como Hermes.
+
+## Descarga directa por sistema
+
+| Sistema | Archivo en Releases |
+|---|---|
+| Linux PC/servidor (x86_64) | `chase-linux-amd64.tar.gz` |
+| Linux ARM (Raspberry Pi, VPS ARM) | `chase-linux-arm64.tar.gz` |
+| Windows 10/11 | `chase-windows-amd64.zip` |
+| macOS Intel | `chase-macos-amd64.tar.gz` |
+| macOS Apple Silicon (M1/M2/M3/M4) | `chase-macos-arm64.tar.gz` |
+| Android con Termux | `chase-termux-android-arm64.tar.gz` |
+
+Cada release trae `SHA256SUMS.txt` para verificar la descarga.
+
+## Linux y macOS (una línea)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+chase setup
+```
+
+El instalador detecta tu sistema y arquitectura, descarga el binario
+correcto y lo deja en `~/.local/bin/chase`. En macOS, si Gatekeeper
+bloquea el binario la primera vez: clic derecho → Abrir, o
+`xattr -d com.apple.quarantine ~/.local/share/chase/chase`.
+
+## Windows (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/iglm/chase/main/scripts/install.ps1 | iex
+& "$env:LOCALAPPDATA\Chase\chase.exe" setup
+```
+
+O manual: descarga `chase-windows-amd64.zip`, descomprime y ejecuta
+`chase.exe setup`. Si SmartScreen avisa: «Más información» → «Ejecutar
+de todas formas» (binario sin firma comercial; verifica el SHA-256).
+
+## Android con Termux
+
+1. Instala Termux desde F-Droid (no Play Store, versión vieja).
+2. En Termux:
+
+```bash
+pkg install curl tar
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+chase setup
+```
+
+El binario Android ARM64 corre nativo en Termux sin root. Para que
+Chase siga vivo con la pantalla apagada: `termux-wake-lock` y desactiva
+la optimización de batería de Termux en ajustes de Android.
+
+## Desde el código (opcional)
+
+```bash
+git clone https://github.com/iglm/chase && cd chase
+go build -o chase ./cmd/chase && ./chase setup
+```
+
+## Después de instalar
+
+`chase setup` pide, en orden: proveedor/modelo (7API por defecto u otro
+compatible con OpenAI, o sin modelo), bot de Telegram propio
+(BotFather), WhatsApp opcional, ID del dueño y GemBridge opcional.
+Sin clave de API, Chase igual responde lo determinista y busca en su
+memoria con 0 tokens. Chase es capaz y económico solo, sin servidor;
+GemBridge solo desbloquea recursos extra para quien lo tenga.

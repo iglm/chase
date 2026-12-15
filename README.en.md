@@ -86,3 +86,7 @@ never stores question text. Pending: own number, write tools with
 approval, session compaction.
 
 Internet, official X/Facebook and safe cron: [docs/internet-social-cron.en.md](docs/internet-social-cron.en.md) — `web:`, `fetch:`, `research:`, `x:`, `facebook:`, `schedule: daily 07:00 :: web: …`, `chase -scheduler`.
+
+## Install
+
+Linux, Windows, macOS and Termux/Android, no Python: [docs/instalacion.en.md](docs/instalacion.en.md). Binaries in [Releases](https://github.com/iglm/chase/releases).

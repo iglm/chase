@@ -87,3 +87,7 @@ Pendiente: número propio, herramientas de escritura con aprobación,
 compactación de sesión.
 
 Internet, X/Facebook oficiales y cron seguro: [docs/internet-social-cron.md](docs/internet-social-cron.md) — `web:`, `lee:`, `investiga:`, `x:`, `facebook:`, `programa: diario 07:00 :: web: …`, `chase -scheduler`.
+
+## Instalación
+
+Linux, Windows, macOS y Termux/Android, sin Python: [docs/instalacion.md](docs/instalacion.md). Binarios en [Releases](https://github.com/iglm/chase/releases).
