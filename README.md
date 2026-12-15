@@ -1,126 +1,174 @@
-# Chase — agente liviano en Go, memoria cerebro y presupuesto de tokens
+# Chase — agente liviano en Go que no quema tokens
 
 [Español](README.md) · [English](README.en.md)
 
 Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
-> Chase lleva el nombre del Shih Tzu de Lucas: pequeño, fiel y siempre atento, sin gastar de más.
+> Chase lleva el nombre del Shih Tzu de Lucas: pequeño, fiel y
+> siempre atento, sin gastar de más.
 
-Un agente personal que **no quema tokens**: lo frecuente se responde
-con scripts deterministas (0 tokens), la memoria vive en archivos
-Markdown estilo cerebro y solo entran al prompt los fragmentos que
-caben en un presupuesto cerrado. Go, solo biblioteca estándar, un
-binario único.
+Chase es un agente personal en **un solo binario Go** pensado para
+una regla simple: **las manos hacen el trabajo; la boca solo
+explica**. Lo frecuente se resuelve con herramientas locales
+deterministas a **0 tokens**; la memoria vive en archivos Markdown
+estilo cerebro y solo entran al prompt los fragmentos relevantes
+que caben en un presupuesto duro. El modelo entra al final, escaso,
+cuando hace falta redactar o razonar sobre evidencia ya reunida.
 
-## Por qué quema tokens un agente pesado
+**Chase no depende de servidor, de GemBridge ni de Gemini.**
+Funciona completo y solo, offline en lo frecuente. GemBridge es una
+mano externa **opcional** para encargos grandes; si no está, Chase
+sigue igual y el encargo espera.
 
-1. Mete el historial completo en cada turno.
-2. Carga todas las skills y herramientas siempre, se usen o no.
-3. Llama al modelo hasta para decir la hora.
-4. No tiene presupuesto: si el contexto crece, la factura crece.
+Versión actual del código: **0.15.0**
+([notas](docs/version-0.15.0.md)). Instaladores y APK se publican
+por versión estable en
+[Releases](https://github.com/iglm/chase/releases); un Chase ya
+instalado se actualiza con `/update` (checksum SHA-256 verificado,
+respaldo de la versión anterior, sin checksum no instala).
 
-Arquitectura completa, instalador y correcciones de conversación:
-[docs/arquitectura.md](docs/arquitectura.md) · [docs/setup.md](docs/setup.md).
 
-## Cómo lo evita este diseño
+![Arquitectura de Chase](docs/assets/arquitectura-chase.svg)
 
-| Pieza | Qué hace | Ahorro |
-|---|---|---|
-| Router determinista | Hora, fecha, presupuesto, búsqueda en memoria sin modelo | 100 % en lo frecuente |
-| Memoria cerebro | `MEMORY.md` índice <10 KB + temas + diarios + handoff + carta | Nada se carga entero |
-| Búsqueda BM25 | Solo fragmentos relevantes, tope en bytes | Contexto mínimo |
-| Empacador | Prompt = línea de sistema + fragmentos que caben + pregunta | Presupuesto duro |
-| Presupuesto | Tope por turno y por día, ledger JSONL, falla cerrado | Nunca gasto sorpresa |
-| Modelo por niveles | Barato para el diario, fuerte solo si se pide | Costo por tarea |
-| Skills bajo demanda | Índice de una línea; el cuerpo carga solo si el tema coincide | Sin catálogo gigante |
+![Tokens: Chase frente a Hermes](docs/assets/tokens-chase-vs-hermes.svg)
 
-## Uso
+![120 herramientas deterministas](docs/assets/herramientas-120.svg)
+
+![GemBridge opcional](docs/assets/gembridge-opcional.svg)
+
+![Plataformas](docs/assets/plataformas-chase.svg)
+
+## Por qué no quema tokens
+
+Un agente pesado mete el historial completo en cada turno, carga
+todas las skills siempre y llama al modelo hasta para decir la
+hora. Chase hace lo contrario:
+
+| Pieza | Qué hace |
+|---|---|
+| Router determinista | Hora, fecha, estado, presupuesto y búsqueda en memoria sin modelo |
+| Herramientas locales primero | Cálculo, conversión, datos, documentos y planificación exactos en Go, 0 tokens |
+| Memoria cerebro | `MEMORY.md` índice <10 KB + temas + diarios; búsqueda BM25/semántica local, solo fragmentos relevantes |
+| Empacador con presupuesto | Sistema corto + hilo + fragmentos que caben + pregunta; tope por turno y por día, ledger JSONL, falla cerrado |
+| Modelo por niveles | Barato para el diario, fuerte solo escaso y explícito; cadena de respaldo automática verificada por sondas |
+| Skills bajo demanda | Índice de una línea; el cuerpo carga solo si el tema coincide |
+| Plan antes de ejecutar | Plan de 5 campos, pasos con estado y evidencia, ejecución en lote de pasos locales, done-check |
+
+Evidencia pública, reproducible en este repo: en la misma labor
+medida Chase gastó **772 tokens frente a 15.565 de Hermes**
+([docs/chase-vs-hermes.md](docs/chase-vs-hermes.md)); batería de
+**1.000 pruebas offline en 1.000/1.000**
+([docs/pruebas-1000.md](docs/pruebas-1000.md)); benchmark
+profesional con fallas documentadas, no escondidas
+([docs/benchmark-profesional.md](docs/benchmark-profesional.md));
+comparación honesta agente por agente, con debilidades
+([docs/comparativa-agentes.md](docs/comparativa-agentes.md)).
+
+## Qué trae hoy
+
+- **Lenguaje natural sin comandos que aprender**: buscar, leer un
+  enlace, recordar, programar, crear un proyecto o encargar a
+  Gemini se pide en frases normales. Los comandos (`/update`,
+  `/goal`, `/status`) existen, pero no son obligatorios.
+- **Herramientas precargadas en Go**: calculadora y conversiones
+  (arroba, carga de café, fanegada incluidas), encadenamiento
+  multi-paso de finanzas/estadística/agro, catálogo maestro de
+  **120 herramientas deterministas**, suite universal y suite
+  avanzada Excel/PDF/repos. Todo local, sin shell.
+- **Datos, formatos y libros pesados**: CSV/TSV/JSON con números
+  colombianos, ofimática, conversión con acta SHA-256, PDF con
+  citas por página (mapa ToUnicode, nunca cita texto ilegible),
+  EPUB y carpeta completa tipo NotebookLM con memoria semántica
+  local y citas por documento.
+- **Internet citado**: lectura de enlaces públicos sin cuenta ni
+  cookies (motor
+  [lectura-web-universal](https://github.com/iglm/lectura-web-universal)),
+  búsqueda sin clave por defecto, síntesis con fuentes [1][2] y
+  puerta que bloquea citas inventadas. Clima, titulares RSS y TRM
+  oficial siempre con fuente y hora.
+- **Uso diario**: recordatorios con snooze, notas/listas/tareas,
+  agenda local con exportación `.ics`, documentos, modo proyecto,
+  correo local que **nunca envía solo**, automatizaciones seguras
+  sin shell, notas de voz con transcripción declarada.
+- **Canales**: CLI, APK Android nativo (chat, configuración
+  cifrada con Keystore, voz y OCR en español en el teléfono),
+  Telegram con pairing aprobado por el dueño, WhatsApp con
+  allowlist que falla cerrado, cron seguro sin shell.
+- **`/goal`, planificador y mejorador de prompts**: meta
+  persistente planificada, motor de planes con dependencias y
+  evidencia obligatoria, y autotraductor de peticiones a 0 tokens.
+- **Delegación opcional a Gemini vía GemBridge**: contrato
+  `chase-gembridge-v1`, encargo con lease atómico y heartbeat,
+  entrega con evidencia y hashes, verificación mecánica en Chase.
+  Productor ≠ verificador. Sin GemBridge, nada de esto es
+  requisito. Ver
+  [docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md).
+
+## Modelo y claves
+
+Proveedor por defecto: **7API** (`https://7api.st/v1`, compatible
+con OpenAI), modelo diario `glm-5.3-flash`, fuerte escaso
+`gpt-6.3-astra`, alternativa `claude-opus-5-5`, con cadena de
+respaldo automática. Cualquier API compatible con OpenAI sirve
+cambiando base, modelo y clave; la API de Google con tier gratis
+es solo una opción configurable, el preset sigue siendo 7API.
+Detalle y sondas: [docs/modelos-7api.md](docs/modelos-7api.md).
+
+La clave va **solo por variable de entorno** (`SEVENAPI_API_KEY`),
+nunca en archivos del repo ni en el chat; `.env.example` trae solo
+nombres. Sin clave, Chase trabaja determinista + memoria a
+0 tokens. El ledger nunca guarda el texto de las preguntas.
+
+## Instalación y uso
+
+Linux, macOS, Windows, Termux y APK Android:
+[docs/instalacion.md](docs/instalacion.md) ·
+[docs/android.md](docs/android.md) ·
+[docs/plataformas.md](docs/plataformas.md) (qué esperar en cada
+plataforma, limitaciones Android honestas sin imponerlas al
+escritorio).
 
 ```bash
 go build -o chase ./cmd/chase
-./chase setup                          # instalador guiado, como Hermes: API, Telegram, WhatsApp, dueño, GemBridge
-./chase "¿qué hora es?"                 # determinista, 0 tokens
-./chase "busca: presupuesto tokens"     # memoria, 0 tokens
-./chase -dry "¿cómo ahorro tokens?"     # muestra prompt y estimación
-CHASE_API_KEY=... CHASE_MODEL_CHEAP=... ./chase "pregunta abierta"
+./chase setup                 # instalador guiado: API, canales, dueño, GemBridge opcional
+./chase "¿qué hora es?"        # determinista, 0 tokens
+./chase "convierte 2 cargas a kilos"
+./chase -dry "¿cómo ahorro tokens?"   # muestra prompt y estimación
 ```
-
-Proveedor por defecto: **7API** (`https://7api.st/v1`, compatible con OpenAI),
-modelo diario `glm-5.3-flash`. La clave va solo por la variable de
-entorno `SEVENAPI_API_KEY`, nunca en archivos ni en el chat; `.env.example`
-trae solo los nombres. Sin clave, el agente trabaja en modo determinista + memoria.
-Se puede cambiar con `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` y `CHASE_MODEL_STRONG`.
 
 ## Estructura
 
 ```
-cmd/chase/        CLI
-internal/router/   intenciones deterministas (0 tokens)
-internal/memory/   cerebro Markdown + BM25
-internal/packer/   prompt mínimo bajo presupuesto, skills bajo demanda
-internal/budget/   topes y ledger de tokens
-internal/model/    cliente OpenAI-compatible, niveles barato/fuerte
-internal/agent/    núcleo compartido CLI/Telegram
-internal/telegram/ canal Telegram, pairing aprobado por el dueño
-internal/whatsapp/ canal WhatsApp, webhook + allowlist
-internal/gembridge/ GemBridge MCP opcional, solo lectura + fallback local
-internal/setup/    instalador guiado bilingüe (chase setup), secretos ocultos, env 600
-examples/cerebro/  memoria de ejemplo (ficticia)
-docs/              diseño completo ES/EN
+cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
+internal/      46 paquetes: router, tools, memory, plan, goal,
+               budget, model, library, pdfread, datatable,
+               delegate, gembridge, telegram, whatsapp, updater…
+android/       APK nativo; el mismo binario Go va como libchase.so
+docs/          documentación bilingüe ES/EN (52 pares)
+benchmarks/    arnés y datos crudos reproducibles
+examples/      cerebro de ejemplo ficticio
+deploy/        unidades systemd de ejemplo
+scripts/       instaladores de una línea
 ```
 
-## Estado
+Go 1.23, biblioteca estándar; única dependencia:
+`github.com/iglm/lectura-web-universal` (motor propio de lectura
+web). Sin shell arbitrario, sin cookies de sesión, sin plugins
+descargables, anti-SSRF, allowlist que falla cerrado y estado
+atómico con permisos 0600. Endurecimiento completo:
+[docs/endurecimiento.md](docs/endurecimiento.md) ·
+[docs/blindaje-integral-chase-go.md](docs/blindaje-integral-chase-go.md).
 
-Versión estable v0.13.0 probada con `go vet`, `go test ./...` y corrida
-`-dry` en CI. Canal Telegram listo (long polling, chats privados,
-pairing: el dueño aprueba códigos/IDs con `/approve` desde su
-Telegram, como Hermes): ver [docs/telegram.md](docs/telegram.md). Necesita
-un bot propio de BotFather; no reutilizar el token de otro bot en
-marcha. WhatsApp listo en paralelo (webhook localhost, allowlist): ver [docs/whatsapp.md](docs/whatsapp.md). GemBridge opcional listo (manos en el servidor, solo lectura,
-fallback local sin dependencia): ver [docs/gembridge.md](docs/gembridge.md).
-Instalador guiado listo (ver [docs/setup.md](docs/setup.md)): va mostrando
-API, canales, dueño y GemBridge paso a paso y escribe el entorno con 600.
-Saludo, identidad, «¿qué modelo eres?» y `/status` responden natural y
-veraz con 0 tokens; la memoria solo entra si es relevante (sin
-contaminar saludos ni preguntas ajenas) y el ledger no guarda preguntas.
-Pendiente: número propio, herramientas de escritura con aprobación,
-compactación de sesión.
+## Estado y límites honestos
 
-Internet, X/Facebook oficiales y cron seguro: [docs/internet-social-cron.md](docs/internet-social-cron.md) — `web:`, `lee:`, `investiga:`, `x:`, `facebook:`, `programa: diario 07:00 :: web: …`, `chase -scheduler`. Todo enlace público lo lee el motor [lectura-web-universal](https://github.com/iglm/lectura-web-universal) (metadatos primero, 0 tokens).
+Foto completa y verificable: [docs/ESTADO.md](docs/ESTADO.md) ·
+arquitectura: [docs/arquitectura.md](docs/arquitectura.md) ·
+herramientas: [docs/herramientas-locales.md](docs/herramientas-locales.md).
 
-## Instalación
-
-Linux, Windows, macOS y Termux/Android, sin Python: [docs/instalacion.md](docs/instalacion.md). Binarios en [Releases](https://github.com/iglm/chase/releases).
-
-Sin comandos que aprender: intención natural (web, enlaces, cron, Gemini) y texto largo por trozos: [docs/natural-y-texto-largo.md](docs/natural-y-texto-largo.md).
-
-Android nativo (APK, sin Termux): [docs/android.md](docs/android.md) — chat, configuración cifrada con Keystore y servicio Telegram/cron en el teléfono.
-
-API/modelo a elección (7API por defecto, cualquier compatible con OpenAI sin listado infinito) y **cadena de respaldo automática** tipo Hermes: `CHASE_FALLBACK_MODELS` y `CHASE_FALLBACKS` (`base|modelo|clave`).
-
-Endurecimiento (segunda opinión) y opción Gemini gratis oficial configurable (el preset sigue siendo 7API): [docs/endurecimiento.md](docs/endurecimiento.md) — estado atómico con locks, PDF por etapas, anti-inyección, cron validado y fallback con circuit breaker, sin perder la esencia.
-
-Uso diario (ronda 2): recordatorios con snooze, bóveda de notas/listas/tareas, notas de voz, clima/titulares/TRM, ofimática y copia en una frase: [docs/uso-diario.md](docs/uso-diario.md).
-
-Herramientas locales embebidas en Go (router tool-first, citas de fuentes, mismo `libchase.so` en Android sin recompilar salvo release): [docs/herramientas-locales.md](docs/herramientas-locales.md).
-
-Chase como mini sistema operativo dentro del instalable (capas, kernel router, permisos, memoria, canales, actualización y límites Android/Play): [docs/sistema-operativo-chase.md](docs/sistema-operativo-chase.md).
-
-Chase en cada plataforma (Linux, macOS, Windows, Android APK y Termux: poderoso en todas, limitaciones Android honestas sin imponerlas al escritorio, Termux más libre que el APK, tabla de qué esperar en cada una): [docs/plataformas.md](docs/plataformas.md).
-
-Universal y móvil sin depender de ninguna tienda (Android: AlarmManager, WorkManager y servicio en primer plano pieza por pieza, APK firmado propio por sideload, F-Droid, Termux y PWA/companion; iPhone futuro con `gomobile bind` → XCFramework y cáscara SwiftUI, App Store/TestFlight/AltStore UE y límites de fondo iOS de frente; tabla de compilación Go `GOOS`/`GOARCH`; el tamaño del archivo no importa, el presupuesto de tokens sí): [docs/universal-movil.md](docs/universal-movil.md).
-
-Medición real de ahorro de 14 días (ledger con turnos y gasto del proveedor, informe en lenguaje natural y CLI, ahorro estimado con línea base declarada): [docs/medicion-ahorro.md](docs/medicion-ahorro.md).
-
-Voz y OCR nativos en Android (dictado y lectura del sistema, OCR Tesseract en el teléfono empaquetable en la versión estable, sin inflar tokens y con límites honestos): [docs/voz-ocr-android.md](docs/voz-ocr-android.md).
-
-Estado actual (herramientas en el binario hoy, cómo cita sus fuentes y qué sigue pendiente, sin anunciar nada que no exista): [docs/ESTADO.md](docs/ESTADO.md).
-
-Notas de la versión estable v0.13.0: [docs/version-0.13.0.md](docs/version-0.13.0.md). Documentos/proyecto/agenda/correo: [docs/documentos-proyecto-agenda-correo.md](docs/documentos-proyecto-agenda-correo.md). Notas v0.9.0: [docs/version-0.9.0.md](docs/version-0.9.0.md). Notas anteriores: [docs/version-0.8.0.md](docs/version-0.8.0.md).
-
-Memoria semántica local para carpetas/libros pesados (BM25 + conceptos ES/EN, vectores int8 persistentes, 0 tokens) y primera carpeta en 2 minutos sin comandos («mi primera carpeta es ~/Libros» → «busca abonado en mi carpeta»): [docs/memoria-semantica-primera-carpeta.md](docs/memoria-semantica-primera-carpeta.md).
-## Por qué Chase frente al top de agentes
-
-Chase gana donde importa el costo por turno: herramientas locales primero, offline en lo frecuente, contexto mínimo y modelo de frontera solo escaso. En la misma labor medida gastó 772 tokens frente a 15.565 de Hermes. Comparación honesta, agente por agente, con debilidades: [docs/comparativa-agentes.md](docs/comparativa-agentes.md).
-
-Catálogo maestro de 120 herramientas deterministas (12 familias, despacho por nombre, 0 tokens): [docs/version-0.13.0.md](docs/version-0.13.0.md).
+Pendientes declarados, no disfrazados: número propio de WhatsApp
+para envío real, prueba de voz/OCR en teléfono real del dueño,
+iPhone diseñado pero no construido (exige Mac/Xcode), APK firmado
+con clave local (no Play Store; Chase no depende de ninguna
+tienda) y medición real de ahorro de 14 días en curso para
+confirmar la proyección anual. Auditoría de poda del repo:
+[docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).

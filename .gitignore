@@ -14,3 +14,6 @@ reminders-active.json
 android/vendor/*.aar
 android/vendor/*.jar
 android/app/src/main/assets/tessdata/*.traineddata
+
+# Poda auditada: residuos movidos, nunca al repo
+_archivo/
