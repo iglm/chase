@@ -2,3 +2,13 @@ fecha,agente,modelo,labor,tokens_entrada,tokens_salida,llamadas,tarifa_usd_m,cos
 2026-12-15,Hermes,glm-5.3-flash,clasificar-5-items,15501,64,1,0.025,0.000389,delta-7api-1h-0.000389125
 2026-12-15,Chase,deepseek-v4.1-flash,clasificar-5-items,650,122,1,0.02,0.0000154,ledger-temporal
 2026-12-15,Chase,sin-modelo,bateria-offline-8-tareas-x3,0,0,0,0,0,unshare-rn-25-corridas
+2026-12-15,sonda-directa,glm-5.3-flash,clasificar-5-items,75,88,1,0.025,0.0000041,ok-3.51s
+2026-12-15,sonda-directa,gpt-6.3-astra,clasificar-5-items,64,39,1,0.65,0.000067,ok-duplico-respuesta-4.89s
+2026-12-15,sonda-directa,claude-haiku-5-5,clasificar-5-items,223,257,1,, ,ok-25.66s-reintento
+2026-12-15,sonda-directa,kimi-k3.1-pro,clasificar-5-items,162,200,1,,,vacio-razonamiento-quemo-salida
+2026-12-15,sonda-directa,deepseek-v4-flash-0731,clasificar-5-items,73,200,1,,,vacio-razonamiento-quemo-salida
+2026-12-15,sonda-directa,gemini-4-neon,clasificar-5-items,6972,193,1,,,incompleto-contexto-inflado
+2026-12-15,sonda-directa,kimi-k3,clasificar-5-items,0,0,1,,,error-502
+2026-12-15,sonda-directa,claude-sonnet-5,clasificar-5-items,0,0,1,,,error-403
+2026-12-15,sonda-directa,claude-fable-5-2,clasificar-5-items,0,0,1,,,error-503
+2026-12-15,sonda-directa,deepseek-v4.1-flash,clasificar-5-items,0,0,1,,,error-503
