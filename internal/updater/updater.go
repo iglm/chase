@@ -1,0 +1,766 @@
+// Package updater comprueba si hay una versión nueva de Chase en
+// GitHub Releases y, cuando se le pide, la descarga, verifica su
+// SHA-256 contra el SHA256SUMS.txt de la release y reemplaza el
+// ejecutable actual de forma atómica, dejando el anterior como
+// respaldo ".prev". Nunca usa shell: descarga con net/http (vía
+// httpx, para que el DNS también funcione en Android/Termux),
+// extrae tar.gz/zip con la stdlib y renombra archivos.
+//
+// Seguridad: solo https (http únicamente contra localhost, para
+// tests), topes de tamaño en todo lo descargado y extraído, y el
+// binario nuevo solo pisa el actual después de que el checksum
+// coincide. Los errores salen en español y dicen qué falló.
+package updater
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/statefile"
+)
+
+// DefaultAPIURL es el endpoint de la última release de Chase en
+// GitHub. La variable de entorno CHASE_UPDATE_API_URL lo reemplaza
+// (tests, espejos).
+const DefaultAPIURL = "https://api.github.com/repos/iglm/chase/releases/latest"
+
+// MaxDownloadBytes es el tope para el asset descargado y para el
+// binario extraído: 200 MB. Una release de Chase pesa unos pocos MB;
+// algo más grande que esto no es una release, es un problema.
+const MaxDownloadBytes = 200 << 20
+
+const (
+	maxCheckBytes     = 4 << 20 // respuesta JSON de GitHub
+	maxChecksumsBytes = 1 << 20 // SHA256SUMS.txt
+	maxArchiveEntries = 10000   // entradas a escanear en tar/zip
+	checkTimeout      = 8 * time.Second
+	applyTimeout      = 10 * time.Minute
+	stateSchema       = 1
+)
+
+// Release es una release de GitHub ya interpretada: Tag tal como
+// viene ("v0.11.0"), Version sin la v ("0.11.0"), URL de la página
+// de la release, Assets como mapa nombre -> URL de descarga y
+// Notes con el cuerpo de la release.
+type Release struct {
+	Tag     string
+	Version string
+	URL     string
+	Assets  map[string]string
+	Notes   string
+}
+
+// --- semver ---------------------------------------------------------
+
+// parseSemver parte una versión "v1.2.3-beta.1+build" en núcleo y
+// prerelease. Acepta de 1 a 3 componentes numéricos (los que falten
+// valen 0) y la v inicial opcional. El metadato de build se ignora,
+// como manda semver.
+func parseSemver(v string) (core [3]uint64, pre []string, err error) {
+	s := strings.TrimSpace(v)
+	s = strings.TrimPrefix(s, "v")
+	s = strings.TrimPrefix(s, "V")
+	if s == "" {
+		return core, nil, fmt.Errorf("versión vacía")
+	}
+	if i := strings.IndexByte(s, '+'); i >= 0 {
+		s = s[:i]
+	}
+	if i := strings.IndexByte(s, '-'); i >= 0 {
+		prePart := s[i+1:]
+		s = s[:i]
+		if prePart == "" {
+			return core, nil, fmt.Errorf("versión %q con prerelease vacío", v)
+		}
+		pre = strings.Split(prePart, ".")
+		for _, id := range pre {
+			if id == "" {
+				return core, nil, fmt.Errorf("versión %q con identificador de prerelease vacío", v)
+			}
+		}
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) > 3 {
+		return core, nil, fmt.Errorf("versión %q con más de 3 componentes", v)
+	}
+	for i, p := range parts {
+		n, perr := strconv.ParseUint(p, 10, 64)
+		if perr != nil {
+			return core, nil, fmt.Errorf("versión %q con componente no numérico %q", v, p)
+		}
+		core[i] = n
+	}
+	return core, pre, nil
+}
+
+// Compare compara dos versiones semver (con o sin v): devuelve -1 si
+// a < b, 0 si son equivalentes y 1 si a > b. Sigue las reglas de
+// precedencia de semver.org, incluido prerelease (1.0.0-alpha <
+// 1.0.0) y que el metadato +build no cuenta.
+func Compare(a, b string) (int, error) {
+	ca, pa, err := parseSemver(a)
+	if err != nil {
+		return 0, err
+	}
+	cb, pb, err := parseSemver(b)
+	if err != nil {
+		return 0, err
+	}
+	for i := 0; i < 3; i++ {
+		if ca[i] != cb[i] {
+			if ca[i] < cb[i] {
+				return -1, nil
+			}
+			return 1, nil
+		}
+	}
+	// Mismo núcleo: sin prerelease gana sobre con prerelease.
+	if len(pa) == 0 && len(pb) == 0 {
+		return 0, nil
+	}
+	if len(pa) == 0 {
+		return 1, nil
+	}
+	if len(pb) == 0 {
+		return -1, nil
+	}
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		na, aNum := strconv.ParseUint(pa[i], 10, 64)
+		nb, bNum := strconv.ParseUint(pb[i], 10, 64)
+		switch {
+		case aNum == nil && bNum == nil:
+			if na != nb {
+				if na < nb {
+					return -1, nil
+				}
+				return 1, nil
+			}
+		case aNum == nil: // numérico < alfanumérico
+			return -1, nil
+		case bNum == nil:
+			return 1, nil
+		default:
+			if c := strings.Compare(pa[i], pb[i]); c != 0 {
+				return c, nil
+			}
+		}
+	}
+	// Prefijo igual: la lista más corta es menor.
+	switch {
+	case len(pa) < len(pb):
+		return -1, nil
+	case len(pa) > len(pb):
+		return 1, nil
+	}
+	return 0, nil
+}
+
+// IsNewer dice si candidate es estrictamente mayor que current.
+func IsNewer(candidate, current string) (bool, error) {
+	c, err := Compare(candidate, current)
+	if err != nil {
+		return false, err
+	}
+	return c > 0, nil
+}
+
+// --- URLs y descarga -------------------------------------------------
+
+// validateURL exige https; http solo se acepta contra localhost o
+// una IP de loopback (los tests con httptest). Así un override o un
+// asset manipulado no puede bajar el binario en claro.
+func validateURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("URL inválida %q: %w", raw, err)
+	}
+	if u.Host == "" {
+		return fmt.Errorf("URL sin host: %q", raw)
+	}
+	switch u.Scheme {
+	case "https":
+		return nil
+	case "http":
+		host := u.Hostname()
+		if host == "localhost" {
+			return nil
+		}
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			return nil
+		}
+		return fmt.Errorf("URL http no permitida fuera de localhost: %q", raw)
+	default:
+		return fmt.Errorf("esquema de URL no permitido %q en %q (solo https)", u.Scheme, raw)
+	}
+}
+
+// client arma el cliente httpx con timeout y con validación de cada
+// redirección (GitHub redirige los assets a otro host https; una
+// redirección a http en claro se rechaza).
+func client(timeout time.Duration) *http.Client {
+	c := httpx.Client(timeout)
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return fmt.Errorf("demasiadas redirecciones descargando la actualización")
+		}
+		return validateURL(req.URL.String())
+	}
+	return c
+}
+
+// get descarga rawURL escribiendo en w con tope de bytes y devuelve
+// el SHA-256 de lo descargado. what nombra lo que se baja para los
+// errores ("la lista de checksums", etc.).
+func get(ctx context.Context, c *http.Client, rawURL, what string, limit int64, w io.Writer) (string, error) {
+	if err := validateURL(rawURL); err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", fmt.Errorf("no se pudo preparar la descarga de %s: %w", what, err)
+	}
+	req.Header.Set("User-Agent", "chase/"+buildinfo.Version)
+	resp, err := c.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("no se pudo descargar %s: %w", what, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("descargando %s: el servidor respondió %s", what, resp.Status)
+	}
+	if resp.ContentLength > limit {
+		return "", fmt.Errorf("%s pesa %d bytes y supera el tope de %d bytes; no se descarga", what, resp.ContentLength, limit)
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(w, h), io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return "", fmt.Errorf("se cortó la descarga de %s: %w", what, err)
+	}
+	if n > limit {
+		return "", fmt.Errorf("%s supera el tope de %d bytes; descarga descartada", what, limit)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// --- Check -----------------------------------------------------------
+
+type githubRelease struct {
+	TagName string `json:"tag_name"`
+	HTMLURL string `json:"html_url"`
+	Body    string `json:"body"`
+	Assets  []struct {
+		Name string `json:"name"`
+		URL  string `json:"browser_download_url"`
+	} `json:"assets"`
+}
+
+// Check consulta la última release en GitHub (o en
+// CHASE_UPDATE_API_URL si está definida) con timeout de 8 segundos
+// y devuelve la release junto con si es más nueva que la versión en
+// ejecución (buildinfo.Version). Si la versión en ejecución no es
+// semver válido (build de desarrollo), se reporta disponible=true:
+// no se puede probar que esté al día.
+func Check(ctx context.Context) (Release, bool, error) {
+	apiURL := strings.TrimSpace(os.Getenv("CHASE_UPDATE_API_URL"))
+	if apiURL == "" {
+		apiURL = DefaultAPIURL
+	}
+	if err := validateURL(apiURL); err != nil {
+		return Release{}, false, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
+	if err != nil {
+		return Release{}, false, fmt.Errorf("no se pudo preparar la consulta de actualización: %w", err)
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "chase/"+buildinfo.Version)
+	resp, err := client(checkTimeout).Do(req)
+	if err != nil {
+		return Release{}, false, fmt.Errorf("no se pudo consultar si hay actualización: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return Release{}, false, fmt.Errorf("consultando la última versión: GitHub respondió %s", resp.Status)
+	}
+	var gh githubRelease
+	dec := json.NewDecoder(io.LimitReader(resp.Body, maxCheckBytes))
+	if err := dec.Decode(&gh); err != nil {
+		return Release{}, false, fmt.Errorf("la respuesta de GitHub no se pudo leer como JSON: %w", err)
+	}
+	rel := Release{
+		Tag:    strings.TrimSpace(gh.TagName),
+		URL:    gh.HTMLURL,
+		Assets: make(map[string]string, len(gh.Assets)),
+		Notes:  gh.Body,
+	}
+	rel.Version = strings.TrimPrefix(rel.Tag, "v")
+	if rel.Tag == "" {
+		return Release{}, false, fmt.Errorf("la respuesta de GitHub no trae tag_name; no se sabe qué versión es")
+	}
+	if _, _, err := parseSemver(rel.Version); err != nil {
+		return Release{}, false, fmt.Errorf("la última release tiene un tag que no es semver: %w", err)
+	}
+	for _, a := range gh.Assets {
+		if a.Name != "" && a.URL != "" {
+			rel.Assets[a.Name] = a.URL
+		}
+	}
+	available, err := IsNewer(rel.Version, buildinfo.Version)
+	if err != nil {
+		// Versión local no semver (desarrollo): no bloquear el aviso.
+		return rel, true, nil
+	}
+	return rel, available, nil
+}
+
+// --- estado periódico ------------------------------------------------
+
+type checkState struct {
+	LastCheck time.Time `json:"last_check"`
+	Version   string    `json:"version,omitempty"`
+}
+
+// PeriodicDue dice si ya toca volver a comprobar actualizaciones:
+// true si no hay estado previo, si el estado está dañado (no debe
+// bloquear las actualizaciones para siempre; RecordCheck lo
+// reescribe), si interval <= 0, o si pasó al menos interval desde
+// la última comprobación registrada. Un last_check en el futuro
+// (reloj desajustado) también cuenta como vencido.
+func PeriodicDue(statePath string, interval time.Duration) (bool, error) {
+	if strings.TrimSpace(statePath) == "" {
+		return false, fmt.Errorf("PeriodicDue: falta la ruta del archivo de estado")
+	}
+	if interval <= 0 {
+		return true, nil
+	}
+	data, err := os.ReadFile(statePath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return true, nil
+		}
+		return false, fmt.Errorf("no se pudo leer el estado de actualizaciones %s: %w", statePath, err)
+	}
+	var st checkState
+	if err := json.Unmarshal(data, &st); err != nil || st.LastCheck.IsZero() {
+		return true, nil
+	}
+	elapsed := time.Since(st.LastCheck)
+	if elapsed < 0 {
+		return true, nil
+	}
+	return elapsed >= interval, nil
+}
+
+// RecordCheck guarda en statePath cuándo se comprobó y qué versión
+// se vio, como JSON atómico con permisos 0600 (vía statefile: el
+// lector concurrente ve el archivo viejo completo o el nuevo
+// completo, nunca uno a medias).
+func RecordCheck(statePath, version string) error {
+	if strings.TrimSpace(statePath) == "" {
+		return fmt.Errorf("RecordCheck: falta la ruta del archivo de estado")
+	}
+	st := checkState{
+		LastCheck: time.Now().UTC(),
+		Version:   strings.TrimPrefix(strings.TrimSpace(version), "v"),
+	}
+	data, err := statefile.MarshalWithSchemaVersion(stateSchema, st)
+	if err != nil {
+		return fmt.Errorf("no se pudo serializar el estado de actualizaciones: %w", err)
+	}
+	data = append(data, '\n')
+	if err := statefile.WriteAtomic(statePath, data); err != nil {
+		return fmt.Errorf("no se pudo guardar el estado de actualizaciones en %s: %w", statePath, err)
+	}
+	return nil
+}
+
+// --- asset de esta plataforma ----------------------------------------
+
+// assetCandidates devuelve los nombres de asset de release para una
+// plataforma, en orden de preferencia, según la matriz de
+// .github/workflows/release.yml. En linux/arm no se sabe en runtime
+// si el binario es armv6 o armv7, así que se intenta armv7 primero
+// y armv6 como respaldo.
+func assetCandidates(goos, goarch string) ([]string, error) {
+	switch goos {
+	case "linux":
+		switch goarch {
+		case "amd64", "arm64", "386", "riscv64", "ppc64le", "s390x":
+			return []string{"chase-linux-" + goarch + ".tar.gz"}, nil
+		case "arm":
+			return []string{"chase-linux-armv7.tar.gz", "chase-linux-armv6.tar.gz"}, nil
+		}
+	case "darwin":
+		if goarch == "amd64" || goarch == "arm64" {
+			return []string{"chase-macos-" + goarch + ".tar.gz"}, nil
+		}
+	case "windows":
+		if goarch == "amd64" {
+			return []string{"chase-windows-amd64.zip"}, nil
+		}
+	case "android":
+		if goarch == "arm64" {
+			return []string{"chase-termux-android-arm64.tar.gz"}, nil
+		}
+	}
+	return nil, fmt.Errorf("no hay asset de release para %s/%s; actualiza Chase a mano desde la página de releases", goos, goarch)
+}
+
+// AssetName es el nombre del asset de release preferido para la
+// plataforma en ejecución (p. ej. "chase-linux-amd64.tar.gz").
+func AssetName() (string, error) {
+	cands, err := assetCandidates(runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		return "", err
+	}
+	return cands[0], nil
+}
+
+// binaryName es el nombre del ejecutable dentro del archivo de
+// release (dist/chase/chase o chase.exe en Windows).
+func binaryName() string {
+	if runtime.GOOS == "windows" {
+		return "chase.exe"
+	}
+	return "chase"
+}
+
+// --- Apply -----------------------------------------------------------
+
+// targetPath resuelve qué ejecutable se reemplaza: el override
+// CHASE_UPDATE_TARGET (tests) o el ejecutable actual con los
+// symlinks resueltos, para pisar el binario real y no el enlace de
+// ~/.local/bin que crea el instalador.
+func targetPath() (string, error) {
+	if v := strings.TrimSpace(os.Getenv("CHASE_UPDATE_TARGET")); v != "" {
+		return v, nil
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("no se pudo saber la ruta del ejecutable actual: %w", err)
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return exe, nil
+}
+
+// parseChecksums lee un SHA256SUMS.txt ("<hex>  <nombre>" o
+// "<hex> *<nombre>" por línea) y devuelve el hash esperado para
+// assetName. Acepta que el nombre traiga ruta y compara por base.
+func parseChecksums(data []byte, assetName string) (string, error) {
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		hash := strings.ToLower(fields[0])
+		name := strings.TrimPrefix(fields[1], "*")
+		if path.Base(name) != assetName {
+			continue
+		}
+		if len(hash) != 64 {
+			return "", fmt.Errorf("SHA256SUMS.txt trae un hash inválido para %s: %q", assetName, fields[0])
+		}
+		if _, err := hex.DecodeString(hash); err != nil {
+			return "", fmt.Errorf("SHA256SUMS.txt trae un hash no hexadecimal para %s: %q", assetName, fields[0])
+		}
+		return hash, nil
+	}
+	return "", fmt.Errorf("SHA256SUMS.txt no trae el checksum de %s; no se instala nada sin verificar", assetName)
+}
+
+// wantedEntry dice si una entrada del archivo es el binario de
+// Chase: "chase/chase[.exe]" (la estructura de la release) o el
+// binario pelado en la raíz. Nunca se usa la ruta de la entrada
+// para escribir en disco, así que no hay traversal posible.
+func wantedEntry(name string) bool {
+	clean := path.Clean(strings.ReplaceAll(name, "\\", "/"))
+	return clean == "chase/"+binaryName() || clean == binaryName()
+}
+
+// copyCapped copia src a dst con tope y exige que haya algo.
+func copyCapped(dst io.Writer, src io.Reader, what string) error {
+	n, err := io.Copy(dst, io.LimitReader(src, MaxDownloadBytes+1))
+	if err != nil {
+		return fmt.Errorf("no se pudo extraer %s: %w", what, err)
+	}
+	if n > MaxDownloadBytes {
+		return fmt.Errorf("%s supera el tope de %d bytes; extracción descartada", what, MaxDownloadBytes)
+	}
+	if n == 0 {
+		return fmt.Errorf("%s viene vacío; no se instala", what)
+	}
+	return nil
+}
+
+// extractBinary saca el binario de Chase del asset descargado y lo
+// escribe en dst: tar.gz y zip se descomprimen en memoria de flujo
+// (sin shell, sin tocar rutas del archivo); cualquier otro asset se
+// toma como binario pelado.
+func extractBinary(archivePath, assetName string, dst io.Writer) error {
+	lower := strings.ToLower(assetName)
+	switch {
+	case strings.HasSuffix(lower, ".tar.gz") || strings.HasSuffix(lower, ".tgz"):
+		f, err := os.Open(archivePath)
+		if err != nil {
+			return fmt.Errorf("no se pudo abrir el asset descargado: %w", err)
+		}
+		defer f.Close()
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return fmt.Errorf("el asset %s no es un tar.gz válido: %w", assetName, err)
+		}
+		defer gz.Close()
+		tr := tar.NewReader(gz)
+		for i := 0; i < maxArchiveEntries; i++ {
+			hdr, err := tr.Next()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return fmt.Errorf("el asset %s está dañado: %w", assetName, err)
+			}
+			if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA {
+				continue
+			}
+			if !wantedEntry(hdr.Name) {
+				continue
+			}
+			if hdr.Size > MaxDownloadBytes {
+				return fmt.Errorf("el binario dentro de %s pesa %d bytes y supera el tope de %d", assetName, hdr.Size, MaxDownloadBytes)
+			}
+			return copyCapped(dst, tr, "el binario de "+assetName)
+		}
+		return fmt.Errorf("el asset %s no trae el binario chase/%s; no se instala nada", assetName, binaryName())
+	case strings.HasSuffix(lower, ".zip"):
+		zr, err := zip.OpenReader(archivePath)
+		if err != nil {
+			return fmt.Errorf("el asset %s no es un zip válido: %w", assetName, err)
+		}
+		defer zr.Close()
+		if len(zr.File) > maxArchiveEntries {
+			return fmt.Errorf("el asset %s trae demasiadas entradas (%d); no se instala nada", assetName, len(zr.File))
+		}
+		for _, entry := range zr.File {
+			if entry.FileInfo().IsDir() || !wantedEntry(entry.Name) {
+				continue
+			}
+			if entry.UncompressedSize64 > MaxDownloadBytes {
+				return fmt.Errorf("el binario dentro de %s pesa %d bytes y supera el tope de %d", assetName, entry.UncompressedSize64, MaxDownloadBytes)
+			}
+			rc, err := entry.Open()
+			if err != nil {
+				return fmt.Errorf("no se pudo abrir el binario dentro de %s: %w", assetName, err)
+			}
+			defer rc.Close()
+			return copyCapped(dst, rc, "el binario de "+assetName)
+		}
+		return fmt.Errorf("el asset %s no trae el binario chase/%s; no se instala nada", assetName, binaryName())
+	default:
+		f, err := os.Open(archivePath)
+		if err != nil {
+			return fmt.Errorf("no se pudo abrir el asset descargado: %w", err)
+		}
+		defer f.Close()
+		return copyCapped(dst, f, "el binario de "+assetName)
+	}
+}
+
+// backupPrev copia el ejecutable actual a target+".prev" de forma
+// atómica (temporal en el mismo directorio + rename), con 0755.
+func backupPrev(target string) error {
+	src, err := os.Open(target)
+	if err != nil {
+		return fmt.Errorf("no se pudo leer el ejecutable actual para respaldarlo: %w", err)
+	}
+	defer src.Close()
+	dir := filepath.Dir(target)
+	tmp, err := os.CreateTemp(dir, ".chase-prev-*")
+	if err != nil {
+		return fmt.Errorf("no se pudo crear el respaldo temporal en %s: %w", dir, err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := copyCapped(tmp, src, "el respaldo del ejecutable actual"); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o755); err != nil {
+		tmp.Close()
+		return fmt.Errorf("no se pudieron poner permisos al respaldo: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return fmt.Errorf("no se pudo sincronizar el respaldo: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("no se pudo cerrar el respaldo: %w", err)
+	}
+	if err := os.Rename(tmpName, target+".prev"); err != nil {
+		return fmt.Errorf("no se pudo guardar el respaldo %s: %w", target+".prev", err)
+	}
+	return nil
+}
+
+// replaceExecutable pone el binario nuevo (tmpName, mismo directorio)
+// en target dejando el anterior en target+".prev". En Unix el
+// rename pisa el ejecutable en uso sin problema y es atómico; en
+// Windows no se puede renombrar encima de un .exe existente, así
+// que primero se mueve el actual a .prev y, si el segundo rename
+// falla, se restaura.
+func replaceExecutable(tmpName, target string) error {
+	_, statErr := os.Stat(target)
+	exists := statErr == nil
+	if runtime.GOOS == "windows" {
+		if exists {
+			_ = os.Remove(target + ".prev")
+			if err := os.Rename(target, target+".prev"); err != nil {
+				return fmt.Errorf("no se pudo mover el ejecutable actual a %s: %w", target+".prev", err)
+			}
+		}
+		if err := os.Rename(tmpName, target); err != nil {
+			if exists {
+				_ = os.Rename(target+".prev", target) // restaurar
+			}
+			return fmt.Errorf("no se pudo poner el binario nuevo en %s: %w", target, err)
+		}
+		return nil
+	}
+	if exists {
+		if err := backupPrev(target); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(tmpName, target); err != nil {
+		return fmt.Errorf("no se pudo reemplazar el ejecutable %s (¿permisos de escritura en %s?): %w", target, filepath.Dir(target), err)
+	}
+	return nil
+}
+
+// Apply descarga el asset de esta plataforma de rel, verifica su
+// SHA-256 contra el asset SHA256SUMS.txt de la misma release,
+// extrae el binario y reemplaza atómicamente el ejecutable actual
+// (o CHASE_UPDATE_TARGET si está definida), dejando el anterior en
+// "<ejecutable>.prev" y el nuevo con permisos 0755. Si algo falla
+// antes del reemplazo —descarga, checksum, extracción— el
+// ejecutable actual queda intacto.
+func Apply(ctx context.Context, rel Release) error {
+	cands, err := assetCandidates(runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		return err
+	}
+	var assetName, assetURL string
+	for _, name := range cands {
+		if u, ok := rel.Assets[name]; ok && u != "" {
+			assetName, assetURL = name, u
+			break
+		}
+	}
+	if assetName == "" {
+		return fmt.Errorf("la release %s no trae el asset para esta plataforma (%s); no se actualiza", rel.Tag, strings.Join(cands, " ni "))
+	}
+	sumsURL, ok := rel.Assets["SHA256SUMS.txt"]
+	if !ok || sumsURL == "" {
+		return fmt.Errorf("la release %s no trae SHA256SUMS.txt; sin checksum no se instala nada", rel.Tag)
+	}
+	if err := validateURL(assetURL); err != nil {
+		return err
+	}
+	if err := validateURL(sumsURL); err != nil {
+		return err
+	}
+	target, err := targetPath()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("no se pudo preparar el directorio del ejecutable %s: %w", dir, err)
+	}
+
+	c := client(applyTimeout)
+
+	// 1. Checksums primero: sin hash esperado no se baja el asset.
+	var sumsBuf strings.Builder
+	if _, err := get(ctx, c, sumsURL, "la lista de checksums SHA256SUMS.txt", maxChecksumsBytes, &sumsBuf); err != nil {
+		return err
+	}
+	expected, err := parseChecksums([]byte(sumsBuf.String()), assetName)
+	if err != nil {
+		return err
+	}
+
+	// 2. Asset a un temporal en el directorio destino, hasheando
+	//    mientras baja y con tope de 200 MB.
+	archive, err := os.CreateTemp(dir, ".chase-update-*")
+	if err != nil {
+		return fmt.Errorf("no se pudo crear el temporal de descarga en %s: %w", dir, err)
+	}
+	archiveName := archive.Name()
+	defer os.Remove(archiveName)
+	got, err := get(ctx, c, assetURL, "el asset "+assetName, MaxDownloadBytes, archive)
+	if cerr := archive.Close(); err == nil && cerr != nil {
+		err = fmt.Errorf("no se pudo cerrar el asset descargado: %w", cerr)
+	}
+	if err != nil {
+		return err
+	}
+	if got != expected {
+		return fmt.Errorf("el SHA-256 de %s no coincide con SHA256SUMS.txt (esperado %s, descargado %s); no se reemplaza nada", assetName, expected, got)
+	}
+
+	// 3. Extraer el binario a otro temporal del mismo directorio
+	//    (mismo filesystem: el rename final es atómico), 0755.
+	bin, err := os.CreateTemp(dir, ".chase-nuevo-*")
+	if err != nil {
+		return fmt.Errorf("no se pudo crear el temporal del binario nuevo en %s: %w", dir, err)
+	}
+	binName := bin.Name()
+	defer os.Remove(binName) // no-op tras el rename
+	if err := extractBinary(archiveName, assetName, bin); err != nil {
+		bin.Close()
+		return err
+	}
+	if err := bin.Chmod(0o755); err != nil {
+		bin.Close()
+		return fmt.Errorf("no se pudieron poner permisos 0755 al binario nuevo: %w", err)
+	}
+	if err := bin.Sync(); err != nil {
+		bin.Close()
+		return fmt.Errorf("no se pudo sincronizar el binario nuevo: %w", err)
+	}
+	if err := bin.Close(); err != nil {
+		return fmt.Errorf("no se pudo cerrar el binario nuevo: %w", err)
+	}
+
+	// 4. Respaldo .prev + reemplazo atómico.
+	if err := replaceExecutable(binName, target); err != nil {
+		return err
+	}
+	_ = os.Chmod(target, 0o755)
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	return nil
+}

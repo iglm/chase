@@ -26,12 +26,14 @@ import (
 	"github.com/iglm/chase/internal/delegate"
 	"github.com/iglm/chase/internal/documents"
 	"github.com/iglm/chase/internal/gembridge"
+	"github.com/iglm/chase/internal/goal"
 	"github.com/iglm/chase/internal/mailbox"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/project"
+	"github.com/iglm/chase/internal/promptfix"
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/router"
 	"github.com/iglm/chase/internal/schedule"
@@ -81,6 +83,7 @@ type Agent struct {
 	Agenda        *agenda.Store
 	Mailbox       *mailbox.Store
 	Automations   *automations.Store
+	Goals         *goal.Store
 	confirmedOnce bool
 	turnDepth     int
 }
@@ -550,6 +553,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.metaAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
 		return rep, nil
 	}
@@ -668,6 +674,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		b.WriteString("\n\nCon `chase setup` me conectas la API (7API por defecto) y respondo abierto con presupuesto cerrado. " +
 			"Mientras tanto: /status, «busca: <tema>» y lo frecuente cuestan 0 tokens.")
 		return Reply{Text: b.String(), Route: "memory"}, nil
+	}
+	// Prompt autotranslator (0 extra tokens): a structured version
+	// of an unclear request rides in the same model call, so the
+	// owner never needs prompt engineering.
+	if r := promptfix.Improve(msg); len(r.Cambios) > 0 && r.Mejorado != "" {
+		systemPrompt += "\nPetición estructurada localmente (misma intención, sin datos inventados):\n" + r.Mejorado
 	}
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {

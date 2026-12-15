@@ -557,11 +557,14 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 		return nil
 	}
 	defer runMu.Unlock()
+	var out []string
+	if line := a.PeriodicUpdateCheck(ctx); line != "" {
+		out = append(out, line)
+	}
 	due, err := a.Schedule.Due(now)
 	if err != nil {
 		return []string{"schedule: " + err.Error()}
 	}
-	var out []string
 	for _, job := range due {
 		var msg string
 		switch job.Action {
