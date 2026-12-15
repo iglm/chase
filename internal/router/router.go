@@ -229,6 +229,8 @@ func (r *Router) greeting(lang string, now time.Time) string {
 	}
 	saludo := "¡Hola!"
 	switch h := now.Hour(); {
+	case h < 5:
+		saludo = "¡Buenas noches!"
 	case h < 12:
 		saludo = "¡Buenos días!"
 	case h < 19:
