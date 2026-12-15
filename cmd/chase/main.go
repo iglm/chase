@@ -1,4 +1,4 @@
-// agente-liviano: token-light personal agent over a cerebro memory.
+// Chase: token-light personal agent over a cerebro memory.
 //
 // Flow per message: deterministic router (0 tokens) -> memory search
 // (0 tokens) -> packed prompt under a hard budget -> cheap model ->
@@ -12,11 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/iglm/agente-liviano-go/internal/budget"
-	"github.com/iglm/agente-liviano-go/internal/memory"
-	"github.com/iglm/agente-liviano-go/internal/model"
-	"github.com/iglm/agente-liviano-go/internal/packer"
-	"github.com/iglm/agente-liviano-go/internal/router"
+	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/memory"
+	"github.com/iglm/chase/internal/model"
+	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/router"
 )
 
 func main() {
@@ -62,7 +62,7 @@ func main() {
 	}
 	client := model.FromEnv()
 	if !client.Available() {
-		fmt.Println("Sin modelo configurado (AGENTE_API_KEY / AGENTE_MODEL_CHEAP). " +
+		fmt.Println("Sin modelo configurado (SEVENAPI_API_KEY en el entorno). " +
 			"Memoria encontrada:")
 		for _, s := range snips {
 			fmt.Printf("[%s] %s\n\n", s.Path, s.Text)

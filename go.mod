@@ -1,3 +1,3 @@
-module github.com/iglm/agente-liviano-go
+module github.com/iglm/chase
 
 go 1.22

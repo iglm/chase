@@ -1,8 +1,10 @@
-# Agente liviano en Go — memoria cerebro, presupuesto de tokens
+# Chase — agente liviano en Go, memoria cerebro y presupuesto de tokens
 
 [Español](README.md) · [English](README.en.md)
 
 Autor: Lucas Mateo Tabares Franco · Licencia MIT
+
+> Chase lleva el nombre del Shih Tzu de Lucas: pequeño, fiel y siempre atento, sin gastar de más.
 
 Un agente personal que **no quema tokens**: lo frecuente se responde
 con scripts deterministas (0 tokens), la memoria vive en archivos
@@ -32,20 +34,23 @@ binario único.
 ## Uso
 
 ```bash
-go build -o agente ./cmd/agente
-./agente "¿qué hora es?"                 # determinista, 0 tokens
-./agente "busca: presupuesto tokens"     # memoria, 0 tokens
-./agente -dry "¿cómo ahorro tokens?"     # muestra prompt y estimación
-AGENTE_API_KEY=... AGENTE_MODEL_CHEAP=... ./agente "pregunta abierta"
+go build -o chase ./cmd/chase
+./chase "¿qué hora es?"                 # determinista, 0 tokens
+./chase "busca: presupuesto tokens"     # memoria, 0 tokens
+./chase -dry "¿cómo ahorro tokens?"     # muestra prompt y estimación
+CHASE_API_KEY=... CHASE_MODEL_CHEAP=... ./chase "pregunta abierta"
 ```
 
-La clave va por variable de entorno, nunca en archivos ni en el chat.
-Sin clave, el agente trabaja en modo determinista + memoria.
+Proveedor por defecto: **7API** (`https://7api.st/v1`, compatible con OpenAI),
+modelo diario `deepseek-v4.1-flash`. La clave va solo por la variable de
+entorno `SEVENAPI_API_KEY`, nunca en archivos ni en el chat; `.env.example`
+trae solo los nombres. Sin clave, el agente trabaja en modo determinista + memoria.
+Se puede cambiar con `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` y `CHASE_MODEL_STRONG`.
 
 ## Estructura
 
 ```
-cmd/agente/        CLI
+cmd/chase/        CLI
 internal/router/   intenciones deterministas (0 tokens)
 internal/memory/   cerebro Markdown + BM25
 internal/packer/   prompt mínimo bajo presupuesto, skills bajo demanda

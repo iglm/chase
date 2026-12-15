@@ -1,4 +1,4 @@
-# Design: token-light agent
+# Design: Chase, token-light agent
 
 [Español](diseno.md) · [English](diseno.en.md)
 
@@ -57,3 +57,15 @@ catalog per turn.
 WhatsApp/Telegram channels, approved tools, extractive session
 compaction, prefix caching where the provider supports it, and a
 tokens-per-question-type benchmark.
+
+## Provider: 7API
+
+The client is OpenAI-compatible and points by default to 7API
+(`https://7api.st/v1`) with the daily model `deepseek-v4.1-flash`.
+The key is read only from the environment (`SEVENAPI_API_KEY`, with
+`CHASE_API_KEY` as fallback) and is never stored in files, repos
+or chat. `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` and
+`CHASE_MODEL_STRONG` switch provider or models without code
+changes. With no key in the environment, the agent calls no model:
+it answers in deterministic + memory mode. The `-dry` test shows
+the prompt and estimate without spending balance.

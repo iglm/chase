@@ -1,4 +1,4 @@
-# Diseño: agente liviano en tokens
+# Diseño: Chase, agente liviano en tokens
 
 [Español](diseno.md) · [English](diseno.en.md)
 
@@ -58,3 +58,15 @@ piden aprobación acotada. Nada de catálogo gigante por turno.
 Canales WhatsApp/Telegram, herramientas con aprobación, compactación
 extractiva de sesión, caché de prefijo cuando el proveedor la
 soporte y benchmark de tokens por tipo de pregunta.
+
+## Proveedor: 7API
+
+El cliente es compatible con OpenAI y apunta por defecto a 7API
+(`https://7api.st/v1`) con el modelo diario `deepseek-v4.1-flash`.
+La clave se lee solo del entorno (`SEVENAPI_API_KEY`, con
+`CHASE_API_KEY` como respaldo) y nunca se guarda en archivos,
+repos ni chat. `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` y
+`CHASE_MODEL_STRONG` permiten cambiar proveedor o modelos sin
+tocar código. Sin clave en el entorno, el agente no llama a ningún
+modelo: responde en modo determinista + memoria. La prueba `-dry`
+muestra el prompt y la estimación sin gastar saldo.

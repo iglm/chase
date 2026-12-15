@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/iglm/agente-liviano-go/internal/budget"
-	"github.com/iglm/agente-liviano-go/internal/memory"
+	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/memory"
 )
 
 const SystemLine = "Eres un agente personal. Responde en español, natural y completo, " +

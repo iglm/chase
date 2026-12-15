@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/iglm/agente-liviano-go/internal/memory"
+	"github.com/iglm/chase/internal/memory"
 )
 
 // Result of routing one message.

@@ -14,21 +14,27 @@ import (
 )
 
 type Client struct {
-	BaseURL string // e.g. https://openrouter.ai/api/v1
+	BaseURL string // default https://7api.st/v1 (7API, OpenAI-compatible)
 	APIKey  string
 	Cheap   string
 	Strong  string
 	HTTP    *http.Client
 }
 
-// FromEnv reads AGENTE_API_BASE, AGENTE_API_KEY, AGENTE_MODEL_CHEAP,
-// AGENTE_MODEL_STRONG. Missing key = deterministic-only mode.
+// FromEnv reads the 7API configuration from the environment only:
+// SEVENAPI_API_KEY (or CHASE_API_KEY), CHASE_API_BASE,
+// CHASE_MODEL_CHEAP and CHASE_MODEL_STRONG. The key never lives in
+// files or chat. Missing key = deterministic-only mode.
 func FromEnv() *Client {
+	key := os.Getenv("SEVENAPI_API_KEY")
+	if key == "" {
+		key = os.Getenv("CHASE_API_KEY")
+	}
 	return &Client{
-		BaseURL: getenv("AGENTE_API_BASE", "https://openrouter.ai/api/v1"),
-		APIKey:  os.Getenv("AGENTE_API_KEY"),
-		Cheap:   getenv("AGENTE_MODEL_CHEAP", ""),
-		Strong:  getenv("AGENTE_MODEL_STRONG", ""),
+		BaseURL: getenv("CHASE_API_BASE", "https://7api.st/v1"),
+		APIKey:  key,
+		Cheap:   getenv("CHASE_MODEL_CHEAP", "deepseek-v4.1-flash"),
+		Strong:  getenv("CHASE_MODEL_STRONG", ""),
 		HTTP:    &http.Client{Timeout: 60 * time.Second},
 	}
 }

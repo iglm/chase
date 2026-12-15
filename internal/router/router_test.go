@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/iglm/agente-liviano-go/internal/budget"
-	"github.com/iglm/agente-liviano-go/internal/memory"
-	"github.com/iglm/agente-liviano-go/internal/packer"
+	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/memory"
+	"github.com/iglm/chase/internal/packer"
 )
 
 func TestDeterministicZeroTokens(t *testing.T) {

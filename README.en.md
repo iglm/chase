@@ -1,8 +1,10 @@
-# Lightweight Go agent — cerebro memory, token budget
+# Chase — lightweight Go agent, cerebro memory and token budget
 
 [Español](README.md) · [English](README.en.md)
 
 Author: Lucas Mateo Tabares Franco · MIT License
+
+> Chase is named after Lucas's Shih Tzu: small, loyal and always attentive, without overspending.
 
 A personal agent that **does not burn tokens**: frequent requests are
 answered by deterministic scripts (0 tokens), memory lives in
@@ -31,20 +33,24 @@ budget enter the prompt. Go, standard library only, single binary.
 ## Usage
 
 ```bash
-go build -o agente ./cmd/agente
-./agente "what time is it?"              # deterministic, 0 tokens
-./agente "search: token budget"          # memory, 0 tokens
-./agente -dry "how do I save tokens?"    # shows prompt + estimate
-AGENTE_API_KEY=... AGENTE_MODEL_CHEAP=... ./agente "open question"
+go build -o chase ./cmd/chase
+./chase "what time is it?"              # deterministic, 0 tokens
+./chase "search: token budget"          # memory, 0 tokens
+./chase -dry "how do I save tokens?"    # shows prompt + estimate
+CHASE_API_KEY=... CHASE_MODEL_CHEAP=... ./chase "open question"
 ```
 
-The key comes from the environment, never from files or chat.
-Without a key, the agent runs deterministic + memory only.
+Default provider: **7API** (`https://7api.st/v1`, OpenAI-compatible),
+daily model `deepseek-v4.1-flash`. The key comes only from the
+`SEVENAPI_API_KEY` environment variable, never from files or chat;
+`.env.example` lists names only. Without a key, the agent runs
+deterministic + memory only. Override with `CHASE_API_BASE`,
+`CHASE_MODEL_CHEAP` and `CHASE_MODEL_STRONG`.
 
 ## Layout
 
 ```
-cmd/agente/        CLI
+cmd/chase/        CLI
 internal/router/   deterministic intents (0 tokens)
 internal/memory/   Markdown cerebro + BM25
 internal/packer/   minimal prompt under budget, on-demand skills
