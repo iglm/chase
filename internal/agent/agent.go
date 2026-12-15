@@ -18,16 +18,20 @@ import (
 	_ "time/tzdata" // owner timezone must work on any server
 
 	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/daily"
 	"github.com/iglm/chase/internal/delegate"
 	"github.com/iglm/chase/internal/gembridge"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/model"
+	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/router"
 	"github.com/iglm/chase/internal/schedule"
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/skills"
 	"github.com/iglm/chase/internal/social"
+	"github.com/iglm/chase/internal/voice"
 	"github.com/iglm/chase/internal/web"
 )
 
@@ -58,6 +62,12 @@ type Agent struct {
 	Cerebro       string
 	Skills        []skills.Skill
 	Sessions      *session.Store
+	Notes         *notes.Store
+	Daily         *daily.Client
+	Voice         *voice.Client
+	Active        *remind.ActiveStore
+	City          string
+	LedgerPath    string
 	confirmedOnce bool
 }
 
@@ -83,7 +93,8 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	a := &Agent{Store: store, Ledger: ledger, Limits: lim, Client: model.FromEnv(),
 		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv(),
 		Web: web.FromEnv(), Social: social.FromEnv(), Schedule: schedule.FromEnv(ledgerPath),
-		Cerebro: cerebro, Skills: skills.Load(cerebro), Sessions: session.New(sessionPath(ledgerPath))}
+		Cerebro: cerebro, Skills: skills.Load(cerebro), Sessions: session.New(sessionPath(ledgerPath)),
+		Notes: notes.FromEnv(ledgerPath), Daily: daily.NewClient(), Voice: voice.New(), LedgerPath: ledgerPath}
 	a.Router = &router.Router{Store: store, BudgetToday: func() (int, int) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
@@ -482,6 +493,9 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 		return rep, nil
 	}
 	if rep, ok := a.delegateAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.dailyAnswer(msg, sess); ok {
 		return rep, nil
 	}
 	// Schedule before web: "recuérdame mañana buscar el precio…"

@@ -98,3 +98,5 @@ Native Android (APK, no Termux): [docs/android.en.md](docs/android.en.md) — ch
 Your choice of API/model (7API by default, any OpenAI-compatible API, no infinite list) plus a Hermes-style **automatic fallback chain**: `CHASE_FALLBACK_MODELS` and `CHASE_FALLBACKS` (`base|model|key`).
 
 Hardening (second opinion) and configurable official free Gemini option (7API stays the preset): [docs/endurecimiento.en.md](docs/endurecimiento.en.md) — atomic state with locks, staged PDF, anti-injection, validated cron and circuit-breaker fallback, essence intact.
+
+Daily use (round 2): reminders with snooze, notes/lists/tasks vault, voice notes, weather/headlines/TRM, office files and one-phrase backup: [docs/uso-diario.en.md](docs/uso-diario.en.md).

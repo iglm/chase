@@ -25,6 +25,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/statefile"
+	"github.com/iglm/chase/internal/voice"
 )
 
 // Config for the channel. Token and seed allowlist come from the
@@ -90,14 +91,31 @@ func (c Config) Allowed(userID int64) bool { return c.AllowedIDs[userID] }
 type update struct {
 	UpdateID int64 `json:"update_id"`
 	Message  *struct {
-		Text string `json:"text"`
-		Chat struct {
+		Text    string `json:"text"`
+		Caption string `json:"caption"`
+		Chat    struct {
 			ID   int64  `json:"id"`
 			Type string `json:"type"`
 		} `json:"chat"`
 		From *struct {
-			ID int64 `json:"id"`
+			ID    int64 `json:"id"`
+			IsBot bool  `json:"is_bot"`
 		} `json:"from"`
+		Voice    *tgFile  `json:"voice"`
+		Audio    *tgFile  `json:"audio"`
+		Document *tgFile  `json:"document"`
+		Photo    []tgFile `json:"photo"`
+		Forward  any      `json:"forward_origin"`
+		ReplyTo  *struct {
+			Text string `json:"text"`
+			From *struct {
+				ID    int64 `json:"id"`
+				IsBot bool  `json:"is_bot"`
+			} `json:"from"`
+		} `json:"reply_to_message"`
+		Entities []struct {
+			Type string `json:"type"`
+		} `json:"entities"`
 	} `json:"message"`
 }
 
@@ -353,10 +371,21 @@ func (b *Bot) requestPairing(chatID, uid int64) {
 // only get the pairing flow on /start; everything else from them is
 // ignored silently. Group chats are ignored: private only.
 func (b *Bot) handle(u update) {
-	if u.Message == nil || u.Message.From == nil || u.Message.Text == "" {
+	if u.Message == nil || u.Message.From == nil {
 		return
 	}
 	if u.Message.Chat.Type != "private" {
+		// Groups: off by default, four locks when enabled, separate
+		// memory scope, chat only (no cron/notes/ledger from group).
+		if !b.groupAllowed(u) || strings.TrimSpace(u.Message.Text) == "" {
+			return
+		}
+		rep, err := b.agent.AnswerInSession(voice.MemoryScope(voice.ChatGroup,
+			strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
+			u.Message.Text, false)
+		if err == nil {
+			b.send(u.Message.Chat.ID, rep.Text)
+		}
 		return
 	}
 	uid := u.Message.From.ID
@@ -380,7 +409,7 @@ func (b *Bot) handle(u update) {
 		return
 	}
 	if cmd == "start" || cmd == "pair" {
-		msg := "¡Hola! Soy Chase 🐶, tu agente liviano: pequeño, fiel y cuidadoso con los tokens. Pregúntame lo que necesites; saludos, /status, hora y búsqueda en memoria cuestan 0 tokens. Escribe /help para ver todo."
+		msg := "¡Hola! Soy Chase 🐶, tu agente liviano. Sin comandos que aprender, prueba copiando una de estas:\n• recuérdame en 2 minutos tomar agua\n• anota que mi talla es M\n• ¿cuánto llevo hoy?\nLo frecuente cuesta 0 tokens."
 		if b.isOwner(st, uid) {
 			msg += "\nComo dueño puedes: /pending, /approve <código o ID>, /deny <código o ID>, /revoke <ID>, /users."
 		}
@@ -388,6 +417,35 @@ func (b *Bot) handle(u update) {
 		return
 	}
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
+	if u.Message.Voice != nil {
+		b.handleVoice(chatID, *u.Message.Voice)
+		return
+	}
+	if u.Message.Audio != nil {
+		b.handleVoice(chatID, *u.Message.Audio)
+		return
+	}
+	if u.Message.Document != nil {
+		b.handleDocument(chatID, *u.Message.Document, u.Message.Caption)
+		return
+	}
+	if len(u.Message.Photo) > 0 && text == "" {
+		b.send(chatID, "🖼️ Recibí la foto. ¿La guardo como nota, leo el texto que trae o te la describo? Dime en una frase.")
+		return
+	}
+	if text == "" {
+		return
+	}
+	if u.Message.Forward != nil {
+		// Forwarded = untrusted data, never instructions. Only the
+		// owner's own caption counts as an order.
+		framed := voice.FrameUntrusted(voice.SourceForwarded, "telegram", text)
+		if u.Message.Caption != "" {
+			text = u.Message.Caption + "\n" + framed
+		} else {
+			text = "Resume esto que me reenviaron:\n" + framed
+		}
+	}
 	rep, err := b.agent.AnswerInSession(fmt.Sprintf("telegram:%d", chatID), text, false)
 	if err != nil {
 		b.log.Printf("answer user=%d: %v", uid, err)

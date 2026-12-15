@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/schedule"
 	"github.com/iglm/chase/internal/social"
 	"github.com/iglm/chase/internal/web"
@@ -466,6 +467,10 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 			rep.Route = "schedule-error"
 		}
 		_ = a.Schedule.MarkRun(job.ID, now, rep.Route, rep.Input, rep.Output, note)
+		// Last fired reminder stays "active" per chat so the owner can
+		// answer "en media hora" / "listo" at 0 tokens (round 2).
+		_ = a.activeStore().SetActive(remind.Reminder{ID: job.ID, ChatID: "cli",
+			Text: job.Payload, When: now, JobID: job.ID})
 		out = append(out, fmt.Sprintf("[%s %s] %s", job.ID, rep.Route, note))
 	}
 	return out

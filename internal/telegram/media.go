@@ -1,0 +1,144 @@
+package telegram
+
+// Daily messaging (round 2): voice notes, photos, documents,
+// forwards/quotes as untrusted data, and groups behind four locks
+// (off by default). Private chat stays the full-power path.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/iglm/chase/internal/voice"
+)
+
+type tgFile struct {
+	FileID   string `json:"file_id"`
+	FileSize int64  `json:"file_size"`
+	Duration int    `json:"duration"`
+	FileName string `json:"file_name"`
+	MimeType string `json:"mime_type"`
+}
+
+// download fetches a Telegram file with a hard size cap, validating
+// declared size before any byte moves.
+func (b *Bot) download(fileID string, declaredSize, max int64) ([]byte, error) {
+	if declaredSize > max {
+		return nil, fmt.Errorf("archivo demasiado grande (%d bytes, máximo %d)", declaredSize, max)
+	}
+	raw, err := b.api("getFile", map[string]any{"file_id": fileID})
+	if err != nil {
+		return nil, err
+	}
+	var f struct {
+		FilePath string `json:"file_path"`
+		FileSize int64  `json:"file_size"`
+	}
+	if err := json.Unmarshal(raw, &f); err != nil || f.FilePath == "" {
+		return nil, fmt.Errorf("telegram: archivo no disponible")
+	}
+	if f.FileSize > max {
+		return nil, fmt.Errorf("archivo demasiado grande")
+	}
+	resp, err := b.cfg.HTTP.Get(b.cfg.APIBase + "/file/bot" + b.cfg.Token + "/" + f.FilePath)
+	if err != nil {
+		return nil, fmt.Errorf("descarga falló")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("descarga falló (%d)", resp.StatusCode)
+	}
+	return voice.ReadLimited(resp.Body)
+}
+
+// handleVoice: validate duration/size first, transcribe cheap, echo
+// what was understood, then the transcript runs the natural flow.
+func (b *Bot) handleVoice(chatID int64, v tgFile) {
+	note := voice.Note{Filename: "nota.ogg", ContentType: "audio/ogg",
+		DeclaredDuration: time.Duration(v.Duration) * time.Second}
+	if err := voice.Validate(voice.Note{Audio: []byte{1}, DeclaredDuration: note.DeclaredDuration}); err != nil && v.Duration > 0 {
+		b.send(chatID, "🎙️ "+err.Error())
+		return
+	}
+	data, err := b.download(v.FileID, v.FileSize, voice.MaxBytes)
+	if err != nil {
+		b.send(chatID, "🎙️ No pude bajar la nota de voz: "+err.Error())
+		return
+	}
+	note.Audio = data
+	rep, err := b.agent.AnswerVoice(context.Background(), fmt.Sprintf("telegram:%d", chatID), note)
+	if err != nil {
+		b.send(chatID, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
+		return
+	}
+	b.send(chatID, rep.Text)
+}
+
+// handleDocument: office/PDF files get ficha-first reading at 0 tokens.
+func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
+	name := filepath.Base(d.FileName)
+	ext := strings.ToLower(filepath.Ext(name))
+	switch ext {
+	case ".pdf", ".xlsx", ".ods", ".docx", ".odt", ".csv", ".tsv", ".json", ".md", ".txt", ".html":
+	default:
+		b.send(chatID, "📄 Ese tipo de archivo aún no lo leo. Puedo con PDF, Excel, Word, CSV y texto.")
+		return
+	}
+	data, err := b.download(d.FileID, d.FileSize, 10<<20)
+	if err != nil {
+		b.send(chatID, "📄 No pude bajar el archivo: "+err.Error())
+		return
+	}
+	tmp, err := os.MkdirTemp("", "chase-doc-")
+	if err != nil {
+		b.send(chatID, "📄 No pude guardar el archivo para leerlo.")
+		return
+	}
+	defer os.RemoveAll(tmp)
+	path := filepath.Join(tmp, name)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		b.send(chatID, "📄 No pude guardar el archivo para leerlo.")
+		return
+	}
+	msg := path
+	if caption != "" {
+		msg = caption + " " + path
+	}
+	rep, err := b.agent.AnswerInSession(fmt.Sprintf("telegram:%d", chatID), msg, false)
+	if err != nil {
+		b.send(chatID, "📄 No pude leerlo: "+err.Error())
+		return
+	}
+	b.send(chatID, rep.Text)
+}
+
+// groupAllowed applies the four group locks. Groups are OFF unless
+// CHASE_TELEGRAM_GROUPS=on and the group+sender are allowlisted and
+// the bot is mentioned or replied to. Memory scope stays separate.
+func (b *Bot) groupAllowed(u update) bool {
+	if os.Getenv("CHASE_TELEGRAM_GROUPS") != "on" {
+		return false
+	}
+	policy := voice.GroupPolicy{
+		AllowedGroups: voice.ParseAllowlist(os.Getenv("CHASE_GROUP_ALLOWED_GROUPS")),
+		AllowedUsers:  voice.ParseAllowlist(os.Getenv("CHASE_GROUP_ALLOWED_USERS")),
+	}
+	mentioned := false
+	for _, e := range u.Message.Entities {
+		if e.Type == "mention" {
+			mentioned = true
+		}
+	}
+	reply := u.Message.ReplyTo != nil && u.Message.ReplyTo.From != nil && u.Message.ReplyTo.From.IsBot
+	dec := policy.Decide(voice.ChatGroup, voice.GroupMessage{
+		ChatID:       strconv.FormatInt(u.Message.Chat.ID, 10),
+		SenderID:     strconv.FormatInt(u.Message.From.ID, 10),
+		MentionedBot: mentioned, ReplyToBot: reply,
+	})
+	return dec.Respond
+}

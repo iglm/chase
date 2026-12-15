@@ -99,3 +99,5 @@ Android nativo (APK, sin Termux): [docs/android.md](docs/android.md) — chat, c
 API/modelo a elección (7API por defecto, cualquier compatible con OpenAI sin listado infinito) y **cadena de respaldo automática** tipo Hermes: `CHASE_FALLBACK_MODELS` y `CHASE_FALLBACKS` (`base|modelo|clave`).
 
 Endurecimiento (segunda opinión) y opción Gemini gratis oficial configurable (el preset sigue siendo 7API): [docs/endurecimiento.md](docs/endurecimiento.md) — estado atómico con locks, PDF por etapas, anti-inyección, cron validado y fallback con circuit breaker, sin perder la esencia.
+
+Uso diario (ronda 2): recordatorios con snooze, bóveda de notas/listas/tareas, notas de voz, clima/titulares/TRM, ofimática y copia en una frase: [docs/uso-diario.md](docs/uso-diario.md).

@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/voice"
 )
 
 // Config from the environment only.
@@ -222,6 +223,10 @@ func (s evolutionSender) Send(number, text string) error {
 type Message struct {
 	ID, From, Text string
 	Timestamp      int64
+	AudioURL       string // Evolution direct URL
+	AudioID        string // Cloud API media id
+	AudioSeconds   int
+	Forwarded      bool
 }
 
 // parseTimestamp accepts the shapes transports send: a JSON number,
@@ -300,6 +305,10 @@ func ParseEvolution(body []byte) []Message {
 				ExtendedTextMessage *struct {
 					Text string `json:"text"`
 				} `json:"extendedTextMessage"`
+				AudioMessage *struct {
+					URL     string `json:"url"`
+					Seconds int    `json:"seconds"`
+				} `json:"audioMessage"`
 			} `json:"message"`
 		} `json:"data"`
 	}
@@ -314,11 +323,16 @@ func ParseEvolution(body []byte) []Message {
 	if text == "" && p.Data.Message.ExtendedTextMessage != nil {
 		text = p.Data.Message.ExtendedTextMessage.Text
 	}
-	if strings.TrimSpace(text) == "" {
+	msg := Message{ID: p.Data.Key.ID, From: Digits(strings.Split(jid, "@")[0]),
+		Text: strings.TrimSpace(text), Timestamp: parseTimestamp(p.Data.MessageTimestamp)}
+	if p.Data.Message.AudioMessage != nil {
+		msg.AudioURL = p.Data.Message.AudioMessage.URL
+		msg.AudioSeconds = p.Data.Message.AudioMessage.Seconds
+	}
+	if msg.Text == "" && msg.AudioURL == "" {
 		return nil
 	}
-	return []Message{{ID: p.Data.Key.ID, From: Digits(strings.Split(jid, "@")[0]),
-		Text: strings.TrimSpace(text), Timestamp: parseTimestamp(p.Data.MessageTimestamp)}}
+	return []Message{msg}
 }
 
 // dedupKey scopes the ID to the sender (Evolution IDs are only
@@ -370,6 +384,13 @@ func (ch *Channel) Handle(m Message) {
 	}
 	if ch.dedup(m) {
 		return
+	}
+	if m.Text == "" && (m.AudioURL != "" || m.AudioID != "") {
+		ch.handleVoice(m)
+		return
+	}
+	if m.Forwarded {
+		m.Text = voice.FrameUntrusted(voice.SourceForwarded, "whatsapp", m.Text)
 	}
 	rep, err := ch.agent.AnswerInSession("whatsapp:"+m.From, m.Text, false)
 	if err != nil {
@@ -440,4 +461,54 @@ func (ch *Channel) Run(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+// handleVoice downloads a WhatsApp voice note (hard caps first) and
+// runs it through transcription + the natural 0-token router.
+func (ch *Channel) handleVoice(m Message) {
+	if m.AudioSeconds > 180 {
+		_ = ch.sender().Send(m.From, "🎙️ Esa nota pasa de 3 minutos; mándame una más corta o escríbemelo.")
+		return
+	}
+	url := m.AudioURL
+	if url == "" && m.AudioID != "" && ch.cfg.AccessToken != "" {
+		req, _ := http.NewRequest("GET", ch.cfg.GraphBase+"/"+m.AudioID, nil)
+		req.Header.Set("Authorization", "Bearer "+ch.cfg.AccessToken)
+		resp, err := ch.cfg.HTTP.Do(req)
+		if err == nil {
+			defer resp.Body.Close()
+			var meta struct {
+				URL string `json:"url"`
+			}
+			_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&meta)
+			url = meta.URL
+		}
+	}
+	if url == "" {
+		_ = ch.sender().Send(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
+		return
+	}
+	req, _ := http.NewRequest("GET", url, nil)
+	if ch.cfg.AccessToken != "" {
+		req.Header.Set("Authorization", "Bearer "+ch.cfg.AccessToken)
+	}
+	resp, err := ch.cfg.HTTP.Do(req)
+	if err != nil {
+		_ = ch.sender().Send(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
+		return
+	}
+	defer resp.Body.Close()
+	data, err := voice.ReadLimited(resp.Body)
+	if err != nil {
+		_ = ch.sender().Send(m.From, "🎙️ "+err.Error())
+		return
+	}
+	rep, err := ch.agent.AnswerVoice(context.Background(), "whatsapp:"+m.From, voice.Note{
+		Audio: data, Filename: "nota.ogg", ContentType: "audio/ogg",
+		DeclaredDuration: time.Duration(m.AudioSeconds) * time.Second})
+	if err != nil {
+		_ = ch.sender().Send(m.From, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
+		return
+	}
+	_ = ch.sender().Send(m.From, rep.Text)
 }

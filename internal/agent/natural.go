@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/schedule"
 )
 
@@ -303,6 +304,19 @@ func (a *Agent) naturalScheduleAnswer(msg string) (Reply, bool) {
 		}
 		b.WriteString("Cancela con «cancela el CRON-XXXXXX».")
 		return Reply{Text: b.String(), Route: "schedule"}, true
+	}
+	if p, pok, perr := remind.Parse(trimmed, a.scheduleNow(), a.scheduleNow().Location()); pok && perr == nil && scheduleVerbRe.MatchString(trimmed) {
+		spec, payload := p.SpecWords, p.Text
+		if payload == "" {
+			return Reply{Text: "⏰ ¿Qué quieres que te recuerde?", Route: "schedule"}, true
+		}
+		action, actPayload := classifyAction(payload)
+		job, err := a.Schedule.Add(spec, action, actPayload, time.Now())
+		if err != nil {
+			return Reply{Text: "⏰ " + err.Error(), Route: "schedule"}, true
+		}
+		return Reply{Text: "⏰ Programado 🐶\n" + schedule.Describe(job) +
+			"\nCuando suene puedes responder «en media hora», «déjalo para mañana» o «listo».", Route: "schedule"}, true
 	}
 	spec, payload, ok := a.naturalSchedule(trimmed)
 	if !ok {
