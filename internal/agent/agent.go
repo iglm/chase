@@ -25,6 +25,7 @@ import (
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/router"
 	"github.com/iglm/chase/internal/schedule"
+	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/skills"
 	"github.com/iglm/chase/internal/social"
 	"github.com/iglm/chase/internal/web"
@@ -38,8 +39,10 @@ type Bridge interface {
 	CallTool(ctx context.Context, name string, args map[string]any) (string, error)
 }
 
-// Agent answers one message at a time. It keeps no conversation
-// history: history is exactly what makes heavy agents burn tokens.
+// Agent answers one message at a time, with a SHORT compacted
+// thread per chat (session package): last turns capped + extractive
+// summary, never full history. That is the difference between
+// following the conversation and burning tokens like heavy agents.
 type Agent struct {
 	Store         *memory.Store
 	Ledger        *budget.Ledger
@@ -53,7 +56,19 @@ type Agent struct {
 	Schedule      *schedule.Store
 	Cerebro       string
 	Skills        []skills.Skill
+	Sessions      *session.Store
 	confirmedOnce bool
+}
+
+func sessionPath(ledgerPath string) string {
+	if ledgerPath == "" {
+		return ""
+	}
+	dir := ledgerPath[:len(ledgerPath)-len("/"+ledgerPath[strings.LastIndex(ledgerPath, "/")+1:])]
+	if dir == "" {
+		dir = "."
+	}
+	return dir + "/sessions.json"
 }
 
 // New wires an agent over a cerebro directory and a ledger path.
@@ -67,7 +82,7 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	a := &Agent{Store: store, Ledger: ledger, Limits: lim, Client: model.FromEnv(),
 		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv(),
 		Web: web.FromEnv(), Social: social.FromEnv(), Schedule: schedule.FromEnv(ledgerPath),
-		Cerebro: cerebro, Skills: skills.Load(cerebro)}
+		Cerebro: cerebro, Skills: skills.Load(cerebro), Sessions: session.New(sessionPath(ledgerPath))}
 	a.Router = &router.Router{Store: store, BudgetToday: func() (int, int) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
@@ -385,8 +400,35 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 	return Reply{}, false
 }
 
-// Answer runs the full flow for one message.
+// Answer runs the full flow for one message, no thread (CLI/cron).
 func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
+	return a.answer(msg, strong, nil)
+}
+
+// AnswerInSession runs the flow inside one chat's short thread:
+// references resolve, the model sees the compact context, and the
+// exchange is recorded (compacted deterministically, 0 tokens).
+func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, error) {
+	if a.Sessions == nil {
+		a.Sessions = session.New("")
+	}
+	low := strings.ToLower(strings.TrimSpace(msg))
+	switch low {
+	case "/nuevo", "nuevo hilo", "olvida la conversación", "olvida la conversacion", "new thread":
+		a.Sessions.Clear(sessionID)
+		return Reply{Text: "Hilo olvidado 🐶. Empezamos de cero; pregúntame lo que necesites.", Route: "deterministic"}, nil
+	case "¿de qué hablamos?", "de qué hablamos", "de que hablamos", "/hilo", "hilo":
+		return Reply{Text: a.Sessions.Get(sessionID).Describe(), Route: "deterministic"}, nil
+	}
+	sess := a.Sessions.Get(sessionID)
+	rep, err := a.answer(msg, strong, sess)
+	if err == nil && rep.Text != "" {
+		a.Sessions.Record(sessionID, msg, rep.Text, rep.Route)
+	}
+	return rep, err
+}
+
+func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, error) {
 	a.wireRouterInfo()
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
@@ -410,13 +452,17 @@ func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 		rep, _ := a.bridgeAnswer(rest)
 		return rep, nil
 	}
-	snips := a.Store.Search(msg, 6000)
+	query := msg
+	if sess != nil {
+		query = sess.Expand(msg)
+	}
+	snips := a.Store.Search(query, 6000)
 	if sk := skills.Match(a.Skills, msg); sk != nil {
 		// Progressive disclosure: only the matched skill body loads,
 		// capped, inside the same budget (Claude/OpenCode/OpenClaw idea).
 		snips = append([]memory.Snippet{{Path: "skill:" + sk.Name, Text: sk.BodyCapped(1500)}}, snips...)
 	}
-	prompt, est := packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"))
+	prompt, est := packer.PackAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"), sess.Context())
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
 	}

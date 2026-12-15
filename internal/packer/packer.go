@@ -87,3 +87,36 @@ func MatchSkill(skills []Skill, msg string) *Skill {
 	}
 	return nil
 }
+
+// PackAsContext is PackAs plus the compact session thread block.
+// The thread is capped by the session package (~600 tokens worst
+// case) and counts against the same input budget: snippets yield
+// before the thread does, because references break without it.
+func PackAsContext(question string, snippets []memory.Snippet, maxInputTokens int, identity, thread string) (string, int) {
+	if thread == "" {
+		return PackAs(question, snippets, maxInputTokens, identity)
+	}
+	var b strings.Builder
+	b.WriteString(SystemLine)
+	if identity != "" {
+		b.WriteString("\nIdentidad real: " + identity)
+	}
+	b.WriteString("\n\n" + thread)
+	if len(snippets) > 0 {
+		b.WriteString("\nMemoria relevante:\n")
+	}
+	used := budget.EstimateTokens(b.String()) + budget.EstimateTokens(question) + 20
+	for _, s := range snippets {
+		line := fmt.Sprintf("[%s] %s\n", s.Path, s.Text)
+		cost := budget.EstimateTokens(line)
+		if used+cost > maxInputTokens {
+			continue
+		}
+		used += cost
+		b.WriteString(line)
+	}
+	b.WriteString("\nPregunta: ")
+	b.WriteString(question)
+	prompt := b.String()
+	return prompt, budget.EstimateTokens(prompt)
+}

@@ -386,7 +386,7 @@ func (b *Bot) handle(u update) {
 		return
 	}
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
-	rep, err := b.agent.Answer(text, false)
+	rep, err := b.agent.AnswerInSession(fmt.Sprintf("telegram:%d", chatID), text, false)
 	if err != nil {
 		b.log.Printf("answer user=%d: %v", uid, err)
 		b.send(u.Message.Chat.ID, "No pude responder: "+err.Error())

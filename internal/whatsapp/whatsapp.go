@@ -282,7 +282,7 @@ func (ch *Channel) Handle(m Message) {
 		ch.log.Printf("ignorado numero=%s (fuera de allowlist)", m.From)
 		return
 	}
-	rep, err := ch.agent.Answer(m.Text, false)
+	rep, err := ch.agent.AnswerInSession("whatsapp:"+m.From, m.Text, false)
 	if err != nil {
 		ch.log.Printf("answer numero=%s: %v", m.From, err)
 		_ = ch.sender().Send(m.From, "No pude responder: "+err.Error())
