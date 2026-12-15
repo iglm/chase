@@ -16,8 +16,11 @@ ROOT="$PWD"
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-VERSION="${CHASE_VERSION:-0.7.0}"
-CODE="${CHASE_VERSION_CODE:-9}"
+VERSION="${CHASE_VERSION:-0.13.0}"
+# versionCode grows with the release version (0.13.0 -> 1300) so
+# Android accepts each stable APK as an update over the previous one.
+IFS=. read -r _MAJOR _MINOR _PATCH <<<"$VERSION"
+CODE="${CHASE_VERSION_CODE:-$((_MAJOR * 10000 + _MINOR * 100 + _PATCH))}"
 OUT="$ROOT/android/dist"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
