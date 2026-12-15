@@ -73,8 +73,30 @@ jobs:
         with:
           name: chase-${{ matrix.label }}
           path: dist/chase-*
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.23"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0" >/dev/null
+      - name: Build APK
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: CHASE_VERSION="${TAG#v}" bash android/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chase-android-apk
+          path: |
+            android/dist/Chase.apk
+            android/dist/Chase.apk.sha256
   publish:
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -84,8 +106,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cd dist && sha256sum chase-* > SHA256SUMS.txt && cat SHA256SUMS.txt
-          gh release create "$TAG" chase-* SHA256SUMS.txt \
+          cd dist && sha256sum chase-* Chase.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release create "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
-            --notes "Binarios multiplataforma: Linux, Windows, macOS y Termux/Android. / Multiplatform binaries: Linux, Windows, macOS and Termux/Android. Ver docs/instalacion.md" \
-          || gh release upload "$TAG" chase-* SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            --notes "Chase sin comandos (intencion natural web/lee/cron/Gemini), texto largo por trozos y APK Android nativo. Binarios: Linux, Windows, macOS, Termux y Chase.apk. Ver docs/android.md y docs/natural-y-texto-largo.md" \
+          || gh release upload "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
