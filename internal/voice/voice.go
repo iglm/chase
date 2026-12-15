@@ -183,10 +183,13 @@ func (c Config) String() string {
 }
 
 // Configured reports whether transcription can be attempted at all.
+// A whitespace-only key (a paste accident in the env file) counts
+// as missing, so the user gets ErrNotConfigured instead of a
+// confusing provider rejection.
 func (c Config) Configured() bool {
 	return strings.TrimSpace(c.BaseURL) != "" &&
 		strings.TrimSpace(c.Model) != "" &&
-		c.APIKey != ""
+		strings.TrimSpace(c.APIKey) != ""
 }
 
 // FromEnv reads CHASE_STT_BASE / CHASE_STT_MODEL / CHASE_STT_KEY
@@ -262,10 +265,7 @@ func (c *Client) Transcribe(ctx context.Context, n Note) (string, error) {
 	hdr := make(textproto.MIMEHeader)
 	hdr.Set("Content-Disposition", fmt.Sprintf(
 		`form-data; name="file"; filename="%s"`, safeFilename(n.Filename)))
-	ct := strings.TrimSpace(n.ContentType)
-	if ct == "" || strings.ContainsAny(ct, "\r\n") {
-		ct = "application/octet-stream"
-	}
+	ct := safeContentType(n.ContentType)
 	hdr.Set("Content-Type", ct)
 	part, err := mw.CreatePart(hdr)
 	if err != nil {
@@ -274,7 +274,7 @@ func (c *Client) Transcribe(ctx context.Context, n Note) (string, error) {
 	if _, err := part.Write(n.Audio); err != nil {
 		return "", ErrRejected
 	}
-	if err := mw.WriteField("model", c.Config.Model); err != nil {
+	if err := mw.WriteField("model", strings.TrimSpace(c.Config.Model)); err != nil {
 		return "", ErrRejected
 	}
 	if err := mw.WriteField("response_format", "json"); err != nil {
@@ -289,13 +289,13 @@ func (c *Client) Transcribe(ctx context.Context, n Note) (string, error) {
 		return "", ErrRejected
 	}
 
-	url := strings.TrimRight(c.Config.BaseURL, "/") + "/audio/transcriptions"
+	url := strings.TrimRight(strings.TrimSpace(c.Config.BaseURL), "/") + "/audio/transcriptions"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &body)
 	if err != nil {
 		return "", ErrNotConfigured
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Authorization", "Bearer "+c.Config.APIKey)
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(c.Config.APIKey))
 
 	resp, err := c.doer().Do(req)
 	if err != nil {
@@ -354,6 +354,40 @@ func safeFilename(name string) string {
 	return name
 }
 
+// safeContentType accepts only a plain "type/subtype" media type
+// (parameters like "; codecs=opus" allowed). Anything else —
+// header-breaking characters, spaces, a pasted URL — degrades to
+// application/octet-stream instead of reaching the multipart part.
+func safeContentType(ct string) string {
+	ct = strings.TrimSpace(ct)
+	base, _, _ := strings.Cut(ct, ";")
+	typ, sub, ok := strings.Cut(strings.TrimSpace(base), "/")
+	if !ok || typ == "" || sub == "" || strings.Contains(sub, "/") {
+		return "application/octet-stream"
+	}
+	for _, part := range []string{typ, sub} {
+		for _, r := range part {
+			switch {
+			case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+			case strings.ContainsRune("!#$&^_.+-", r):
+			default:
+				return "application/octet-stream"
+			}
+		}
+	}
+	if strings.ContainsAny(ct, "\r\n") {
+		return "application/octet-stream"
+	}
+	return ct
+}
+
+// MaxEchoRunes caps the confirmation line. A 3-minute note is a
+// few hundred words; an endpoint returning far more than this is
+// misbehaving, and echoing it whole would flood the chat. The
+// transcript itself is untouched — only the echo is capped, and
+// the cut is declared with "…".
+const MaxEchoRunes = 600
+
 // Echo renders the confirmation shown to the sender before anything
 // acts on a transcript: "Entendí: ..." on one clean line, so a
 // mishearing is visible and correctable immediately.
@@ -361,6 +395,9 @@ func Echo(transcript string) string {
 	clean := strings.Join(strings.Fields(transcript), " ")
 	if clean == "" {
 		return "Entendí: (nada; la nota llegó sin palabras claras)"
+	}
+	if r := []rune(clean); len(r) > MaxEchoRunes {
+		clean = strings.TrimSpace(string(r[:MaxEchoRunes])) + "…"
 	}
 	return "Entendí: " + clean
 }

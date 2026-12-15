@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/onboarding"
 	"io"
 	"net/http"
 	"net/url"
@@ -862,39 +863,13 @@ func (w *wizard) writeEnv() (backup string, err error) {
 }
 
 // Diagnose turns a raw connection error into plain language a
-// non-technical owner can fix in seconds (second-opinion list).
-// It never echoes secrets: errors here carry status only.
+// non-technical owner can fix in seconds. The classification lives
+// in internal/onboarding (shared with every surface, and it never
+// echoes the raw error, which may carry the credential itself);
+// this wrapper only keeps the wizard's indented-arrow format.
 func Diagnose(lang, what string, err error) string {
-	msg := ""
-	if err != nil {
-		msg = err.Error()
+	if err == nil {
+		err = fmt.Errorf("unknown")
 	}
-	es := lang != "en"
-	switch {
-	case strings.Contains(msg, "401") || strings.Contains(msg, "403"):
-		if es {
-			return "   → La clave/token fue rechazado: revisa que lo pegaste completo, sin espacios, y que es de esta API/bot. Crea uno nuevo si dudas."
-		}
-		return "   → Key/token rejected: check you pasted it whole, no spaces, and it belongs to this API/bot. Create a new one if unsure."
-	case strings.Contains(msg, "404"):
-		if es {
-			return "   → No encontrado: la URL base o el modelo no existen en esa API. Revisa la URL (suele terminar en /v1) y el nombre exacto del modelo."
-		}
-		return "   → Not found: base URL or model does not exist on that API. Check the URL (usually ends in /v1) and the exact model name."
-	case strings.Contains(msg, "429"):
-		if es {
-			return "   → Límite/saldo: la API pide esperar o no tienes saldo/cuota. Revisa tu cuenta y reintenta en unos minutos."
-		}
-		return "   → Rate limit/balance: the API asks to wait or you are out of credit. Check your account and retry in a few minutes."
-	case strings.Contains(msg, "network"):
-		if es {
-			return "   → Sin conexión: revisa internet/DNS de este equipo y que la URL está bien escrita. Chase sigue funcionando determinista sin red."
-		}
-		return "   → No connection: check this machine's internet/DNS and the URL spelling. Chase still works deterministically offline."
-	default:
-		if es {
-			return "   → Puedes guardar igual y corregir después con `chase setup`; sin modelo, Chase responde determinista y desde memoria (0 tokens)."
-		}
-		return "   → You can save anyway and fix later with `chase setup`; without a model Chase answers deterministically from memory (0 tokens)."
-	}
+	return "   \u2192 " + onboarding.Diagnose(onboarding.NormalizeLang(lang), onboarding.Area(what), err)
 }

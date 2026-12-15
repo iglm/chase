@@ -125,7 +125,9 @@ public final class MainActivity extends Activity {
                 "«recuérdame mañana a las 7…» o «encárgale a Gemini que…». " +
                 "También puedes tocar 🎙 Hablar y dictarme, 📷 Leer foto para OCR en el teléfono, " +
                 "o Ahorro 14 días para ver la medición real de tokens. " +
-                "Si aún no me conectas la API, toca Configurar.");
+                "Para empezar sin comandos, copia o dicta: «mi primera carpeta es ~/Libros», " +
+                "«busca abonado en mi carpeta» o «qué hay en mi carpeta» (0 tokens). " +
+                "Si aún no me conectas la API, toca Configurar: sin clave igual respondo lo determinista y tu carpeta.");
         handleShareIntent(getIntent());
     }
 
@@ -244,10 +246,22 @@ public final class MainActivity extends Activity {
                 .setMessage("Revísalo y corrígelo si hace falta. Guardarlo como nota cuesta 0 tokens; "
                         + "preguntar usa el modelo solo si tú lo pides.")
                 .setView(preview)
-                .setPositiveButton("Guardar nota (0 tokens)", (d, w) ->
-                        send(OcrText.noteCommand(preview.getText().toString())))
-                .setNeutralButton("Preguntar…", (d, w) ->
-                        input.setText(OcrText.questionPrefill(preview.getText().toString())))
+                .setPositiveButton("Guardar nota (0 tokens)", (d, w) -> {
+                    String cmd = OcrText.noteCommand(preview.getText().toString());
+                    if (cmd.isEmpty()) {
+                        Toast.makeText(this, "No hay texto para guardar", Toast.LENGTH_SHORT).show();
+                    } else {
+                        send(cmd);
+                    }
+                })
+                .setNeutralButton("Preguntar…", (d, w) -> {
+                    String prefill = OcrText.questionPrefill(preview.getText().toString());
+                    if (prefill.isEmpty()) {
+                        Toast.makeText(this, "No hay texto para preguntar", Toast.LENGTH_SHORT).show();
+                    } else {
+                        input.setText(prefill);
+                    }
+                })
                 .setNegativeButton("Copiar", (d, w) -> {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     if (cm != null) {

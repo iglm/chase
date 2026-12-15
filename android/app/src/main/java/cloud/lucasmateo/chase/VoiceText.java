@@ -16,14 +16,36 @@ public final class VoiceText {
 
     private VoiceText() {}
 
-    /** Collapse whitespace and cap; empty means nothing was heard. */
+    /**
+     * Cap by UTF-16 length without splitting a surrogate pair: a cut
+     * landing between the halves of an emoji would leave a broken
+     * character the router/TTS then chokes on, so it backs off one.
+     */
+    static String cap(String s, int max) {
+        if (s.length() <= max) return s;
+        int cut = max;
+        if (cut > 0 && Character.isHighSurrogate(s.charAt(cut - 1))) cut--;
+        return s.substring(0, cut).trim();
+    }
+
+    /** Collapse whitespace, drop control chars, and cap. */
     public static String cleanTranscript(String raw) {
         if (raw == null) return "";
-        String s = raw.replaceAll("\\s+", " ").trim();
-        if (s.length() > MAX_TRANSCRIPT_CHARS) {
-            s = s.substring(0, MAX_TRANSCRIPT_CHARS).trim();
-        }
-        return s;
+        String s = raw.replaceAll("[\\p{Cc}\\p{Cf}]", " ")
+                .replaceAll("\\s+", " ").trim();
+        return cap(s, MAX_TRANSCRIPT_CHARS);
+    }
+
+    /** Speech cleanup before the length cap (shared with wasCapped). */
+    private static String cleanForSpeech(String raw) {
+        String s = raw;
+        s = s.replaceAll("(?s)```.*?```", " (código en pantalla) ");
+        // Markdown link: speak the label, never the URL.
+        s = s.replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)", "$1");
+        s = s.replaceAll("https?://\\S+", " (enlace en pantalla) ");
+        s = s.replaceAll("[#*_`>|]", " ");
+        s = s.replaceAll("[\\p{So}\\p{Cs}\\p{Cc}\\p{Cf}]", " ");
+        return s.replaceAll("\\s+", " ").trim();
     }
 
     /**
@@ -34,21 +56,25 @@ public final class VoiceText {
      */
     public static String forSpeech(String raw) {
         if (raw == null) return "";
-        String s = raw;
-        s = s.replaceAll("(?s)```.*?```", " (código en pantalla) ");
-        s = s.replaceAll("https?://\\S+", " (enlace en pantalla) ");
-        s = s.replaceAll("[#*_`>|]", " ");
-        s = s.replaceAll("[\\p{So}\\p{Cs}]", " ");
-        s = s.replaceAll("\\s+", " ").trim();
+        String s = cleanForSpeech(raw);
         if (s.length() > MAX_SPEECH_CHARS) {
             int cut = s.lastIndexOf(". ", MAX_SPEECH_CHARS);
-            if (cut < MAX_SPEECH_CHARS / 2) cut = MAX_SPEECH_CHARS;
-            s = s.substring(0, cut).trim() + ". El resto está en pantalla.";
+            if (cut < MAX_SPEECH_CHARS / 2) {
+                s = cap(s, MAX_SPEECH_CHARS);
+            } else {
+                s = s.substring(0, cut).trim();
+            }
+            s += ". El resto está en pantalla.";
         }
         return s;
     }
 
+    /**
+     * True only when forSpeech actually cut text. (Checking the
+     * output suffix alone false-positived on answers that happened
+     * to end with that sentence.)
+     */
     public static boolean wasCappedForSpeech(String raw) {
-        return raw != null && forSpeech(raw).endsWith("El resto está en pantalla.");
+        return raw != null && cleanForSpeech(raw).length() > MAX_SPEECH_CHARS;
     }
 }

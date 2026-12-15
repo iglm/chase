@@ -62,6 +62,40 @@ public final class PureLogicTest {
         // Question prefill keeps the text for an explicit owner ask.
         ok(OcrText.questionPrefill("Total 50.000").contains("Total 50.000"), "prefill");
 
+        // Empty OCR never becomes an empty note or a question about
+        // nothing (owner cleared the preview before tapping).
+        eq("", OcrText.noteCommand("  \n\n "), "empty note");
+        eq("", OcrText.noteCommand(null), "null note");
+        eq("", OcrText.questionPrefill(""), "empty prefill");
+
+        // Control/zero-width noise from OCR engines is dropped,
+        // line structure and accents survive.
+        eq("Café\nTotal", OcrText.clean("Café\u0007\u200B  \nTotal\uFEFF").text, "ocr noise");
+
+        // Caps never split a surrogate pair (emoji at the boundary).
+        StringBuilder emoji = new StringBuilder();
+        for (int i = 0; i < VoiceText.MAX_TRANSCRIPT_CHARS - 1; i++) emoji.append('a');
+        emoji.append("🐶🐶");
+        String cappedTranscript = VoiceText.cleanTranscript(emoji.toString());
+        ok(!Character.isHighSurrogate(cappedTranscript.charAt(cappedTranscript.length() - 1)),
+                "transcript surrogate");
+        StringBuilder ocrEmoji = new StringBuilder();
+        for (int i = 0; i < OcrText.MAX_OCR_CHARS - 1; i++) ocrEmoji.append('x');
+        ocrEmoji.append("🐶🐶");
+        OcrText.Cleaned ocrCap = OcrText.clean(ocrEmoji.toString());
+        ok(ocrCap.truncated
+                && !Character.isHighSurrogate(ocrCap.text.charAt(ocrCap.text.length() - 1)),
+                "ocr surrogate");
+
+        // Markdown links are spoken by label, never by URL.
+        String linkSpeech = VoiceText.forSpeech("Mira [la guía](https://example.invalid/g) hoy");
+        ok(linkSpeech.contains("la guía") && !linkSpeech.contains("http")
+                && !linkSpeech.contains("enlace en pantalla"), "link speech: " + linkSpeech);
+
+        // wasCapped does not false-positive on a short answer that
+        // merely ends with the cap sentence.
+        ok(!VoiceText.wasCappedForSpeech("Listo. El resto está en pantalla."), "cap false positive");
+
         System.out.println("PureLogicTest OK (" + checks + " checks)");
     }
 }
