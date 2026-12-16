@@ -322,6 +322,36 @@ designed but not built —needs Mac/Xcode—, locally signed APK
 Repo pruning audit:
 [docs/auditoria-poda-repo.en.md](docs/auditoria-poda-repo.en.md).
 
+## Support Chase
+
+Chase is free and open source under the MIT license, and it will stay
+that way. If you find it useful and want to support its development,
+you will be able to make a voluntary donation through the channels
+below. Donating is not required to use it, does not buy features or
+support, and does not change the license.
+
+> **Pending activation:** the payment details are not published yet.
+> The placeholders in this section are not real accounts or addresses;
+> do not send money to any placeholder. Once the author confirms his
+> details, this section and `.github/FUNDING.yml` will be updated with
+> the real values.
+
+- **PayPal:** `paypal.me/<PENDING_ACTIVATION>` — pending activation.
+- **Binance Pay ID:** `<PENDING_ACTIVATION>` — pending activation.
+
+<details>
+<summary>Cryptocurrency donation (pending activation)</summary>
+
+- **USDT (BEP20 / BNB Smart Chain network):** `<PENDING_ACTIVATION>`
+- **USDT (Polygon network):** `<PENDING_ACTIVATION>`
+- **BTC (Bitcoin network):** `<PENDING_ACTIVATION>`
+
+Before sending cryptocurrency, always verify the network and the full
+address in this section: sending on the wrong network can cause the
+funds to be lost.
+
+</details>
+
 ---
 
 <div align="center">

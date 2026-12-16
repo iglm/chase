@@ -325,6 +325,36 @@ no depende de ninguna tienda— y medición real de ahorro de
 14 días para confirmar la proyección anual. Auditoría de poda
 del repo: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
 
+## Apoya a Chase
+
+Chase es gratuito y de código abierto bajo licencia MIT, y seguirá
+siéndolo. Si te resulta útil y quieres apoyar su desarrollo, podrás
+hacer una donación voluntaria por los canales de abajo. Donar no es
+requisito para usarlo, no compra funciones ni soporte, y no cambia la
+licencia.
+
+> **Pendiente de activar:** los datos de pago todavía no están
+> publicados. Los marcadores de esta sección no son cuentas ni
+> direcciones reales; no envíes dinero a ningún marcador. Cuando el
+> autor confirme sus datos, esta sección y `.github/FUNDING.yml` se
+> actualizarán con los valores reales.
+
+- **PayPal:** `paypal.me/<PENDIENTE_DE_ACTIVAR>` — pendiente de activar.
+- **Binance Pay ID:** `<PENDIENTE_DE_ACTIVAR>` — pendiente de activar.
+
+<details>
+<summary>Donación con criptomonedas (pendiente de activar)</summary>
+
+- **USDT (red BEP20 / BNB Smart Chain):** `<PENDIENTE_DE_ACTIVAR>`
+- **USDT (red Polygon):** `<PENDIENTE_DE_ACTIVAR>`
+- **BTC (red Bitcoin):** `<PENDIENTE_DE_ACTIVAR>`
+
+Antes de enviar criptomonedas, verifica siempre la red y la dirección
+completa en esta sección: enviar a la red equivocada puede hacer que
+los fondos se pierdan.
+
+</details>
+
 ---
 
 <div align="center">
