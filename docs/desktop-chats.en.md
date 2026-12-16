@@ -57,3 +57,28 @@ you were elsewhere, and a spinner marks chats still answering.
   sessions across all channels. Working context, not a full archive.
 - Channels show up only when that process (Telegram/WhatsApp/
   terminal) shares this machine's session file.
+
+## A truly functional desktop
+
+Beyond chatting, the screen works like a full app:
+
+- **Live summary and inspector 📌**: brain notes, today's tokens
+  against your daily limit, daily/strong model (never the key),
+  chats, skills and version, read from real state via
+  `/api/status` at 0 tokens.
+- **My notes 📓**: a local explorer for your brain folder with
+  accent-insensitive search and a built-in reader; it only reads
+  inside that folder (no path or symlink escapes) and you can ask
+  Chase to analyze the open note.
+- **Command palette ⌘ (`Ctrl+K`)**: find actions and chats from
+  the keyboard (↑ ↓ Enter), no button hunting.
+- **Attachments 📎**: drag a text file in (or use the button) and
+  it travels with your message; templates via 💡 or typing `/`.
+- **Message actions**: copy, listen 🔊, edit and resend,
+  regenerate, an elapsed timer while it works, and cancel the
+  wait. Markdown reads properly: headings, lists, tables, quotes
+  and code.
+- **Export ⬇**: download the open chat as Markdown.
+- **Pin chats ⭐** to the top and **settings ⚙️** (theme, accent,
+  compact view, Enter to send, summary/actions) stored only on
+  your computer.

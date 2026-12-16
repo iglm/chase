@@ -110,8 +110,77 @@ border-bottom-width:3px;border-radius:6px;padding:1px 7px;font-family:inherit}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);background:var(--acc2);color:var(--txt);
 border:1px solid var(--acc);border-radius:13px;padding:11px 18px;font-weight:600;transition:transform .25s;z-index:60;max-width:92vw;text-align:center}
 #toast.show{transform:translateX(-50%)}
+
+/* ---------- inspector / dashboard / notas / paleta ---------- */
+#inspector{width:300px;flex:0 0 300px;background:var(--panel);border-left:1px solid var(--line);
+padding:14px;overflow-y:auto;display:none;flex-direction:column;gap:11px}
+#inspector.show{display:flex}
+#inspector h2{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:4px 0 0}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:10px 11px}
+.stat b{font-size:19px;display:block;line-height:1.15}.stat span{color:var(--mut);font-size:11.5px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.kv span{color:var(--mut)}.kv b{text-align:right;word-break:break-word}
+.bar{height:9px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+#dash{display:none;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#dash.show{display:flex}
+#dash .stat{flex:1;min-width:128px}
+.msg h1,.msg h2,.msg h3{margin:.45em 0 .3em;line-height:1.25}
+.msg h1{font-size:1.28em}.msg h2{font-size:1.16em}.msg h3{font-size:1.05em}
+.msg ul,.msg ol{margin:.35em 0;padding-left:1.35em}.msg li{margin:.18em 0}
+.msg blockquote{border-left:4px solid var(--acc);margin:.5em 0;padding:.25em .8em;color:var(--mut)}
+.msg table{border-collapse:collapse;margin:.5em 0;max-width:100%;display:block;overflow-x:auto}
+.msg th,.msg td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+.msg th{background:var(--panel2)}.msg hr{border:0;border-top:1px solid var(--line);margin:.7em 0}
+body.compact .msg{padding:9px 12px}body.compact #log{gap:7px}
+body.compact .card{padding:9px 11px}
+.pin{color:var(--warn)}
+#chips{display:none;gap:7px;flex-wrap:wrap;padding:4px 2px}
+#chips.show{display:flex}
+.chip{display:inline-flex;gap:7px;align-items:center;background:var(--panel2);border:1px solid var(--acc);
+border-radius:99px;padding:4px 6px 4px 11px;font-size:12.5px}
+.chip button{border:0;background:transparent;color:var(--bad);font-weight:800}
+#slash{display:none;border:1px solid var(--line);background:var(--panel);border-radius:13px;margin-bottom:8px;overflow:hidden}
+#slash.show{display:block}
+#slash button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--txt);padding:10px 13px}
+#slash button:hover,#slash button.sel{background:var(--acc2)}
+#slash small{color:var(--mut);display:block}
+#drop{position:fixed;inset:14px;border:3px dashed var(--acc);border-radius:22px;background:rgba(10,20,13,.82);
+color:#fff;display:none;align-items:center;justify-content:center;font-size:24px;font-weight:800;z-index:90;text-align:center;padding:20px}
+#drop.show{display:flex}
+.notas-wrap{flex:1;min-height:0;display:grid;grid-template-columns:minmax(230px,340px) 1fr;gap:12px}
+#notasLista{overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding-right:2px}
+.nota{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:13px;padding:11px 12px}
+.nota:hover{border-color:var(--acc)}.nota.sel{border-color:var(--acc);background:var(--acc2)}
+.nota b{display:block}.nota span{color:var(--mut);font-size:12px}
+#notaLector{overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:15px;padding:18px 20px;line-height:1.6}
+#notaLector .msg{max-width:100%;border:0;background:transparent;padding:0}
+dialog.wide{max-width:720px}
+#paletaInput{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);
+background:var(--panel2);color:var(--txt);font-size:16px}
+#paletaLista{margin-top:10px;max-height:52vh;overflow-y:auto}
+#paletaLista button{display:flex;gap:10px;width:100%;text-align:left;border:0;background:transparent;
+color:var(--txt);padding:11px 12px;border-radius:11px;align-items:center}
+#paletaLista button.sel,#paletaLista button:hover{background:var(--acc2)}
+#paletaLista small{color:var(--mut);margin-left:auto}
+.setrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.setrow label{flex:1;min-width:180px}.setrow select{padding:8px;border-radius:9px;
+border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
+.swatches{display:flex;gap:8px}.sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+.sw.sel{border-color:var(--txt)}
+@media(max-width:1100px){#inspector{position:fixed;top:0;bottom:0;right:0;z-index:55;width:300px;box-shadow:0 0 60px rgba(0,0,0,.5)}}
+@media(max-width:820px){.notas-wrap{grid-template-columns:1fr}#notasLista{max-height:34vh}}
+
+@media(max-width:1280px){.tbtn{padding:8px 10px;font-size:13.5px}header{gap:7px}}
 @media(max-width:820px){
  #menuBtn{display:inline-block}
+ #btnTools,#btnConn,#btnStatus,#btnExportar,#btnAjustes,#btnMenos,#btnMas{display:none}
+ header{padding:8px 10px;gap:6px}
+ #dash{display:none!important}
+ #log{min-height:190px}
+ #cards{max-height:32vh;overflow-y:auto}
+ .grid{grid-template-columns:1fr 1fr}
  aside{position:fixed;top:0;bottom:0;left:0;z-index:50;transform:translateX(-105%);transition:transform .25s;width:300px;box-shadow:0 0 60px rgba(0,0,0,.5)}
  aside.open{transform:none}
  main{padding:12px}.msg{max-width:97%}header .brand small{display:none}
@@ -128,6 +197,11 @@ border:1px solid var(--acc);border-radius:13px;padding:11px 18px;font-weight:600
 <button class="tbtn" id="btnTools">🧰 Herramientas</button>
 <button class="tbtn" id="btnConn">🔌 Conectores</button>
 <button class="tbtn" id="btnStatus">📊 Estado</button>
+<button class="tbtn" id="btnNotas">📓 Notas</button>
+<button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)">⌘ Comandos</button>
+<button class="tbtn" id="btnExportar" title="Descargar este chat en Markdown">⬇ Exportar</button>
+<button class="tbtn" id="btnPanel" title="Panel de estado vivo">📌 Panel</button>
+<button class="tbtn" id="btnAjustes" title="Ajustes de la interfaz">⚙️</button>
 <button class="tbtn" id="btnTema" title="Tema claro u oscuro" aria-label="Cambiar tema">🌙</button>
 <button class="tbtn" id="btnMenos" title="Letra más pequeña" aria-label="Letra más pequeña">A−</button>
 <button class="tbtn" id="btnMas" title="Letra más grande" aria-label="Letra más grande">A＋</button>
@@ -157,20 +231,38 @@ border:1px solid var(--acc);border-radius:13px;padding:11px 18px;font-weight:600
 <div id="estado">Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.</div>
 
 <section class="view show" id="viewChat">
+<div id="dash" aria-label="Resumen vivo de Chase"></div>
 <div id="log" aria-live="polite"></div>
 <div id="cards">
 <h3>⚡ Acciones rápidas · tocan y Chase trabaja a 0 tokens</h3>
 <div class="grid" id="cardGrid"></div>
 </div>
+<div id="slash" role="listbox" aria-label="Plantillas rápidas"></div>
 <div id="composer">
+<div id="chips"></div>
+<input type="file" id="archivo" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.py,.go,.js,.html,.css" hidden>
 <textarea id="m" placeholder="Escríbele a Chase… (Enter envía · Shift+Enter baja de línea)" aria-label="Mensaje para Chase"></textarea>
 <div class="crow">
+<button class="cbtn" id="btnAdjuntar" title="Adjuntar un archivo de texto (o arrástralo a la ventana)">📎 Adjuntar</button>
+<button class="cbtn" id="btnPlantillas" title="Plantillas de mensajes útiles">💡 Plantillas</button>
 <button class="cbtn" id="btnMic" title="Dictar por voz si el navegador lo permite">🎙 Dictar</button>
 <button class="cbtn" id="btnFuerte" title="Usar el modelo fuerte solo en este mensaje">💪 Modelo fuerte</button>
 <button class="cbtn" id="btnLimpiar" title="Limpiar el texto escrito">🧹 Limpiar</button>
 <span class="sp"></span><span id="cuenta">0 caracteres</span>
 <button id="enviar">Enviar ➤</button>
 </div></div>
+</section>
+
+<section class="view" id="viewNotas">
+<div class="tools">
+<input id="notasBuscar" type="search" placeholder="Buscar en tus notas del cerebro…" aria-label="Buscar notas" style="flex:1;min-width:180px">
+<button class="cbtn" id="notasRecargar">↻ Recargar</button>
+<button class="cbtn" id="notaPreguntar">🐶 Preguntar a Chase sobre esta nota</button>
+<button class="cbtn" id="notaCopiar">📋 Copiar nota</button>
+<button class="cbtn" id="notasVolver">💬 Volver al chat</button>
+</div>
+<div class="notas-wrap"><div id="notasLista"></div>
+<div id="notaLector"><p style="color:var(--mut)">Elige una nota de la izquierda para leerla aquí, sin salir de Chase. Todo local, 0 tokens.</p></div></div>
 </section>
 
 <section class="view" id="viewGrafo">
@@ -196,7 +288,21 @@ border:1px solid var(--acc);border-radius:13px;padding:11px 18px;font-weight:600
 </div>
 <div class="info" id="panelBody">Cargando…</div>
 </section>
-</main></div></div>
+</main>
+<aside id="inspector" aria-label="Panel de estado vivo">
+<h2>📌 Estado vivo · 0 tokens</h2>
+<div class="statgrid" id="inspStats"></div>
+<div><h2>Tokens de hoy</h2><div class="bar" style="margin-top:7px"><i id="inspBar"></i></div>
+<div class="kv"><span>Usados / límite diario</span><b id="inspTok">—</b></div></div>
+<div><h2>Modelo</h2><div id="inspModelo"></div></div>
+<div><h2>Cerebro y chats</h2><div id="inspCerebro"></div></div>
+<button class="bigbtn" id="inspRefrescar">↻ Actualizar panel</button>
+<button class="bigbtn" id="inspNotas">📓 Abrir mis notas</button>
+<button class="bigbtn" id="inspGrafo">🕸 Ver grafo</button>
+<p class="sub">El panel lee el estado real de este Chase en tu computador. Nunca muestra claves.</p>
+</aside>
+</div></div>
+<div id="drop">📎 Suelta el archivo de texto y Chase lo adjunta al mensaje</div>
 
 <dialog id="ayuda"><h2>🐶 Chase Desktop, sin enredos</h2>
 <p><b>Habla normal.</b> No necesitas comandos: escribe como le hablarías a una persona. Lo frecuente
@@ -208,15 +314,39 @@ estado y saldo, tema claro/oscuro y tamaño de letra.</p>
 puedes renombrar ✏️ o borrar 🗑 cada chat paralelo. Los canales (Telegram, WhatsApp, terminal) aquí
 son solo visualización.</p>
 <p><b>Atajos:</b> <kbd>Enter</kbd> envía · <kbd>Shift</kbd>+<kbd>Enter</kbd> baja de línea ·
-<kbd>Ctrl</kbd>+<kbd>K</kbd> buscar · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo.</p>
+<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra un archivo de texto para adjuntarlo.</p>
 <p><b>Privacidad:</b> esta pantalla solo escucha en tu propio computador (127.0.0.1) y pide un token
 secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Entendido, a trabajar</button></form>
+</dialog>
+<dialog id="paleta" class="wide"><h2>⌘ Paleta de comandos</h2>
+<input id="paletaInput" type="search" placeholder="Escribe: notas, grafo, gráfico, status, un chat…" aria-label="Buscar comando">
+<div id="paletaLista"></div>
+<p style="color:var(--mut);font-size:13px">↑ ↓ para moverte · Enter para ejecutar · Esc para cerrar</p>
+</dialog>
+<dialog id="ajustes"><h2>⚙️ Ajustes de Chase Desktop</h2>
+<div class="setrow"><label>Tema</label>
+<button class="cbtn" id="setClaro">☀️ Claro</button><button class="cbtn" id="setOscuro">🌙 Oscuro</button></div>
+<div class="setrow"><label>Color de acento</label><div class="swatches" id="swatches"></div></div>
+<div class="setrow"><label>Vista compacta (más mensajes en pantalla)</label>
+<input type="checkbox" id="setCompacto" style="width:22px;height:22px"></div>
+<div class="setrow"><label>Enter envía el mensaje (si no, Ctrl+Enter)</label>
+<input type="checkbox" id="setEnter" checked style="width:22px;height:22px"></div>
+<div class="setrow"><label>Mostrar resumen vivo y acciones rápidas</label>
+<input type="checkbox" id="setCards" checked style="width:22px;height:22px"></div>
+<div class="setrow"><label>Tamaño de letra</label>
+<button class="cbtn" id="setMenos">A−</button><b id="setFs">16</b><button class="cbtn" id="setMas">A＋</button></div>
+<p style="color:var(--mut)">Los ajustes se guardan solo en este computador.</p>
+<form method="dialog"><button class="tbtn primary" style="width:100%">Guardar y cerrar</button></form>
 </dialog>
 <div id="toast" role="status"></div>
 <script>
 const TOKEN='__TOKEN__';
 let active='desktop:local',chats={},pending={},unread={},localMsgs={},fuerte=false,tokSesion=0,view='chat';
+let pins=new Set();try{pins=new Set(JSON.parse(localStorage.getItem('chase-pins')||'[]'))}catch(e){}
+let adjuntos=[],ultimoUser={},abortActual=null,prefs={enter:true,cards:true,compacto:false};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('chase-prefs')||'{}'))}catch(e){}
+function guardarPrefs(){try{localStorage.setItem('chase-prefs',JSON.stringify(prefs))}catch(e){}}
 const $=id=>document.getElementById(id);
 const log=$('log'),m=$('m');
 async function api(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Chase-Token':TOKEN,'Content-Type':'application/json'},opt.headers||{});
@@ -225,17 +355,49 @@ function esc(t){const d=document.createElement('div');d.textContent=t||'';return
 let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');
 clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3400)}
 /* safe markdown-lite: escape first, then bold/code/links/blocks */
-function md(t){let s=esc(t);const BT=String.fromCharCode(96);
- s=s.replace(new RegExp(BT+BT+BT+'([\\s\\S]*?)'+BT+BT+BT,'g'),(a,c)=>'<pre>'+c+'</pre>');
- s=s.replace(new RegExp(BT+'([^'+BT+'\\n]+)'+BT,'g'),'<code>$1</code>');
+function inlineMd(s){const BT=String.fromCharCode(96);
+ s=s.replace(new RegExp(BT+'([^'+BT+'\n]+)'+BT,'g'),'<code>$1</code>');
  s=s.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
- s=s.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+ s=s.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+ s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+ s=s.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,'$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
  return s}
+function md(t){const BT=String.fromCharCode(96);const blocks=[];
+ let src=String(t||'').replace(new RegExp(BT+BT+BT+'[a-zA-Z]*\\n?([\\s\\S]*?)'+BT+BT+BT,'g'),
+  (a,c)=>{blocks.push('<pre>'+esc(c)+'</pre>');return '\u0001'+(blocks.length-1)+'\u0001'});
+ const lines=src.split('\n');let out='',list=null,table=null;
+ const closeList=()=>{if(list){out+='</'+list+'>';list=null}};
+ const closeTable=()=>{if(table){out+='</tbody></table>';table=null}};
+ for(const raw of lines){const line=raw.replace(/\s+$/,'');
+  const ph=line.trim().match(/^\u0001(\d+)\u0001$/);
+  if(ph){closeList();closeTable();out+=blocks[+ph[1]];continue}
+  if(/^\s*\|.*\|\s*$/.test(line)){
+   const cells=line.trim().replace(/^\||\|$/g,'').split('|').map(c=>inlineMd(esc(c.trim())));
+   if(cells.every(c=>/^:?-{2,}:?$/.test(c.replace(/<[^>]+>/g,''))))continue;
+   if(!table){closeList();out+='<table><thead><tr>'+cells.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>';table=1}
+   else out+='<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>';
+   continue}
+  closeTable();
+  let mm;
+  if(mm=line.match(/^(#{1,3})\s+(.*)$/)){closeList();const n=mm[1].length;
+   out+='<h'+n+'>'+inlineMd(esc(mm[2]))+'</h'+n+'>'}
+  else if(/^\s*(-{3,}|\*{3,})\s*$/.test(line)){closeList();out+='<hr>'}
+  else if(mm=line.match(/^\s*>\s?(.*)$/)){closeList();out+='<blockquote>'+inlineMd(esc(mm[1]))+'</blockquote>'}
+  else if(mm=line.match(/^\s*[-*•]\s+(.*)$/)){if(list!=='ul'){closeList();out+='<ul>';list='ul'}
+   out+='<li>'+inlineMd(esc(mm[1]))+'</li>'}
+  else if(mm=line.match(/^\s*\d+[.)]\s+(.*)$/)){if(list!=='ol'){closeList();out+='<ol>';list='ol'}
+   out+='<li>'+inlineMd(esc(mm[1]))+'</li>'}
+  else if(line.trim()===''){closeList();out+='<br>'}
+  else{closeList();out+=inlineMd(esc(line))+'<br>'}}
+ closeList();closeTable();
+ return out.replace(/(<br>)+$/,'')}
 /* ---------- views ---------- */
 function show(v){view=v;
  $('viewChat').classList.toggle('show',v==='chat');
  $('viewGrafo').classList.toggle('show',v==='grafo');
  $('viewPanel').classList.toggle('show',v==='panel');
+ $('viewNotas').classList.toggle('show',v==='notas');
+ $('btnNotas').classList.toggle('on',v==='notas');
  $('btnGrafo').classList.toggle('on',v==='grafo');
  if(v==='chat'){const c=chats[active];$('titulo').textContent=c?c.title:'Chat principal';
   $('estado').textContent=(c&&c.readonly)?'Canal, solo visualización: aquí ves el hilo; para hablar usa ese canal o un chat paralelo.'
@@ -252,6 +414,11 @@ function item(c){
  b.onclick=()=>{show('chat');openChat(c.id)};
  row.appendChild(b);
  if(c.kind==='paralelo'){
+  const pin=document.createElement('button');pin.className='iconbtn'+(pins.has(c.id)?' pin':'');
+  pin.textContent=pins.has(c.id)?'⭐':'☆';pin.title=pins.has(c.id)?'Desfijar chat':'Fijar chat arriba';
+  pin.onclick=ev=>{ev.stopPropagation();pins.has(c.id)?pins.delete(c.id):pins.add(c.id);
+   try{localStorage.setItem('chase-pins',JSON.stringify(Array.from(pins)))}catch(e){}loadList()};
+  row.appendChild(pin);
   const rn=document.createElement('button');rn.className='iconbtn';rn.textContent='✏️';rn.title='Renombrar chat';
   rn.onclick=async ev=>{ev.stopPropagation();const t=prompt('Nombre del chat:',c.title);if(!t||!t.trim())return;
    try{await api('/api/chats/rename',{method:'POST',body:JSON.stringify({id:c.id,title:t.trim()})});
@@ -270,6 +437,7 @@ function renderList(data){chats={};
  const fill=(id,arr)=>{const el=$(id);el.innerHTML='';
   (arr||[]).forEach(c=>{chats[c.id]=c;el.appendChild(item(c))});
   if(!(arr||[]).length)el.innerHTML='<p class="sub">Sin chats aquí todavía.</p>'};
+ if(data.paralelos)data.paralelos.sort((a,b)=>(pins.has(b.id)?1:0)-(pins.has(a.id)?1:0));
  fill('principal',data.principal);fill('canales',data.canales);fill('paralelos',data.paralelos);
  syncComposer()}
 async function loadList(){const q=$('buscar').value.trim();
@@ -286,7 +454,19 @@ function add(t,cls,meta){const d=document.createElement('div');d.className='msg 
  const cp=document.createElement('button');cp.className='copybtn';cp.textContent='📋 Copiar';
  cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copiado.'),
   ()=>toast('El navegador no dejó copiar.'))};
- bar.appendChild(cp);d.appendChild(bar);
+ bar.appendChild(cp);
+ if(cls==='chase'&&window.speechSynthesis){const sp=document.createElement('button');
+  sp.className='copybtn';sp.textContent='🔊 Escuchar';
+  sp.onclick=()=>{speechSynthesis.cancel();
+   const u=new SpeechSynthesisUtterance(t.replace(/[#*>|]/g,' '));u.lang='es-CO';speechSynthesis.speak(u)};
+  bar.appendChild(sp)}
+ if(cls==='me'){const ed=document.createElement('button');ed.className='copybtn';
+  ed.textContent='✏️ Editar y reenviar';
+  ed.onclick=()=>{m.value=t;cuenta();m.focus()};bar.appendChild(ed)}
+ if(cls==='chase'&&ultimoUser[active]){const rg=document.createElement('button');
+  rg.className='copybtn';rg.textContent='↻ Regenerar';
+  rg.onclick=()=>send(ultimoUser[active]);bar.appendChild(rg)}
+ d.appendChild(bar);
  log.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'end'});return d}
 async function openChat(id){active=id;unread[id]=false;show('chat');
  log.innerHTML='';
@@ -298,24 +478,39 @@ async function openChat(id){active=id;unread[id]=false;show('chat');
    add('Hola. Soy Chase 🐶 Pregúntame normal, sin comandos, o toca una acción rápida de abajo: '+
    'herramientas, gráficos, trabajo de campo, estado… Lo frecuente cuesta 0 tokens.','chase');
  }catch(e){add('No pude cargar este chat: '+e,'chase')}
- $('cards').style.display=log.children.length>3?'none':'block';
+ $('cards').style.display=(prefs.cards&&log.children.length<=3)?'block':'none';
+ $('dash').classList.toggle('show',!!prefs.cards&&log.children.length<=3);
  loadList()}
-async function send(q){q=(q||'').trim();if(!q)return;const id=active;
+async function send(q){q=(q||'').trim();
+ if(adjuntos.length){q=(q||'Analiza este archivo adjunto y dime lo importante.')+
+  adjuntos.map(a=>'\n\n--- Archivo adjunto: '+a.nombre+' ---\n'+a.texto).join('');
+  adjuntos=[];pintarChips()}
+ if(!q)return;const id=active;ultimoUser[id]=q;
  if(chats[id]&&chats[id].readonly){toast('Este canal es solo visualización.');return}
  show('chat');m.value='';cuenta();add(q,'me');$('cards').style.display='none';
  const wait=add('Chase está trabajando… 🐾','chase');
+ const t0=Date.now();const reloj=setInterval(()=>{const b=wait.querySelector('div');
+  if(b)b.textContent='Chase está trabajando… 🐾 '+Math.round((Date.now()-t0)/1000)+' s'},1000);
+ const cancel=document.createElement('button');cancel.className='copybtn';
+ cancel.textContent='⏹ Cancelar espera';
+ cancel.onclick=()=>{if(abortActual)abortActual.abort()};
+ wait.querySelector('.meta').appendChild(cancel);
  pending[id]=(pending[id]||0)+1;loadList();
- try{const j=await api('/api/chat',{method:'POST',
+ abortActual=new AbortController();
+ try{const j=await api('/api/chat',{method:'POST',signal:abortActual.signal,
    body:JSON.stringify({chat_id:id,message:q,strong:fuerte})});
   const meta='ruta '+j.route+' · '+(j.input||0)+'+'+(j.output||0)+' tokens';
   tokSesion+=(j.input||0)+(j.output||0);$('tokTotal').textContent=tokSesion.toLocaleString('es-CO');
   if(active===id){wait.remove();add(j.text||'Sin respuesta','chase',meta)}
   else{wait.remove();unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:j.text,cls:'chase',meta:meta});
    toast('Chase respondió en otro chat.')}
- }catch(e){const t='Error local: '+e;
+ }catch(e){const t=(e&&e.name==='AbortError')
+   ?'Cancelaste la espera en esta pantalla. Chase puede terminar por detrás; el hilo guardado manda.'
+   :'Error local: '+e;
   if(active===id){wait.remove();add(t,'chase')}
   else{wait.remove();unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:t,cls:'chase'})}}
- pending[id]--;if(pending[id]<=0)delete pending[id];loadList();m.focus()}
+ clearInterval(reloj);pending[id]--;if(pending[id]<=0)delete pending[id];
+ loadList();cargarStatus();m.focus()}
 /* ---------- quick action cards: real prompts ---------- */
 const CARDS=[
  ['🧰','Herramientas locales','Todo lo que hace a 0 tokens','herramientas'],
@@ -338,7 +533,10 @@ document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q)
 function cuenta(){$('cuenta').textContent=m.value.length.toLocaleString('es-CO')+' caracteres';
  m.style.height='auto';m.style.height=Math.min(190,m.scrollHeight)+'px'}
 m.addEventListener('input',cuenta);
-m.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(m.value)}});
+m.addEventListener('keydown',e=>{const enviar=prefs.enter
+ ?(e.key==='Enter'&&!e.shiftKey):(e.key==='Enter'&&(e.ctrlKey||e.metaKey));
+ if(enviar){e.preventDefault();ocultarSlash();send(m.value)}
+ if(e.key==='Escape')ocultarSlash()});
 $('enviar').onclick=()=>send(m.value);
 $('btnLimpiar').onclick=()=>{m.value='';cuenta();m.focus()};
 $('btnFuerte').onclick=()=>{fuerte=!fuerte;$('btnFuerte').classList.toggle('on',fuerte);
@@ -384,8 +582,9 @@ $('btnMas').onclick=()=>{fs++;aplicarFs()};$('btnMenos').onclick=()=>{fs--;aplic
 /* search + shortcuts + health */
 let bt;$('buscar').addEventListener('input',()=>{clearTimeout(bt);bt=setTimeout(loadList,180)});
 document.addEventListener('keydown',e=>{
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();
-  if(window.innerWidth<=820)$('side').classList.add('open');$('buscar').focus()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();abrirPaleta()}
+ if(e.altKey&&e.key.toLowerCase()==='o'){e.preventDefault();abrirNotas()}
+ if(e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();togglePanel()}
  if(e.altKey&&e.key.toLowerCase()==='n'){e.preventDefault();nuevoChat()}
  if(e.altKey&&e.key.toLowerCase()==='g'){e.preventDefault();abrirGrafo()}});
 async function salud(){try{const r=await fetch('/api/health');const j=await r.json();
@@ -467,6 +666,191 @@ $('grafoZoomMenos').onclick=()=>{grafoScale=Math.max(.25,grafoScale/1.2);dibujar
 $('grafoBuscar').addEventListener('input',dibujarGrafo);
 $('grafoFiltro').addEventListener('change',dibujarGrafo);
 window.addEventListener('resize',()=>{if(view==='grafo'&&grafoData)prepararGrafo()});
+/* ---------- estado vivo: dashboard + inspector ---------- */
+let statusCache=null;
+function fmtN(n){return (n||0).toLocaleString('es-CO')}
+function statHTML(b,span){return '<div class="stat"><b>'+esc(String(b))+'</b><span>'+esc(span)+'</span></div>'}
+function kv(k,v){return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(String(v==null||v===''?'—':v))+'</b></div>'}
+async function cargarStatus(){try{statusCache=await api('/api/status')}catch(e){return}
+ const st=statusCache;
+ $('dash').innerHTML=
+  statHTML(fmtN(st.notes),'📓 notas en tu cerebro')+
+  statHTML(fmtN(st.tokens_today),'🎟 tokens de modelo hoy')+
+  statHTML(fmtN(st.parallel_chats+1),'💬 chats de trabajo')+
+  statHTML(st.model_ready?'Listo':'Sin clave','🧠 '+(st.model_daily||st.provider||'modelo'))+
+  statHTML('0 tokens','⚡ lo frecuente, local');
+ $('inspStats').innerHTML=
+  statHTML(fmtN(st.notes),'notas')+statHTML(fmtN(st.paragraphs),'párrafos indexados')+
+  statHTML(fmtN(st.skills),'habilidades')+statHTML(fmtN(st.turns),'turnos guardados');
+ const pct=st.daily_limit?Math.min(100,Math.round(100*st.tokens_today/st.daily_limit)):0;
+ $('inspBar').style.width=pct+'%';
+ $('inspTok').textContent=fmtN(st.tokens_today)+' / '+fmtN(st.daily_limit)+' ('+pct+'%)';
+ $('inspModelo').innerHTML=
+  kv('Proveedor',st.provider)+kv('Diario',st.model_daily)+kv('Fuerte',st.model_strong)+
+  kv('Clave configurada',st.model_ready?'sí (nunca se muestra)':'no')+
+  kv('Último usado',st.last_used);
+ $('inspCerebro').innerHTML=
+  kv('Carpeta cerebro',st.cerebro)+kv('Chats',st.chats)+
+  kv('Paralelos',st.parallel_chats)+kv('Canales',st.channels)+
+  kv('Versión','Chase '+st.version)+kv('Plataforma',st.platform)+
+  kv('Desktop abierto hace',Math.floor(st.uptime_seconds/60)+' min')}
+function togglePanel(){const el=$('inspector');el.classList.toggle('show');
+ $('btnPanel').classList.toggle('on',el.classList.contains('show'));
+ if(el.classList.contains('show'))cargarStatus()}
+$('btnPanel').onclick=togglePanel;
+$('inspRefrescar').onclick=()=>{cargarStatus();toast('Panel actualizado con el estado real.')};
+$('inspNotas').onclick=()=>abrirNotas();
+$('inspGrafo').onclick=()=>abrirGrafo();
+/* ---------- exportar chat ---------- */
+$('btnExportar').onclick=async()=>{try{
+ const r=await fetch('/api/export?id='+encodeURIComponent(active),{headers:{'X-Chase-Token':TOKEN}});
+ if(!r.ok)throw new Error(await r.text());
+ const blob=await r.blob();const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='chase-'+(chats[active]?chats[active].title:'chat').replace(/[^\wáéíóúñ -]/gi,'')+'.md';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ toast('Chat descargado en Markdown.')}catch(e){toast('No pude exportar: '+e)}};
+/* ---------- notas del cerebro ---------- */
+let notaActual=null;
+async function abrirNotas(){show('notas');$('titulo').textContent='📓 Mis notas';
+ $('estado').textContent='Explorador local de tu carpeta cerebro: leer aquí cuesta 0 tokens. '+
+ 'Pregúntale a Chase sobre una nota solo cuando quieras análisis.';
+ await cargarNotas()}
+async function cargarNotas(){const q=$('notasBuscar').value.trim();
+ $('notasLista').innerHTML='<p class="sub">Cargando notas…</p>';
+ try{const j=await api('/api/notes'+(q?'?q='+encodeURIComponent(q):''));
+  $('notasLista').innerHTML='';
+  if(!j.notes.length){$('notasLista').innerHTML='<p class="sub">Sin notas que coincidan en «'+
+   esc(j.cerebro||'cerebro')+'».</p>';return}
+  j.notes.forEach(n=>{const b=document.createElement('button');b.className='nota';
+   if(notaActual&&notaActual.path===n.path)b.classList.add('sel');
+   b.innerHTML='<b>'+esc(n.title)+'</b><span>'+esc(n.path)+' · '+
+    Math.max(1,Math.round(n.size/102.4)/10)+' KB · '+
+    new Date(n.updated).toLocaleDateString('es-CO')+'</span>';
+   b.onclick=()=>leerNota(n.path);$('notasLista').appendChild(b)})}
+ catch(e){$('notasLista').innerHTML='<p class="sub">No pude listar notas: '+esc(String(e))+'</p>'}}
+async function leerNota(path){try{const j=await api('/api/notes/read?path='+encodeURIComponent(path));
+  notaActual=j;
+  $('notaLector').innerHTML='<div class="msg chase">'+md(j.content)+'</div>'+
+   (j.truncated?'<p style="color:var(--warn)">Nota larga: muestro los primeros 256 KB.</p>':'');
+  document.querySelectorAll('.nota').forEach(el=>el.classList.toggle('sel',
+   el.textContent.includes(path)))}
+ catch(e){toast('No pude leer la nota: '+e)}}
+$('btnNotas').onclick=abrirNotas;
+$('notasVolver').onclick=()=>show('chat');
+$('notasRecargar').onclick=cargarNotas;
+let nt;$('notasBuscar').addEventListener('input',()=>{clearTimeout(nt);nt=setTimeout(cargarNotas,200)});
+$('notaCopiar').onclick=()=>{if(!notaActual){toast('Elige primero una nota.');return}
+ navigator.clipboard&&navigator.clipboard.writeText(notaActual.content).then(()=>toast('Nota copiada.'))};
+$('notaPreguntar').onclick=()=>{if(!notaActual){toast('Elige primero una nota.');return}
+ show('chat');m.value='Sobre mi nota «'+notaActual.title+'» ('+notaActual.path+
+ '): resume lo importante, dime qué falta y qué debería hacer después.';
+ cuenta();m.focus()};
+/* ---------- adjuntos de texto + arrastrar y soltar ---------- */
+function pintarChips(){const c=$('chips');c.innerHTML='';
+ c.classList.toggle('show',adjuntos.length>0);
+ adjuntos.forEach((a,i)=>{const d=document.createElement('span');d.className='chip';
+  d.innerHTML='📎 '+esc(a.nombre)+' ('+Math.max(1,Math.round(a.texto.length/102.4)/10)+' KB)';
+  const x=document.createElement('button');x.textContent='✕';x.title='Quitar adjunto';
+  x.onclick=()=>{adjuntos.splice(i,1);pintarChips()};d.appendChild(x);c.appendChild(d)})}
+async function adjuntarArchivos(files){let ok=0;
+ for(const f of files){if(f.size>2*1024*1024){toast('«'+f.name+'» pasa de 2 MB: no lo adjunto.');continue}
+  try{const texto=await f.text();
+   if(texto.includes('\u0000')){toast('«'+f.name+'» no es texto legible.');continue}
+   adjuntos.push({nombre:f.name,texto:texto.slice(0,300000)});ok++}
+  catch(e){toast('No pude leer «'+f.name+'».')}}
+ pintarChips();if(ok){toast(ok+' archivo(s) adjunto(s). Escribe qué quieres que haga con eso.');m.focus()}}
+$('btnAdjuntar').onclick=()=>$('archivo').click();
+$('archivo').addEventListener('change',e=>{adjuntarArchivos(e.target.files);e.target.value=''});
+let dragN=0;
+window.addEventListener('dragenter',e=>{e.preventDefault();dragN++;$('drop').classList.add('show')});
+window.addEventListener('dragleave',e=>{dragN--;if(dragN<=0)$('drop').classList.remove('show')});
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').classList.remove('show');
+ if(e.dataTransfer&&e.dataTransfer.files.length)adjuntarArchivos(e.dataTransfer.files)});
+/* ---------- plantillas / menú slash ---------- */
+const PLANTILLAS=[
+ ['📋 Resumir','Resume esto en viñetas claras y dime la acción siguiente:\n'],
+ ['🌱 Campo','Con mis datos de campo: dime estado, pendientes y próximos pasos.'],
+ ['📊 Datos','Analiza estos datos a 0 tokens si puedes: totales, promedio y qué se sale de lo normal:\n'],
+ ['✍️ Redactar','Redacta un mensaje corto, claro y amable sobre: '],
+ ['🔎 Investigar','Investiga con fuentes citadas y separa hecho de opinión: '],
+ ['🧪 Revisar','Revisa esto buscando errores, vacíos y contradicciones, con evidencia:\n'],
+ ['📅 Plan','Hazme un plan por pasos, con riesgos y cómo verificar cada paso, para: '],
+ ['☕ Café','En unidades cafeteras colombianas, calcula y explica: ']];
+function mostrarSlash(filtro){const el=$('slash');el.innerHTML='';
+ const f=(filtro||'').toLowerCase();
+ PLANTILLAS.filter(p=>!f||p[0].toLowerCase().includes(f)).forEach(p=>{
+  const b=document.createElement('button');b.setAttribute('role','option');
+  b.innerHTML='<b>'+esc(p[0])+'</b><small>'+esc(p[1].trim().slice(0,90))+'…</small>';
+  b.onclick=()=>{m.value=p[1];ocultarSlash();cuenta();m.focus()};el.appendChild(b)});
+ el.classList.toggle('show',el.children.length>0)}
+function ocultarSlash(){$('slash').classList.remove('show')}
+$('btnPlantillas').onclick=()=>{$('slash').classList.contains('show')?ocultarSlash():mostrarSlash('')};
+m.addEventListener('input',()=>{const v=m.value;
+ if(v.startsWith('/')&&!v.includes('\n'))mostrarSlash(v.slice(1));else ocultarSlash()});
+/* ---------- paleta de comandos ---------- */
+let paletaSel=0,paletaItems=[];
+function comandos(){const base=[
+ ['＋','Nuevo chat paralelo','Alt+N',()=>nuevoChat()],
+ ['📓','Mis notas del cerebro','Alt+O',()=>abrirNotas()],
+ ['🕸','Grafo de interconexiones','Alt+G',()=>abrirGrafo()],
+ ['📌','Panel de estado vivo','Alt+P',()=>togglePanel()],
+ ['🧰','Herramientas locales (0 tokens)','',()=>send('herramientas')],
+ ['📊','Status y saldo','',()=>send('status')],
+ ['🔌','Conectores / MCP / CLI','',()=>abrirPanel()],
+ ['🌱','Trabajo de campo','',()=>send('estado de campo')],
+ ['📈','Trading opcional (paper)','',()=>send('estado trading')],
+ ['📊','Gráfico de barras de ejemplo','',()=>send('grafica de barras: Café=120, Plátano=80, Maíz=45')],
+ ['⬇','Exportar este chat (Markdown)','',()=>$('btnExportar').click()],
+ ['📎','Adjuntar archivo de texto','',()=>$('archivo').click()],
+ ['⚙️','Ajustes de la interfaz','',()=>$('ajustes').showModal()],
+ ['❓','Ayuda','',()=>$('ayuda').showModal()]];
+ Object.values(chats).forEach(c=>base.push(['💬','Ir al chat: '+c.title,c.kind,
+  ()=>{show('chat');openChat(c.id)}]));
+ return base}
+function pintarPaleta(){const q=$('paletaInput').value.trim().toLowerCase();
+ paletaItems=comandos().filter(c=>!q||(c[1]+' '+c[2]).toLowerCase().includes(q));
+ paletaSel=Math.min(paletaSel,Math.max(0,paletaItems.length-1));
+ const el=$('paletaLista');el.innerHTML='';
+ paletaItems.forEach((c,i)=>{const b=document.createElement('button');
+  if(i===paletaSel)b.classList.add('sel');
+  b.innerHTML='<span>'+c[0]+'</span><span>'+esc(c[1])+'</span><small>'+esc(c[2])+'</small>';
+  b.onclick=()=>{$('paleta').close();c[3]()};el.appendChild(b)});
+ if(!paletaItems.length)el.innerHTML='<p style="color:var(--mut)">Sin comandos para eso.</p>'}
+function abrirPaleta(){$('paleta').showModal();$('paletaInput').value='';paletaSel=0;
+ pintarPaleta();$('paletaInput').focus()}
+$('btnPaleta').onclick=abrirPaleta;
+$('paletaInput').addEventListener('input',()=>{paletaSel=0;pintarPaleta()});
+$('paletaInput').addEventListener('keydown',e=>{
+ if(e.key==='ArrowDown'){e.preventDefault();paletaSel=Math.min(paletaItems.length-1,paletaSel+1);pintarPaleta()}
+ else if(e.key==='ArrowUp'){e.preventDefault();paletaSel=Math.max(0,paletaSel-1);pintarPaleta()}
+ else if(e.key==='Enter'&&paletaItems[paletaSel]){e.preventDefault();
+  const c=paletaItems[paletaSel];$('paleta').close();c[3]()}});
+/* ---------- ajustes ---------- */
+const ACENTOS=['#57b96e','#2e8b47','#e6a817','#4aa3df','#b07fe8','#e86a92','#20b2aa'];
+function aplicarAcento(c){document.documentElement.style.setProperty('--acc',c);
+ try{localStorage.setItem('chase-acento',c)}catch(e){}
+ document.querySelectorAll('.sw').forEach(el=>el.classList.toggle('sel',el.dataset.c===c))}
+ACENTOS.forEach(c=>{const b=document.createElement('button');b.className='sw';b.dataset.c=c;
+ b.style.background=c;b.title='Acento '+c;b.onclick=()=>aplicarAcento(c);
+ $('swatches').appendChild(b)});
+try{const ac=localStorage.getItem('chase-acento');if(ac)aplicarAcento(ac)}catch(e){}
+function aplicarPrefs(){document.body.classList.toggle('compact',!!prefs.compacto);
+ $('setCompacto').checked=!!prefs.compacto;$('setEnter').checked=!!prefs.enter;
+ $('setCards').checked=!!prefs.cards;$('setFs').textContent=fs;
+ $('cards').style.display=prefs.cards?'block':'none';
+ $('dash').classList.toggle('show',!!prefs.cards&&view==='chat');guardarPrefs()}
+$('btnAjustes').onclick=()=>{aplicarPrefs();$('ajustes').showModal()};
+$('setClaro').onclick=()=>tema(true);$('setOscuro').onclick=()=>tema(false);
+$('setCompacto').onchange=e=>{prefs.compacto=e.target.checked;aplicarPrefs()};
+$('setEnter').onchange=e=>{prefs.enter=e.target.checked;aplicarPrefs();
+ toast(prefs.enter?'Enter envía.':'Ahora envías con Ctrl+Enter.')};
+$('setCards').onchange=e=>{prefs.cards=e.target.checked;aplicarPrefs()};
+$('setMas').onclick=()=>{fs++;aplicarFs();$('setFs').textContent=fs};
+$('setMenos').onclick=()=>{fs--;aplicarFs();$('setFs').textContent=fs};
+aplicarPrefs();cargarStatus();setInterval(cargarStatus,30000);
+
 loadList().then(()=>openChat(active));cuenta();
 setInterval(()=>{if(!$('buscar').value)loadList()},15000);
 </script></body></html>`

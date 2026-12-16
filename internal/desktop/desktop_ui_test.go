@@ -30,6 +30,12 @@ func TestDesktopInterfazCompleta(t *testing.T) {
 		"/api/chats/rename", "/api/chats/delete", "/api/connectors",
 		"/api/graph", "/api/health", "Acciones rápidas", "Chats paralelos",
 		`id="hero"`, "/chase-foto.jpg",
+		// M-244: desktop realmente funcional, no solo botones.
+		`id="btnNotas"`, `id="btnPaleta"`, `id="btnExportar"`, `id="btnPanel"`,
+		`id="btnAjustes"`, `id="inspector"`, `id="dash"`, `id="viewNotas"`,
+		`id="btnAdjuntar"`, `id="btnPlantillas"`, `id="paleta"`, `id="ajustes"`,
+		"/api/status", "/api/notes", "/api/notes/read", "/api/export",
+		"Paleta de comandos", "Estado vivo", "Mis notas",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("desktop sin %q", want)

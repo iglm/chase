@@ -1,0 +1,266 @@
+package desktop
+
+// Live panel + notes explorer + chat export for Chase Desktop.
+// Everything here is local and deterministic (0 tokens): status is
+// read from the agent's own state, notes are listed/read only
+// inside the cerebro folder the user authorized, and export is a
+// plain Markdown rendering of a stored thread. Secrets never leave:
+// the model section reports provider/model names and whether a key
+// is configured, never the key or a credentialed URL.
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/iglm/chase/internal/buildinfo"
+)
+
+type statusInfo struct {
+	Version       string `json:"version"`
+	Platform      string `json:"platform"`
+	UptimeSeconds int64  `json:"uptime_seconds"`
+	Cerebro       string `json:"cerebro"` // folder name only, never the full path
+	Notes         int    `json:"notes"`
+	Paragraphs    int    `json:"paragraphs"`
+	Terms         int    `json:"terms"`
+	Skills        int    `json:"skills"`
+	Chats         int    `json:"chats"`
+	ParallelChats int    `json:"parallel_chats"`
+	Channels      int    `json:"channels"`
+	Turns         int    `json:"turns"`
+	TokensToday   int    `json:"tokens_today"`
+	DailyLimit    int    `json:"daily_limit"`
+	Provider      string `json:"provider"`
+	ModelDaily    string `json:"model_daily"`
+	ModelStrong   string `json:"model_strong"`
+	ModelReady    bool   `json:"model_ready"`
+	LastUsed      string `json:"last_used,omitempty"`
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	a := s.Agent
+	st := statusInfo{
+		Version: buildinfo.Version, Platform: runtime.GOOS + "/" + runtime.GOARCH,
+		Skills: len(a.Skills), DailyLimit: a.Limits.MaxPerDay,
+	}
+	if !s.started.IsZero() {
+		st.UptimeSeconds = int64(time.Since(s.started).Seconds())
+	}
+	if a.Cerebro != "" {
+		st.Cerebro = filepath.Base(filepath.Clean(a.Cerebro))
+		st.Notes = len(listNotes(a.Cerebro, ""))
+	}
+	if a.Store != nil {
+		st.Paragraphs, st.Terms = a.Store.Stats()
+	}
+	if a.Ledger != nil {
+		if n, err := a.Ledger.TodayTotal(); err == nil {
+			st.TokensToday = n
+		}
+	}
+	if a.Client != nil {
+		st.Provider = a.Client.Provider
+		st.ModelDaily = a.Client.Cheap
+		st.ModelStrong = a.Client.Strong
+		st.ModelReady = strings.TrimSpace(a.Client.APIKey) != "" || isLocalProvider(a.Client.Provider)
+		st.LastUsed = a.Client.LastUsed
+	}
+	for _, sess := range s.sessions().List() {
+		st.Chats++
+		st.Turns += len(sess.Turns)
+		switch chatKind(sess) {
+		case "paralelo":
+			st.ParallelChats++
+		case "canal":
+			st.Channels++
+		}
+	}
+	writeJSON(w, st)
+}
+
+// isLocalProvider: local model servers need no API key to be ready.
+func isLocalProvider(p string) bool {
+	switch strings.ToLower(strings.TrimSpace(p)) {
+	case "ollama", "lmstudio", "llamacpp", "localai", "vllm", "jan", "gpt4all", "freellm", "freelm":
+		return true
+	}
+	return false
+}
+
+// ---------- notes explorer (cerebro only) ----------
+
+type noteInfo struct {
+	Path    string    `json:"path"` // relative to cerebro, slash-separated
+	Title   string    `json:"title"`
+	Size    int64     `json:"size"`
+	Updated time.Time `json:"updated"`
+}
+
+var noteExts = map[string]bool{".md": true, ".markdown": true, ".txt": true}
+
+// listNotes walks the cerebro folder for readable notes. Hidden
+// folders and symlinks are skipped, so the explorer can never walk
+// out of the folder the user authorized. Query matches title/path,
+// accent-insensitively, at 0 tokens.
+func listNotes(root, q string) []noteInfo {
+	if root == "" {
+		return nil
+	}
+	q = fold(strings.TrimSpace(q))
+	var out []noteInfo
+	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != root && (strings.HasPrefix(name, ".") || name == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 || !noteExts[strings.ToLower(filepath.Ext(name))] {
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil || strings.HasPrefix(rel, "..") {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		title := noteTitle(path, name)
+		if q != "" && !strings.Contains(fold(title+" "+rel), q) {
+			return nil
+		}
+		out = append(out, noteInfo{Path: rel, Title: title, Size: info.Size(), Updated: info.ModTime()})
+		if len(out) >= 500 {
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
+	return out
+}
+
+func noteTitle(path, name string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return strings.TrimSuffix(name, filepath.Ext(name))
+	}
+	defer f.Close()
+	buf := make([]byte, 2048)
+	n, _ := f.Read(buf)
+	for _, line := range strings.Split(string(buf[:n]), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "# ") {
+			return strings.TrimSpace(line[2:])
+		}
+		if line != "" {
+			break
+		}
+	}
+	return strings.TrimSuffix(name, filepath.Ext(name))
+}
+
+func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	list := listNotes(s.Agent.Cerebro, r.URL.Query().Get("q"))
+	if list == nil {
+		list = []noteInfo{}
+	}
+	writeJSON(w, map[string]any{"notes": list, "cerebro": filepath.Base(filepath.Clean(s.Agent.Cerebro))})
+}
+
+// readNote serves one note by relative path. The resolved absolute
+// path must stay inside the cerebro folder; anything else is 403.
+func (s *Server) readNote(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	root := s.Agent.Cerebro
+	rel := filepath.Clean(filepath.FromSlash(r.URL.Query().Get("path")))
+	if root == "" || rel == "." || strings.HasPrefix(rel, "..") ||
+		!noteExts[strings.ToLower(filepath.Ext(rel))] {
+		http.Error(w, "nota no válida", http.StatusBadRequest)
+		return
+	}
+	absRoot, err1 := filepath.Abs(root)
+	absPath, err2 := filepath.Abs(filepath.Join(root, rel))
+	if err1 != nil || err2 != nil || (absPath != absRoot && !strings.HasPrefix(absPath, absRoot+string(os.PathSeparator))) {
+		http.Error(w, "fuera del cerebro", http.StatusForbidden)
+		return
+	}
+	if fi, err := os.Lstat(absPath); err != nil || fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+		http.Error(w, "nota no encontrada", http.StatusNotFound)
+		return
+	}
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		http.Error(w, "no pude leer la nota", http.StatusInternalServerError)
+		return
+	}
+	truncated := false
+	if len(data) > 256*1024 {
+		data, truncated = data[:256*1024], true
+	}
+	writeJSON(w, map[string]any{
+		"path": filepath.ToSlash(rel), "title": noteTitle(absPath, filepath.Base(absPath)),
+		"content": string(data), "truncated": truncated,
+	})
+}
+
+// ---------- chat export ----------
+
+// exportChat downloads a thread as Markdown: the user's own data,
+// rendered locally, no model involved.
+func (s *Server) exportChat(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		id = MainChatID
+	}
+	sess := s.sessions().Get(id)
+	if sess == nil {
+		http.Error(w, "chat no encontrado", http.StatusNotFound)
+		return
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\nExportado desde Chase Desktop %s · %s\n",
+		chatTitle(sess), buildinfo.Version, time.Now().Format("2006-01-02 15:04"))
+	if sess.Summary != "" {
+		fmt.Fprintf(&b, "\n## Resumen de lo anterior\n\n%s\n", sess.Summary)
+	}
+	for _, t := range sess.Turns {
+		fmt.Fprintf(&b, "\n## 🧑 Tú · %s\n\n%s\n\n## 🐶 Chase", t.At.Format("2006-01-02 15:04"), t.User)
+		if t.Route != "" {
+			fmt.Fprintf(&b, " · ruta %s", t.Route)
+		}
+		fmt.Fprintf(&b, "\n\n%s\n", t.Assistant)
+	}
+	name := "chase-" + strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || r == ':' || r == ' ' {
+			return '-'
+		}
+		return r
+	}, chatTitle(sess)) + ".md"
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(name))
+	fmt.Fprint(w, b.String())
+}

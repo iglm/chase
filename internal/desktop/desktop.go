@@ -42,14 +42,20 @@ const MainChatID = "desktop:local"
 const parallelPrefix = "desktop:chat:"
 
 type Server struct {
-	Agent *agent.Agent
-	Token string
+	Agent   *agent.Agent
+	Token   string
+	started time.Time
 }
 
 func New(a *agent.Agent) *Server {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
-	return &Server{Agent: a, Token: hex.EncodeToString(b)}
+	return &Server{Agent: a, Token: hex.EncodeToString(b), started: time.Now()}
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
 }
 
 func (s *Server) sessions() *session.Store {
@@ -70,6 +76,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/chats/delete", s.deleteChat)
 	mux.HandleFunc("/api/connectors", s.connectors)
 	mux.HandleFunc("/api/graph", s.graph)
+	mux.HandleFunc("/api/status", s.status)
+	mux.HandleFunc("/api/notes", s.notes)
+	mux.HandleFunc("/api/notes/read", s.readNote)
+	mux.HandleFunc("/api/export", s.exportChat)
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)

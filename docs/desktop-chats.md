@@ -63,3 +63,28 @@ indicador girando marca los que siguen respondiendo.
   para trabajar, no un archivo histórico completo.
 - Los canales se ven solo si ese proceso (Telegram/WhatsApp/
   terminal) comparte el mismo archivo de sesiones de esta máquina.
+
+## Desktop funcional de verdad
+
+Además de chatear, la pantalla trabaja como una app completa:
+
+- **Resumen vivo e inspector 📌**: notas del cerebro, tokens de
+  hoy contra tu límite diario, modelo diario/fuerte (nunca la
+  clave), chats, habilidades y versión, leídos del estado real
+  por `/api/status` a 0 tokens.
+- **Mis notas 📓**: explorador local de tu carpeta cerebro con
+  búsqueda sin acentos y lector incorporado; solo lee dentro de
+  esa carpeta (sin escapar por rutas ni enlaces) y puedes pedirle
+  a Chase que analice la nota abierta.
+- **Paleta de comandos ⌘ (`Ctrl+K`)**: busca acciones y chats con
+  teclado (↑ ↓ Enter), sin cazar botones.
+- **Adjuntos 📎**: arrastra un archivo de texto (o usa el botón)
+  y viaja con tu mensaje; plantillas con 💡 o escribiendo `/`.
+- **Mensajes con acciones**: copiar, escuchar 🔊, editar y
+  reenviar, regenerar, cronómetro mientras trabaja y cancelar la
+  espera. El Markdown se lee bien: títulos, listas, tablas, citas
+  y código.
+- **Exportar ⬇**: descarga el chat abierto en Markdown.
+- **Fijar chats ⭐** arriba, **ajustes ⚙️** (tema, acento,
+  compacto, Enter para enviar, resumen/acciones) guardados solo
+  en tu computador.
