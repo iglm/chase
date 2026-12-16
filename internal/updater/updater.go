@@ -845,7 +845,38 @@ func replaceExecutable(tmpName, target string) error {
 		}
 	}
 	if err := os.Rename(tmpName, target); err != nil {
-		return fmt.Errorf("no se pudo reemplazar el ejecutable %s (¿permisos de escritura en %s?): %w", target, filepath.Dir(target), err)
+		// Temporal en otro filesystem (descarga en /tmp porque la
+		// carpeta de instalación era de solo lectura, o PrivateTmp):
+		// copiar a un temporal del directorio destino y renombrar.
+		dir := filepath.Dir(target)
+		tmp, cerr := os.CreateTemp(dir, ".chase-nuevo-*")
+		if cerr != nil {
+			return fmt.Errorf("no se pudo reemplazar el ejecutable %s (¿permisos de escritura en %s?): %w", target, dir, cerr)
+		}
+		tmp2 := tmp.Name()
+		defer os.Remove(tmp2)
+		src, oerr := os.Open(tmpName)
+		if oerr != nil {
+			tmp.Close()
+			return oerr
+		}
+		cerr = copyCapped(tmp, src, "el binario nuevo")
+		src.Close()
+		if cerr == nil {
+			cerr = tmp.Chmod(0o755)
+		}
+		if cerr == nil {
+			cerr = tmp.Sync()
+		}
+		if cerr2 := tmp.Close(); cerr == nil {
+			cerr = cerr2
+		}
+		if cerr != nil {
+			return cerr
+		}
+		if err := os.Rename(tmp2, target); err != nil {
+			return fmt.Errorf("no se pudo reemplazar el ejecutable %s (¿permisos de escritura en %s?): %w", target, dir, err)
+		}
 	}
 	return nil
 }
@@ -1003,6 +1034,102 @@ func ApplyStagedUpdate(staged, target string, parentPID int) error {
 	return nil
 }
 
+// isReadOnlyErr reconoce el fallo de instalación protegida:
+// ProtectSystem=strict en systemd (el /opt/chase del servidor,
+// 2026-12-15), carpeta sin permiso de escritura o .exe bloqueado.
+func isReadOnlyErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, os.ErrPermission) {
+		return true
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "read-only file system") ||
+		strings.Contains(s, "permission denied") ||
+		strings.Contains(s, "access is denied") ||
+		strings.Contains(s, "operation not permitted")
+}
+
+// createTempFallback crea el temporal en dir y, si dir es de solo
+// lectura, en el temporal del sistema (PrivateTmp en systemd sí es
+// escribible). La descarga y la verificación nunca deben morir por
+// la carpeta de instalación: solo el reemplazo final la necesita.
+func createTempFallback(dir, pattern string) (*os.File, error) {
+	f, err := os.CreateTemp(dir, pattern)
+	if err == nil {
+		return f, nil
+	}
+	if tmp := os.TempDir(); tmp != "" && tmp != dir {
+		if f2, err2 := os.CreateTemp(tmp, pattern); err2 == nil {
+			return f2, nil
+		}
+	}
+	return nil, err
+}
+
+// stagingDir es donde queda el binario ya verificado cuando la
+// carpeta de instalación no se puede escribir, para aplicarlo con
+// sudo o tras dar ReadWritePaths sin volver a descargar.
+func stagingDir() string {
+	if d := strings.TrimSpace(os.Getenv("CHASE_UPDATE_STAGING_DIR")); d != "" {
+		return d
+	}
+	if st, err := os.Stat("/var/lib/chase"); err == nil && st.IsDir() {
+		return "/var/lib/chase/update"
+	}
+	if d, err := os.UserCacheDir(); err == nil && d != "" {
+		return filepath.Join(d, "chase", "update")
+	}
+	return filepath.Join(os.TempDir(), "chase-update")
+}
+
+func stageVerifiedBinary(binName, version string) (string, error) {
+	dir := stagingDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		dir = filepath.Join(os.TempDir(), "chase-update")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", err
+		}
+	}
+	name := binaryName()
+	if version != "" {
+		name += "-" + version
+	}
+	dst := filepath.Join(dir, name)
+	src, err := os.Open(binName)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	tmp, err := os.CreateTemp(dir, ".chase-staged-*")
+	if err != nil {
+		return "", err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := copyCapped(tmp, src, "la actualización preparada"); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Chmod(0o755); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	_ = os.Remove(dst)
+	if err := os.Rename(tmpName, dst); err != nil {
+		return "", err
+	}
+	return dst, nil
+}
+
 // Apply descarga el asset de esta plataforma de rel, verifica su
 // SHA-256 contra el asset SHA256SUMS.txt de la misma release,
 // extrae el binario y reemplaza atómicamente el ejecutable actual
@@ -1040,9 +1167,13 @@ func Apply(ctx context.Context, rel Release) error {
 		return err
 	}
 	dir := filepath.Dir(target)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil && !isReadOnlyErr(err) {
 		return fmt.Errorf("no se pudo preparar el directorio del ejecutable %s: %w", dir, err)
 	}
+	// Si dir es de solo lectura (ProtectSystem=strict) se sigue:
+	// descarga y verificación van a temporal escribible y solo el
+	// reemplazo final decidirá, con mensaje claro y binario
+	// verificado preparado si no se puede escribir.
 
 	c := client(applyTimeout)
 
@@ -1056,11 +1187,11 @@ func Apply(ctx context.Context, rel Release) error {
 		return err
 	}
 
-	// 2. Asset a un temporal en el directorio destino, hasheando
-	//    mientras baja y con tope de 200 MB.
-	archive, err := os.CreateTemp(dir, ".chase-update-*")
+	// 2. Asset a un temporal (directorio destino o, si es de solo
+	//    lectura, temporal del sistema), hasheando mientras baja.
+	archive, err := createTempFallback(dir, ".chase-update-*")
 	if err != nil {
-		return fmt.Errorf("no se pudo crear el temporal de descarga en %s: %w", dir, err)
+		return fmt.Errorf("no se pudo crear el temporal de descarga en %s ni en %s: %w", dir, os.TempDir(), err)
 	}
 	archiveName := archive.Name()
 	defer os.Remove(archiveName)
@@ -1075,11 +1206,12 @@ func Apply(ctx context.Context, rel Release) error {
 		return fmt.Errorf("el SHA-256 de %s no coincide con SHA256SUMS.txt (esperado %s, descargado %s); no se reemplaza nada", assetName, expected, got)
 	}
 
-	// 3. Extraer el binario a otro temporal del mismo directorio
-	//    (mismo filesystem: el rename final es atómico), 0755.
-	bin, err := os.CreateTemp(dir, ".chase-nuevo-*")
+	// 3. Extraer el binario a otro temporal (mismo directorio si se
+	//    puede; si no, temporal del sistema y replaceExecutable
+	//    copia entre filesystems), 0755.
+	bin, err := createTempFallback(dir, ".chase-nuevo-*")
 	if err != nil {
-		return fmt.Errorf("no se pudo crear el temporal del binario nuevo en %s: %w", dir, err)
+		return fmt.Errorf("no se pudo crear el temporal del binario nuevo en %s ni en %s: %w", dir, os.TempDir(), err)
 	}
 	binName := bin.Name()
 	defer os.Remove(binName) // no-op tras el rename
@@ -1101,6 +1233,14 @@ func Apply(ctx context.Context, rel Release) error {
 
 	// 4. Respaldo .prev + reemplazo atómico.
 	if err := replaceExecutable(binName, target); err != nil {
+		if errors.Is(err, ErrStagedUpdate) {
+			return err
+		}
+		if isReadOnlyErr(err) {
+			if staged, serr := stageVerifiedBinary(binName, rel.Version); serr == nil {
+				return fmt.Errorf("la carpeta de instalación %s está en solo lectura o sin permiso de escritura, así que no pude reemplazar %s desde aquí (nada quedó a medias). La versión %s ya quedó descargada y verificada por SHA-256 en %s. Para aplicarla: en el servidor agrega ReadWritePaths=%s a la unidad systemd de Chase, reinicia el servicio y repite /update, o mueve ese binario sobre %s con sudo y reinicia; en un PC repite el instalador. Error original: %w", dir, target, rel.Tag, staged, dir, target, err)
+			}
+		}
 		return err
 	}
 	_ = os.Chmod(target, 0o755)

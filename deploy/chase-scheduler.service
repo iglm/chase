@@ -16,7 +16,9 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/chase /srv/gembridge-fork-ws/encargos
+# /opt/chase escribible solo para que /update pueda reemplazar el binario
+# (sin esto ProtectSystem=strict lo deja en read-only y /update falla).
+ReadWritePaths=/opt/chase /var/lib/chase /srv/gembridge-fork-ws/encargos
 PrivateTmp=true
 
 [Install]
