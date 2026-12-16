@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.6] — Saludo sin narración de tokens
+
+Nota completa: [docs/version-0.21.6.md](docs/version-0.21.6.md)
+
+### Fixed
+- Saludo, gracias, despedida y comando desconocido ya no mencionan tokens ni presupuesto en origen.
+
 ## [0.21.5] — Ruta interna silenciosa
 
 Nota completa: [docs/version-0.21.5.md](docs/version-0.21.5.md)

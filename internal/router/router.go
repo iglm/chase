@@ -139,8 +139,8 @@ func (r *Router) Route(msg string) Result {
 			return det(r.identity(lang))
 		default:
 			return det(fmt.Sprintf(pickMain(lang, "unknown",
-				"Ese comando no lo conozco todavía: /%s 🐶. Prueba /help o /status, que cuestan 0 tokens.",
-				"I don't know /%s yet 🐶. Try /help or /status — both cost 0 tokens."), name))
+				"Ese comando no lo conozco todavía: /%s 🐶. Prueba /help o /status.",
+				"I don't know /%s yet 🐶. Try /help or /status."), name))
 		}
 	}
 
@@ -174,12 +174,12 @@ func (r *Router) Route(msg string) Result {
 	switch {
 	case short && has(q, "gracias", "muchas gracias", "thanks", "thank you", "obrigado", "obrigada", "merci", "danke", "grazie", "dank je", "спасибо", "谢谢", "ありがとう", "អរគុណ", "감사합니다", "धन्यवाद", "شكرا", "cảm ơn", "ขอบคุณ", "terima kasih", "teşekkürler", "dziękuję", "дякую"):
 		return det(pickMain(lang, "thanks",
-			"¡Con gusto! 🐶 Lo que necesites, pregúntame: lo frecuente cuesta 0 tokens.",
-			"You're welcome! 🐶 Anything else, just ask — the frequent stuff costs 0 tokens."))
+			"¡Con gusto! 🐶 Lo que necesites, pregúntame.",
+			"You're welcome! 🐶 Anything else, just ask."))
 	case short && has(q, "chao", "adios", "hasta luego", "nos vemos", "bye", "goodbye", "see you", "tchau", "au revoir", "tschüss", "arrivederci", "tot ziens", "пока", "再见", "さようなら", "លាហើយ", "안녕히 가세요", "अलविदा", "مع السلامة", "tạm biệt", "ลาก่อน", "sampai jumpa", "görüşürüz", "do zobaczenia", "до побачення"):
 		return det(pickMain(lang, "bye",
-			"¡Nos vemos! 🐶 Aquí quedo, atento y sin quemar tokens.",
-			"See you! 🐶 I'll be here, attentive and not burning tokens."))
+			"¡Nos vemos! 🐶 Aquí quedo, atento.",
+			"See you! 🐶 I'll be here, attentive."))
 	case short && has(q, "ayuda", "help", "que puedes hacer", "what can you do", "para que sirves"):
 		return det(r.help(lang))
 	case has(q, "quien eres", "como te llamas", "que eres", "tu nombre", "cual es tu nombre", "eres hermes", "eres chase", "who are you", "your name", "what are you"):
@@ -255,8 +255,8 @@ func (r *Router) greeting(lang string, now time.Time) string {
 		return s
 	}
 	if lang == "en" {
-		return "Hi! I'm Chase 🐶, your lightweight agent — small, loyal and careful with tokens. " +
-			"Ask me anything: greetings, time, status and memory search cost 0 tokens, and open questions run under a hard budget. Try /status or /help."
+		return "Hi! I'm Chase 🐶, your lightweight agent — small and loyal. " +
+			"Ask me anything, in plain words. Try /status or /help."
 	}
 	saludo := "¡Hola!"
 	switch h := now.Hour(); {
@@ -269,8 +269,8 @@ func (r *Router) greeting(lang string, now time.Time) string {
 	default:
 		saludo = "¡Buenas noches!"
 	}
-	return saludo + " Soy Chase 🐶, tu agente liviano: pequeño, fiel y cuidadoso con los tokens. " +
-		"Pregúntame lo que necesites — saludos, hora, estado y búsqueda en memoria cuestan 0 tokens, y las preguntas abiertas van con presupuesto cerrado. Prueba /status o /help."
+	return saludo + " Soy Chase 🐶, tu agente liviano: pequeño y fiel. " +
+		"Pregúntame lo que necesites, en palabras normales. Prueba /status o /help."
 }
 
 func (r *Router) help(lang string) string {

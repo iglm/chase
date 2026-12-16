@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.6] — Greeting without token narration
+
+Full note: [docs/version-0.21.6.en.md](docs/version-0.21.6.en.md)
+
+### Fixed
+- Greeting, thanks, goodbye and unknown command no longer mention tokens or budget at the source.
+
 ## [0.21.5] — Silent internal routing
 
 Full note: [docs/version-0.21.5.en.md](docs/version-0.21.5.en.md)
