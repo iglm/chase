@@ -35,7 +35,7 @@ func TestConversationGreetingStatusModel(t *testing.T) {
 		msg  string
 		want []string
 	}{
-		{"hola", []string{"Soy Chase", "0 tokens"}},
+		{"hola", []string{"Soy Chase"}},
 		{"buenas tardes", []string{"Soy Chase"}},
 		{"¿cómo estás?", []string{"Soy Chase"}},
 		{"/status", []string{"Estado de Chase", "deepseek-v4.1-flash", "OpenRouter", "Tokens hoy:", "Memoria:", "GemBridge:"}},

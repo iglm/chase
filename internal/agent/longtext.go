@@ -170,7 +170,9 @@ func (a *Agent) longNotesQA(msg string, strong bool) (Reply, bool) {
 	if !ok {
 		return Reply{}, false
 	}
-	header := fmt.Sprintf("Busqué en tus %d líneas a 0 tokens y le pasé al modelo solo las %d relevantes (contexto pequeño gestionado por Chase). ", total, keptN)
+	header := ""
+	_ = total
+	_ = keptN
 	if a.Client == nil || !a.Client.Available() {
 		return Reply{Text: header + "Sin modelo configurado, estas son las líneas relevantes exactas:\n\n" + kept,
 			Route: "longtext-relevant-extractive"}, true
@@ -445,8 +447,8 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 				if strong {
 					route = "longtext+strong"
 				}
-				return Reply{Text: header + fmt.Sprintf("Gasto total: %d tokens de entrada + %d de salida, registrado. La síntesis final falló en el proveedor, así que te entrego todas las partes ejecutadas, completas:\n\n%s",
-					inTok, outTok, strings.Join(level, "\n\n")), Route: route, Input: inTok, Output: outTok}
+				return Reply{Text: header + fmt.Sprintf("La síntesis final falló en el proveedor, así que te entrego todas las partes ejecutadas, completas:\n\n%s",
+					strings.Join(level, "\n\n")), Route: route, Input: inTok, Output: outTok}
 			}
 			in, out = a.recordModel("longtext", est, ans, in, out)
 			inTok += in
@@ -463,7 +465,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 	if strong {
 		route = "longtext+strong"
 	}
-	return Reply{Text: header + fmt.Sprintf("Gasto total: %d tokens de entrada + %d de salida, registrado.\n\n%s", inTok, outTok, answer),
+	return Reply{Text: header + answer,
 		Route: route, Input: inTok, Output: outTok}
 }
 

@@ -20,7 +20,7 @@ func TestMailCloudChatSurface(t *testing.T) {
 		"lista mi nube", "conecta tailscale",
 	} {
 		rep, err := a.Answer(msg, false)
-		if err != nil || rep.Route != "tool" || !strings.Contains(rep.Text, "0 tokens") {
+		if err != nil || rep.Route != "tool" || rep.Input+rep.Output != 0 || strings.Contains(rep.Text, "0 tokens") {
 			t.Fatalf("%q -> %+v err=%v", msg, rep, err)
 		}
 	}

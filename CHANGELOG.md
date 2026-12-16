@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.5] — Ruta interna silenciosa
+
+Nota completa: [docs/version-0.21.5.md](docs/version-0.21.5.md)
+
+### Changed
+- Menos fricción herramienta local/modelo: el enrutamiento es interno y no se narra («0 tokens», «herramienta local») salvo pregunta explícita de estado/modelo/presupuesto/ayuda; frenos, bloqueos, fuentes y medición intactos. Guía: [docs/ruta-interna-silenciosa.md](docs/ruta-interna-silenciosa.md).
+
 ## [0.21.4] — Comportamientos de trabajo sin romper el esquema
 
 Nota completa: [docs/version-0.21.4.md](docs/version-0.21.4.md)

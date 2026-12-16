@@ -9,7 +9,7 @@ func TestConnectorsChatSurface(t *testing.T) {
 	a := testAgent(t, nil)
 	for _, msg := range []string{"conectores", "/connectors", "lista mcp", "lista cli", "qué conectores tienes"} {
 		rep, err := a.Answer(msg, false)
-		if err != nil || rep.Route != "tool" || !strings.Contains(rep.Text, "0 tokens") {
+		if err != nil || rep.Route != "tool" || rep.Input+rep.Output != 0 {
 			t.Fatalf("%q -> %+v err=%v", msg, rep, err)
 		}
 	}

@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.5] — Silent internal routing
+
+Full note: [docs/version-0.21.5.en.md](docs/version-0.21.5.en.md)
+
+### Changed
+- Less local-tool/model friction: routing is internal and not narrated ("0 tokens", "local tool") unless status/model/budget/help is explicitly asked; gates, blockers, sources and measurement unchanged. Guide: [docs/ruta-interna-silenciosa.en.md](docs/ruta-interna-silenciosa.en.md).
+
 ## [0.21.4] — Work behaviours without breaking the scheme
 
 Full note: [docs/version-0.21.4.en.md](docs/version-0.21.4.en.md)

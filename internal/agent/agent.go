@@ -205,12 +205,12 @@ func (a *Agent) identityLine(lang string) string {
 	}
 	if lang != "" && lang != "es" {
 		return fmt.Sprintf("I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. "+
-			"For open questions I use %s via %s%s. Greetings, status, time and memory search never reach the model: 0 tokens.",
+			"For open questions I use %s via %s%s.",
 			a.Client.Cheap, a.providerName(), strong)
 	}
 	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
-		"Para preguntas abiertas uso %s vía %s%s. Saludos, estado, hora y búsqueda en memoria nunca llegan al modelo: 0 tokens. "+
-		"Sí navego internet, sí uso este equipo con manos locales seguras (leer tus carpetas a 0 tokens; escribir/abrir/ejecutar con tu confirmación; nunca borro ni toco claves) y no necesitas comandos: dime «lista archivos en Descargas», «busca quién es…» o «recuérdame mañana a las 7…» y yo ejecuto.",
+		"Para preguntas abiertas uso %s vía %s%s. "+
+		"Sí navego internet, sí uso este equipo con manos locales seguras (leer tus carpetas; escribir/abrir/ejecutar con tu confirmación; nunca borro ni toco claves) y no necesitas comandos: dime «lista archivos en Descargas», «busca quién es…» o «recuérdame mañana a las 7…» y yo ejecuto.",
 		a.Client.Cheap, a.providerName(), strong)
 }
 
@@ -525,6 +525,9 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 	a.turnDepth++
 	rep, err := a.answerInner(msg, strong, sess)
 	a.turnDepth--
+	if err == nil {
+		rep = seamlessReply(msg, rep)
+	}
 	route := rep.Route
 	if route == "" && err != nil {
 		route = "error"
