@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Cara a cara de modelos 7API sobre las 25 tareas multi-paso del benchmark
+"""Cara a cara historico de modelos (ruta medida entonces) sobre las 25 tareas multi-paso del benchmark
 profesional Chase (2026-12-15). Reproducible: mismos prompts exactos de
 ../benchmark-profesional-2026-12-15/tareas-serias-matematicas.json, misma
 instruccion de formato, temperatura 0, razonamiento bajo (forma Chase),
 tope de salida amplio (1500) para no castigar razonadores.
 
-La clave se lee solo del entorno (SEVENAPI_API_KEY o CHASE_API_KEY) y nunca
-se imprime ni se guarda. Tope duro de gasto estimado: US$0.90 acumulado;
+La base y la clave se leen solo del entorno (CHASE_API_BASE y
+CHASE_API_KEY) y nunca se imprimen ni se guardan. Sin base
+configurada no corre: ninguna ruta viene recomendada por
+defecto. Para corridas nuevas, Chase sugiere OpenRouter
+(recomendado), APIs oficiales o runtimes locales; los IDs de
+modelo de abajo son los del catalogo historico medido. Tope duro de gasto estimado: US$0.90 acumulado;
 si se alcanza, se para y se reporta lo medido.
 """
 import json, os, re, sys, time, urllib.request, urllib.error
@@ -20,7 +24,7 @@ spent = 0.0
 
 def api(key, path, payload=None):
     req = urllib.request.Request(
-        "https://7api.st/v1" + path,
+        os.environ["CHASE_API_BASE"].rstrip("/") + path,
         data=json.dumps(payload).encode() if payload else None,
         headers={"Authorization": "Bearer " + key,
                  "Content-Type": "application/json"})
@@ -128,9 +132,9 @@ def call(key, model, task, rates):
             "respuesta": ""}
 
 def main():
-    key = os.environ.get("SEVENAPI_API_KEY") or os.environ.get("CHASE_API_KEY")
-    if not key:
-        sys.exit("Falta SEVENAPI_API_KEY/CHASE_API_KEY en el entorno")
+    key = os.environ.get("CHASE_API_KEY")
+    if not key or not os.environ.get("CHASE_API_BASE"):
+        sys.exit("Falta CHASE_API_BASE/CHASE_API_KEY en el entorno")
     tasks_path = sys.argv[1]
     out_path = sys.argv[2]
     tasks = json.load(open(tasks_path))["tareas"]

@@ -25,7 +25,7 @@ package model
 // Per-class overrides: CHASE_MODEL_<CLASS>_BASE and
 // CHASE_MODEL_<CLASS>_KEY point that slot at another provider
 // (e.g. embeddings on a local Ollama, vision on OpenRouter) while
-// the daily model stays on 7API. A key is only ever sent to the
+// the daily model stays on OpenRouter. A key is only ever sent to the
 // base configured for that same slot.
 //
 // LOCAL TOOLS FIRST, ALWAYS (Lucas 2026-12-15): an auxiliary model

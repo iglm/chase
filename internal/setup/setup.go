@@ -18,6 +18,7 @@ package setup
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/iglm/chase/internal/envfile"
@@ -40,7 +41,7 @@ import (
 // plain line" (pipes and tests). TestAPI/TestTelegram are injectable
 // so tests never touch the network; nil uses the real HTTP checks.
 type Config struct {
-	Lang         string // language code (es, en, pt, fr, de, it, nl, ru, zh, ja) or "" to ask
+	Lang         string // language code (es en pt fr de it nl ru zh ja km ko hi ar vi th id tr pl uk, or any ISO code) or "" to ask
 	OutPath      string // env file to write (default "chase.env")
 	Force        bool   // overwrite OutPath without asking first
 	In           io.Reader
@@ -48,7 +49,13 @@ type Config struct {
 	ReadSecret   func(r *bufio.Reader, prompt string) (string, error)
 	TestAPI      func(baseURL, apiKey string) error
 	TestTelegram func(token string) (username string, err error)
-	Now          func() time.Time
+	// Catalog reads a provider's public model catalog (with listed
+	// prices) for the OpenRouter selector; injectable so tests
+	// never touch the network. Nil uses the real catalog read:
+	// OpenRouter publishes it without a key, so prices shown are
+	// the ones listed today, never hard-coded.
+	Catalog func(baseURL string) ([]model.ModelInfo, error)
+	Now     func() time.Time
 }
 
 // Result reports what was written, without any secret values.
@@ -302,6 +309,9 @@ func (w *wizard) askSecret(prompt string, optional bool, valid func(string) bool
 			s, err = w.line()
 		}
 		if err != nil {
+			if s == "" {
+				return "", fmt.Errorf("%s", w.t.eofAbort)
+			}
 			return "", err
 		}
 		s = strings.TrimSpace(s)
@@ -331,9 +341,9 @@ func (w *wizard) yesNo(prompt string, def bool) (bool, error) {
 		switch strings.ToLower(s) {
 		case "":
 			return def, nil
-		case "s", "si", "sí", "y", "yes", "sim", "oui", "o", "ja", "j", "sì", "да", "д", "是", "好", "はい", "បាទ", "예", "हाँ", "نعم":
+		case "s", "si", "sí", "y", "yes", "sim", "oui", "o", "ja", "j", "sì", "да", "д", "是", "好", "はい", "បាទ", "예", "हाँ", "نعم", "có", "ใช่", "ya", "evet", "e", "tak", "t", "так":
 			return true, nil
-		case "n", "no", "não", "nao", "non", "nein", "nee", "нет", "否", "不", "いいえ", "ទេ", "아니요", "नहीं", "لا":
+		case "n", "no", "não", "nao", "non", "nein", "nee", "нет", "否", "不", "いいえ", "ទេ", "아니요", "नहीं", "لا", "không", "ไม่", "tidak", "hayır", "h", "nie", "ні":
 			return false, nil
 		}
 		w.println(w.t.invalid)
@@ -452,6 +462,11 @@ func Run(cfg Config) (Result, error) {
 		w.lang = lang
 	}
 	w.t = textsFor(w.lang)
+	if !wizardTranslated(w.lang) {
+		// Declared, not pretended: the choice is saved and Chase
+		// answers in it, but this wizard itself continues in English.
+		w.println("🌐 " + w.lang + ": saved in CHASE_LANG; Chase will answer in that language. This wizard continues in English. / Guardado en CHASE_LANG; el asistente sigue en inglés.")
+	}
 	// Remember the choice so Chase keeps speaking it later.
 	w.set("CHASE_LANG", w.lang, false)
 	w.println(w.t.welcome)
@@ -633,6 +648,49 @@ func (w *wizard) stepAPI() error {
 // strong model (Enter = skip). The last option in each list is a
 // custom ID typed by the owner; nothing is forced.
 func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
+	// Prices exactly as OpenRouter lists them today, read from its
+	// public catalog before any key exists (Lucas 2026-12-15:
+	// Chase recommends and shows the listed price). No connection
+	// or unknown model -> say so, never invent a price.
+	prices := map[string]model.ModelInfo{}
+	preset, _ := model.ProviderByID("openrouter")
+	catalog := w.cfg.Catalog
+	if catalog == nil {
+		catalog = func(base string) ([]model.ModelInfo, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+			defer cancel()
+			return model.ListCatalog(ctx, base, "", nil)
+		}
+	}
+	if models, cerr := catalog(preset.BaseURL); cerr == nil {
+		for _, m := range models {
+			prices[m.ID] = m
+		}
+	}
+	priceNote := func(id string) string {
+		lang := "en"
+		if w.lang == "es" || w.lang == "pt" {
+			lang = "es"
+		}
+		if m, ok := prices[id]; ok {
+			if price := m.PriceLabel(lang); price != "" {
+				if lang == "es" {
+					return " · " + price + " (precio OpenRouter hoy)"
+				}
+				return " · " + price + " (OpenRouter price today)"
+			}
+		}
+		if id == "openrouter/auto" {
+			if lang == "es" {
+				return " · precio variable según el modelo que escoja el router"
+			}
+			return " · variable price, depends on the model the router picks"
+		}
+		if lang == "es" {
+			return " · precio no leído (sin conexión; ver openrouter.ai/models)"
+		}
+		return " · price not read (offline; see openrouter.ai/models)"
+	}
 	pick := func(title string, options []model.ModelOption, allowSkip bool) (string, error) {
 		var menu strings.Builder
 		menu.WriteString(title)
@@ -646,7 +704,15 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 			if w.lang != "es" && w.lang != "pt" {
 				note = opt.NoteEN
 			}
-			fmt.Fprintf(&menu, "\n  %d) %s — %s", i+offset, opt.ID, note)
+			star := ""
+			if i == 0 {
+				if w.lang == "es" || w.lang == "pt" {
+					star = " ★ recomendado por Chase"
+				} else {
+					star = " ★ recommended by Chase"
+				}
+			}
+			fmt.Fprintf(&menu, "\n  %d) %s — %s%s%s", i+offset, opt.ID, note, star, priceNote(opt.ID))
 		}
 		custom := len(options) + offset
 		fmt.Fprintf(&menu, "\n  %d) %s", custom, w.t.customModel)

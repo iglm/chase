@@ -7,8 +7,8 @@ Author: Lucas Mateo Tabares Franco · MIT License
 Chase v0.9.0 consolidates three work batches into one stable
 release, keeping its north star: capable and economical on its own,
 no mandatory server or GemBridge, frequent work at 0 tokens, a hard
-budget and natural language with no commands to learn. The preset
-remains 7API; Google's official free-tier API is only a
+budget and natural language with no commands to learn. The then preset was a compatible
+provider (today OpenRouter is recommended); Google's official free-tier API is only a
 compatibility and fallback option.
 
 ## What's new

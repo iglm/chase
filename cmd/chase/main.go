@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -26,6 +27,7 @@ import (
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/envfile"
+	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/ui"
@@ -39,12 +41,59 @@ func envOr(key, def string) string {
 	return def
 }
 
+// normalizeArgs drops a duplicated executable path that some
+// Android/Termux launches insert as argv[1] (the dynamic linker
+// hands Go [linker, /data/data/com.termux/.../chase, setup...]),
+// which made `chase setup` arrive as a chat message starting with
+// the binary path: "Ese comando no lo conozco todavía:
+// /data/data/com.termux/...". Only a self-path followed by nothing,
+// a known subcommand or a flag is dropped, never a user message.
+func normalizeArgs(args []string, exe string) []string {
+	if len(args) < 2 {
+		return args
+	}
+	first := args[1]
+	base := first
+	if i := strings.LastIndexAny(base, `/\`); i >= 0 {
+		base = base[i+1:]
+	}
+	isSelf := first == exe ||
+		((base == "chase" || base == "chase.exe") && strings.ContainsAny(first, `/\`))
+	if !isSelf {
+		return args
+	}
+	if len(args) == 2 {
+		return args[:1]
+	}
+	switch args[2] {
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli":
+		return append(args[:1], args[2:]...)
+	}
+	if strings.HasPrefix(args[2], "-") {
+		return append(args[:1], args[2:]...)
+	}
+	return args
+}
+
 func main() {
+	exe, _ := os.Executable()
+	os.Args = normalizeArgs(os.Args, exe)
 	// Load chase.env automatically: a Windows/desktop user must
 	// never source env files by hand.
 	envfile.LoadDefault()
 	// Subcommands, Hermes-style: `chase` = terminal chat,
 	// `chase desktop`, `chase setup`, `chase chat`.
+	// chase version|update|help = /version|/update|/help (maraton M-205)
+	if len(os.Args) > 1 {
+		switch strings.ToLower(os.Args[1]) {
+		case "version", "versión":
+			os.Args[1] = "/version"
+		case "update", "actualiza", "actualizar":
+			os.Args[1] = "/update"
+		case "help", "ayuda":
+			os.Args[1] = "/help"
+		}
+	}
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
@@ -65,7 +114,7 @@ func main() {
 	ledgerPath := flag.String("ledger", os.Getenv("CHASE_LEDGER"), "token ledger JSONL (default <cerebro>/.ledger.jsonl)")
 	setupFlag := flag.Bool("setup", false, "run the guided installer wizard")
 	setupOut := flag.String("setup-out", envfile.DefaultSetupPath(), "env file the installer writes (0600)")
-	setupLang := flag.String("setup-lang", "", "installer language: es or en (default: ask)")
+	setupLang := flag.String("setup-lang", "", "installer language code: es en pt fr de it nl ru zh ja km ko hi ar vi th id tr pl uk or any ISO code (default: ask)")
 	setupForce := flag.Bool("setup-force", false, "installer overwrites the env file without asking (backup kept)")
 	strong := flag.Bool("strong", false, "use the strong model tier")
 	dry := flag.Bool("dry", false, "show the packed prompt and token estimate, call nothing")
@@ -80,7 +129,7 @@ func main() {
 	sched := flag.Bool("scheduler", false, "run the safe cron daemon (allowlisted actions, budget, JSONL log)")
 	usageDays := flag.Int("usage-days", 0, "print the real savings measurement for the last N days (14 = standard) and exit; 0 tokens")
 	usageJSON := flag.Bool("usage-json", false, "with -usage-days, print the measurement as JSON instead of text")
-	usageLang := flag.String("usage-lang", "es", "language of the usage report: es or en")
+	usageLang := flag.String("usage-lang", "", "language of the usage report: es or en (default: CHASE_LANG, Spanish unless configured otherwise)")
 	flag.Parse()
 	if *version {
 		fmt.Println("Chase", buildinfo.Version)
@@ -166,7 +215,14 @@ func main() {
 			}
 			return
 		}
-		fmt.Println(agent.FormatUsageReport(rep, *usageLang))
+		ulang := *usageLang
+		if ulang == "" {
+			ulang = "es"
+			if langpkg.FromEnv() != "es" {
+				ulang = "en"
+			}
+		}
+		fmt.Println(agent.FormatUsageReport(rep, ulang))
 		return
 	}
 	if *sched {
@@ -215,6 +271,15 @@ func main() {
 		return
 	}
 	msg := strings.Join(flag.Args(), " ")
+	if msg == "" && mode != "chat" {
+		// Piped stdin is ONE whole prompt, however long:
+		// `chase < prompt.txt` eats it complete, no line cuts.
+		if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice == 0 {
+			if data, err := io.ReadAll(os.Stdin); err == nil {
+				msg = strings.TrimSpace(string(data))
+			}
+		}
+	}
 	if msg == "" || mode == "chat" {
 		// `chase` alone opens the terminal chat, like Hermes.
 		// No Telegram, no WhatsApp, no bot required.
@@ -239,10 +304,14 @@ func main() {
 // runTerminalChat is the interactive terminal chat: natural
 // language, short thread, route+tokens per answer.
 func runTerminalChat(a *agent.Agent, strong bool) {
-	fmt.Println(ui.Banner("chat en terminal. Habla normal, sin comandos."))
-	fmt.Println("   Salir: salir · Escritorio: chase desktop · Actualizar: /update · Lo frecuente cuesta 0 tokens.")
+	fmt.Println(ui.Banner(langpkg.TerminalHint(langpkg.FromEnv())))
+	if langpkg.FromEnv() == "es" {
+		fmt.Println("   Salir: salir · Escritorio: chase desktop · Actualizar: /update · Lo frecuente cuesta 0 tokens.")
+	} else {
+		fmt.Println("   Exit: exit · Desktop: chase desktop · Update: /update · Frequent asks cost 0 tokens.")
+	}
 	sc := bufio.NewScanner(os.Stdin)
-	sc.Buffer(make([]byte, 64*1024), 1024*1024)
+	sc.Buffer(make([]byte, 64*1024), 128<<20) // línea/prompt larguísimo sin corte
 	for {
 		fmt.Print("\ntú> ")
 		if !sc.Scan() {

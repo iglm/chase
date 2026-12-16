@@ -178,7 +178,7 @@ func (a *Agent) providerName() string {
 // by the deterministic router and the packed prompt.
 func (a *Agent) identityLine(lang string) string {
 	if a.Client == nil || !a.Client.Available() {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			return "I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. " +
 				"Right now no model is configured, so I answer deterministically and from memory at 0 tokens. " +
 				"Run `chase setup` to connect an API (OpenRouter recommended, or an official/local platform)."
@@ -189,20 +189,20 @@ func (a *Agent) identityLine(lang string) string {
 	}
 	strong := ""
 	if names := a.Client.ChainNames(); len(names) > 1 {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			strong += ", automatic fallback chain: " + strings.Join(names[1:], " → ")
 		} else {
 			strong += ", cadena de respaldo automática: " + strings.Join(names[1:], " → ")
 		}
 	}
 	if a.Client.Strong != "" {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			strong = fmt.Sprintf(", strong tier %s only when asked", a.Client.Strong)
 		} else {
 			strong = fmt.Sprintf(", nivel fuerte %s solo si se pide", a.Client.Strong)
 		}
 	}
-	if lang == "en" {
+	if lang != "" && lang != "es" {
 		return fmt.Sprintf("I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. "+
 			"For open questions I use %s via %s%s. Greetings, status, time and memory search never reach the model: 0 tokens.",
 			a.Client.Cheap, a.providerName(), strong)

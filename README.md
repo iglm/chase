@@ -87,10 +87,10 @@ servidor o tu teléfono. GemBridge es una mano externa
 **opcional** para encargos grandes; si no está, Chase sigue
 igual y el encargo espera.
 
-Versión actual del código: **0.19.5**
+Versión actual del código: **0.19.6**
 > Hablar con Chase no requiere Telegram ni WhatsApp: `chase` abre el chat en terminal y `chase desktop` el de escritorio local.
 
-([notas](docs/version-0.19.5.md)). Instaladores y APK se
+([notas](docs/version-0.19.6.md)). Instaladores y APK se
 publican por versión estable en
 [Releases](https://github.com/iglm/chase/releases); un Chase ya
 instalado se actualiza con `/update` —checksum SHA-256
@@ -282,6 +282,13 @@ estado atómico con permisos 0600. Endurecimiento completo:
 Foto completa y verificable: [docs/ESTADO.md](docs/ESTADO.md) ·
 arquitectura: [docs/arquitectura.md](docs/arquitectura.md) ·
 herramientas: [docs/herramientas-locales.md](docs/herramientas-locales.md).
+
+Sin filtros propios de temas ni sermones: cualquier tema fluye al
+modelo que elijas; los únicos límites propios son operativos
+(secretos, confirmación para lo destructivo/consecuente, anti-SSRF,
+nada de shell encubierto) y lo que el proveedor/modelo rechace se
+declara como decisión suya, sin disfraz:
+[docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
 
 Pendientes declarados, no disfrazados: número propio de
 WhatsApp para envío real, prueba de voz/OCR en teléfono real

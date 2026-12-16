@@ -25,7 +25,7 @@ presupuesto duro y lenguaje natural sin comandos que aprender.
 - Estado atómico con locks y `schema_version`, ledger por chat,
   anti-inyección indirecta, PDF por etapas con BM25, fallback con
   backoff y circuit breaker.
-- API y modelo a elección con **7API como preset**; la API de Google
+- API y modelo a elección con **un proveedor compatible como preset de entonces** (hoy el recomendado es OpenRouter); la API de Google
   con tier gratis oficial es solo una opción de compatibilidad y
   respaldo, sin rotar claves ni evadir cuotas.
 - Navegador y lector web universal integrados por defecto, canales
@@ -44,7 +44,7 @@ proyecto; para Play hará falta la clave del dueño y la ficha completa.
 
 ## Límites honestos
 
-La transcripción de voz por defecto (`whisper-1` vía 7API) es
+La transcripción de voz por defecto (`whisper-1` vía el proveedor configurado) es
 configurable y debe probarse contra la API real de cada dueño. La
 visión de fotos todavía pregunta la intención antes de gastar; no
 describe imágenes por defecto. WhatsApp necesita número y ruta

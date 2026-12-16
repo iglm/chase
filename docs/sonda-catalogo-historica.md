@@ -1,11 +1,19 @@
-# Modelos 7API: cuáles funcionan (sonda 2026-12-15)
+# Sonda histórica de catálogo compatible: qué modelos respondieron (2026-12-15)
 
-[English](modelos-7api.en.md)
+[English](sonda-catalogo-historica.en.md)
+
+> Registro histórico de medición, no una recomendación de
+> proveedor. Para instalaciones nuevas Chase sugiere
+> **OpenRouter** (recomendado), las **APIs oficiales** de cada
+> plataforma o runtimes locales. Una configuración compatible
+> ya existente sigue funcionando en silencio, sin destacarse en
+> setup, Android, README ni en esta documentación. Ver
+> [proveedores.md](proveedores.md).
 
 Sonda barata sobre los 44 modelos del catálogo vivo `/v1/models`:
 una llamada mínima por modelo (`Responde solo: OK`, `max_tokens=64`,
 `reasoning_effort=low`, temperatura 0) y un reintento ante 502/503.
-Datos crudos: `benchmarks/chase-vs-hermes-2026-12-15/sonda-7api.csv`.
+Datos crudos: `benchmarks/chase-vs-hermes-2026-12-15/sonda-catalogo.csv`.
 
 ## Resultado
 
@@ -18,7 +26,7 @@ Datos crudos: `benchmarks/chase-vs-hermes-2026-12-15/sonda-7api.csv`.
 
 ## Por qué en un agente funciona y en otro no
 
-No es magia: 7API es un agregador con rutas distintas por modelo.
+No es magia: el catálogo medido era un agregador con rutas distintas por modelo.
 
 1. **Formato de API distinto.** `claude-sonnet-5-5` rechaza
    `/v1/chat/completions` (400 `unsupported_api_format`): solo acepta
@@ -41,7 +49,7 @@ No es magia: 7API es un agregador con rutas distintas por modelo.
    qué ruta acepta la petición; por eso Chase reintenta el dialecto
    ante 400 y trata vacío/truncamiento como fallo reintentable.
 
-## Cadena de Chase tras la sonda
+## Cadena que quedó tras la sonda (histórico)
 
 Diario: `glm-5.3-flash` (limpio, 22 tokens de entrada, 1,95 s,
 US$0,025/M). Respaldo automático:
@@ -50,10 +58,10 @@ Sale `mimo-v2.6-flash` (403 en todas las formas) y
 `deepseek-v4.1-flash` baja de diario a último respaldo mientras
 siga en 503. Lista propia con `CHASE_FALLBACK_MODELS` siempre manda.
 
-Repetir la sonda cuando 7API cambie el catálogo: estar en
+Repetir una sonda así cuando el catálogo medido cambie: estar en
 `/v1/models` no garantiza que el modelo responda.
 
-## Modelo recomendado por nivel (no solo el barato)
+## Lectura de niveles en aquella sonda (histórico, no recomendación actual)
 
 - **Diario: `glm-5.3-flash`.** Limpio, rápido y barato; lo frecuente
   ni siquiera llega al modelo.

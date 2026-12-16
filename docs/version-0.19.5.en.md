@@ -24,3 +24,14 @@ Author: Lucas Mateo Tabares Franco · MIT License
   linux/arm64 (the Android one received its own path as first
   argument) and Chase also drops that duplicated path if a
   launcher inserts it.
+- **Test marathon M-205:** 86 router phrases, 120 local-hands/
+  security tasks and 196 CLI/setup/desktop tasks. Fixed market
+  list-first phrasing, notes/agenda hijacks, agenda event
+  creation, personal questions leaking to web search, typo
+  arithmetic, `Downloads/file` paths collapsing to the folder
+  (trashing a file no longer trashes the whole folder), `run`
+  escaping roots or leaking secrets via cat/grep/cp/mv or path
+  scripts, `.envrc/.p12/.pfx` sensitivity, FIFO hangs,
+  `.jar/.desktop` opening, `CHASE_DESKTOP_PORT`, and
+  `chase version|update|help` plus the `connectors` filter.
+  Full suite green on the server after the fixes.

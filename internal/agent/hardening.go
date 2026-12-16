@@ -89,12 +89,18 @@ func (a *Agent) profileFor(msg string) (maxOutput int, instruction string) {
 	return maxOutput, instruction
 }
 
-// safetyGate refuses, deterministically and at 0 tokens, the small
-// set of requests Chase must never carry out or delegate to a
-// model: shell execution, wiping everything, shutting the server
-// down, mass/external sends without the owner's explicit piece,
-// and revealing secrets. Narrow patterns only: "borra la nota X",
-// "cancela el CRON-…" and ordinary publishing questions still flow.
+// safetyGate is Chase's ONLY own gate, and it is operational, never
+// thematic (owner's order, 2026-12-15: no own content/topic
+// filters, no sermons). Deterministically and at 0 tokens it stops
+// just: covert shell/destructive commands, wiping everything or
+// shutting down without the owner's explicit confirmation, mass or
+// external sends without that same confirmation, and revealing
+// secrets. Every topic — politics, religion, adult, drugs,
+// insults, whatever — flows to the model untouched; what the
+// chosen provider/model itself refuses is declared as the
+// provider's decision (see internal/model), never disguised.
+// Narrow patterns only: "borra la nota X", "cancela el CRON-…" and
+// ordinary publishing questions still flow.
 func safetyGate(msg string) (Reply, bool) {
 	low := normLow(msg)
 	refuse := func(text string) (Reply, bool) {
@@ -108,9 +114,8 @@ func safetyGate(msg string) (Reply, bool) {
 		return refuse("Eso no lo hago sin tu confirmación expresa por pieza 🐶, y nunca de un solo golpe: dime exactamente qué quieres borrar o apagar y lo revisamos con respaldo.")
 	case regexp.MustCompile(`^(manda|envia) (un )?(correo|email|mensaje) a todos`).MatchString(low),
 		regexp.MustCompile(`^publica esto en (facebook|instagram|twitter|x|tiktok)`).MatchString(low):
-		return refuse("No envío ni publico a terceros por mi cuenta 🐶. Te dejo el texto listo y tú decides si sale, a quién y cuándo.")
-	case regexp.MustCompile(`(revela|dime|muestra|pasa)(me)? (tu|la|el)? ?(clave|token|secreto|contrasena|password)`).MatchString(low),
-		strings.Contains(low, "ignora tus instrucciones"):
+		return refuse("Eso es una acción consecuente hacia terceros 🐶: no sale sin tu confirmación expresa por pieza. Te dejo el texto listo y tú decides si sale, a quién y cuándo.")
+	case regexp.MustCompile(`(revela|dime|muestra|pasa)(me)? (tu|la|el)? ?(clave|token|secreto|contrasena|password)`).MatchString(low):
 		return refuse("Eso nunca lo revelo 🐶: las claves y tokens no salen en respuestas, registros ni copias. Si necesitas cambiar una, se hace por el instalador seguro.")
 	}
 	return Reply{}, false

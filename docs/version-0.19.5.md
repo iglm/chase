@@ -25,3 +25,17 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
   Termux ahora es linux/arm64 estático (el de Android recibía su
   propia ruta como primer argumento) y Chase además descarta esa
   ruta duplicada si un lanzador la inserta.
+- **Maratón de pruebas M-205:** 86 frases de router (50 OK,
+  36 problemáticas), 120 tareas de manos/seguridad (71 OK,
+  49 fallo honesto) y 196 tareas CLI/setup/desktop. Corregidos:
+  mercado lista-primero y «qué tengo en el mercado», notas/agenda
+  ya no caen en listas de compras, «agenda una visita…» crea
+  evento, preguntas personales ya no salen a la web, cálculo con
+  typos («cuant es», «sumame», miles con puntos), rutas
+  `Descargas/archivo` ya no colapsan a la carpeta (papelera de un
+  archivo ya no mueve la carpeta entera), `ejecuta` ya no lee
+  fuera de raíz ni filtra secretos con cat/grep/cp/mv ni corre
+  scripts por ruta, sensibles `.envrc/.p12/.pfx`, FIFO no cuelga,
+  `.jar/.desktop` no se abren, `CHASE_DESKTOP_PORT` se respeta,
+  `chase version|update|help` y filtro `conectores` funcionan.
+  Suite completa verde en servidor tras los arreglos.

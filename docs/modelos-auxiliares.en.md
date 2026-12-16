@@ -45,7 +45,8 @@ daily text model cannot do those.
 ## A different provider per class
 
 Each class accepts its own `_BASE` and `_KEY`, e.g. embeddings on
-your local Ollama and vision on OpenRouter, daily on 7API:
+your local Ollama and vision on another official API, daily
+on OpenRouter (recommended):
 
 ```ini
 CHASE_MODEL_EMBEDDINGS=nomic-embed-text
@@ -72,3 +73,26 @@ A model's class comes from the modalities the API itself
 publishes (`architecture.input/output_modalities` on OpenRouter)
 and clear ID hints (embed, tts, whisper, rerank, decision); no
 example model list is ever hardcoded.
+
+## Chase recommends, with the listed price
+
+Chase itself recommends which model to put in each class, with
+the **price exactly as your API lists it** (OpenRouter publishes
+it per model; in `chase setup` the daily/strong selector shows it
+too, read from the public catalog before you paste any key):
+
+- `/model auxiliares` — per class, the ★ model Chase recommends,
+  with its listed price and the reason in one line.
+- `/model vision` — that class's list **ordered by my
+  recommendation** (not alphabetically): the top 5 carry
+  ★ recommended #n with reasons, every line with its listed
+  price (in/out per 1M tokens, per image or per request, as the
+  catalog publishes). `/model vision 1` sets my recommendation.
+
+Deterministic local criteria (0 tokens, no hardcoded example
+models): serves the class per published modalities, listed price
+(cheaper ranks higher; free ranks higher but is flagged, free
+tiers have limits), published context, tool calling on
+chat-shaped classes, light/fast hints (flash/mini/haiku/lite),
+and preview/beta ranks lower. If the catalog publishes no price,
+the line says "no published price": a number is never invented.

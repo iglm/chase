@@ -5,6 +5,12 @@
 Fecha: 2026-12-15. Autor: Lucas Mateo Tabares Franco.
 Datos y arnés reproducibles: `benchmarks/chase-vs-hermes-2026-12-15/`.
 
+> El proveedor usado en esta medición histórica se menciona en
+> genérico («ruta medida») y no se recomienda: para
+> instalaciones nuevas Chase sugiere **OpenRouter**
+> (recomendado), las **APIs oficiales** o runtimes locales.
+> Los números de abajo son el registro de aquella sonda.
+
 ## Tesis
 
 Chase es un sistema operativo dentro de los sistemas operativos: herramientas
@@ -20,9 +26,9 @@ precio efectivo supera 3× el proxy declarado.
 
 Labor idéntica, sin herramientas, respuesta idéntica y correcta:
 clasificar roya, sigatoka, broca, aguacate y roya. Tope: 1 llamada por agente,
-razonamiento mínimo en Hermes, timeout 90 s, saldo 7API antes/después.
+razonamiento mínimo en Hermes, timeout 90 s, saldo del proveedor medido antes/después.
 
-| Agente | Modelo 7API | Entrada | Salida | Total | Tarifa USD/M | Costo USD |
+| Agente | Modelo (ruta medida) | Entrada | Salida | Total | Tarifa USD/M | Costo USD |
 |---|---|---:|---:|---:|---:|---:|
 | Hermes | glm-5.3-flash | 15.501 | 64 | 15.565 | 0,025 | 0,000389 |
 | Chase | deepseek-v4.1-flash | 650 | 122 | 772 | 0,02 | 0,0000154 |
@@ -30,7 +36,7 @@ razonamiento mínimo en Hermes, timeout 90 s, saldo 7API antes/después.
 Hermes quemó **20,2× los tokens y 25,2× el costo**. La tarifa casi no explica
 la brecha: es el contexto cargado en cada turno nuevo (system prompt,
 herramientas y skills) frente a los ~650 tokens que empaca Chase.
-Verificación cruzada: el delta de la ventana de 1 hora de 7API fue
+Verificación cruzada: el delta de la ventana de 1 hora del proveedor medido fue
 US$0,000389125, exactamente el cálculo desde el usage de Hermes, sin tráfico
 concurrente. No se quemó la cuenta: la sonda completa costó ~US$0,0004.
 
@@ -47,9 +53,9 @@ abierta sin modelo se negó a inventar; su prompt empacado en seco estima
 Límite honesto: Chase devuelve fragmentos citados, no síntesis redactada;
 ahí un modelo puede redactar mejor pagando tokens.
 
-## Precios: 7API bajo vs API oficial
+## Precios: ruta medida de entonces vs API oficial (histórico)
 
-7API no publica precios en web. Tarifas usadas: lista de soporte 2026-11-02,
+La ruta medida no publicaba precios en web. Tarifas usadas: lista de soporte 2026-11-02,
 corroboradas 2026-12-01/08 y tarifas vigentes devueltas por `/v1/balance`
 2026-12-15 (entrada = salida por millón): DeepSeek V4.1 Flash 0,02;
 GLM 5.3 Flash 0,025; GPT-6.3 Astra 0,65; Claude Fable 5.2 1,00.
@@ -60,7 +66,7 @@ Oficiales verificados 2026-12-15 (USD/M entrada/salida): DeepSeek V4.1 Flash
 GPT-6.3 Astra 8/40; Claude Fable 5.2 8/40; Gemini 3.1 Flash-Lite 0,25/1,50.
 Fuentes: api-docs.deepseek.com, developers.openai.com/api/docs/pricing,
 platform.claude.com y páginas de precios de Z.ai/Google citadas en el informe
-de investigación. A igual nombre, 7API cobra 3,6×–28,8× menos que el
+de investigación. A igual nombre, la ruta medida cobraba 3,6×–28,8× menos que el
 fabricante; mismo nombre no garantiza mismos pesos ni calidad, así que no se
 afirma equivalencia de modelo, solo precio cobrado.
 
@@ -71,8 +77,8 @@ tokens reales de la Prueba A. Si el contexto de entrada se mantiene:
 
 | Ruta | Hermes USD/labor | Chase USD/labor | Razón |
 |---|---:|---:|---:|
-| 7API barato medido | 0,000389 | 0,0000154 | 25,2× |
-| 7API frontera Astra 0,65/M | 0,01012 | 0,000502 | 20,2× |
+| Ruta medida, barato | 0,000389 | 0,0000154 | 25,2× |
+| Ruta medida, frontera Astra 0,65/M | 0,01012 | 0,000502 | 20,2× |
 | Oficial barato (GLM / DeepSeek fuera de pico) | 0,00236 | 0,000171 | 13,8× |
 | Oficial frontera Astra 8/40 | 0,12665 | 0,01008 | 12,6× |
 
@@ -89,9 +95,9 @@ US$209,09; Hermes medio US$1.508,36; Hermes frontera US$5.929,43; meta
 Hermes ligero US$24,91. Son escenarios sobre supuestos, no facturas: la
 confirmación exige 14 días de ledger Chase + usage Hermes y Δsaldo.
 
-Dato real de contexto: en 24 h la cuenta 7API registró 394 requests,
+Dato real de contexto: en 24 h la cuenta del proveedor medido registró 394 requests,
 10,74 M tokens y US$0,111, con GLM flash = 95,4 % del costo; el gasto
-silencioso es el cron de Hermes cada ~30 min. La llave 7API es compartida,
+silencioso es el cron de Hermes cada ~30 min. La llave de esa cuenta era compartida,
 así que el delta de saldo solo atribuye en ventana quieta.
 
 ## Veredicto
@@ -105,7 +111,7 @@ concreta lo exige.
 
 ## Prueba C: misma labor en Kimi, Claude y otros (2026-12-15)
 
-Sonda directa 7API, prompt idéntico mínimo, `max_tokens=200`, temperatura 0,
+Sonda directa sobre la ruta medida, prompt idéntico mínimo, `max_tokens=200`, temperatura 0,
 una llamada por modelo y un reintento solo en variantes. Costo total
 despreciable (<US$0,001). Tabla completa en `mediciones.csv`.
 

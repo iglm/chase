@@ -99,6 +99,24 @@ func TestCalculator(t *testing.T) {
 	// A lone number or a year is conversation, not math.
 	mustNotTry(t, "2026")
 	mustNotTry(t, "42")
+	// Glued/typo lead-ins (Lucas 2026-12-15): "cuantomes
+	// 15165165816/26528958949" fell through to the model, which
+	// answered truncated. Arithmetic never needs the model.
+	mustTry(t, "cuantomes 15165165816/26528958949", "= 0,5716457191")
+	mustTry(t, "cuantoes 2+2", "= 4")
+	mustTry(t, "cuanto es2+2", "= 4")
+	mustTry(t, "cuantoda 10/4", "= 2,5")
+	mustTry(t, "calcula2+2", "= 4")
+	mustTry(t, "cuanto 2+2", "= 4")
+	// M-205 maraton: dropped-letter typo still arithmetic.
+	mustTry(t, "cuato es 7*8", "= 56")
+	mustTry(t, "cuanto ez 7*8", "= 56")
+	mustNotTry(t, "cuato cuesta el café")
+	// …but a glued lead-in with a lone number, or ordinary
+	// conversation starting with "cuanto/cuanta", is not claimed.
+	mustNotTry(t, "cuantomes 2026")
+	mustNotTry(t, "cuanta gente hay en Sevilla")
+	mustNotTry(t, "cuanto cuesta el café")
 }
 
 func TestConversions(t *testing.T) {

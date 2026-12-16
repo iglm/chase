@@ -1,0 +1,40 @@
+# Chase Desktop — chat principal, canales y chats paralelos
+
+[English](desktop-chats.en.md)
+
+`chase desktop` abre el chat de escritorio local (solo `127.0.0.1`,
+sin Telegram, sin WhatsApp, sin servidor) con barra lateral como
+una app de chat de verdad:
+
+- **Buscar**: filtra chats por título y por texto de los mensajes,
+  sin importar acentos (`cafe` encuentra `café`). Determinista,
+  0 tokens.
+- **Chat principal**: tu conversación de siempre en desktop. El
+  historial que ya tenías queda como chat principal, no se pierde.
+- **Canales**: los hilos de Terminal, Telegram y WhatsApp se ven en
+  la barra, **solo visualización**. Desde desktop no se responde
+  dentro de un canal, para no suplantar ese canal; para hablar,
+  usa ese canal o un chat paralelo.
+- **Chats paralelos**: botón «+ Nuevo chat paralelo». Cada uno es
+  un hilo independiente, con su propio contexto: lo que hables en
+  uno no contamina el otro. El primer mensaje le pone el título
+  (puedes renombrarlo) y se puede borrar; el principal y los
+  canales no se borran desde aquí.
+
+## Paralelo de verdad
+
+No son pestañas decorativas: cada chat responde con su propio clon
+del agente, así varios chats pueden estar respondiendo **al mismo
+tiempo** sin cruzarse el hilo ni las confirmaciones de permisos.
+Puedes cambiar de chat mientras otro piensa; un punto verde marca
+las respuestas que llegaron mientras estabas en otro chat y un
+indicador girando marca los que siguen respondiendo.
+
+## Límites honestos
+
+- El hilo guardado por chat es el mismo de siempre: últimos turnos
+  + resumen determinista, con vencimiento de 48 horas sin uso y
+  máximo 50 sesiones entre todos los canales. Es contexto corto
+  para trabajar, no un archivo histórico completo.
+- Los canales se ven solo si ese proceso (Telegram/WhatsApp/
+  terminal) comparte el mismo archivo de sesiones de esta máquina.

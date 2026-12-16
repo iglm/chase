@@ -28,39 +28,39 @@ func money(v float64, currency string) string {
 // balanceLine renders the live balance honestly in one line.
 func balanceLine(bal model.Balance, lang string) string {
 	note := bal.NoteES
-	if lang == "en" {
+	if lang != "" && lang != "es" {
 		note = bal.NoteEN
 	}
 	if bal.Err != "" {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			return "could not query it (" + bal.Err + "); measured local spend below"
 		}
 		return "no pude consultarlo (" + bal.Err + "); el gasto medido local va abajo"
 	}
 	var parts []string
 	if bal.RemainingUSD != nil {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			parts = append(parts, "remaining "+money(*bal.RemainingUSD, bal.Currency))
 		} else {
 			parts = append(parts, "quedan "+money(*bal.RemainingUSD, bal.Currency))
 		}
 	}
 	if bal.UsedUSD != nil {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			parts = append(parts, "spent "+money(*bal.UsedUSD, bal.Currency))
 		} else {
 			parts = append(parts, "gastado "+money(*bal.UsedUSD, bal.Currency))
 		}
 	}
 	if bal.LimitUSD != nil {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			parts = append(parts, "cap "+money(*bal.LimitUSD, bal.Currency))
 		} else {
 			parts = append(parts, "tope "+money(*bal.LimitUSD, bal.Currency))
 		}
 	}
 	if bal.IsFreeTier {
-		if lang == "en" {
+		if lang != "" && lang != "es" {
 			parts = append(parts, "free tier")
 		} else {
 			parts = append(parts, "tier gratis")
@@ -77,7 +77,7 @@ func balanceLine(bal model.Balance, lang string) string {
 // budget left, estimated cost when a rate is known, and the rest
 // of the real state (memory, bridge, web, social, cron).
 func (a *Agent) detailedStatus(lang string) string {
-	en := lang == "en"
+	en := lang != "" && lang != "es"
 	var d budget.Detail
 	if a.Ledger != nil {
 		d, _ = a.Ledger.Detail(time.Now())

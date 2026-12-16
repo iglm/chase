@@ -177,7 +177,7 @@ func TestLongTextQuestionAndChunking(t *testing.T) {
 	a, calls := naturalAgent(t)
 	rep, _ := a.Answer("que pasa si te doy un texto largo que supere esos 2000", false)
 	if rep.Route != "deterministic" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "parto en trozos") {
+		!strings.Contains(rep.Text, "sin tope de trozos") {
 		t.Fatalf("hypothetical: %+v", rep)
 	}
 	para := strings.Repeat("El café pergamino seco se vende por carga de 125 kilos en Colombia. ", 40) // ~2800 chars

@@ -69,12 +69,8 @@ func (a *Agent) loadModelList() []string {
 
 func modelLine(i int, m model.ModelInfo, current string) string {
 	s := fmt.Sprintf("%d) %s", i+1, m.ID)
-	if m.HasPricing {
-		if m.PromptUSD == 0 && m.OutputUSD == 0 {
-			s += " · gratis"
-		} else {
-			s += fmt.Sprintf(" · US$%.3g entrada / US$%.3g salida por 1M tokens", m.PromptUSD, m.OutputUSD)
-		}
+	if price := m.PriceLabel("es"); price != "" {
+		s += " · " + price
 	}
 	if m.ID == current {
 		s += " ← actual"
@@ -110,7 +106,7 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	}
 
 	if normLow(arg) == "auxiliares" {
-		return det(a.auxList())
+		return det(a.auxListWithRecommendations())
 	}
 	if a.Client == nil || !a.Client.Available() {
 		return det("Todavía no hay API con clave configurada 🐶, así que no tengo catálogo que leer. Corre «chase setup», elige tu proveedor (OpenRouter viene listo, solo pegas la clave) y luego dime /model.")
@@ -271,6 +267,50 @@ func (a *Agent) auxList() string {
 	return b.String()
 }
 
+// auxListWithRecommendations is /model auxiliares: the slots plus,
+// per class, the model Chase itself recommends from the owner's
+// live catalog, with the price that catalog lists (OpenRouter
+// publishes it). One catalog read, 0 tokens. If the catalog cannot
+// be read, the plain slot list still answers and says why.
+func (a *Agent) auxListWithRecommendations() string {
+	base := a.auxList()
+	if a.Client == nil || !a.Client.Available() {
+		return base + "\n\nSin API configurada no puedo recomendarte modelos con precio 🐶: corre «chase setup» (OpenRouter recomendado, solo pegas la clave) y vuelve a pedirme /model auxiliares."
+	}
+	catalog, err := a.Client.ListModels(context.Background())
+	if err != nil {
+		return base + "\n\nNo pude leer el catálogo de tu API para recomendarte con precio 🐶: " + err.Error()
+	}
+	var b strings.Builder
+	b.WriteString(base)
+	b.WriteString("\n\n★ Lo que Chase te recomienda por clase (precio tal como lo lista tu API; criterio: sirve para la clase, precio listado, contexto y rapidez; herramientas locales primero siempre):\n")
+	any := false
+	for _, slot := range a.Client.AuxModels() {
+		recs := model.RecommendAux(slot.Class, catalog, 1)
+		if len(recs) == 0 {
+			fmt.Fprintf(&b, "· %s [%s]: sin candidatos en el catálogo de tu API (puedes poner el ID exacto: /model %s <id>)\n", slot.LabelES, slot.Class, slot.Class)
+			continue
+		}
+		any = true
+		r := recs[0]
+		line := fmt.Sprintf("· %s [%s]: ★ %s", slot.LabelES, slot.Class, r.Model.ID)
+		if price := r.Model.PriceLabel("es"); price != "" {
+			line += " · " + price
+		} else {
+			line += " · sin precio publicado en el catálogo"
+		}
+		if len(r.Reasons) > 0 {
+			line += " — " + strings.Join(r.Reasons, "; ")
+		}
+		fmt.Fprintf(&b, "%s\n  Ponlo con: /model %s 1\n", line, slot.Class)
+	}
+	if !any {
+		b.WriteString("Tu API no publica modalidades por clase, así que no puedo recomendar sin inventar 🐶. Igual puedes poner el ID exacto: /model vision <id>.\n")
+	}
+	b.WriteString("Para ver la lista completa de una clase, ya ordenada por mi recomendación y con precios: /model vision (igual imagen, video, voz, transcripcion, embeddings, decisiones, rerank).")
+	return b.String()
+}
+
 func (a *Agent) applyAux(class model.AuxClass, id, provider string) string {
 	a.Client.SetAux(class, id)
 	env := "CHASE_MODEL_" + strings.ToUpper(string(class))
@@ -282,45 +322,62 @@ func (a *Agent) applyAux(class model.AuxClass, id, provider string) string {
 }
 
 // listAuxClass lists only catalog models the API itself marks as
-// serving this class (published modalities / clear ID hints).
+// serving this class, ordered by Chase's own recommendation
+// (Lucas 2026-12-15): the ★ top picks first, each line with the
+// price exactly as the catalog lists it (OpenRouter publishes
+// pricing per model). Numbering follows this order, so
+// /model vision 1 puts Chase's top recommendation.
 func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) string {
 	models, err := a.Client.ListModels(context.Background())
 	if err != nil {
 		return "No pude leer los modelos de tu API 🐶: " + err.Error()
 	}
 	f := normLow(filter)
-	var shown []model.ModelInfo
+	var pool []model.ModelInfo
 	for _, m := range models {
-		serves := false
-		for _, c := range model.ClassifyModel(m) {
-			if c == class {
-				serves = true
-			}
-		}
-		if serves && (f == "" || strings.Contains(normLow(m.ID+" "+m.Name), f)) {
-			shown = append(shown, m)
+		if f == "" || strings.Contains(normLow(m.ID+" "+m.Name), f) {
+			pool = append(pool, m)
 		}
 	}
-	if len(shown) == 0 {
+	recs := model.RecommendAux(class, pool, 0)
+	if len(recs) == 0 {
 		return fmt.Sprintf("Tu API (%s) no publica modelos de la clase %s que coincidan 🐶. Puede que esa API no declare modalidades; igual puedes poner el ID exacto: /model %s <id>.", provider, class, class)
 	}
-	ids := make([]string, len(shown))
-	for i, m := range shown {
-		ids[i] = m.ID
+	ids := make([]string, len(recs))
+	for i, r := range recs {
+		ids[i] = r.Model.ID
 	}
 	a.saveModelList(ids)
+	current := ""
+	for _, slot := range a.Client.AuxModels() {
+		if slot.Class == class && !slot.Auto {
+			current = slot.Model
+		}
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Modelos de %s en tu API 🐶 · %s · %d de esa clase\n\n", class, provider, len(shown))
-	n := len(shown)
+	fmt.Fprintf(&b, "Modelos de %s en tu API 🐶 · %s · %d de esa clase, ordenados por mi recomendación\n", class, provider, len(recs))
+	b.WriteString("★ = recomendado por Chase (criterio: sirve para la clase, precio listado en tu API, contexto y rapidez). Herramientas locales primero siempre; el auxiliar solo entra cuando lo local no alcanza.\n\n")
+	n := len(recs)
 	if n > modelListCap {
 		n = modelListCap
 	}
 	for i := 0; i < n; i++ {
-		b.WriteString(modelLine(i, shown[i], "") + "\n")
+		r := recs[i]
+		line := modelLine(i, r.Model, current)
+		if r.Model.PriceLabel("es") == "" {
+			line += " · sin precio publicado en el catálogo"
+		}
+		if i < 5 {
+			line += fmt.Sprintf("  ★ recomendado #%d", i+1)
+			if len(r.Reasons) > 0 {
+				line += " — " + strings.Join(r.Reasons, "; ")
+			}
+		}
+		b.WriteString(line + "\n")
 	}
-	if len(shown) > n {
-		fmt.Fprintf(&b, "… y %d más. Filtra con /model %s <palabra>.\n", len(shown)-n, class)
+	if len(recs) > n {
+		fmt.Fprintf(&b, "… y %d más. Filtra con /model %s <palabra>.\n", len(recs)-n, class)
 	}
-	fmt.Fprintf(&b, "\nPara ponerlo de auxiliar: /model %s <número>. 0 tokens.", class)
+	fmt.Fprintf(&b, "\nPara ponerlo de auxiliar: /model %s <número> (el 1 es mi recomendación). 0 tokens.", class)
 	return b.String()
 }

@@ -8,7 +8,7 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 - **Lista desplegable de proveedores** en `chase setup` y en
   Android **Configurar**, desde un registro canónico único
-  (`internal/model/providers.go`): 7API (preset), OpenRouter,
+  (`internal/model/providers.go`): un proveedor compatible (preset de entonces), OpenRouter,
   9Router local, OmniRouter.app, Google Gemini, OpenAI, Groq,
   Together AI, DeepSeek, Mistral AI, xAI, OmniRoute local,
   LiteLLM Proxy, Ollama Cloud, Ollama local, LM Studio y otro

@@ -24,7 +24,7 @@ disponibles, y dejarme trabajar».
 - Sin API configurada, responde guiando a `chase setup` en vez de
   fallar. Si la API no responde, declara el error y no cambia nada.
 
-Vale igual para OpenRouter, 7API y cualquier proveedor compatible
+Vale igual para OpenRouter y cualquier proveedor compatible
 con OpenAI configurado en el setup, en terminal, escritorio,
 Telegram y WhatsApp, porque vive en el flujo de mensajes del agente.
 

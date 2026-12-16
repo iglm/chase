@@ -91,8 +91,19 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 	low := normLow(trim)
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 
+	// --- versión: determinista, nunca web/modelo (M-205) ---
+	switch low {
+	case "/version", "/versión", "version", "versión", "que version eres", "qué versión eres", "que version tienes", "qué versión tienes", "cual es tu version", "cuál es tu versión", "what version are you", "your version":
+		return det("🐶 Chase " + buildinfo.Version + " (0 tokens).")
+	}
+
 	// --- /model: catálogo vivo de la API y cambio de modelo ---
 	if rep, ok := a.modelAnswer(trim, low); ok {
+		return rep, true
+	}
+
+	// --- herramientas por clase auxiliar (imagen/voz/decisión) ---
+	if rep, ok := a.auxToolAnswer(trim, low); ok {
 		return rep, true
 	}
 

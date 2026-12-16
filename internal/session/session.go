@@ -64,7 +64,13 @@ func (a Artifacts) empty() bool {
 
 // Session is one chat's thread.
 type Session struct {
-	ID        string    `json:"id"`
+	ID string `json:"id"`
+	// Title is the human name shown in chat lists (desktop sidebar).
+	// Empty = derive from LastTopic / first turn at display time.
+	Title string `json:"title,omitempty"`
+	// Kind: principal | paralelo | canal. Empty = legacy session,
+	// classified by ID prefix at display time.
+	Kind      string    `json:"kind,omitempty"`
 	Summary   string    `json:"summary,omitempty"`
 	Turns     []Turn    `json:"turns,omitempty"`
 	LastURL   string    `json:"last_url,omitempty"` // mirror of LastArtifacts.URL, kept for old readers
@@ -341,6 +347,87 @@ func (s *Store) Get(id string) *Session {
 	cp := *sess
 	cp.Turns = append([]Turn(nil), sess.Turns...)
 	return &cp
+}
+
+// List returns copies of every live session, most recently updated
+// first. It re-reads the file first so chats recorded by another
+// Chase process (Telegram, WhatsApp, terminal) show up in lists
+// such as the desktop sidebar. Expired sessions are omitted.
+func (s *Store) List() []*Session {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.path != "" {
+		s.reloadLocked()
+	}
+	now := s.Now()
+	out := make([]*Session, 0, len(s.sessions))
+	for _, sess := range s.sessions {
+		if now.Sub(sess.Updated) > TTL {
+			continue
+		}
+		cp := *sess
+		cp.Turns = append([]Turn(nil), sess.Turns...)
+		out = append(out, &cp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
+	return out
+}
+
+// Ensure creates the session if missing (e.g. the desktop main chat
+// or a brand-new parallel chat, before its first message) and stamps
+// title/kind when provided. Existing turns are never touched.
+func (s *Store) Ensure(id, title, kind string) *Session {
+	if id == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out *Session
+	s.mutateLocked(func() {
+		now := s.Now()
+		sess := s.sessions[id]
+		if sess == nil {
+			sess = &Session{ID: id, Updated: now}
+			s.sessions[id] = sess
+		}
+		if title != "" && sess.Title == "" {
+			sess.Title = trunc(title, 80)
+		}
+		if kind != "" && sess.Kind == "" {
+			sess.Kind = kind
+		}
+		if sess.Updated.IsZero() {
+			sess.Updated = now
+		}
+		s.pruneLocked(now)
+		if cur := s.sessions[id]; cur != nil {
+			cp := *cur
+			cp.Turns = append([]Turn(nil), cur.Turns...)
+			out = &cp
+		}
+	})
+	return out
+}
+
+// SetTitle renames a chat. With onlyIfEmpty it never overwrites a
+// title the user (or a previous first message) already gave it.
+func (s *Store) SetTitle(id, title string, onlyIfEmpty bool) {
+	if id == "" || strings.TrimSpace(title) == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mutateLocked(func() {
+		sess := s.sessions[id]
+		if sess == nil {
+			sess = &Session{ID: id, Updated: s.Now()}
+			s.sessions[id] = sess
+		}
+		if onlyIfEmpty && sess.Title != "" {
+			return
+		}
+		sess.Title = trunc(title, 80)
+	})
 }
 
 // Clear forgets one thread ("nuevo hilo").

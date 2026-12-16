@@ -141,7 +141,7 @@ func TestUsageReportSpanishTotalsAndDelegated(t *testing.T) {
 		DaysWithTurns: 14, Complete: true, ZeroShare: 1000.0 / 1234,
 		AvoidedKnown: true, AvoidedEstimate: 2000000, BaselinePerTurn: 2000,
 		BaselineSource: "observed",
-		Rows: []budget.DayUsage{{Date: "2026-12-15", Turns: 100, ZeroTurns: 80, ModelTurns: 20, ModelCalls: 21, Input: 100000, Output: 23456}},
+		Rows:           []budget.DayUsage{{Date: "2026-12-15", Turns: 100, ZeroTurns: 80, ModelTurns: 20, ModelCalls: 21, Input: 100000, Output: 23456}},
 	}
 	es := FormatUsageReport(rep, "es")
 	for _, want := range []string{"1.234.567 tokens", "1.000.000 entrada", "234.567 salida", "Turnos delegados: 34", "~2.000.000 tokens", "123.456"} {

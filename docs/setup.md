@@ -4,13 +4,23 @@
 
 Como en Hermes: quien instala Chase no tiene que saber qué variable
 va dónde. El asistente va mostrando cada paso y pidiendo cada dato,
-en español o inglés, y al final escribe un solo archivo de entorno
+en 20 idiomas —español (Enter, por defecto), inglés, portugués, francés,
+alemán, italiano, neerlandés, ruso, chino, japonés, camboyano (jemer),
+coreano, hindi, árabe, vietnamita, tailandés, indonesio, turco, polaco y
+ucraniano— o cualquier otro escribiendo su código ISO (queda guardado en
+`CHASE_LANG`, Chase responde en ese idioma y el asistente sigue en inglés,
+declarado en pantalla). El idioma elegido se guarda en `CHASE_LANG` y se
+aplica después en el chat: saludo, ayuda, gracias, hora y demás mensajes
+principales deterministas en ese idioma (0 tokens) y respuestas del modelo
+en ese idioma por defecto; el estado detallado sigue en español/inglés
+(inglés si el idioma elegido no es español). Al final escribe un solo archivo de entorno
 con permisos 600.
 
 ```bash
 go build -o chase ./cmd/chase
 ./chase setup                      # pregunta idioma y guía todo
 ./chase setup -setup-lang en       # directo en inglés
+./chase setup -setup-lang km       # directo en camboyano (ru, zh, ja… igual)
 ./chase setup -setup-out /etc/chase/chase.env
 ```
 

@@ -72,3 +72,15 @@ func TestStatusDetailedBalanceAndTokensByModel(t *testing.T) {
 		t.Fatal("key leaked in status")
 	}
 }
+
+// M-205 maraton: "qué versión eres" fell to web search and failed;
+// version is local state, deterministic 0 tokens.
+func TestVersionQuestionDeterministic(t *testing.T) {
+	a := &Agent{}
+	for _, q := range []string{"qué versión eres", "que version tienes", "/version", "what version are you"} {
+		rep, ok := a.metaAnswer(q)
+		if !ok || !strings.Contains(rep.Text, "Chase ") || rep.Input+rep.Output != 0 {
+			t.Fatalf("%q: %+v ok=%v", q, rep, ok)
+		}
+	}
+}

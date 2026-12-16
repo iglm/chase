@@ -8,7 +8,8 @@ Chase v0.8.0 rebuilds everything into one stable release: embedded
 local tools, cited answers and universal platforms, without losing
 its north: capable and cheap on its own, no mandatory server or
 GemBridge, frequent work at 0 tokens, hard budget and natural
-language with no commands to learn. The preset remains 7API; the
+language with no commands to learn. The then preset was a compatible
+provider (today OpenRouter is recommended); the
 official Google API free tier is only a compatibility and fallback
 option.
 

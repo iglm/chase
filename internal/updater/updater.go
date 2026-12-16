@@ -524,10 +524,20 @@ func assetCandidates(goos, goarch string) ([]string, error) {
 	return nil, fmt.Errorf("no hay asset de release para %s/%s; actualiza Chase a mano desde la página de releases", goos, goarch)
 }
 
+// platformCandidates: the Termux binary is linux/arm64 (a
+// GOOS=android binary breaks argv under the Android linker), so
+// the Termux environment, not GOOS, picks the Termux asset.
+func platformCandidates() ([]string, error) {
+	if os.Getenv("TERMUX_VERSION") != "" || strings.Contains(os.Getenv("PREFIX"), "com.termux") {
+		return []string{"chase-termux-android-arm64.tar.gz"}, nil
+	}
+	return assetCandidates(runtime.GOOS, runtime.GOARCH)
+}
+
 // AssetName es el nombre del asset de release preferido para la
 // plataforma en ejecución (p. ej. "chase-linux-amd64.tar.gz").
 func AssetName() (string, error) {
-	cands, err := assetCandidates(runtime.GOOS, runtime.GOARCH)
+	cands, err := platformCandidates()
 	if err != nil {
 		return "", err
 	}
@@ -988,7 +998,7 @@ func ApplyStagedUpdate(staged, target string, parentPID int) error {
 // antes del reemplazo —descarga, checksum, extracción— el
 // ejecutable actual queda intacto.
 func Apply(ctx context.Context, rel Release) error {
-	cands, err := assetCandidates(runtime.GOOS, runtime.GOARCH)
+	cands, err := platformCandidates()
 	if err != nil {
 		return err
 	}

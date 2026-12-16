@@ -47,7 +47,7 @@ var (
 	// Current-info signals that belong on the web, not in memory.
 	currentInfoRe  = regexp.MustCompile(`(?i)^(precio|clima|noticias|que paso|qué pasó|ultimas noticias|últimas noticias|dolar|dólar|trm)\b|\b(precio actual|precio de hoy|cuanto vale|cuánto vale|valor del|valor de la|cotizacion|cotización|a cuanto esta|a cuánto está|cuanto pagan|cuanto cuesta|cuánto cuesta|a como esta|a cómo está|clima hoy|noticias de hoy|que paso hoy|qué pasó hoy)\b|\b(precio|dolar|dólar|trm|clima)\b.{0,30}\b(hoy|actual|ahora)\b`)
 	readLinkRe     = regexp.MustCompile(`(?i)\b(lee|leer|abre|abrir|mira|mirar|revisa|revisar|resume|resumeme|resúmeme|que dice|qué dice|fetch|read|open)\b`)
-	memorySearchRe = regexp.MustCompile(`(?i)^(busca|buscar|search)\s+(en\s+)?(tu\s+|la\s+)?(memoria|cerebro)\s*[:,-]?\s*(.+)$`)
+	memorySearchRe = regexp.MustCompile(`(?i)^(busca|buscar|search)\s+(en\s+)?(tu\s+|la\s+|mi\s+)?(memoria|cerebro)\s*[:,-]?\s*(.+)$`)
 	xSearchRe      = regexp.MustCompile(`(?i)^(busca|buscar|mira|revisa)\s+(en\s+)?(x|twitter)\s*[:,-]?\s*(.+)$`)
 	// Topic first, verb last — how Lucas actually writes it:
 	// "lucas Mateo Tabares búscalo en laweb". Without this the
@@ -83,7 +83,7 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 		lowTopic := normLow(topic)
 		// Legacy/memory/social routes keep their own handlers.
 		if strings.HasPrefix(topic, ":") || strings.HasPrefix(lowTopic, "en memoria") ||
-			strings.HasPrefix(lowTopic, "en tu memoria") || strings.HasPrefix(lowTopic, "en el cerebro") ||
+			strings.HasPrefix(lowTopic, "en tu memoria") || strings.HasPrefix(lowTopic, "en mi memoria") || strings.HasPrefix(lowTopic, "en el cerebro") ||
 			strings.HasPrefix(lowTopic, "en x ") || strings.HasPrefix(lowTopic, "en twitter") ||
 			strings.HasPrefix(lowTopic, "x:") || strings.HasPrefix(lowTopic, "web:") {
 			return "", false, false
@@ -110,7 +110,7 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 
 var (
 	factualRe        = regexp.MustCompile(`^(que|quien|cuando|donde|cual|cuanto|cuanta|cuantos|cuantas|por que|es cierto que|explicame que es|que significa|what|who|when|where|which|how many|how much)\b`)
-	factualExcludeRe = regexp.MustCompile(`\b(opinas|opinion|piensas|deberia|escribe|poema|cuento|que sabes de|mi nombre|mis tareas|mis notas|como hago|como puedo|que tareas|que hora|que fecha|que dia|what time|what model|que modelo|quien eres|who are you|que eres|cuanto es [0-9]|cuanto es .*\b(mas|menos|por|entre)\b)`)
+	factualExcludeRe = regexp.MustCompile(`\b(que tengo|que hago|mi finca|mi agenda|mi perro|mi mercado|mis recordatorios|cuantos dias hay entre|cuantas plantas|que dosis|opinas|opinion|piensas|deberia|escribe|poema|cuento|que sabes de|mi nombre|mis tareas|mis notas|como hago|como puedo|que tareas|que hora|que fecha|que dia|what time|what model|que modelo|quien eres|who are you|que eres|cuanto es [0-9]|cuanto es .*\b(mas|menos|por|entre)\b)`)
 )
 
 func factualQuestion(msg string) bool {

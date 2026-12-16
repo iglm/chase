@@ -73,11 +73,11 @@ func (a *Agent) city() string {
 }
 
 var (
-	noteSaveRe   = regexp.MustCompile(`(?i)^(anota|anótame|anotame|guarda|guardame|guárdame|recuerda|apunta)( que| esto)?[:,-]?\s+(.+)$`)
+	noteSaveRe   = regexp.MustCompile(`(?i)^(anota|anótame|anotame|guarda|guardame|guárdame|recuerda|apunta|nota)( que| esto)?[:,-]?\s+(.+)$`)
 	noteAskRe    = regexp.MustCompile(`(?i)^(que|qué) (te dije|anotaste|guardaste)( de| sobre)?\s*(.*)$|^(que|qué) (sabes|recuerdas) de (mi|mí|mis notas)\b\s*(.*)$|^(busca|buscar) en (mis )?notas\s+(.+)$`)
 	noteForgetRe = regexp.MustCompile(`(?i)^(olvida|borra|elimina)( lo de| la nota de| la nota)\s+(.+)$`)
 	listAddRe    = regexp.MustCompile(`(?i)^(agrega|añade|anade|pon|mete)\s+(.+?)\s+(a|al|en)\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$`)
-	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) hay en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^(lista|muestra|ensename|enséñame)(me)?\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(del mercado|de mercado|de compras|de la compra)$`)
+	listAskRe    = regexp.MustCompile(`(?i)^(que|qué) (?:hay|tengo) en\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^(lista|muestra|ensename|enséñame)(me)?\s+(la lista( de)?\s+|el\s+|la\s+)?([\p{L} ]+)$|^lista\s+(del mercado|de mercado|de compras|de la compra)$`)
 	listDoneRe   = regexp.MustCompile(`(?i)^(ya compre|ya compré|compre|compré|tacha|marca comprado)\s+(.+)$`)
 	listCleanRe  = regexp.MustCompile(`(?i)^limpia(r)? (los )?comprados( de| del| en)?\s*(.*)$`)
 	taskAddRe    = regexp.MustCompile(`(?i)^(crea|crear|agrega|añade|anade|pon)( una)? tarea[:,-]?\s+(.+)$`)
@@ -150,6 +150,15 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det(fmt.Sprintf("🛒 Agregado a %s: %s", list, joinItems(added)), "notes")
 	}
+	// "anota en el mercado: cafe, panela" — list first, items after.
+	if m := regexp.MustCompile(`(?i)^(anota|apunta|agrega|anade|añade|pon|mete)(me)?\s+(en|a|al)\s+(el mercado|la lista( de| del)?\s*[\p{L} ]*|mercado|compras|la compra)[:,-]?\s+(.+)$`).FindStringSubmatch(trimmed); m != nil {
+		list := canonicalListName(m[4])
+		added, err := a.notesStore().AddItems(list, splitItems(strings.TrimSpace(m[6])))
+		if err != nil {
+			return det("🛒 "+err.Error(), "notes")
+		}
+		return det(fmt.Sprintf("🛒 Agregado a %s: %s", list, joinItems(added)), "notes")
+	}
 	if m := noteSaveRe.FindStringSubmatch(trimmed); m != nil && (!strings.HasPrefix(low, "guarda") || strings.HasPrefix(low, "guarda que") || strings.HasPrefix(low, "guarda esto") || strings.HasPrefix(low, "guardame") || strings.HasPrefix(low, "guárdame")) && (!strings.HasPrefix(low, "recuerda") || strings.HasPrefix(low, "recuerda que") || strings.HasPrefix(low, "no olvides que")) {
 		text := strings.TrimSpace(m[3])
 		entity, topic := splitEntityTopic(text)
@@ -174,7 +183,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		return det(fmt.Sprintf("📝 Anotado en [%s]: %s%s", key, text, extra), "notes")
 	}
 	if low == "que notas tienes" || low == "qué notas tienes" || low == "mis notas" ||
-		low == "muestra mis notas" || low == "lista mis notas" || low == "que notas tengo" {
+		low == "muestra mis notas" || low == "muestrame mis notas" || low == "ensename mis notas" || low == "lista mis notas" || low == "que notas tengo" || low == "que hay en mis notas" {
 		ns, err := a.notesStore().ListNotes("")
 		if err != nil {
 			return det("📝 "+err.Error(), "notes")
@@ -247,7 +256,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det("🛒 Tachado: "+it.Text, "notes")
 	}
-	if m := listAskRe.FindStringSubmatch(trimmed); m != nil && !regexp.MustCompile(`(?i)archivos|arhivos|descargas|documentos|escritorio|carpeta`).MatchString(trimmed) {
+	if m := listAskRe.FindStringSubmatch(trimmed); m != nil && !regexp.MustCompile(`(?i)archivos|arhivos|descargas|documentos|escritorio|carpeta|notas|agenda|tareas|recordatorios`).MatchString(trimmed) {
 		list := strings.TrimSpace(m[4])
 		if list == "" && len(m) > 9 {
 			list = strings.TrimSpace(m[9])

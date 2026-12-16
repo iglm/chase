@@ -66,6 +66,10 @@ func Catalog() []Entry {
 		{ID: "memoria", Name: "Memoria cerebro", Kind: KindConnector, Transport: "builtin", Platforms: all, Builtin: true, Enabled: boolp(true), Description: "Memoria Markdown local con búsqueda y citas, sin servidor"},
 		{ID: "web", Name: "Web (buscar y leer enlaces)", Kind: KindConnector, Transport: "builtin", Platforms: all, Builtin: true, Enabled: boolp(true), Description: "Búsqueda y lectura pública citada, sin cookies ni navegador pesado", EnvKeys: []string{"CHASE_SEARXNG_URL", "CHASE_BRAVE_API_KEY", "CHASE_TAVILY_API_KEY"}, Setup: "Opcional: CHASE_SEARXNG_URL, CHASE_BRAVE_API_KEY o CHASE_TAVILY_API_KEY"},
 		{ID: "documentos", Name: "Documentos, agenda, notas y correo local", Kind: KindConnector, Transport: "builtin", Platforms: all, Builtin: true, Enabled: boolp(true), Description: "PDF/Office/CSV, agenda, notas, recordatorios y borradores locales"},
+		{ID: "correo", Name: "Correo (IMAP solo lectura)", Kind: KindConnector, Transport: "api", Platforms: all, Description: "Revisa tu correo sin marcar leído ni enviar: «revisa mi correo»", EnvKeys: []string{"CHASE_MAIL_USER"}, Setup: "CHASE_MAIL_USER + CHASE_MAIL_PASSWORD (clave de aplicación); Gmail/Outlook/Yahoo/iCloud/Zoho se detectan solos"},
+		{ID: "nube-webdav", Name: "Nube WebDAV (Nextcloud/ownCloud)", Kind: KindConnector, Transport: "api", Platforms: all, Description: "Lista y lee tu nube solo lectura: «lista mi nube»", EnvKeys: []string{"CHASE_WEBDAV_URL"}, Setup: "CHASE_WEBDAV_URL + CHASE_WEBDAV_USER + CHASE_WEBDAV_PASSWORD"},
+		{ID: "nubes-rclone", Name: "Nubes vía rclone (Drive/OneDrive/Dropbox/S3)", Kind: KindCLI, Transport: "cli", Platforms: desk, Command: "rclone", Description: "Tus remotos rclone solo lectura: «lista mis nubes»", Setup: "Instala rclone y corre «rclone config» una vez"},
+		{ID: "tailscale", Name: "Tailscale", Kind: KindConnector, Transport: "cli", Platforms: all, Command: "tailscale", Description: "Tus dispositivos e IPs 100.x: «estado de tailscale» (CLI local o API oficial)", EnvKeys: []string{"CHASE_TAILSCALE_API_KEY"}, Setup: "CLI tailscale conectado, o CHASE_TAILSCALE_API_KEY + CHASE_TAILSCALE_TAILNET"},
 		{ID: "telegram", Name: "Telegram", Kind: KindConnector, Transport: "channel", Platforms: all, Description: "Canal opcional con bot propio y pairing del dueño", EnvKeys: []string{"CHASE_TELEGRAM_BOT_TOKEN"}, Setup: "chase setup (bot propio de BotFather)"},
 		{ID: "whatsapp", Name: "WhatsApp", Kind: KindConnector, Transport: "channel", Platforms: desk, Description: "Canal opcional: Cloud API oficial o Evolution separada, allowlist cerrada", EnvKeys: []string{"CHASE_WHATSAPP_ACCESS_TOKEN", "CHASE_WHATSAPP_EVOLUTION_URL"}, Setup: "chase setup (número dedicado/separado)"},
 		{ID: "github-api", Name: "GitHub API", Kind: KindConnector, Transport: "api", Platforms: all, Description: "Repos, issues y PR por API oficial con tu token", EnvKeys: []string{"GITHUB_TOKEN", "GH_TOKEN"}, Setup: "GITHUB_TOKEN en el entorno (nunca en el repo)"},
@@ -262,12 +266,25 @@ func (e Entry) status(platform string) string {
 		}
 		return "falta " + e.Command
 	}
+	if e.Command != "" {
+		if _, err := exec.LookPath(e.Command); err == nil {
+			return "instalado"
+		}
+	}
 	return "sin configurar"
 }
 
 // List renders the grouped catalog for this device (0 tokens).
 // filter: "" all, or conector|mcp|cli.
 func List(filter string) string {
+	switch strings.ToLower(strings.TrimSpace(filter)) {
+	case "conectores", "connectors", "connector":
+		filter = string(KindConnector)
+	case "mcp", "cli", "conector", "":
+		filter = strings.ToLower(strings.TrimSpace(filter))
+	default:
+		return "Filtro no conocido: «" + filter + "». Usa conectores, mcp o cli."
+	}
 	platform := Platform()
 	entries := Configured()
 	var b strings.Builder

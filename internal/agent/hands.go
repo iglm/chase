@@ -193,7 +193,7 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 	}
 
 	// Agenda
-	if low == "agenda hoy" || strings.Contains(low, "que tengo hoy en la agenda") || strings.Contains(low, "qué tengo hoy en la agenda") {
+	if low == "agenda hoy" || low == "que hay en mi agenda" || low == "que tengo en la agenda hoy" || low == "que tengo en la agenda" || strings.Contains(low, "que tengo hoy en la agenda") || strings.Contains(low, "qué tengo hoy en la agenda") {
 		evs, _ := a.agendaStore().Today()
 		return det(describeEvents("Hoy", evs))
 	}
@@ -201,7 +201,7 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 		evs, _ := a.agendaStore().ThisWeek()
 		return det(describeEvents("Esta semana", evs))
 	}
-	if strings.HasPrefix(low, "crea evento ") || strings.HasPrefix(low, "agenda evento ") || strings.HasPrefix(low, "nuevo evento ") || strings.HasPrefix(low, "agenda manana") || strings.HasPrefix(low, "agenda mañana") || strings.HasPrefix(low, "agenda hoy") || strings.HasPrefix(low, "agenda:") {
+	if strings.HasPrefix(low, "crea evento ") || strings.HasPrefix(low, "agenda evento ") || strings.HasPrefix(low, "nuevo evento ") || strings.HasPrefix(low, "agenda manana") || strings.HasPrefix(low, "agenda mañana") || strings.HasPrefix(low, "agenda hoy") || strings.HasPrefix(low, "agenda:") || strings.HasPrefix(low, "agenda una ") || strings.HasPrefix(low, "agenda un ") || strings.HasPrefix(low, "agenda el ") || strings.HasPrefix(low, "agenda la ") {
 		rest := ""
 		if i := strings.Index(low, "evento"); i >= 0 {
 			rest = strings.TrimSpace(trim[i+6:])

@@ -66,6 +66,12 @@ func expandHome(p, home string) string {
 
 // KnownFolder maps friendly names (ES/EN) to real folders.
 func (h *Hands) KnownFolder(name string) (string, bool) {
+	if i := strings.IndexAny(name, `/\`); i > 0 {
+		if base, ok := h.KnownFolder(name[:i]); ok {
+			return filepath.Join(base, name[i+1:]), true
+		}
+		return "", false
+	}
 	key := strings.ToLower(strings.TrimSpace(name))
 	key = strings.TrimPrefix(key, "mi ")
 	key = strings.TrimPrefix(key, "la ")
@@ -80,15 +86,15 @@ func (h *Hands) KnownFolder(name string) (string, bool) {
 		"descar": "descargas", "documen": "documentos",
 		"escrit": "escritorio", "imagen": "imagenes",
 	} {
-		if strings.Contains(key, stem) {
+		if strings.Contains(key, stem) && !strings.HasPrefix(key, "documenta") && !strings.HasPrefix(key, "descargab") && !strings.HasPrefix(key, "escritura") {
 			key = canon
 			break
 		}
 	}
 	aliases := map[string][]string{
-		"descargas": {"Downloads", "Descargas"}, "downloads": {"Downloads"},
-		"documentos": {"Documents", "Documentos"}, "documents": {"Documents"},
-		"escritorio": {"Desktop", "Escritorio"}, "desktop": {"Desktop"},
+		"descargas": {"Descargas", "Downloads"}, "downloads": {"Downloads"},
+		"documentos": {"Documentos", "Documents"}, "documents": {"Documents"},
+		"escritorio": {"Escritorio", "Desktop"}, "desktop": {"Desktop"},
 		"imagenes": {"Pictures", "Imágenes", "Imagenes"}, "imágenes": {"Pictures"},
 		"pictures": {"Pictures"}, "fotos": {"Pictures", "DCIM"},
 		"musica": {"Music", "Música"}, "música": {"Music"}, "music": {"Music"},
@@ -121,7 +127,7 @@ func sensitive(path string) bool {
 	base := strings.ToLower(filepath.Base(path))
 	if base == ".env" || strings.HasPrefix(base, ".env.") && base != ".env.example" ||
 		strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") ||
-		strings.HasSuffix(base, ".kdbx") || base == ".npmrc" || base == ".git-credentials" ||
+		strings.HasSuffix(base, ".kdbx") || base == ".envrc" || strings.HasSuffix(base, ".p12") || strings.HasSuffix(base, ".pfx") || strings.HasSuffix(base, ".keystore") || strings.HasSuffix(base, ".jks") || base == ".npmrc" || base == ".git-credentials" ||
 		base == "id_ecdsa" || base == "id_dsa" ||
 		(strings.Contains(base, "secret") && !strings.HasPrefix(base, "secretaria")) ||
 		strings.Contains(base, "token") && strings.HasSuffix(base, ".json") {
@@ -250,6 +256,9 @@ func (h *Hands) Read(p string) (string, error) {
 	if info.IsDir() {
 		return h.List(p)
 	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("eso no es un archivo regular (tubo/dispositivo): no lo abro")
+	}
 	if info.Size() > 2*1024*1024 {
 		return "", fmt.Errorf("archivo grande (%s); pídeme buscar dentro o leer una parte", humanSize(info.Size()))
 	}
@@ -303,7 +312,7 @@ func (h *Hands) Search(root, term string) (string, error) {
 			hits = append(hits, path)
 			return nil
 		}
-		if info, err := d.Info(); err == nil && info.Size() < 512*1024 {
+		if info, err := d.Info(); err == nil && info.Mode().IsRegular() && info.Size() < 512*1024 {
 			if data, err := os.ReadFile(path); err == nil && utf8.Valid(data) &&
 				strings.Contains(strings.ToLower(string(data)), termLow) {
 				hits = append(hits, path+" (contenido)")
@@ -515,7 +524,7 @@ func (h *Hands) Open(target string) (string, error) {
 		return "", err
 	}
 	switch strings.ToLower(filepath.Ext(abs)) {
-	case ".exe", ".bat", ".cmd", ".msi", ".lnk", ".scr", ".ps1", ".sh", ".com":
+	case ".exe", ".bat", ".cmd", ".msi", ".lnk", ".scr", ".ps1", ".sh", ".com", ".jar", ".desktop", ".appimage", ".vbs", ".js", ".reg", ".deb", ".rpm", ".dmg", ".pkg":
 		return "", fmt.Errorf("eso es un ejecutable, no un documento: abrirlo sería ejecutarlo; pídeme «ejecuta ...» si de verdad quieres correrlo con confirmación")
 	}
 	return h.openWithOS(abs)
@@ -523,15 +532,20 @@ func (h *Hands) Open(target string) (string, error) {
 
 func (h *Hands) openWithOS(target string) (string, error) {
 	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
-	case "darwin":
-		cmd = exec.Command("open", target)
-	case "android":
-		cmd = exec.Command("am", "start", "-a", "android.intent.action.VIEW", "-d", target)
-	default:
-		cmd = exec.Command("xdg-open", target)
+	if os.Getenv("TERMUX_VERSION") != "" || strings.Contains(os.Getenv("PREFIX"), "com.termux") {
+		// Termux binary is linux/arm64; xdg-open does not exist there.
+		cmd = exec.Command("termux-open", target)
+	} else {
+		switch runtime.GOOS {
+		case "windows":
+			cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
+		case "darwin":
+			cmd = exec.Command("open", target)
+		case "android":
+			cmd = exec.Command("am", "start", "-a", "android.intent.action.VIEW", "-d", target)
+		default:
+			cmd = exec.Command("xdg-open", target)
+		}
 	}
 	if err := cmd.Start(); err != nil {
 		return "", err
@@ -552,6 +566,8 @@ var deniedPrograms = map[string]bool{
 	"cscript": true, "rundll32": true, "certutil": true, "mshta": true,
 	"printenv": true, "env": true, "set": true, "export": true,
 	"find": true, "xargs": true, "awk": true, "sed": true,
+	"cat": true, "head": true, "tail": true, "grep": true, "cp": true,
+	"mv": true, "ls": true, "tar": true, "zip": true, "unzip": true,
 }
 
 // Run executes ONE allowlisted-style program with fixed argv (no
@@ -565,6 +581,9 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 	if err != nil || len(argv) == 0 {
 		return "", fmt.Errorf("comando vacío o comillas sin cerrar")
 	}
+	if strings.ContainsAny(argv[0], `/\`) {
+		return "", fmt.Errorf("no ejecuto programas por ruta; solo programas del sistema por nombre")
+	}
 	prog := strings.ToLower(filepath.Base(argv[0]))
 	prog = strings.TrimSuffix(prog, ".exe")
 	if deniedPrograms[prog] {
@@ -575,7 +594,7 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 		if sensitive(arg) {
 			return "", fmt.Errorf("ese argumento apunta a una ruta sensible y no lo toco")
 		}
-		if filepath.IsAbs(arg) {
+		if filepath.IsAbs(arg) || strings.Contains(arg, "..") {
 			if _, err := h.Resolve(arg); err != nil {
 				return "", err
 			}

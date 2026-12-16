@@ -48,6 +48,10 @@ func TestLocalHandsLucasTyposNoHijack(t *testing.T) {
 		"en mi carpeta dedescarags",
 		"en mi carpeta de descargas",
 		"lista archivos en Descargas",
+		"muéstrame qué hay en Downloads",
+		"muestrame que hay en descargas",
+		"list files in Downloads",
+		"show files in Downloads",
 	} {
 		rep, ok := a.localHandsAnswer(phrase)
 		if !ok || !strings.Contains(rep.Text, "factura.pdf") || rep.Route != "tool" {

@@ -17,7 +17,7 @@ import (
 
 var (
 	localDescribeRe   = regexp.MustCompile(`(?i)^(puedes|podes|podés|sabes) (usar|manejar|controlar) (mi|el|este) (computador|computadora|pc|celular|telefono|teléfono|equipo|maquina|máquina)|^(manos locales|que puedes hacer en mi (computador|pc|celular|equipo)|qué puedes hacer en mi (computador|pc|celular|equipo))`)
-	localListRe       = regexp.MustCompile(`(?i)^(lista|listar|listá|muestra|mostrar|mostrame|muéstrame|enséñame|ensenamé|dime que hay|dime qué hay|que archivos hay|qué archivos hay|que hay|qué hay|quiero ver|puedes listar|me listas|revisa|mira|ver)(me)? (los |las |el |la )?(archivos|arhivos|archibos|carpetas|contenido)? ?(en|de|del)? ?(.+)$`)
+	localListRe       = regexp.MustCompile(`(?i)^(lista|listar|listá|muestra|mostrar|mostrame|muéstrame|muestrame|enséñame|ensenamé|dime que hay|dime qué hay|que archivos hay|qué archivos hay|que hay|qué hay|quiero ver|puedes listar|me listas|revisa|mira|ver|list|show)(me)? (que hay |qué hay )?(los |las |el |la |the )?(archivos|arhivos|archibos|carpetas|contenido|files|folders)? ?(en|de|del|in)? ?(.+)$`)
 	localBareFolderRe = regexp.MustCompile(`(?i)^en (mi |la |el )?(carpeta )?(de |del )?(.+)$`)
 	localReadRe       = regexp.MustCompile(`(?i)^(lee|leer|abre y lee|muestra el archivo|ver el archivo) (el archivo |la nota )?(.+)$`)
 	localSearchRe     = regexp.MustCompile(`(?i)^busca (archivos? )?(llamados? |con nombre |que contengan? )?(.+?) en (.+)$`)
@@ -90,7 +90,7 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 		}
 	}
 	if m := localListRe.FindStringSubmatch(trimmed); m != nil {
-		target := strings.TrimSpace(m[6])
+		target := strings.TrimSpace(m[7])
 		target = strings.Trim(target, " ¿¡?!.\"'")
 		if normLow(target) == "mi carpeta" || normLow(target) == "carpeta" {
 			if remembered := a.rememberedFolder(); remembered != "" {

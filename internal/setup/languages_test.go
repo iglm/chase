@@ -32,10 +32,10 @@ func TestSetupLanguagesComplete(t *testing.T) {
 			}
 		}
 	}
-	if len(setupLanguages) < 14 {
-		t.Fatalf("want at least 14 setup languages, got %d", len(setupLanguages))
+	if len(setupLanguages) < 20 {
+		t.Fatalf("want at least 20 setup languages, got %d", len(setupLanguages))
 	}
-	for _, want := range []string{"ru", "zh", "km", "ja"} {
+	for _, want := range []string{"es", "en", "pt", "fr", "de", "it", "nl", "ru", "zh", "ja", "km", "ko", "hi", "ar", "vi", "th", "id", "tr", "pl", "uk"} {
 		found := false
 		for _, l := range setupLanguages {
 			found = found || l.Code == want
@@ -50,6 +50,8 @@ func TestNormalizeSetupLang(t *testing.T) {
 	for in, want := range map[string]string{
 		"es": "es", "EN": "en", "pt-BR": "pt", "ruso": "ru", "中文": "zh",
 		"camboyano": "km", "khmer": "km", "japonés": "ja", "sw": "sw",
+		"vietnamita": "vi", "tailandés": "th", "indonesio": "id",
+		"turco": "tr", "polaco": "pl", "ucraniano": "uk", "jemer": "km",
 		"": "", "123": "", "not a language!": "",
 	} {
 		if got := normalizeSetupLang(in); got != want {
@@ -104,5 +106,31 @@ func TestWizardLanguageTypedAndOther(t *testing.T) {
 	res, _, _ = runNoModelWizard(t, nil, Config{Lang: "pt-BR"})
 	if res.Lang != "pt" {
 		t.Fatalf("preset pt-BR: lang=%q", res.Lang)
+	}
+}
+
+func TestWizardLanguageMenuUkrainianAndTypedVietnamese(t *testing.T) {
+	// 20 = Українська in the menu.
+	res, out, env := runNoModelWizard(t, []string{"20"}, Config{})
+	if res.Lang != "uk" || !strings.Contains(env, "CHASE_LANG='uk'") {
+		t.Fatalf("menu uk: lang=%q env:\n%s", res.Lang, env)
+	}
+	if !strings.Contains(out, "Українська") || !strings.Contains(out, "Крок 1") {
+		t.Fatalf("Ukrainian wizard text missing:\n%s", out)
+	}
+	res, _, env = runNoModelWizard(t, []string{"vietnamita"}, Config{})
+	if res.Lang != "vi" || !strings.Contains(env, "CHASE_LANG='vi'") {
+		t.Fatalf("typed vietnamita: lang=%q env:\n%s", res.Lang, env)
+	}
+	// Untranslated ISO code: saved, wizard in English, declared.
+	res, out, env = runNoModelWizard(t, []string{"sw"}, Config{})
+	if res.Lang != "sw" || !strings.Contains(env, "CHASE_LANG='sw'") ||
+		!strings.Contains(out, "continues in English") {
+		t.Fatalf("declared fallback: lang=%q out:\n%s", res.Lang, out)
+	}
+	// Enter keeps Spanish by default.
+	res, _, env = runNoModelWizard(t, []string{""}, Config{})
+	if res.Lang != "es" || !strings.Contains(env, "CHASE_LANG='es'") {
+		t.Fatalf("default es: lang=%q env:\n%s", res.Lang, env)
 	}
 }

@@ -2,6 +2,14 @@
 // web UI served only on 127.0.0.1. No Telegram, no WhatsApp, no
 // server, no account. The same agent core answers, so tools,
 // memory, budget and citations behave exactly as in terminal.
+//
+// Layout, like a real chat app: a sidebar with search, the main
+// chat ("Chat principal"), channels (terminal/Telegram/WhatsApp
+// threads, view-only here) and parallel chats ("Chats paralelos").
+// Parallel chats are real: each has its own session thread and its
+// own agent clone, so several can answer at the same time without
+// crossing context or permission confirmations. Switching chats
+// never waits for a pending answer; a dot marks new replies.
 package desktop
 
 import (
@@ -11,16 +19,26 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/connectors"
+	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/ui"
 )
+
+// MainChatID is the desktop main chat's session id. It predates
+// parallel chats, so existing desktop history stays the main chat.
+const MainChatID = "desktop:local"
+
+const parallelPrefix = "desktop:chat:"
 
 type Server struct {
 	Agent *agent.Agent
@@ -33,16 +51,35 @@ func New(a *agent.Agent) *Server {
 	return &Server{Agent: a, Token: hex.EncodeToString(b)}
 }
 
+func (s *Server) sessions() *session.Store {
+	if s.Agent.Sessions == nil {
+		s.Agent.Sessions = session.New("")
+	}
+	return s.Agent.Sessions
+}
+
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
 	mux.HandleFunc("/api/chat", s.chat)
+	mux.HandleFunc("/api/chats", s.chats)
+	mux.HandleFunc("/api/chats/new", s.newChat)
+	mux.HandleFunc("/api/chats/rename", s.renameChat)
+	mux.HandleFunc("/api/chats/delete", s.deleteChat)
 	mux.HandleFunc("/api/connectors", s.connectors)
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)
 	})
 	return mux
+}
+
+func (s *Server) authed(w http.ResponseWriter, r *http.Request) bool {
+	if r.Header.Get("X-Chase-Token") != s.Token {
+		http.Error(w, "token", http.StatusForbidden)
+		return false
+	}
+	return true
 }
 
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
@@ -56,15 +93,240 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) connectors(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("X-Chase-Token") != s.Token {
-		http.Error(w, "token", http.StatusForbidden)
+	if !s.authed(w, r) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"text": connectors.List(r.URL.Query().Get("filter")), "platform": connectors.Platform()})
 }
 
+// chatKind classifies a session for the sidebar. Legacy sessions
+// (no Kind) are classified by ID prefix.
+func chatKind(sess *session.Session) string {
+	if sess.Kind != "" {
+		return sess.Kind
+	}
+	switch {
+	case sess.ID == MainChatID:
+		return "principal"
+	case strings.HasPrefix(sess.ID, parallelPrefix):
+		return "paralelo"
+	default:
+		return "canal"
+	}
+}
+
+func channelName(id string) string {
+	switch {
+	case strings.HasPrefix(id, "telegram:"):
+		return "Telegram"
+	case strings.HasPrefix(id, "whatsapp:"):
+		return "WhatsApp"
+	case strings.HasPrefix(id, "terminal:"):
+		return "Terminal"
+	default:
+		if i := strings.Index(id, ":"); i > 0 {
+			return strings.ToUpper(id[:1]) + id[1:i]
+		}
+		return "Canal"
+	}
+}
+
+func chatTitle(sess *session.Session) string {
+	if sess.Title != "" {
+		return sess.Title
+	}
+	switch chatKind(sess) {
+	case "principal":
+		return "Chat principal"
+	case "canal":
+		return channelName(sess.ID)
+	}
+	if sess.LastTopic != "" {
+		return sess.LastTopic
+	}
+	if len(sess.Turns) > 0 {
+		return sess.Turns[0].User
+	}
+	return "Nuevo chat"
+}
+
+type chatInfo struct {
+	ID       string         `json:"id"`
+	Title    string         `json:"title"`
+	Kind     string         `json:"kind"` // principal | paralelo | canal
+	Channel  string         `json:"channel,omitempty"`
+	ReadOnly bool           `json:"readonly"`
+	Updated  time.Time      `json:"updated"`
+	Preview  string         `json:"preview,omitempty"`
+	Turns    []session.Turn `json:"turns,omitempty"`
+	Summary  string         `json:"summary,omitempty"`
+}
+
+func toInfo(sess *session.Session, withTurns bool) chatInfo {
+	kind := chatKind(sess)
+	info := chatInfo{
+		ID: sess.ID, Title: chatTitle(sess), Kind: kind,
+		ReadOnly: kind == "canal", Updated: sess.Updated,
+	}
+	if kind == "canal" {
+		info.Channel = channelName(sess.ID)
+	}
+	if n := len(sess.Turns); n > 0 {
+		info.Preview = sess.Turns[n-1].User
+	}
+	if withTurns {
+		info.Turns = sess.Turns
+		info.Summary = sess.Summary
+	}
+	return info
+}
+
+// fold lowercases and strips accents so search finds "cafe" in
+// "café" and vice versa. Deterministic, 0 tokens.
+func fold(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch r {
+		case 'á', 'à', 'ä', 'â':
+			r = 'a'
+		case 'é', 'è', 'ë', 'ê':
+			r = 'e'
+		case 'í', 'ì', 'ï', 'î':
+			r = 'i'
+		case 'ó', 'ò', 'ö', 'ô':
+			r = 'o'
+		case 'ú', 'ù', 'ü', 'û':
+			r = 'u'
+		case 'ñ':
+			r = 'n'
+		}
+		if unicode.IsPrint(r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func matches(sess *session.Session, q string) bool {
+	if q == "" {
+		return true
+	}
+	hay := fold(chatTitle(sess) + " " + sess.LastTopic + " " + sess.Summary)
+	if strings.Contains(hay, q) {
+		return true
+	}
+	for _, t := range sess.Turns {
+		if strings.Contains(fold(t.User+" "+t.Assistant), q) {
+			return true
+		}
+	}
+	return false
+}
+
+// chats lists the sidebar (GET /api/chats?q=buscar) or one chat with
+// its turns (GET /api/chats?id=...). The main chat always exists.
+func (s *Server) chats(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	store := s.sessions()
+	store.Ensure(MainChatID, "Chat principal", "principal")
+	w.Header().Set("Content-Type", "application/json")
+	if id := r.URL.Query().Get("id"); id != "" {
+		sess := store.Get(id)
+		if sess == nil {
+			http.Error(w, "chat no encontrado", http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(toInfo(sess, true))
+		return
+	}
+	q := fold(strings.TrimSpace(r.URL.Query().Get("q")))
+	var principal, canales, paralelos []chatInfo
+	for _, sess := range store.List() {
+		if !matches(sess, q) {
+			continue
+		}
+		info := toInfo(sess, false)
+		switch info.Kind {
+		case "principal":
+			principal = append(principal, info)
+		case "canal":
+			canales = append(canales, info)
+		default:
+			paralelos = append(paralelos, info)
+		}
+	}
+	// Parallel chats: most recently used first (List already is).
+	sort.SliceStable(paralelos, func(i, j int) bool { return paralelos[i].Updated.After(paralelos[j].Updated) })
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"principal": principal, "canales": canales, "paralelos": paralelos,
+	})
+}
+
+func (s *Server) newChat(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) || r.Method != http.MethodPost {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+		}
+		return
+	}
+	var req struct {
+		Title string `json:"title"`
+	}
+	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req)
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	id := parallelPrefix + hex.EncodeToString(b)
+	sess := s.sessions().Ensure(id, strings.TrimSpace(req.Title), "paralelo")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(toInfo(sess, true))
+}
+
+func (s *Server) renameChat(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) || r.Method != http.MethodPost {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+		}
+		return
+	}
+	var req struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil ||
+		!strings.HasPrefix(req.ID, parallelPrefix) || strings.TrimSpace(req.Title) == "" {
+		http.Error(w, "solo se renombran chats paralelos, con título", http.StatusBadRequest)
+		return
+	}
+	s.sessions().SetTitle(req.ID, req.Title, false)
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"ok":true}`)
+}
+
+func (s *Server) deleteChat(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) || r.Method != http.MethodPost {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+		}
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil ||
+		!strings.HasPrefix(req.ID, parallelPrefix) {
+		http.Error(w, "solo se borran chats paralelos; el principal y los canales no", http.StatusBadRequest)
+		return
+	}
+	s.sessions().Clear(req.ID)
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"ok":true}`)
+}
+
 type chatReq struct {
+	ChatID  string `json:"chat_id"`
 	Message string `json:"message"`
 	Strong  bool   `json:"strong"`
 }
@@ -74,24 +336,46 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method", http.StatusMethodNotAllowed)
 		return
 	}
-	if r.Header.Get("X-Chase-Token") != s.Token {
-		http.Error(w, "token", http.StatusForbidden)
+	if !s.authed(w, r) {
 		return
 	}
 	var req chatReq
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&req); err != nil || strings.TrimSpace(req.Message) == "" {
+	// 128MiB = guarda física de memoria (loopback autenticado), no límite de prompt: un prompt larguísimo entra completo.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<20)).Decode(&req); err != nil || strings.TrimSpace(req.Message) == "" {
 		http.Error(w, "mensaje vacío", http.StatusBadRequest)
 		return
 	}
-	rep, err := s.Agent.AnswerInSession("desktop:local", req.Message, req.Strong)
+	chatID := req.ChatID
+	if chatID == "" {
+		chatID = MainChatID
+	}
+	// Channels are view-only in desktop: answering from here into a
+	// Telegram/WhatsApp thread would impersonate that channel.
+	if chatID != MainChatID && !strings.HasPrefix(chatID, parallelPrefix) {
+		http.Error(w, "los canales son solo visualización en desktop", http.StatusForbidden)
+		return
+	}
+	kind := "paralelo"
+	if chatID == MainChatID {
+		kind = "principal"
+	}
+	s.sessions().Ensure(chatID, "", kind)
+	// Real parallelism: own agent clone per chat request, so a slow
+	// model answer in one chat never blocks or crosses another.
+	rep, err := s.Agent.CloneForParallelChat().AnswerInSession(chatID, req.Message, req.Strong)
+	if err == nil && kind == "paralelo" {
+		// First message names the chat, unless the user named it.
+		s.sessions().SetTitle(chatID, req.Message, true)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error(), "chat_id": chatID})
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"text": rep.Text, "route": rep.Route, "input": rep.Input, "output": rep.Output,
+		"chat_id": chatID,
 	})
 }
 
@@ -99,7 +383,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 // CHASE_DESKTOP_NO_OPEN=1. Port: CHASE_DESKTOP_PORT or 8765,
 // falling back to a free port.
 func (s *Server) Run(openBrowser bool) error {
-	port := "8765"
+	port := os.Getenv("CHASE_DESKTOP_PORT")
+	if port == "" {
+		port = "8765"
+	}
 	ln, err := net.Listen("tcp", "127.0.0.1:"+port)
 	if err != nil {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
@@ -109,6 +396,7 @@ func (s *Server) Run(openBrowser bool) error {
 	}
 	url := "http://" + ln.Addr().String() + "/"
 	fmt.Println(ui.Banner("Desktop en " + url + " — solo en este computador. Ctrl+C para salir."))
+	fmt.Println("   Chat principal, canales y chats paralelos en la barra lateral.")
 	fmt.Println("   Sin Telegram ni WhatsApp: habla aquí o en terminal con: chase")
 	if openBrowser {
 		OpenBrowser(url)
@@ -129,39 +417,3 @@ func OpenBrowser(url string) {
 	}
 	_ = cmd.Start()
 }
-
-const page = `<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chase Desktop</title><style>
-body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#101613;color:#eef3ee}
-main{max-width:860px;margin:0 auto;padding:20px}h1{font-size:28px;margin:8px 0}
-.sub{color:#b9c8bb}#log{display:flex;flex-direction:column;gap:12px;margin:20px 0}
-.msg{padding:14px 16px;border-radius:16px;white-space:pre-wrap;line-height:1.5;max-width:88%}
-.me{align-self:flex-end;background:#245c36}.chase{align-self:flex-start;background:#1d2620;border:1px solid #33453a}
-.meta{font-size:12px;color:#9fb3a4;margin-top:6px}form{display:flex;gap:10px;position:sticky;bottom:16px}
-textarea{flex:1;min-height:54px;border-radius:14px;border:1px solid #3a4d40;background:#16201a;color:#fff;padding:14px;font-size:16px}
-button{border:0;border-radius:14px;background:#57b96e;color:#07130b;font-weight:700;padding:0 22px;cursor:pointer}
-.chips button{background:#223128;color:#dce9de;font-weight:500;padding:9px 12px;margin:0 6px 8px 0}
-</style></head><body><main>
-<h1>🐶 Chase Desktop</h1><div class="sub">Chat local en tu computador. Sin Telegram, sin WhatsApp, sin servidor. Lo frecuente cuesta 0 tokens.</div>
-<div id="log"><div class="msg chase">Hola, Lucas. Pregúntame normal, sin comandos. Prueba: «convierte 2 cargas a kilos» o «busca fertilización en café con fuentes».</div></div>
-<div class="chips">
-<button data-q="herramientas">Herramientas</button><button data-q="conectores">Conectores/MCP/CLI</button><button data-q="cuánto llevo hoy">¿Cuánto llevo hoy?</button>
-<button data-q="convierte 2 cargas a kilos">2 cargas a kilos</button><button data-q="qué puedes hacer">¿Qué puedes hacer?</button>
-</div>
-<form id="f"><textarea id="m" placeholder="Escríbele a Chase…" autofocus></textarea><button>Enviar</button></form>
-</main><script>
-const log=document.getElementById('log'),m=document.getElementById('m');
-function add(t,cls,meta){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;
-if(meta){const s=document.createElement('div');s.className='meta';s.textContent=meta;d.appendChild(s)}
-log.appendChild(d);d.scrollIntoView({behavior:'smooth'});return d}
-async function send(q){if(!q.trim())return;add(q,'me');m.value='';const wait=add('Chase está pensando…','chase');
-try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json','X-Chase-Token':'__TOKEN__'},
-body:JSON.stringify({message:q})});const j=await r.json();wait.textContent=j.text||j.error||'Sin respuesta';
-if(j.route){const s=document.createElement('div');s.className='meta';
-s.textContent='ruta '+j.route+' · '+(j.input||0)+'+'+(j.output||0)+' tokens';wait.appendChild(s)}}
-catch(e){wait.textContent='Error local: '+e}}
-document.getElementById('f').onsubmit=e=>{e.preventDefault();send(m.value)};
-m.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(m.value)}};
-document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q));
-</script></body></html>`

@@ -4,13 +4,23 @@
 
 Hermes-style: whoever installs Chase does not need to know which
 variable goes where. The wizard shows each step and asks for each
-value, in Spanish or English, and finally writes a single
+value, in 20 languages —Spanish (Enter, default), English, Portuguese,
+French, German, Italian, Dutch, Russian, Chinese, Japanese, Cambodian
+(Khmer), Korean, Hindi, Arabic, Vietnamese, Thai, Indonesian, Turkish,
+Polish and Ukrainian— or any other by typing its ISO code (saved as
+`CHASE_LANG`, Chase answers in that language and the wizard continues in
+English, declared on screen). The chosen language is saved in `CHASE_LANG`
+and applied later in chat: greeting, help, thanks, time and the other
+deterministic main messages in that language (0 tokens) and model replies
+in that language by default; detailed status stays Spanish/English
+(English when the chosen language is not Spanish). Finally it writes a single
 environment file with 0600 permissions.
 
 ```bash
 go build -o chase ./cmd/chase
 ./chase setup                      # asks language, guides everything
 ./chase setup -setup-lang en       # straight to English
+./chase setup -setup-lang km       # straight to Cambodian (ru, zh, ja… same)
 ./chase setup -setup-out /etc/chase/chase.env
 ```
 

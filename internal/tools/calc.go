@@ -49,12 +49,49 @@ type parser struct {
 //     like a mathematical expression; "¿cuánto es el precio del
 //     café?" and "what is the capital of Colombia?" are
 //     conversation for the model, not calculator errors.
-var explicitCalcPrefixes = []string{
-	"calcula ", "calcular ", "calc ", "calculate ",
+// The lead-in may arrive glued or with a typo, the way people
+// actually type in a chat: "cuantomes 1516/265" (Lucas,
+// 2026-12-15: the division fell through to the model, which
+// answered truncated), "cuantoes 2+2", "cuanto es2+2",
+// "calcula2+2". Canonical lead-ins keep the historical behaviour;
+// a glued/typo lead-in only claims the message when what follows
+// is math with an operator or function, so "cuanto 2026" or
+// "cuanta gente hay" stay conversation.
+var (
+	explicitCalcRe = regexp.MustCompile(`^(?:calcular|calcula|calculate|calc|sumame|suma|restame|resta|multiplicame|multiplica|divideme|divide)`)
+	genericCalcRe  = regexp.MustCompile(`^(?:(?:cuantos|cuantas|cuanto|cuanta|cuant|cuato|cuata|cuatos|cuatas)(?:\s*(?:es|ez|son|da|dan|mes))?|how\s*much\s*is|what\s*is)`)
+)
+
+// matchCalcLeadIn matches re at the start of folded and requires a
+// real boundary after it — space, digit or opening symbol — so
+// "calculadora" and "cuanto esel precio" never match, while
+// "calcula2+2" and "cuanto es2+2" do. (Go's RE2 has no lookahead.)
+// It returns the byte offset where the expression starts.
+func matchCalcLeadIn(re *regexp.Regexp, folded string) (int, bool) {
+	loc := re.FindStringIndex(folded)
+	if loc == nil || loc[1] >= len(folded) {
+		return 0, false
+	}
+	switch folded[loc[1]] {
+	case ' ', '\t', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '(', '+', '-':
+		return loc[1], true
+	}
+	return 0, false
 }
 
-var genericCalcPrefixes = []string{
-	"cuanto es ", "cuanto da ", "how much is ", "what is ",
+var canonicalCalcPrefixes = map[string]bool{
+	"cuanto es": true, "cuanto da": true,
+	"how much is": true, "what is": true,
+}
+
+// hasMathOperator reports whether folded text carries an operator,
+// a word operator or a whitelisted function — the extra proof a
+// glued/typo lead-in needs before claiming the message.
+func hasMathOperator(folded string) bool {
+	return strings.ContainsAny(folded, "+*/%^!²³×÷") ||
+		regexp.MustCompile(`\d\s*-\s*\d`).MatchString(folded) ||
+		mathOperatorWordRe.MatchString(folded) ||
+		mathWordRe.MatchString(folded)
 }
 
 // mathWordRe matches the whitelisted function/constant names as
@@ -96,30 +133,41 @@ func tryCalc(orig, folded string) (string, bool) {
 	expr := ""
 	explicit := false
 	prefixed := false
-	for _, p := range explicitCalcPrefixes {
-		if strings.HasPrefix(folded, p) {
-			expr = strings.TrimSpace(string([]rune(orig)[len([]rune(p)):]))
-			explicit, prefixed = true, true
-			break
-		}
+	// folded is rune-aligned with orig, so a byte offset into
+	// folded converts to a rune count for slicing orig.
+	restAfter := func(end int) string {
+		return strings.TrimSpace(string([]rune(orig)[len([]rune(folded[:end])):]))
+	}
+	if end, ok := matchCalcLeadIn(explicitCalcRe, folded); ok {
+		expr = restAfter(end)
+		explicit, prefixed = true, true
 	}
 	if !prefixed {
-		for _, p := range genericCalcPrefixes {
-			if strings.HasPrefix(folded, p) {
-				// A date is not an expression: "cuánto es
-				// 2026-12-15" must not evaluate as 2026-12-15
-				// arithmetic, and "cuánto es 15/12/2026" is not
-				// a division. Dates belong to tryDates/the model.
-				if isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded) {
-					return "", false
-				}
-				if !looksLikeMath(strings.TrimSpace(folded[len(p):])) {
-					return "", false
-				}
-				expr = strings.TrimSpace(string([]rune(orig)[len([]rune(p)):]))
-				prefixed = true
-				break
+		if end, ok := matchCalcLeadIn(genericCalcRe, folded); ok {
+			// A date is not an expression: "cuánto es
+			// 2026-12-15" must not evaluate as 2026-12-15
+			// arithmetic, and "cuánto es 15/12/2026" is not
+			// a division. Dates belong to tryDates/the model.
+			if isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded) {
+				return "", false
 			}
+			rest := strings.TrimSpace(folded[end:])
+			for _, u := range []string{" socios", " personas", " kilos", " pesos", " arboles", " plantas", " cargas", " arrobas", " hectareas", " litros", " unidades"} {
+				rest = strings.TrimSuffix(rest, u)
+			}
+			if !looksLikeMath(rest) {
+				return "", false
+			}
+			// Glued/typo lead-ins ("cuantomes …") need an
+			// operator or function as extra proof; a lone
+			// number after them is conversation. Canonical
+			// means the exact historical lead-in plus a space.
+			canonical := canonicalCalcPrefixes[folded[:end]] && folded[end] == ' '
+			if !canonical && !hasMathOperator(rest) {
+				return "", false
+			}
+			expr = restAfter(end)
+			prefixed = true
 		}
 	}
 	if explicit && (isoDateRe.MatchString(folded) || slashDateRe.MatchString(folded)) {
@@ -170,6 +218,10 @@ func tryCalc(orig, folded string) (string, bool) {
 	// orig keeps a final "." for payload tools; for an expression
 	// it is sentence punctuation ("cuánto es 2+2.", "(2+2).").
 	expr = strings.TrimRight(strings.TrimSpace(expr), ". ")
+	// Trailing unit nouns people add: "1.500.000 dividido entre 3 socios".
+	for _, u := range []string{" socios", " personas", " kilos", " pesos", " arboles", " plantas", " cargas", " arrobas", " hectareas", " litros", " unidades"} {
+		expr = strings.TrimSuffix(fold(expr), u)
+	}
 
 	v, err := evalExpr(expr)
 	if err != nil {

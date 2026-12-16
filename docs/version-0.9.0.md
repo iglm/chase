@@ -7,8 +7,8 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 Chase v0.9.0 consolida tres tandas en una versión estable, sin
 perder su norte: capaz y económico por sí solo, sin servidor ni
 GemBridge obligatorios, lo frecuente a 0 tokens, presupuesto duro y
-lenguaje natural sin comandos que aprender. El preset sigue siendo
-7API; la API de Google con tier gratis oficial es solo opción de
+lenguaje natural sin comandos que aprender. El preset de entonces era un
+proveedor compatible (hoy el recomendado es OpenRouter); la API de Google con tier gratis oficial es solo opción de
 compatibilidad y respaldo.
 
 ## Novedades

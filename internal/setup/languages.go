@@ -34,6 +34,12 @@ var setupLanguages = []setupLanguage{
 	{"ko", "한국어"},
 	{"hi", "हिन्दी"},
 	{"ar", "العربية"},
+	{"vi", "Tiếng Việt"},
+	{"th", "ภาษาไทย"},
+	{"id", "Bahasa Indonesia"},
+	{"tr", "Türkçe"},
+	{"pl", "Polski"},
+	{"uk", "Українська"},
 }
 
 var langAliases = map[string]string{
@@ -51,6 +57,13 @@ var langAliases = map[string]string{
 	"한국어": "ko", "korean": "ko", "coreano": "ko",
 	"हिन्दी": "hi", "hindi": "hi",
 	"العربية": "ar", "arabic": "ar", "arabe": "ar", "árabe": "ar",
+	"tiếng việt": "vi", "vietnamese": "vi", "vietnamita": "vi",
+	"ภาษาไทย": "th", "thai": "th", "tailandes": "th", "tailandés": "th",
+	"bahasa indonesia": "id", "indonesian": "id", "indonesio": "id", "bahasa": "id",
+	"türkçe": "tr", "turkish": "tr", "turco": "tr",
+	"polski": "pl", "polish": "pl", "polaco": "pl",
+	"українська": "uk", "ukrainian": "uk", "ucraniano": "uk",
+	"jemer": "km", "neerlandes": "nl", "neerlandés": "nl", "francés": "fr",
 }
 
 var langCodeRe = regexp.MustCompile(`^[a-z]{2,3}(-[a-z]{2})?$`)
@@ -102,6 +115,18 @@ func textsFor(lang string) texts {
 		return hi
 	case "ar":
 		return ar
+	case "vi":
+		return vi
+	case "th":
+		return th
+	case "id":
+		return id
+	case "tr":
+		return tr
+	case "pl":
+		return pl
+	case "uk":
+		return uk
 	default:
 		return en
 	}
@@ -162,4 +187,16 @@ func (w *wizard) askLanguage() (string, error) {
 		}
 		w.println(w.t.invalid)
 	}
+}
+
+// wizardTranslated reports whether the wizard itself speaks code;
+// other ISO codes are saved in CHASE_LANG and the wizard continues
+// in English, declared on screen in Run.
+func wizardTranslated(code string) bool {
+	for _, l := range setupLanguages {
+		if l.Code == code {
+			return true
+		}
+	}
+	return false
 }

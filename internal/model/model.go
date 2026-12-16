@@ -420,7 +420,12 @@ type statusError struct {
 	body string
 }
 
-func (e *statusError) Error() string { return fmt.Sprintf("model API %d: %s", e.code, e.body) }
+func (e *statusError) Error() string {
+	if contentPolicyBody(e.body) {
+		return fmt.Sprintf("el proveedor/modelo elegido rechazó por su política de contenido (HTTP %d: %s); no es un filtro de Chase: prueba otro modelo con /model", e.code, e.body)
+	}
+	return fmt.Sprintf("model API %d: %s", e.code, e.body)
+}
 
 // retryable: worth trying the next endpoint in the chain. A 400
 // (bad request) would fail everywhere, so it does not burn the chain.
@@ -434,7 +439,29 @@ func (e *statusError) Error() string { return fmt.Sprintf("model API %d: %s", e.
 type truncatedError struct{ reason string }
 
 func (e *truncatedError) Error() string {
+	// A provider content filter is declared as exactly that —
+	// the chosen provider/model's own decision, never disguised
+	// as a technical cut and never as a Chase filter (Chase adds
+	// no content/topic filters of its own).
+	if e.reason == "content_filter" {
+		return "el proveedor/modelo elegido filtró la respuesta (finish_reason=content_filter); no es un filtro de Chase: prueba otro modelo con /model"
+	}
 	return "respuesta truncada/vacía del modelo (finish_reason=" + e.reason + ")"
+}
+
+// contentPolicyBody reports whether a provider error body is a
+// content-policy refusal (some APIs answer 400 instead of
+// finish_reason=content_filter). That is that provider's decision
+// on that model, not a malformed request: the chain may try the
+// next model instead of stopping, and the final error declares it.
+func contentPolicyBody(body string) bool {
+	low := strings.ToLower(body)
+	for _, marker := range []string{"content_policy", "content policy", "content_filter", "content filter", "moderation", "policy_violation", "safety filter"} {
+		if strings.Contains(low, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func retryable(err error) bool {
@@ -444,6 +471,9 @@ func retryable(err error) bool {
 	se, ok := err.(*statusError)
 	if !ok {
 		return true // network/DNS/timeout: next API may work
+	}
+	if se.code == 400 && contentPolicyBody(se.body) {
+		return true // provider content policy: next model may answer
 	}
 	switch {
 	case se.code == 401 || se.code == 403 || se.code == 404 ||

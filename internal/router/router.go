@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/memory"
 )
 
@@ -60,10 +61,14 @@ func has(q string, phrases ...string) bool {
 var greetingsES = []string{"hola", "holis", "holi", "holas", "buenas", "buenos dias", "buenas tardes", "buenas noches", "que tal", "como estas", "como va", "hey", "saludos"}
 var greetingsEN = []string{"hello", "hi", "hey there", "good morning", "good afternoon", "good evening", "how are you"}
 
+// Greetings in the other setup languages, so a bare greeting is
+// answered deterministically (in the configured language) too.
+var greetingsOther = []string{"ola", "bonjour", "salut", "hallo", "ciao", "goedendag", "привет", "здравствуйте", "你好", "您好", "こんにちは", "សួស្តី", "안녕하세요", "नमस्ते", "مرحبا", "xin chào", "สวัสดี", "halo", "merhaba", "cześć", "привіт", "доброго дня"}
+
 // stripGreeting removes a leading greeting so "hola, ¿qué hora es?"
 // still routes the real question instead of only greeting back.
 func stripGreeting(q string) (rest string, greeted bool) {
-	all := append(append([]string{}, greetingsES...), greetingsEN...)
+	all := append(append(append([]string{}, greetingsES...), greetingsEN...), greetingsOther...)
 	// Exact match first, then longest prefix: "buenas tardes" is a
 	// greeting, not "buenas" + a question about "tardes".
 	for _, g := range all {
@@ -84,6 +89,11 @@ func stripGreeting(q string) (rest string, greeted bool) {
 }
 
 func langOf(q string) string {
+	// Bare "status" is Lucas's command word in Spanish chat too;
+	// default Spanish, English needs real English words around it.
+	if q == "status" || q == "/status" {
+		return "es"
+	}
 	if has(q, "hello", "hi", "what", "which", "who", "how", "thanks", "thank you", "help", "status", "good morning", "good afternoon") &&
 		!has(q, "hola", "que", "como", "gracias", "ayuda", "estado") {
 		return "en"
@@ -98,6 +108,12 @@ func det(answer string) Result { return Result{true, answer, "deterministic"} }
 func (r *Router) Route(msg string) Result {
 	q := norm(msg)
 	lang := langOf(q)
+	// The language chosen in chase setup (CHASE_LANG) wins for the
+	// deterministic main messages; Spanish/unset keeps the historic
+	// es/en detection untouched.
+	if configured := langpkg.FromEnv(); configured != "es" {
+		lang = configured
+	}
 	now := time.Now
 	if r.Now != nil {
 		now = r.Now
@@ -122,10 +138,9 @@ func (r *Router) Route(msg string) Result {
 		case "model", "modelo":
 			return det(r.identity(lang))
 		default:
-			if lang == "en" {
-				return det(fmt.Sprintf("I don't know /%s yet 🐶. Try /help or /status — both cost 0 tokens.", name))
-			}
-			return det(fmt.Sprintf("Ese comando no lo conozco todavía: /%s 🐶. Prueba /help o /status, que cuestan 0 tokens.", name))
+			return det(fmt.Sprintf(pickMain(lang, "unknown",
+				"Ese comando no lo conozco todavía: /%s 🐶. Prueba /help o /status, que cuestan 0 tokens.",
+				"I don't know /%s yet 🐶. Try /help or /status — both cost 0 tokens."), name))
 		}
 	}
 
@@ -136,7 +151,9 @@ func (r *Router) Route(msg string) Result {
 	if greeted {
 		// Route the real question; prepend nothing, answer naturally.
 		q = rest
-		lang = langOf(q)
+		if langpkg.FromEnv() == "es" {
+			lang = langOf(q)
+		}
 	}
 
 	// Explicit memory search is the agent's web/memory layer, not
@@ -150,22 +167,19 @@ func (r *Router) Route(msg string) Result {
 	// Emoji-only or one-letter noise gets a friendly pointer at
 	// 0 tokens, never a web search or a memory dump.
 	if q == "" || strings.IndexFunc(q, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0 || (len([]rune(q)) <= 2 && !strings.ContainsAny(q, "0123456789")) {
-		if lang == "en" {
-			return det("I'm Chase 🐶. Ask me in plain words — try /help, «what time is it?» or paste a link.")
-		}
-		return det("Soy Chase 🐶. Pregúntame en palabras normales: prueba /help, «¿qué hora es?» o pégame un enlace.")
+		return det(pickMain(lang, "empty",
+			"Soy Chase 🐶. Pregúntame en palabras normales: prueba /help, «¿qué hora es?» o pégame un enlace.",
+			"I'm Chase 🐶. Ask me in plain words — try /help, «what time is it?» or paste a link."))
 	}
 	switch {
-	case short && has(q, "gracias", "muchas gracias", "thanks", "thank you"):
-		if lang == "en" {
-			return det("You're welcome! 🐶 Anything else, just ask — the frequent stuff costs 0 tokens.")
-		}
-		return det("¡Con gusto! 🐶 Lo que necesites, pregúntame: lo frecuente cuesta 0 tokens.")
-	case short && has(q, "chao", "adios", "hasta luego", "nos vemos", "bye", "goodbye", "see you"):
-		if lang == "en" {
-			return det("See you! 🐶 I'll be here, attentive and not burning tokens.")
-		}
-		return det("¡Nos vemos! 🐶 Aquí quedo, atento y sin quemar tokens.")
+	case short && has(q, "gracias", "muchas gracias", "thanks", "thank you", "obrigado", "obrigada", "merci", "danke", "grazie", "dank je", "спасибо", "谢谢", "ありがとう", "អរគុណ", "감사합니다", "धन्यवाद", "شكرا", "cảm ơn", "ขอบคุณ", "terima kasih", "teşekkürler", "dziękuję", "дякую"):
+		return det(pickMain(lang, "thanks",
+			"¡Con gusto! 🐶 Lo que necesites, pregúntame: lo frecuente cuesta 0 tokens.",
+			"You're welcome! 🐶 Anything else, just ask — the frequent stuff costs 0 tokens."))
+	case short && has(q, "chao", "adios", "hasta luego", "nos vemos", "bye", "goodbye", "see you", "tchau", "au revoir", "tschüss", "arrivederci", "tot ziens", "пока", "再见", "さようなら", "លាហើយ", "안녕히 가세요", "अलविदा", "مع السلامة", "tạm biệt", "ลาก่อน", "sampai jumpa", "görüşürüz", "do zobaczenia", "до побачення"):
+		return det(pickMain(lang, "bye",
+			"¡Nos vemos! 🐶 Aquí quedo, atento y sin quemar tokens.",
+			"See you! 🐶 I'll be here, attentive and not burning tokens."))
 	case short && has(q, "ayuda", "help", "que puedes hacer", "what can you do", "para que sirves"):
 		return det(r.help(lang))
 	case has(q, "quien eres", "como te llamas", "que eres", "tu nombre", "cual es tu nombre", "eres hermes", "eres chase", "who are you", "your name", "what are you"):
@@ -176,15 +190,9 @@ func (r *Router) Route(msg string) Result {
 	case q == "status" || q == "estado" || has(q, "tu estado", "como va todo", "estado del agente", "agent status"):
 		return det(r.status(lang))
 	case short && has(q, "que hora", "la hora", "what time") || q == "hora":
-		if lang == "en" {
-			return det("It's " + now().Format("15:04") + ".")
-		}
-		return det("Son las " + now().Format("15:04") + ".")
+		return det(pickMain(lang, "time", "Son las ", "It's ") + now().Format("15:04") + ".")
 	case short && has(q, "que dia", "que fecha", "la fecha", "what day", "what date") || q == "fecha":
-		if lang == "en" {
-			return det("Today is " + now().Format("2006-01-02") + ".")
-		}
-		return det("Hoy es " + now().Format("2006-01-02") + ".")
+		return det(pickMain(lang, "date", "Hoy es ", "Today is ") + now().Format("2006-01-02") + ".")
 	case isBudgetQuestion(q) && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "busca:") &&
 		!strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "search:"):
 		if r.BudgetToday != nil {
@@ -193,10 +201,9 @@ func (r *Router) Route(msg string) Result {
 			if limit > 0 {
 				pct = 100 * float64(used) / float64(limit)
 			}
-			if lang == "en" {
-				return det(fmt.Sprintf("Tokens today: %d of %d (%.0f%%). Frequent asks cost 0; open questions run under a hard budget.", used, limit, pct))
-			}
-			return det(fmt.Sprintf("Tokens hoy: %d de %d (%.0f%%). Lo frecuente cuesta 0 y lo abierto va con presupuesto cerrado.", used, limit, pct))
+			return det(fmt.Sprintf(pickMain(lang, "budget",
+				"Tokens hoy: %d de %d (%.0f%%). Lo frecuente cuesta 0 y lo abierto va con presupuesto cerrado.",
+				"Tokens today: %d of %d (%.0f%%). Frequent asks cost 0; open questions run under a hard budget."), used, limit, pct))
 		}
 		return det(r.status(lang))
 	case strings.HasPrefix(strings.ToLower(strings.TrimSpace(msg)), "busca:") ||
@@ -213,17 +220,16 @@ func (r *Router) Route(msg string) Result {
 		if r.Store != nil {
 			snips := r.Store.Search(topic, 4000)
 			if len(snips) == 0 {
-				if lang == "en" {
+				if s, ok := mainText(lang, "memoryNone"); ok {
+					return Result{true, s + topic + ".", "memory"}
+				}
+				if lang != "es" {
 					return Result{true, "Nothing in memory about: " + topic + ". Try other words, or ask me openly.", "memory"}
 				}
 				return Result{true, "No encontré nada en la memoria sobre: " + topic + ". Prueba con otras palabras o pregúntame abierto.", "memory"}
 			}
 			var b strings.Builder
-			if lang == "en" {
-				b.WriteString("From memory:\n")
-			} else {
-				b.WriteString("Esto encontré en la memoria:\n")
-			}
+			b.WriteString(pickMain(lang, "memoryHead", "Esto encontré en la memoria:\n", "From memory:\n"))
 			for _, s := range snips {
 				fmt.Fprintf(&b, "\n[%s] %s\n", s.Path, s.Text)
 			}
@@ -245,6 +251,9 @@ func isBudgetQuestion(q string) bool {
 }
 
 func (r *Router) greeting(lang string, now time.Time) string {
+	if s, ok := mainText(lang, "greeting"); ok {
+		return s
+	}
 	if lang == "en" {
 		return "Hi! I'm Chase 🐶, your lightweight agent — small, loyal and careful with tokens. " +
 			"Ask me anything: greetings, time, status and memory search cost 0 tokens, and open questions run under a hard budget. Try /status or /help."
@@ -265,6 +274,9 @@ func (r *Router) greeting(lang string, now time.Time) string {
 }
 
 func (r *Router) help(lang string) string {
+	if s, ok := mainText(lang, "help"); ok {
+		return s
+	}
 	if lang == "en" {
 		return "I'm Chase 🐶. I answer the frequent stuff myself, at 0 tokens:\n" +
 			"• /status — real status: model, today's tokens, memory\n" +
@@ -303,7 +315,7 @@ func (r *Router) identity(lang string) string {
 	if r.Identity != nil {
 		return r.Identity(lang)
 	}
-	if lang == "en" {
+	if lang != "es" {
 		return "I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. No model is wired into this router, so I answer deterministically."
 	}
 	return "Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. En este router no hay modelo conectado, así que respondo determinista."
@@ -321,7 +333,7 @@ func (r *Router) status(lang string) string {
 	if r.Store != nil {
 		paras, terms = r.Store.Stats()
 	}
-	if lang == "en" {
+	if lang != "es" {
 		return fmt.Sprintf("🐶 Chase status\n• Tokens today: %d of %d\n• Memory: %d paragraphs, %d terms\n• Model: not wired into this router", used, limit, paras, terms)
 	}
 	return fmt.Sprintf("🐶 Estado de Chase\n• Tokens hoy: %d de %d\n• Memoria: %d párrafos, %d términos\n• Modelo: no conectado en este router", used, limit, paras, terms)

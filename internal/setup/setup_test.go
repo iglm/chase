@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/iglm/chase/internal/model"
 )
 
 const (
@@ -27,6 +29,16 @@ func runWizard(t *testing.T, input string, cfg Config) (Result, string, error) {
 				return fmt.Errorf("unexpected key")
 			}
 			return nil
+		}
+	}
+	if cfg.Catalog == nil {
+		// Fake public catalog with listed prices: tests never
+		// touch the network, and the selector must show prices.
+		cfg.Catalog = func(base string) ([]model.ModelInfo, error) {
+			return []model.ModelInfo{
+				{ID: "deepseek/deepseek-v4.1-flash", PromptUSD: 0.14, OutputUSD: 0.28, HasPricing: true},
+				{ID: "anthropic/claude-sonnet-5.5", PromptUSD: 3, OutputUSD: 15, HasPricing: true},
+			}, nil
 		}
 	}
 	if cfg.TestTelegram == nil {
@@ -280,7 +292,9 @@ func TestWizardOpenRouterDropdown(t *testing.T) {
 	if strings.Contains(out, fakeKey) {
 		t.Fatal("openrouter key leaked")
 	}
-	for _, want := range []string{"OpenRouter", "9Router", "OmniRouter.app", "OmniRoute", "Modelo diario de OpenRouter", "deepseek/deepseek-v4.1-flash", "Modelo fuerte de OpenRouter"} {
+	for _, want := range []string{"OpenRouter", "9Router", "OmniRouter.app", "OmniRoute", "Modelo diario de OpenRouter", "deepseek/deepseek-v4.1-flash", "Modelo fuerte de OpenRouter",
+		"★ recomendado por Chase", "US$0.14 entrada / US$0.28 salida por 1M tokens (precio OpenRouter hoy)",
+		"US$3 entrada / US$15 salida por 1M tokens (precio OpenRouter hoy)", "precio variable"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("dropdown missing %s", want)
 		}

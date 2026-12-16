@@ -46,8 +46,8 @@ honestidad: un modelo de texto diario no puede hacer eso.
 ## Otro proveedor por clase
 
 Cada clase acepta `_BASE` y `_KEY` propios, por ejemplo
-embeddings en tu Ollama local y visión en OpenRouter, con el
-diario en 7API:
+embeddings en tu Ollama local y visión en otra API oficial,
+con el diario en OpenRouter (recomendado):
 
 ```ini
 CHASE_MODEL_EMBEDDINGS=nomic-embed-text
@@ -74,3 +74,27 @@ La clasificación de un modelo sale de las modalidades que la
 propia API publica (`architecture.input/output_modalities` en
 OpenRouter) y de pistas claras del ID (embed, tts, whisper,
 rerank, decision); nunca se quema una lista de modelos de ejemplo.
+
+## Chase recomienda, con el precio listado
+
+Chase mismo te recomienda qué modelo poner en cada clase, con el
+**precio tal como lo lista tu API** (OpenRouter lo publica por
+modelo; en `chase setup` el selector diario/fuerte también lo
+muestra, leído del catálogo público antes de pegar la clave):
+
+- `/model auxiliares` — por clase, el modelo ★ recomendado por
+  Chase con su precio listado y el porqué en una línea.
+- `/model vision` — la lista de esa clase **ordenada por mi
+  recomendación** (no alfabética): los 5 primeros llevan
+  ★ recomendado #n con razones, cada línea con su precio listado
+  (entrada/salida por 1M tokens, por imagen o por petición, según
+  publique el catálogo). `/model vision 1` pone mi recomendación.
+
+Criterio determinista y local (0 tokens, sin quemar modelos de
+ejemplo): sirve para la clase según modalidades publicadas,
+precio listado (más barato sube; gratis sube pero se avisa que
+los tiers gratis tienen límites), contexto publicado, tool
+calling en clases de chat, pistas de ligero/rápido
+(flash/mini/haiku/lite) y preview/beta baja. Si el catálogo no
+publica precio, la línea dice «sin precio publicado»: nunca se
+inventa un número.

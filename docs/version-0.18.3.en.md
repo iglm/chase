@@ -26,7 +26,7 @@ and let me work."
   failing. If the API does not answer, it declares the error and
   changes nothing.
 
-Works the same for OpenRouter, 7API and any OpenAI-compatible
+Works the same for OpenRouter and any OpenAI-compatible
 provider configured in setup, in terminal, desktop, Telegram and
 WhatsApp, because it lives in the agent's message flow.
 

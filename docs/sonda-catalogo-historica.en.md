@@ -1,11 +1,18 @@
-# 7API models: which ones work (probe 2026-12-15)
+# Historical compatible-catalog probe: which models answered (2026-12-15)
 
-[Español](modelos-7api.md)
+[Español](sonda-catalogo-historica.md)
+
+> Historical measurement record, not a provider recommendation.
+> For new installs Chase suggests **OpenRouter** (recommended),
+> each platform's **official API**, or local runtimes. An
+> already-configured compatible setup keeps working silently,
+> without being featured in setup, Android, the README or these
+> docs. See [proveedores.en.md](proveedores.en.md).
 
 Cheap probe of all 44 models in the live `/v1/models` catalog: one
 minimal call per model (`Reply only: OK`, `max_tokens=64`,
 `reasoning_effort=low`, temperature 0) plus one retry on 502/503.
-Raw data: `benchmarks/chase-vs-hermes-2026-12-15/sonda-7api.csv`.
+Raw data: `benchmarks/chase-vs-hermes-2026-12-15/sonda-catalogo.csv`.
 
 ## Result
 
@@ -18,7 +25,7 @@ Raw data: `benchmarks/chase-vs-hermes-2026-12-15/sonda-7api.csv`.
 
 ## Why it works in one agent and not another
 
-No magic: 7API is an aggregator with different routes per model.
+No magic: the measured catalog was an aggregator with different routes per model.
 
 1. **Different API format.** `claude-sonnet-5-5` rejects
    `/v1/chat/completions` (400 `unsupported_api_format`): it only
@@ -43,7 +50,7 @@ No magic: 7API is an aggregator with different routes per model.
    the request; that is why Chase retries the dialect on 400 and
    treats empty/truncation as a retryable failure.
 
-## Chase chain after the probe
+## Chain left after the probe (historical)
 
 Daily: `glm-5.3-flash` (clean, 22 input tokens, 1.95 s,
 US$0.025/M). Automatic fallback:
@@ -52,10 +59,10 @@ US$0.025/M). Automatic fallback:
 `deepseek-v4.1-flash` drops from daily to last fallback while it
 stays on 503. An owner list via `CHASE_FALLBACK_MODELS` always wins.
 
-Repeat the probe when 7API changes the catalog: being listed in
+Repeat a probe like this when the measured catalog changes: being listed in
 `/v1/models` does not guarantee the model answers.
 
-## Recommended model per tier (not just the cheap one)
+## Tier reading from that probe (historical, not a current recommendation)
 
 - **Daily: `glm-5.3-flash`.** Clean, fast and cheap; frequent work
   never reaches the model at all.

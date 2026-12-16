@@ -25,7 +25,7 @@ natural language with no commands to learn.
 - Atomic state with locks and `schema_version`, per-chat ledger,
   indirect prompt-injection defenses, staged PDF reading with BM25,
   and fallback with backoff and a circuit breaker.
-- API and model of your choice with **7API as the preset**; Google's
+- API and model of your choice with **a compatible provider as the then preset** (today OpenRouter is recommended); Google's
   official free-tier API is only a compatibility and fallback
   option, with no key rotation or quota evasion.
 - Universal web browsing and reading built in by default, Telegram
@@ -45,7 +45,7 @@ complete store listing.
 
 ## Honest limits
 
-The default voice transcription (`whisper-1` via 7API) is
+The default voice transcription (`whisper-1` via the configured provider) is
 configurable and should be tested against each owner's real API.
 Photo vision still asks for intent before spending; it does not
 describe images by default. WhatsApp needs its own number and route.

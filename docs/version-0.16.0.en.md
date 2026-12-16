@@ -8,7 +8,7 @@ Author: Lucas Mateo Tabares Franco · MIT License
 
 - **Provider dropdown** in `chase setup` and Android
   **Settings**, from one canonical registry
-  (`internal/model/providers.go`): 7API (preset), OpenRouter,
+  (`internal/model/providers.go`): un proveedor compatible (preset de entonces), OpenRouter,
   local 9Router, OmniRouter.app, Google Gemini, OpenAI, Groq,
   Together AI, DeepSeek, Mistral AI, xAI, local OmniRoute,
   LiteLLM Proxy, Ollama Cloud, local Ollama, LM Studio and any
