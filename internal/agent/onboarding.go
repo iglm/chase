@@ -247,6 +247,9 @@ func (a *Agent) folderAnswer(msg string) (Reply, bool) {
 			return Reply{}, false
 		}
 	}
+	if regexp.MustCompile(`(?i)\b(descargas|downloads|documentos|documents|escritorio|desktop)\b`).MatchString(low) && !strings.Contains(low, "primera carpeta") {
+		return Reply{}, false
+	}
 	onboarding := isOnboardingIntent(msg)
 	raw, dir, hasPath := folderPathIn(msg)
 	action := onboarding

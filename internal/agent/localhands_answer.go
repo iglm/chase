@@ -17,7 +17,8 @@ import (
 
 var (
 	localDescribeRe = regexp.MustCompile(`(?i)^(puedes|podes|podés|sabes) (usar|manejar|controlar) (mi|el|este) (computador|computadora|pc|celular|telefono|teléfono|equipo|maquina|máquina)|^(manos locales|que puedes hacer en mi (computador|pc|celular|equipo)|qué puedes hacer en mi (computador|pc|celular|equipo))`)
-	localListRe     = regexp.MustCompile(`(?i)^(lista|listar|muestra|mostrar|que hay|qué hay|ver) (los |las )?(archivos|carpetas|contenido)? ?(en|de|del)? ?(.+)$`)
+	localListRe     = regexp.MustCompile(`(?i)^(lista|listar|muestra|mostrar|que hay|qué hay|ver)(me)? (los |las |el |la )?(archivos|arhivos|archibos|carpetas|contenido)? ?(en|de|del)? ?(.+)$`)
+	localBareFolderRe = regexp.MustCompile(`(?i)^en (mi |la |el )?(carpeta )?(de |del )?(.+)$`)
 	localReadRe     = regexp.MustCompile(`(?i)^(lee|leer|abre y lee|muestra el archivo|ver el archivo) (el archivo |la nota )?(.+)$`)
 	localSearchRe   = regexp.MustCompile(`(?i)^busca (archivos? )?(llamados? |con nombre |que contengan? )?(.+?) en (.+)$`)
 	localMkdirRe    = regexp.MustCompile(`(?i)^crea (la |una )?carpeta (.+)$`)
@@ -89,7 +90,7 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 		}
 	}
 	if m := localListRe.FindStringSubmatch(trimmed); m != nil {
-		target := strings.TrimSpace(m[5])
+		target := strings.TrimSpace(m[6])
 		target = strings.TrimPrefix(target, "mi carpeta ")
 		target = strings.TrimPrefix(target, "la carpeta ")
 		if _, known := h.KnownFolder(target); known || strings.ContainsAny(target, `/\`) || strings.HasPrefix(target, "~") {
@@ -101,6 +102,15 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 		}
 		if normLow(trimmed) == "que hay en mi carpeta" || normLow(trimmed) == "qué hay en mi carpeta" {
 			return det(h.List("inicio"))
+		}
+	}
+	if m := localBareFolderRe.FindStringSubmatch(trimmed); m != nil {
+		// Continuation: "en mi carpeta de descargas" / "en descargas"
+		// after a list request means list that system folder — never
+		// onboarding and never a shopping list.
+		target := strings.TrimSpace(m[4])
+		if _, known := h.KnownFolder(target); known {
+			return det(h.List(target))
 		}
 	}
 	if m := localReadRe.FindStringSubmatch(trimmed); m != nil {

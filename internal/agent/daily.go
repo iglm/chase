@@ -219,7 +219,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		}
 		return det("🛒 Tachado: "+it.Text, "notes")
 	}
-	if m := listAskRe.FindStringSubmatch(trimmed); m != nil {
+	if m := listAskRe.FindStringSubmatch(trimmed); m != nil && !regexp.MustCompile(`(?i)archivos|arhivos|descargas|documentos|escritorio|carpeta`).MatchString(trimmed) {
 		list := strings.TrimSpace(m[4])
 		if list == "" && len(m) > 9 {
 			list = strings.TrimSpace(m[9])

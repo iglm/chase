@@ -70,6 +70,21 @@ func (h *Hands) KnownFolder(name string) (string, bool) {
 	key = strings.TrimPrefix(key, "mi ")
 	key = strings.TrimPrefix(key, "la ")
 	key = strings.TrimPrefix(key, "el ")
+	key = strings.TrimPrefix(key, "carpeta de ")
+	key = strings.TrimPrefix(key, "carpeta del ")
+	key = strings.TrimPrefix(key, "carpeta ")
+	key = strings.TrimPrefix(key, "de ")
+	// Typo tolerance for the owner's real phrasing
+	// ("dedescarags", "descarags"): a clear stem wins.
+	for stem, canon := range map[string]string{
+		"descar": "descargas", "documen": "documentos",
+		"escrit": "escritorio", "imagen": "imagenes",
+	} {
+		if strings.Contains(key, stem) {
+			key = canon
+			break
+		}
+	}
 	aliases := map[string][]string{
 		"descargas": {"Downloads", "Descargas"}, "downloads": {"Downloads"},
 		"documentos": {"Documents", "Documentos"}, "documents": {"Documents"},
