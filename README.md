@@ -6,13 +6,19 @@
 
 [Español](README.md) · [English](README.en.md) ·
 **[⬇️ Instalar](#-instalar-chase--un-solo-comando)** ·
-[Releases](https://github.com/iglm/chase/releases) · [🌐 chase.lucasmateo.cloud](https://chase.lucasmateo.cloud) · [Visión ChaseOS](https://github.com/iglm/chase-os/blob/main/docs/vision.md) ·
+[Releases](https://github.com/iglm/chase/releases) ·
 [Proveedores](docs/proveedores.md) ·
 [Tecnologías del autor](docs/tecnologias-del-autor.md) ·
 [Estado](docs/ESTADO.md) ·
 [🎬 Videos tutoriales](docs/videos-tutoriales.md)
 
 **Autor: Lucas Mateo Tabares Franco · Licencia MIT · Go · Un solo binario**
+
+[![Release](https://img.shields.io/github/v/release/iglm/chase?label=release&color=84cc16)](https://github.com/iglm/chase/releases/latest)
+[![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml)
+[![Android](https://github.com/iglm/chase/actions/workflows/android.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/android.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Vitrina](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
 ![Chase, el Shih Tzu, en una finca cafetera colombiana con sus herramientas](docs/assets/hero-chase.webp)
 
@@ -62,6 +68,9 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz)** | Descomprime y `./chase setup` |
 | 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz)** | Descomprime y `./chase setup` |
 | 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | Descomprime en Termux y `chase setup` |
+| 🐧 Linux ARM64 / Raspberry Pi 64-bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.deb)** | Descomprime o instala el `.deb` y `chase setup` |
+| 🐧 Linux ARMv7 / ARMv6 / 386 | **[ARMv7](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv7.tar.gz)** · **[ARMv6](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv6.tar.gz)** · **[386](https://github.com/iglm/chase/releases/latest/download/chase-linux-386.tar.gz)** | Equipos viejos y placas pequeñas |
+| 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz)** | Servidores y arquitecturas especiales |
 | 🔐 Verificar descarga | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt)** | Compara el SHA-256 de tu archivo |
 | 🗂️ Todas las versiones | **[Releases](https://github.com/iglm/chase/releases)** | Historial completo de instaladores |
 
@@ -109,13 +118,13 @@ servidor o tu teléfono. GemBridge es una mano externa
 **opcional** para encargos grandes; si no está, Chase sigue
 igual y el encargo espera.
 
-
-El mapa canónico de cómo se conectan Chase, ChaseOS, GemBridge y los demás repos hermanitos —contratos, instalación tipo netinstall sin precargar y degradación elegante— vive en [chase-os/docs/interconexiones-ecosistema.md](https://github.com/iglm/chase-os/blob/main/docs/interconexiones-ecosistema.md).
-
-Versión actual del código: **0.21.6**
 > Hablar con Chase no requiere Telegram ni WhatsApp: `chase` abre el chat en terminal y `chase desktop` el de escritorio local.
 
-([notas](docs/version-0.21.6.md)). Instaladores y APK se
+La versión vigente es siempre la del badge de arriba y de
+[Releases](https://github.com/iglm/chase/releases/latest)
+—este README no congela un número que mañana queda viejo—;
+historial y notas por versión en [CHANGELOG.md](CHANGELOG.md).
+Instaladores y APK se
 publican por versión estable en
 [Releases](https://github.com/iglm/chase/releases); un Chase ya
 instalado se actualiza con `/update` —checksum SHA-256
@@ -303,7 +312,7 @@ recuérdame mañana a las 7 buscar el precio del café
 
 ```
 cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
-internal/      46 paquetes: router, tools, memory, plan, goal,
+internal/      66 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
                delegate, gembridge, telegram, whatsapp, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so
@@ -353,9 +362,44 @@ recortado, contrato estricto, limpieza y una reparación— y un
 modelo de **frontera** se usa sin miedo, raro y con contexto
 mínimo. **Probados de verdad 6 modelos de 360M a 3B con contexto
 2048** (RAM, disco, tokens y resultado por modelo): 2 GB de RAM →
-Qwen2.5-0.5B, 4 GB → Qwen2.5-1.5B, 8 GB → Qwen2.5-3B. Receta,
+Qwen2.5-0.5B, 4 GB o más → Qwen2.5-1.5B (Apache-2.0, el mayor probado con uso comercial libre; el 3B se retiró por licencia solo-investigación). Receta,
 perfiles `tiny`/`frontier` y límites honestos:
 [docs/modelos-pequenos-offline-frontera.md](docs/modelos-pequenos-offline-frontera.md).
+
+## Ecosistema Chase: qué repo hace qué
+
+| Pieza | Qué es | Enlace |
+|---|---|---|
+| **Chase** (este repo) | El agente: binario Go único, cerebro Markdown, manos locales, modelo solo cuando hace falta | [iglm/chase](https://github.com/iglm/chase) · [vitrina](https://chase.lucasmateo.cloud) |
+| **ChaseOS** | Cáscara de arranque: USB Alpine hoy, kernel Rust nativo mañana; no mete lógica de agente en el arranque | [iglm/chase-os](https://github.com/iglm/chase-os) |
+| **lectura-web-universal** | Única dependencia Go: leer enlaces públicos sin cuenta ni cookies | [iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal) |
+| **GemBridge** (opcional) | Mano externa para encargos grandes con Gemini; Chase completo sin él | [docs/gembridge.md](docs/gembridge.md) |
+| **Videos tutoriales** | 30 videos en orden de aprendizaje con práctica | [docs/videos-tutoriales.md](docs/videos-tutoriales.md) |
+
+## Modelo local sin depender de nadie
+
+Chase **descarga y utiliza él mismo** el modelo local adecuado
+para tu RAM, con su propio motor verificado por SHA-256: sin
+instalar Ollama ni ningún programa a mano. Igual en terminal,
+desktop y Telegram, en lenguaje natural:
+
+| Tu RAM | Modelo recomendado | Cómo |
+|---|---|---|
+| Menos de 2 GB | API barata o modo determinista 0 tokens | `chase setup` |
+| 2 GB | Qwen2.5 0.5B (Apache-2.0) | Di «descárgalo» o `chase modelo-local` |
+| 4 GB o más | Qwen2.5 1.5B (Apache-2.0) | Di «descárgalo» o `chase modelo-local` |
+
+Detalle, motores opcionales y límites:
+[docs/modelo-local-segun-hardware.md](docs/modelo-local-segun-hardware.md)
+· [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md).
+
+## Frontend, conectores y MCP
+
+`chase desktop` es la interfaz completa con botones cableados:
+chat principal y chats paralelos, conectores y servidores MCP
+incluibles desde la propia interfaz, grafo, notas y ajustes.
+Guía: [docs/desktop-chats.md](docs/desktop-chats.md) ·
+[docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md).
 
 ## Estado y límites honestos
 
