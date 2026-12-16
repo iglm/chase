@@ -9,7 +9,8 @@
 [Releases](https://github.com/iglm/chase/releases) ·
 [Providers](docs/proveedores.en.md) ·
 [Author technologies](docs/tecnologias-del-autor.en.md) ·
-[Status](docs/ESTADO.en.md)
+[Status](docs/ESTADO.en.md) ·
+[🎬 Tutorial videos](docs/videos-tutoriales.en.md)
 
 **Author: Lucas Mateo Tabares Franco · MIT License · Go · One binary**
 
@@ -60,6 +61,8 @@ desktop one. Telegram and WhatsApp are optional, never required.
 Once installed, it updates itself with **`/update`**.
 
 Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md)
+
+🎬 **Prefer to watch it?** Interactive 30-video tutorial route, in learning order with a practice after each one: [Chase from zero — tutorial video playlist](docs/videos-tutoriales.en.md)
 
 </div>
 
