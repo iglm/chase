@@ -147,7 +147,7 @@ client stays old without knowing.
 | Safe Binance Spot, read-only by default | Next stable via `/update` | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Universal trading and technical-analysis engine | In progress, not available yet | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Connectors, MCP and CLI | Available | [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md) |
-| PayPal/Binance/crypto donations | Pending activation | [Support Chase](#support-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| Binance/crypto donations | Active | [Support Chase](#support-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
 | Release history | Up to date | [CHANGELOG.en.md](CHANGELOG.en.md) |
 
 ## What is in the backpack
@@ -349,31 +349,25 @@ Repo pruning audit:
 
 Chase is free and open source under the MIT license, and it will stay
 that way. If you find it useful and want to support its development,
-you will be able to make a voluntary donation through the channels
-below. Donating is not required to use it, does not buy features or
+you can make a voluntary donation through the channels below. Donating is not required to use it, does not buy features or
 support, and does not change the license.
 
-> **Pending activation:** the payment details are not published yet.
-> The placeholders in this section are not real accounts or addresses;
-> do not send money to any placeholder. Once the author confirms his
-> details, this section and `.github/FUNDING.yml` will be updated with
-> the real values.
-
-- **PayPal:** `paypal.me/<PENDING_ACTIVATION>` — pending activation.
-- **Binance Pay ID:** `<PENDING_ACTIVATION>` — pending activation.
+- **Binance Pay ID (Binance UID):** `73300140`
 
 <details>
-<summary>Cryptocurrency donation (pending activation)</summary>
+<summary>Cryptocurrency donation</summary>
 
-- **USDT (BEP20 / BNB Smart Chain network):** `<PENDING_ACTIVATION>`
-- **USDT (Polygon network):** `<PENDING_ACTIVATION>`
-- **BTC (Bitcoin network):** `<PENDING_ACTIVATION>`
+- **USDT (BEP20 / BNB Smart Chain network):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
+- **BTC (Bitcoin network):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
 
 Before sending cryptocurrency, always verify the network and the full
 address in this section: sending on the wrong network can cause the
-funds to be lost.
+funds to be lost. For USDT, use only the BEP20 network shown above.
 
 </details>
+
+PayPal will be activated once a confirmed public `paypal.me` link
+exists; for privacy, no personal email address is published.
 
 ---
 

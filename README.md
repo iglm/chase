@@ -149,7 +149,7 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 | Binance Spot seguro, solo lectura por defecto | Próxima estable vía `/update` | [docs/TRADING.md](docs/TRADING.md) |
 | Motor universal de trading y análisis técnico | En progreso, no disponible aún | [docs/TRADING.md](docs/TRADING.md) |
 | Conectores, MCP y CLI | Disponible | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
-| Donaciones PayPal/Binance/cripto | Pendiente de activar | [Apoya a Chase](#apoya-a-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| Donaciones Binance/cripto | Activo | [Apoya a Chase](#apoya-a-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
 | Historial de versiones | Al día | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Qué trae en la mochila
@@ -352,32 +352,28 @@ del repo: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
 ## Apoya a Chase
 
 Chase es gratuito y de código abierto bajo licencia MIT, y seguirá
-siéndolo. Si te resulta útil y quieres apoyar su desarrollo, podrás
+siéndolo. Si te resulta útil y quieres apoyar su desarrollo, puedes
 hacer una donación voluntaria por los canales de abajo. Donar no es
 requisito para usarlo, no compra funciones ni soporte, y no cambia la
 licencia.
 
-> **Pendiente de activar:** los datos de pago todavía no están
-> publicados. Los marcadores de esta sección no son cuentas ni
-> direcciones reales; no envíes dinero a ningún marcador. Cuando el
-> autor confirme sus datos, esta sección y `.github/FUNDING.yml` se
-> actualizarán con los valores reales.
-
-- **PayPal:** `paypal.me/<PENDIENTE_DE_ACTIVAR>` — pendiente de activar.
-- **Binance Pay ID:** `<PENDIENTE_DE_ACTIVAR>` — pendiente de activar.
+- **Binance Pay ID (UID de Binance):** `73300140`
 
 <details>
-<summary>Donación con criptomonedas (pendiente de activar)</summary>
+<summary>Donación con criptomonedas</summary>
 
-- **USDT (red BEP20 / BNB Smart Chain):** `<PENDIENTE_DE_ACTIVAR>`
-- **USDT (red Polygon):** `<PENDIENTE_DE_ACTIVAR>`
-- **BTC (red Bitcoin):** `<PENDIENTE_DE_ACTIVAR>`
+- **USDT (red BEP20 / BNB Smart Chain):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
+- **BTC (red Bitcoin):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
 
 Antes de enviar criptomonedas, verifica siempre la red y la dirección
 completa en esta sección: enviar a la red equivocada puede hacer que
-los fondos se pierdan.
+los fondos se pierdan. Para USDT usa únicamente la red BEP20 indicada
+arriba.
 
 </details>
+
+PayPal se activará cuando exista un enlace público `paypal.me`
+confirmado; por privacidad no se publica ningún correo personal.
 
 ---
 

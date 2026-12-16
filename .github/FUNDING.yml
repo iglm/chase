@@ -1,41 +1,21 @@
 # Chase funding / Apoyo a Chase
 #
-# PENDIENTE DE ACTIVAR / PENDING ACTIVATION
-#
 # Chase is free and open source under the MIT license and will stay
 # that way. Donations are voluntary and are not required to use it.
 # Chase es gratuito y de codigo abierto bajo licencia MIT y seguira
 # siendolo. Las donaciones son voluntarias y no son requisito de uso.
 #
-# No real payment details are published yet. Every entry below is
-# commented out on purpose so GitHub does not show a broken or
-# placeholder Sponsor link. Do not uncomment a line until the author
-# has confirmed the real value for that channel.
-# Todavia no hay datos de pago reales publicados. Cada entrada de
-# abajo esta comentada a proposito para que GitHub no muestre un
-# enlace de patrocinio roto o con marcador. No descomentes una linea
-# hasta que el autor confirme el valor real de ese canal.
+# The Sponsor button leads to the support section of the README,
+# where the confirmed Binance Pay ID and cryptocurrency addresses
+# (USDT on BEP20 and BTC on the Bitcoin network) are published.
+# El boton Sponsor lleva a la seccion de apoyo del README, donde
+# estan publicados el Binance Pay ID confirmado y las direcciones
+# de criptomonedas (USDT en BEP20 y BTC en la red Bitcoin).
 #
-# Activation checklist / Lista de activacion:
-# 1. Replace each placeholder with the author's confirmed value.
-#    Reemplaza cada marcador por el valor confirmado por el autor.
-# 2. Uncomment only the channels that are ready.
-#    Descomenta solo los canales que esten listos.
-# 3. Update the "Apoya a Chase / Support Chase" section in README.md
-#    and README.en.md with the same values.
-#    Actualiza la seccion de apoyo en ambos README con los mismos valores.
-#
-# PayPal (replace the placeholder with the confirmed paypal.me user):
-# custom: ["https://www.paypal.me/PENDIENTE_DE_ACTIVAR"]
-#
-# Binance Pay has no FUNDING.yml field of its own; publish the
-# confirmed Binance Pay ID in the README support section instead.
-# Binance Pay no tiene campo propio en FUNDING.yml; publica el
-# Binance Pay ID confirmado en la seccion de apoyo del README.
-#
-# Cryptocurrency addresses (USDT BEP20, USDT Polygon, BTC) also have
-# no FUNDING.yml field; publish the confirmed addresses, with their
-# networks, in the README support section instead.
-# Las direcciones de criptomonedas (USDT BEP20, USDT Polygon, BTC)
-# tampoco tienen campo en FUNDING.yml; publica las direcciones
-# confirmadas, con su red, en la seccion de apoyo del README.
+# PayPal is intentionally not listed yet: it will be added only with
+# a confirmed public paypal.me link. No personal email address is
+# published here or in the README.
+# PayPal todavia no aparece a proposito: se agregara solo con un
+# enlace publico paypal.me confirmado. No se publica ningun correo
+# personal aqui ni en el README.
+custom: ["https://github.com/iglm/chase#apoya-a-chase"]
