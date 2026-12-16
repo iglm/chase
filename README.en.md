@@ -88,10 +88,10 @@ work, on your PC, server or phone. GemBridge is an **optional**
 external hand for large assignments; without it, Chase carries
 on and the assignment waits.
 
-Current code version: **0.19.3**
+Current code version: **0.19.4**
 > Talking to Chase needs no Telegram or WhatsApp: `chase` opens the terminal chat and `chase desktop` the local desktop chat.
 
-([notes](docs/version-0.19.3.en.md)). Installers and the APK
+([notes](docs/version-0.19.4.en.md)). Installers and the APK
 are published per stable release on
 [Releases](https://github.com/iglm/chase/releases); an installed
 Chase updates with `/update` —verified SHA-256, previous

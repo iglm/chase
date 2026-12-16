@@ -20,30 +20,26 @@ func Improvements(rel Release) string {
 	return summarizeNotes(rel.Tag, rel.Notes)
 }
 
-// FetchImprovements es Improvements con red de respaldo: cuando
-// Check cayó al fallback sin API (403 de GitHub) las notas vienen
-// vacías, así que se baja el documento de versión del propio tag
-// (docs/version-X.Y.Z.md en raw.githubusercontent.com). Si algo
-// falla devuelve "" y la actualización sigue igual: el informe
-// nunca bloquea el update.
+// FetchImprovements arma el informe con red: primero el documento
+// de versión del propio tag (docs/version-X.Y.Z.md en
+// raw.githubusercontent.com), que trae las mejoras reales de esa
+// versión, y solo si no existe o falla, las notas de la release
+// (que pueden ser texto genérico o venir vacías si Check cayó al
+// fallback sin API por un 403 de GitHub). Si todo falla devuelve
+// "" y la actualización sigue igual: el informe nunca bloquea.
 func FetchImprovements(ctx context.Context, rel Release) string {
-	if s := Improvements(rel); s != "" {
-		return s
+	if raw := versionDocURL(rel); raw != "" && validateURL(raw) == nil {
+		ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+		var buf strings.Builder
+		_, err := get(ctx, client(30*time.Second), raw, "notas de la versión", 256<<10, &buf)
+		cancel()
+		if err == nil {
+			if s := summarizeNotes(rel.Tag, buf.String()); s != "" {
+				return s
+			}
+		}
 	}
-	raw := versionDocURL(rel)
-	if raw == "" {
-		return ""
-	}
-	if err := validateURL(raw); err != nil {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
-	defer cancel()
-	var buf strings.Builder
-	if _, err := get(ctx, client(30*time.Second), raw, "notas de la versión", 256<<10, &buf); err != nil {
-		return ""
-	}
-	return summarizeNotes(rel.Tag, buf.String())
+	return Improvements(rel)
 }
 
 // versionDocURL deriva la URL raw del documento de versión desde la
