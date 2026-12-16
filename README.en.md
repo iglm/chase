@@ -291,6 +291,16 @@ credits, licenses, what is integrated, what is optional and how
 Chase updates when the author improves a companion:
 [docs/tecnologias-del-autor.en.md](docs/tecnologias-del-autor.en.md).
 
+## Tiny offline models and frontier without fear
+
+Because Chase spends so few tokens, a tiny local model with no
+agentic skills can carry it **offline** —Chase is the agent:
+local tools first, a micro-task with shrunk context, a strict
+contract, cleaning and one repair— and a **frontier** model is
+used without fear, rarely and with minimal context. Recipe,
+`tiny`/`frontier` profiles and honest limits:
+[docs/modelos-pequenos-offline-frontera.en.md](docs/modelos-pequenos-offline-frontera.en.md).
+
 ## Status and honest limits
 
 Full verifiable picture: [docs/ESTADO.en.md](docs/ESTADO.en.md) ·

@@ -703,7 +703,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
 	}
-	answer, inTok, outTok, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, maxOut)
+	answer, inTok, outTok, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
 	if err != nil {
 		// Failed/truncated attempts were billed too: record the
 		// real usage the provider reported for them.

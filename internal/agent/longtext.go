@@ -228,7 +228,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 				fmt.Sprintf("\n\nParte %d de %d del prompt del usuario (trozo %d):\n\n%s", i+1, len(chunks), i+1, ch)
 		}
 		est := budget.EstimateTokens(systemPrompt + userPrompt)
-		ans, in, out, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, 0)
+		ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, 0)
 		if err != nil {
 			if in+out > 0 {
 				a.recordModel("longtext", est, "", in, out)
@@ -271,7 +271,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 				fmt.Sprintf("\nNotas por trozo (grupo %d de %d):\n\n", bi+1, len(batches)) +
 				packer.FenceUntrusted("notas por trozo", joined)
 			est := budget.EstimateTokens(systemPrompt + userPrompt)
-			ans, in, out, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, 0)
+			ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, 0)
 			if err != nil || strings.TrimSpace(ans) == "" {
 				if in+out > 0 {
 					a.recordModel("longtext", est, "", in, out)

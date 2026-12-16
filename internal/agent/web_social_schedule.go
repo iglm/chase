@@ -359,7 +359,7 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 		return Reply{Text: formatResults(results, provider) +
 			"\n\nPresupuesto de tokens alcanzado; no sintetizo hoy.", Route: "budget"}
 	}
-	answer, inTok, outTok, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, a.Limits.MaxOutputPerTurn)
+	answer, inTok, outTok, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, a.Limits.MaxOutputPerTurn)
 	route := "web+cheap"
 	if strong {
 		route = "web+strong"

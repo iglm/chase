@@ -133,7 +133,7 @@ func (a *Agent) pdfAnswer(msg string, strong bool, sess *session.Session) (Reply
 		return Reply{Text: ficha + "\n\nPresupuesto diario agotado; fragmentos relevantes (0 tokens):\n\n" + strings.TrimSpace(frag.String()), Route: "pdf"}, true
 	}
 	maxOut, _ := a.profileFor(msg)
-	ans, in, out, err := a.Client.AskMessages(systemPrompt, userPrompt, strong, maxOut)
+	ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
 	if err != nil {
 		if in+out > 0 {
 			a.recordModel("pdf", budget.EstimateTokens(prompt), "", in, out)
