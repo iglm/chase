@@ -381,6 +381,9 @@ func (b *Bot) handle(u update) {
 		if !b.groupAllowed(u) || strings.TrimSpace(u.Message.Text) == "" {
 			return
 		}
+		if agent.IsLocalModelInstallCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
+			return
+		}
 		rep, err := b.agent.AnswerInSession(voice.MemoryScope(voice.ChatGroup,
 			strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
 			u.Message.Text, false)
@@ -415,6 +418,13 @@ func (b *Bot) handle(u update) {
 			msg += "\nComo dueño puedes: /pending, /approve <código o ID>, /deny <código o ID>, /revoke <ID>, /users."
 		}
 		b.send(chatID, msg)
+		return
+	}
+	// Descargar el modelo local y cambiar el proveedor es del
+	// dueño: un aprobado puede preguntar cuál le sirve, pero no
+	// bajar 1 GB ni cambiar la configuración de Chase.
+	if agent.IsLocalModelInstallCommand(text) && !b.isOwner(st, uid) {
+		b.send(chatID, "Eso lo hace solo el dueño 🐶. Sí puedo decirte qué modelo local le sirve a este equipo: pregúntame «¿cuál modelo local me sirve?».")
 		return
 	}
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})

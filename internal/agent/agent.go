@@ -61,36 +61,38 @@ type Bridge interface {
 // summary, never full history. That is the difference between
 // following the conversation and burning tokens like heavy agents.
 type Agent struct {
-	Store         *memory.Store
-	Ledger        *budget.Ledger
-	Limits        budget.Limits
-	Client        *model.Client
-	Router        *router.Router
-	Bridge        Bridge          // optional; nil/disabled = fully local
-	Shared        *delegate.Store // optional shared GemBridge workspace for big tasks
-	Web           *web.Client
-	Social        *social.Client
-	Schedule      *schedule.Store
-	Cerebro       string
-	Skills        []skills.Skill
-	Sessions      *session.Store
-	Notes         *notes.Store
-	Daily         *daily.Client
-	Voice         *voice.Client
-	Active        *remind.ActiveStore
-	City          string
-	LedgerPath    string
-	Documents     *documents.Store
-	Projects      *project.Store
-	Agenda        *agenda.Store
-	Mailbox       *mailbox.Store
-	Automations   *automations.Store
-	Goals         *goal.Store
-	Plans         *plan.Store
-	LocalHands    *localhands.Hands // hands on this device; nil = from env
-	confirmedOnce bool
-	executingGoal bool
-	turnDepth     int
+	Store             *memory.Store
+	Ledger            *budget.Ledger
+	Limits            budget.Limits
+	Client            *model.Client
+	Router            *router.Router
+	Bridge            Bridge          // optional; nil/disabled = fully local
+	Shared            *delegate.Store // optional shared GemBridge workspace for big tasks
+	Web               *web.Client
+	Social            *social.Client
+	Schedule          *schedule.Store
+	Cerebro           string
+	Skills            []skills.Skill
+	Sessions          *session.Store
+	Notes             *notes.Store
+	Daily             *daily.Client
+	Voice             *voice.Client
+	Active            *remind.ActiveStore
+	City              string
+	LedgerPath        string
+	Documents         *documents.Store
+	Projects          *project.Store
+	Agenda            *agenda.Store
+	Mailbox           *mailbox.Store
+	Automations       *automations.Store
+	Goals             *goal.Store
+	Plans             *plan.Store
+	LocalHands        *localhands.Hands // hands on this device; nil = from env
+	confirmedOnce     bool
+	executingGoal     bool
+	pendingLocalModel bool   // oferta de modelo local esperando «descárgalo»
+	localEngineStop   func() // motor local propio arrancado desde el chat
+	turnDepth         int
 }
 
 // sessionPath places sessions.json next to the token ledger.
@@ -210,6 +212,7 @@ func (a *Agent) identityLine(lang string) string {
 	}
 	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
 		"Para preguntas abiertas uso %s vía %s%s. "+
+		"Si me piden un modelo local, lo hago yo: miro la RAM, recomiendo el probado y, si el dueño ordena, descargo el modelo y mi propio motor y cambio en vivo; nunca mando a instalar Ollama ni runtimes externos. "+
 		"Sí navego internet, sí uso este equipo con manos locales seguras (leer tus carpetas; escribir/abrir/ejecutar con tu confirmación; nunca borro ni toco claves) y no necesitas comandos: dime «lista archivos en Descargas», «busca quién es…» o «recuérdame mañana a las 7…» y yo ejecuto.",
 		a.Client.Cheap, a.providerName(), strong)
 }

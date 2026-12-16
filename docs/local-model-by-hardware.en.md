@@ -11,6 +11,19 @@ engineer to use Chase. That is why there is one command:
 chase modelo-local
 ```
 
+## Also from chat, no terminal needed
+
+Lucas's order (2026-12-16): from Telegram Chase must do it just
+like in the terminal, never telling you to install anything. In
+any channel (Telegram, desktop, terminal, WhatsApp) plain
+language is enough: "which local model fits this machine?"
+recommends by real RAM and offers to download it itself (asking
+changes nothing); "download it" or "use a local model" downloads
+the model and Chase's own engine, smoke-tests it, switches live
+with no restart and persists it for the next start. Your saved
+API key is not deleted. On Telegram, downloading/switching is
+owner-only; approved users may ask for the recommendation.
+
 It detects your RAM, recommends the best local model actually
 tested in Spanish for that machine (2 GB → Qwen2.5 0.5B, 4 GB →
 Qwen2.5 1.5B, 8 GB+ → Qwen2.5 1.5B; Apache-2.0, official Hugging

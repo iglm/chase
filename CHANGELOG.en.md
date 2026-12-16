@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.15] — Local model from chat, just like the terminal
+
+Full note: [docs/version-0.21.15.en.md](docs/version-0.21.15.en.md)
+
+### Fixed
+- From Telegram (and any channel) "which local model fits this machine?" recommends by real RAM and "download it" / "use a local model" downloads model + own engine, smoke-tests, switches live and persists. Never tells you to install Ollama or external runtimes. On Telegram, downloading/switching is owner-only.
+
 ## [0.21.14] — Own local engine: no Ollama, nothing to install
 
 Full note: [docs/version-0.21.14.en.md](docs/version-0.21.14.en.md)

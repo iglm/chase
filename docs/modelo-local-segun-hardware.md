@@ -11,6 +11,23 @@ ingeniero para usar Chase. Por eso existe un solo comando:
 chase modelo-local
 ```
 
+## También desde el chat, sin terminal
+
+Orden de Lucas (2026-12-16): desde Telegram Chase debe hacerlo
+igual que en terminal, sin mandar a instalar nada. En cualquier
+canal (Telegram, desktop, terminal, WhatsApp) basta escribir en
+lenguaje natural:
+
+- «¿cuál modelo local me sirve?» — Chase mira la RAM del equipo
+  donde corre, recomienda el modelo probado y se ofrece a
+  descargarlo él mismo. Preguntar no cambia nada.
+- «descárgalo» (tras la recomendación) o «usa un modelo local» —
+  Chase descarga el modelo y su motor propio, lo prueba, cambia
+  en vivo sin reiniciar y lo deja guardado para el próximo
+  arranque. Tu clave API guardada no se borra.
+- En Telegram, descargar y cambiar el proveedor es solo del
+  dueño; un aprobado puede preguntar la recomendación.
+
 ## Qué hace, en palabras simples
 
 1. **Mira tu equipo**: cuánta RAM tiene y cuántos núcleos.

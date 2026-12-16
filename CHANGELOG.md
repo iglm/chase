@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.15] — Modelo local desde el chat, igual que en terminal
+
+Nota completa: [docs/version-0.21.15.md](docs/version-0.21.15.md)
+
+### Fixed
+- Desde Telegram (y cualquier canal) «¿cuál modelo local me sirve?» recomienda según la RAM real y «descárgalo» / «usa un modelo local» descarga modelo + motor propio, prueba, cambia en vivo y persiste. Nunca manda a instalar Ollama ni runtimes externos. En Telegram, descargar/cambiar es solo del dueño.
+
 ## [0.21.14] — Motor local propio: sin Ollama, sin instalar nada
 
 Nota completa: [docs/version-0.21.14.md](docs/version-0.21.14.md)

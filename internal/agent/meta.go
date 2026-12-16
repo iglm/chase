@@ -93,6 +93,11 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		return det("🐶 Chase " + buildinfo.Version + ".")
 	}
 
+	// --- modelo local sin fricción, igual que en terminal ---
+	if rep, ok := a.localModelAnswer(trim, low); ok {
+		return rep, true
+	}
+
 	// --- /model: catálogo vivo de la API y cambio de modelo ---
 	if rep, ok := a.modelAnswer(trim, low); ok {
 		return rep, true
