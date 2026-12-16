@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.9] — Mini agent OS USB
+
+Full note: [docs/version-0.21.9.en.md](docs/version-0.21.9.en.md)
+
+### Added
+- `chaseusb.apkovl.tar.gz` in every release: Alpine diskless overlay to boot an x86_64 PC from USB with Chase on console, wired DHCP networking and `CHASEDATA`/`ChaseUSB` persistence; chat mode keeps Telegram on `standby` by default. Guide: [docs/usb-mini-sistema-operativo.en.md](docs/usb-mini-sistema-operativo.en.md).
+
 ## [0.21.8] — Clean improvements report
 
 Full note: [docs/version-0.21.8.en.md](docs/version-0.21.8.en.md)

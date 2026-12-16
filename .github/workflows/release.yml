@@ -152,12 +152,14 @@ jobs:
                       z.write(path, os.path.relpath(path, "usb"))
           PYEOF
           unzip -l dist/chase-usb-portable.zip
+          sh scripts/build-usb-os-overlay.sh usb/ChaseUSB/bin/linux-amd64/chase dist/chaseusb.apkovl.tar.gz
+          tar -tzf dist/chaseusb.apkovl.tar.gz
       - name: Checksums and release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cd dist && sha256sum chase-* Chase.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+          cd dist && sha256sum chase-* chaseusb.apkovl.tar.gz Chase.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
           # Notas reales de la versión (informe de mejoras de /update):
           # docs/version-X.Y.Z.md del tag; genérico solo de respaldo.
           NOTES="../docs/version-${TAG#v}.md"
@@ -166,7 +168,7 @@ jobs:
           else
             NOTES_ARG="--notes Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256"
           fi
-          gh release create "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
+          gh release create "$TAG" chase-* chaseusb.apkovl.tar.gz Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
             $NOTES_ARG \
-          || gh release upload "$TAG" chase-* Chase.apk Chase.apk.sha256 SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          || gh release upload "$TAG" chase-* chaseusb.apkovl.tar.gz Chase.apk Chase.apk.sha256 SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber

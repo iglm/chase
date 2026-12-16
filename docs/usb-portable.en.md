@@ -39,3 +39,5 @@ Use `Chase-Desktop-Windows.bat`, `Chase-Desktop-Linux.sh`, or `Chase-Desktop-mac
 Stop Chase with `Ctrl+C` and eject the USB before removing it.
 
 USB swap: see [swap-usb.en.md](swap-usb.en.md) — emergency cushion, not RAM; Chase alone does not need it.
+
+Want the computer to boot from USB as a mini agent operating system? See [usb-mini-sistema-operativo.en.md](usb-mini-sistema-operativo.en.md).

@@ -1,0 +1,103 @@
+#!/bin/sh
+# Chase USB OS: Alpine diskless is only the small host shell; Chase remains
+# the agent. Data (config + cerebro) lives on the USB, never in RAM-only root.
+set -eu
+
+BIN=${CHASE_BIN:-/usr/local/bin/chase}
+DATA=${CHASE_USB_DATA:-}
+MODE=${1:-${CHASE_USB_MODE:-}}
+
+find_data() {
+  if [ -n "$DATA" ]; then
+    mkdir -p "$DATA"
+    printf '%s\n' "$DATA"
+    return 0
+  fi
+  # Preferred: a dedicated persistent partition labelled CHASEDATA.
+  if command -v blkid >/dev/null 2>&1; then
+    dev=$(blkid -L CHASEDATA 2>/dev/null || true)
+    if [ -n "$dev" ]; then
+      mkdir -p /mnt/chasedata
+      if ! grep -qs " /mnt/chasedata " /proc/mounts; then
+        mount -o noatime "$dev" /mnt/chasedata 2>/dev/null || true
+      fi
+      if grep -qs " /mnt/chasedata " /proc/mounts; then
+        printf '%s\n' /mnt/chasedata
+        return 0
+      fi
+    fi
+  fi
+  # Fallback: ChaseUSB folder on the already-mounted boot partition.
+  for base in /media/* /mnt/*; do
+    [ -d "$base" ] || continue
+    if [ -f "$base/ChaseUSB/chase-portable.txt" ] || [ -d "$base/ChaseUSB/config" ]; then
+      printf '%s\n' "$base/ChaseUSB"
+      return 0
+    fi
+  done
+  # Last resort: first writable mounted USB-like media gets a ChaseUSB folder.
+  for base in /media/*; do
+    [ -d "$base" ] && [ -w "$base" ] || continue
+    mkdir -p "$base/ChaseUSB" 2>/dev/null || continue
+    printf '%s\n' "$base/ChaseUSB"
+    return 0
+  done
+  return 1
+}
+
+DATA=$(find_data) || {
+  echo "Chase USB: no encontre particion CHASEDATA ni carpeta ChaseUSB persistente." >&2
+  echo "Crea una particion CHASEDATA (ext4/exFAT) o una carpeta ChaseUSB en la particion de arranque." >&2
+  exit 1
+}
+
+mkdir -p "$DATA/config" "$DATA/cerebro"
+[ -f "$DATA/chase-portable.txt" ] || printf '%s\n' "Chase portable USB. Config and memory stay in this folder." > "$DATA/chase-portable.txt"
+[ -f "$DATA/chase-usb-mode.txt" ] || printf '%s\n' chat > "$DATA/chase-usb-mode.txt"
+if [ -z "$MODE" ]; then
+  MODE=$(tr -d ' \r\n' < "$DATA/chase-usb-mode.txt")
+fi
+case "$MODE" in chat|desktop|telegram|scheduler|shell) ;; *) MODE=chat ;; esac
+
+export CHASE_PORTABLE_DIR="$DATA"
+export CHASE_CEREBRO="$DATA/cerebro"
+export CHASE_ENV_FILE="$DATA/config/chase.env"
+export CHASE_INSTANCE_KIND=usb-os
+export CHASE_INSTANCE_NAME=${CHASE_INSTANCE_NAME:-chase-usb}
+# Safe default: a USB copy must not steal Telegram polling from the server.
+# Only explicit telegram mode becomes the single active poller.
+if [ -z "${CHASE_TELEGRAM_ROLE:-}" ]; then
+  if [ "$MODE" = telegram ]; then
+    CHASE_TELEGRAM_ROLE=active
+  else
+    CHASE_TELEGRAM_ROLE=standby
+  fi
+  export CHASE_TELEGRAM_ROLE
+fi
+if [ -f /usr/local/share/chase/ca-certificates.crt ]; then
+  export SSL_CERT_FILE=${SSL_CERT_FILE:-/usr/local/share/chase/ca-certificates.crt}
+fi
+
+if [ "${CHASE_USB_DRY_RUN:-}" = 1 ]; then
+  printf 'DATA=%s\nMODE=%s\nROLE=%s\nBIN=%s\n' "$DATA" "$MODE" "$CHASE_TELEGRAM_ROLE" "$BIN"
+  exit 0
+fi
+
+# First boot: guided setup writes only to the USB config. In telegram mode
+# setup still needs a local console once; do not loop forever headless.
+if [ ! -f "$CHASE_ENV_FILE" ]; then
+  if [ -t 0 ] && [ -t 1 ]; then
+    "$BIN" setup
+  else
+    echo "Chase USB: primera vez sin configuracion. Arranca en modo chat para ejecutar setup." >&2
+    exit 2
+  fi
+fi
+
+case "$MODE" in
+  chat) exec "$BIN" ;;
+  desktop) exec "$BIN" desktop ;;
+  telegram) exec "$BIN" -telegram ;;
+  scheduler) exec "$BIN" -scheduler ;;
+  shell) exec /bin/sh -l ;;
+esac

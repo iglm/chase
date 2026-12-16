@@ -1,0 +1,9 @@
+#!/bin/sh
+# tty1 entrypoint: Chase chat is the face of the mini OS. If it exits,
+# pause before respawn so a config error does not become a tight loop.
+while :; do
+  /usr/local/bin/chase-usb-init chat
+  echo
+  echo "Chase termino. Reiniciando en 5 segundos; Ctrl+C para consola de rescate."
+  sleep 5
+done

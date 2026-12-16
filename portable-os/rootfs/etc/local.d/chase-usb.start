@@ -1,0 +1,13 @@
+#!/bin/sh
+# Start Telegram/scheduler only when the persistent mode file asks for it.
+# Chat mode is handled on tty1 by inittab, not as a background daemon.
+for f in /mnt/chasedata/chase-usb-mode.txt /media/*/ChaseUSB/chase-usb-mode.txt; do
+  [ -f "$f" ] || continue
+  mode=$(tr -d ' \r\n' < "$f")
+  case "$mode" in
+    telegram|scheduler)
+      nohup /usr/local/bin/chase-usb-init "$mode" >/var/log/chase-usb.log 2>&1 &
+      ;;
+  esac
+  break
+done

@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.9] — USB mini sistema operativo agente
+
+Nota completa: [docs/version-0.21.9.md](docs/version-0.21.9.md)
+
+### Added
+- `chaseusb.apkovl.tar.gz` en cada release: capa Alpine diskless para arrancar un PC x86_64 desde USB con Chase en consola, red cableada DHCP y persistencia `CHASEDATA`/`ChaseUSB`; modo chat en Telegram `standby` por defecto. Guía: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md).
+
 ## [0.21.8] — Informe de mejoras limpio
 
 Nota completa: [docs/version-0.21.8.md](docs/version-0.21.8.md)

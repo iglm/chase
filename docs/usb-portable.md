@@ -39,3 +39,5 @@ Usa `Chase-Desktop-Windows.bat`, `Chase-Desktop-Linux.sh` o `Chase-Desktop-macOS
 Antes de retirar la memoria, detén Chase con `Ctrl+C` y expulsa la USB desde el sistema operativo.
 
 Swap en la USB: ver [swap-usb.md](swap-usb.md) — colchón de emergencia, no RAM; Chase solo no lo necesita.
+
+¿Quieres que el computador arranque desde la USB como mini sistema operativo agente? Ver [usb-mini-sistema-operativo.md](usb-mini-sistema-operativo.md).
