@@ -122,6 +122,7 @@ var es = texts{
 	gemURL:              "URL MCP de GemBridge",
 	gemToken:            "Token de GemBridge (oculto, opcional)",
 	gemTools:            "Herramientas permitidas, separadas por coma (opcional; vacío = solo lectura automática)",
+	sharedDir:           "Carpeta compartida de encargos (opcional)",
 	stepPaths:           "\n— Paso 5 de 5 · Memoria y registro —",
 	cerebroPath:         "Carpeta del cerebro (memoria Markdown)",
 	ledgerPath:          "Archivo ledger de tokens (opcional, Enter = junto al cerebro)",
@@ -196,6 +197,7 @@ var en = texts{
 	gemURL:              "GemBridge MCP URL",
 	gemToken:            "GemBridge token (hidden, optional)",
 	gemTools:            "Allowed tools, comma-separated (optional; empty = automatic read-only)",
+	sharedDir:           "Shared tasks folder (optional)",
 	stepPaths:           "\n— Step 5 of 5 · Memory and ledger —",
 	cerebroPath:         "Cerebro folder (Markdown memory)",
 	ledgerPath:          "Token ledger file (optional, Enter = next to the cerebro)",
@@ -329,9 +331,9 @@ func (w *wizard) yesNo(prompt string, def bool) (bool, error) {
 		switch strings.ToLower(s) {
 		case "":
 			return def, nil
-		case "s", "si", "sí", "y", "yes", "sim", "oui", "o", "ja", "j", "sì", "да", "д", "是", "好", "はい":
+		case "s", "si", "sí", "y", "yes", "sim", "oui", "o", "ja", "j", "sì", "да", "д", "是", "好", "はい", "បាទ", "예", "हाँ", "نعم":
 			return true, nil
-		case "n", "no", "não", "nao", "non", "nein", "nee", "нет", "否", "不", "いいえ":
+		case "n", "no", "não", "nao", "non", "nein", "nee", "нет", "否", "不", "いいえ", "ទេ", "아니요", "नहीं", "لا":
 			return false, nil
 		}
 		w.println(w.t.invalid)
