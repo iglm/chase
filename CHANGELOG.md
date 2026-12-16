@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.8] — Informe de mejoras limpio
+
+Nota completa: [docs/version-0.21.8.md](docs/version-0.21.8.md)
+
+### Fixed
+- El informe de mejoras ya no arrastra el enlace de idioma ni la línea de autoría del documento de versión.
+
 ## [0.21.7] — /update sin contar de más, informe intacto
 
 Nota completa: [docs/version-0.21.7.md](docs/version-0.21.7.md)

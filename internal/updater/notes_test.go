@@ -14,7 +14,7 @@ func TestImprovementsInforme(t *testing.T) {
 		Version: "0.19.2",
 		URL:     "https://github.com/iglm/chase/releases/tag/v0.19.2",
 		Notes: "# Chase 0.19.2 — auditoría profunda de errores\n\n" +
-			"[Español](version-0.19.2.md) · [English](version-0.19.2.en.md)\n\n" +
+			"[English](version-0.19.2.en.md)\n\n" +
 			"Autor: Lucas Mateo Tabares Franco · Licencia MIT\n\n" +
 			"## Corregido\n\n" +
 			"- **/update solo**: se actualiza sin «aplicar» y muestra\n" +
@@ -33,7 +33,7 @@ func TestImprovementsInforme(t *testing.T) {
 			t.Errorf("informe sin %q:\n%s", want, got)
 		}
 	}
-	for _, banned := range []string{"Autor:", "go test verde", "**", "[English]"} {
+	for _, banned := range []string{"Autor:", "go test verde", "**", "[English]", "English /update", "Español ·"} {
 		if strings.Contains(got, banned) {
 			t.Errorf("informe con ruido %q:\n%s", banned, got)
 		}

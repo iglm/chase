@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.8] — Clean improvements report
+
+Full note: [docs/version-0.21.8.en.md](docs/version-0.21.8.en.md)
+
+### Fixed
+- The improvements report no longer drags the language link or author line from the version document.
+
 ## [0.21.7] — /update without oversharing, report kept
 
 Full note: [docs/version-0.21.7.en.md](docs/version-0.21.7.en.md)

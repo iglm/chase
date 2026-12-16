@@ -65,10 +65,11 @@ func versionDocURL(rel Release) string {
 }
 
 var (
-	mdLink   = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
-	mdBold   = regexp.MustCompile(`\*\*([^*]+)\*\*`)
-	mdCode   = regexp.MustCompile("`([^`]+)`")
-	mdSpaces = regexp.MustCompile(`\s+`)
+	mdLink     = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
+	mdBold     = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	mdCode     = regexp.MustCompile("`([^`]+)`")
+	mdSpaces   = regexp.MustCompile(`\s+`)
+	mdOnlyLink = regexp.MustCompile(`^\[[^\]]+\]\([^)]*\)$`)
 )
 
 func cleanMD(s string) string {
@@ -119,8 +120,9 @@ func summarizeNotes(tag, notes string) string {
 			continue
 		}
 		// Ruido de cabecera de los docs de versión.
-		if strings.HasPrefix(line, "Autor:") || strings.Contains(line, "· [English]") ||
-			strings.Contains(line, "· [Español]") {
+		if strings.HasPrefix(line, "Autor:") || strings.HasPrefix(line, "Author:") ||
+			strings.Contains(line, "· [English]") || strings.Contains(line, "· [Español]") ||
+			mdOnlyLink.MatchString(line) {
 			continue
 		}
 		if strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* ") || strings.HasPrefix(line, "• ") {
