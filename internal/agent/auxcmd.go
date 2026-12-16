@@ -97,6 +97,35 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			if text == "" {
 				return Reply{}, false
 			}
+			// A dedicated decisions model answers typed and
+			// calibrated in one cheap call; without one, the
+			// daily chat model classifies as before.
+			if slotOK(model.AuxDecision) {
+				answers, inTok, outTok, derr := a.Client.Decide(text, map[string]model.DecisionQuestion{
+					"categoria": {
+						Type:         "choice",
+						Instructions: "¿En qué categoría cae este texto del dueño?",
+						Criteria: map[string]any{
+							"agro":       "agricultura, café, finca, cultivos",
+							"trabajo":    "trabajo, oficina, documentos, reuniones",
+							"finanzas":   "dinero, pagos, bancos, precios",
+							"salud":      "salud, citas médicas, medicamentos",
+							"tecnologia": "computadores, programas, agentes, modelos",
+							"personal":   "familia y vida personal",
+							"otro":       "ninguna de las anteriores",
+						},
+					},
+				})
+				if derr == nil {
+					ans := answers["categoria"]
+					prob := ""
+					if p, ok := ans.Probabilities[ans.Choice]; ok {
+						prob = fmt.Sprintf(" (probabilidad %.0f%%)", p*100)
+					}
+					a.recordModel("aux-decision", len(text)/4, ans.Choice, inTok, outTok)
+					return Reply{Text: "Categoría: " + ans.Choice + prob, Route: "aux-decision", Input: inTok, Output: outTok}, true
+				}
+			}
 			ans, inTok, outTok, err := a.Client.AskAux(model.AuxDecision,
 				"Clasifica el texto del dueño en una categoría corta y di por qué en una línea. Sin inventar datos.",
 				text, 200)

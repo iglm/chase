@@ -350,3 +350,37 @@ func TestWizardLocalOllamaAsksLoadedModelNoKey(t *testing.T) {
 		}
 	}
 }
+
+func TestWizardOpenRouterAuxiliaryPack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	cfg := Config{OutPath: path, Lang: "es", Catalog: func(base string) ([]model.ModelInfo, error) {
+		return []model.ModelInfo{
+			{ID: "deepseek/deepseek-v4.1-flash", PromptUSD: 0.05, OutputUSD: 0.48, HasPricing: true, InputModalities: []string{"text", "image"}, OutputModalities: []string{"text"}},
+			{ID: "liquid/d1.3", PromptUSD: 0.02, OutputUSD: 0, HasPricing: true, InputModalities: []string{"text", "image"}, OutputModalities: []string{"decisions"}},
+			{ID: "intfloat/multilingual-e5-large", PromptUSD: 0.01, OutputUSD: 0, HasPricing: true, OutputModalities: []string{"embeddings"}},
+			{ID: "cohere/rerank-5-fast", PromptUSD: 0.02, OutputUSD: 0, HasPricing: true, OutputModalities: []string{"rerank"}},
+			{ID: "openai/whisper-large-v3-turbo", PromptUSD: 3.33, OutputUSD: 0, HasPricing: true, OutputModalities: []string{"transcription"}},
+		}, nil
+	}}
+	// Provider, daily, strong skip, accept aux pack (Enter),
+	// key, no Google fallback, no channels, no test, write.
+	input := strings.Join([]string{"1", "", "", "", fakeKey, "n", "n", "n", "n", "n", "s", ""}, "\n")
+	_, out, err := runWizard(t, input, cfg)
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	data, _ := os.ReadFile(path)
+	for _, want := range []string{
+		"CHASE_MODEL_DECISION='liquid/d1.3'",
+		"CHASE_MODEL_EMBEDDINGS='intfloat/multilingual-e5-large'",
+		"CHASE_MODEL_RERANK='cohere/rerank-5-fast'",
+		"CHASE_MODEL_TRANSCRIPTION='openai/whisper-large-v3-turbo'",
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("aux pack missing %s:\n%s", want, data)
+		}
+	}
+	if !strings.Contains(out, "paquete auxiliar") {
+		t.Fatalf("aux pack suggestion missing:\n%s", out)
+	}
+}

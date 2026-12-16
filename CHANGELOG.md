@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.13] — Paneo OpenRouter: auxiliares de verdad
+
+Nota completa: [docs/version-0.21.13.md](docs/version-0.21.13.md)
+
+### Added
+- Catálogo OpenRouter completo por modalidades, decisiones por `/decisions`, ranking pago estable y paquete auxiliar sugerido en `chase setup`. Paneo: [docs/openrouter-modelos-auxiliares.md](docs/openrouter-modelos-auxiliares.md).
+
 ## [0.21.12] — Licencias monetizables: fuera Qwen2.5 3B
 
 Nota completa: [docs/version-0.21.12.md](docs/version-0.21.12.md)

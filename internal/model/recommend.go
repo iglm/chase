@@ -53,7 +53,7 @@ func priceUSD(v float64) string {
 // instead of inventing a number.
 func (m ModelInfo) PriceLabel(lang string) string {
 	es := lang == "es" || lang == "pt"
-	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && !m.HasBlended && m.ImageUSD <= 0 && m.RequestUSD <= 0) {
+	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && !m.HasBlended && m.ImageUSD <= 0 && m.ImageOutputUSD <= 0 && m.AudioUSD <= 0 && m.AudioOutputUSD <= 0 && m.RequestUSD <= 0) {
 		return ""
 	}
 	var parts []string
@@ -88,7 +88,7 @@ func (m ModelInfo) PriceLabel(lang string) string {
 		return strings.Join(parts, " · ")
 	}
 	if m.PromptUSD >= 0 || m.OutputUSD >= 0 {
-		if m.PromptUSD == 0 && m.OutputUSD == 0 && m.ImageUSD <= 0 && m.RequestUSD <= 0 {
+		if m.PromptUSD == 0 && m.OutputUSD == 0 && m.ImageUSD <= 0 && m.ImageOutputUSD <= 0 && m.AudioUSD <= 0 && m.AudioOutputUSD <= 0 && m.RequestUSD <= 0 {
 			if es {
 				return "gratis según catálogo"
 			}
@@ -101,10 +101,22 @@ func (m ModelInfo) PriceLabel(lang string) string {
 		if out < 0 {
 			out = 0
 		}
+		unitES, unitEN := "por 1M tokens", "per 1M tokens"
+		for _, o := range m.OutputModalities {
+			if o == "speech" || o == "transcription" {
+				// OpenRouter quotes these by second/character/
+				// token/hour depending on the model; never call
+				// the listed unit a token when it may not be one.
+				unitES, unitEN = "por 1M unidades listadas (segundo/carácter/token según el modelo)", "per 1M listed units (second/character/token by model)"
+				if (m.PromptRaw >= 0.001 && m.PromptRaw <= 1) || (m.OutputRaw >= 0.001 && m.OutputRaw <= 1) {
+					unitES, unitEN = "según catálogo (unidad del modelo: hora/segundo/carácter)", "as listed (model unit: hour/second/character)"
+				}
+			}
+		}
 		if es {
-			parts = append(parts, fmt.Sprintf("%s entrada / %s salida por 1M tokens", priceUSD(in), priceUSD(out)))
+			parts = append(parts, fmt.Sprintf("%s entrada / %s salida %s", priceUSD(in), priceUSD(out), unitES))
 		} else {
-			parts = append(parts, fmt.Sprintf("%s in / %s out per 1M tokens", priceUSD(in), priceUSD(out)))
+			parts = append(parts, fmt.Sprintf("%s in / %s out %s", priceUSD(in), priceUSD(out), unitEN))
 		}
 	}
 	if m.ImageUSD > 0 {
@@ -112,6 +124,27 @@ func (m ModelInfo) PriceLabel(lang string) string {
 			parts = append(parts, priceUSD(m.ImageUSD)+" por imagen de entrada")
 		} else {
 			parts = append(parts, priceUSD(m.ImageUSD)+" per input image")
+		}
+	}
+	if m.ImageOutputUSD > 0 {
+		if es {
+			parts = append(parts, priceUSD(m.ImageOutputUSD)+" por token de imagen de salida")
+		} else {
+			parts = append(parts, priceUSD(m.ImageOutputUSD)+" per output image token")
+		}
+	}
+	if m.AudioUSD > 0 {
+		if es {
+			parts = append(parts, priceUSD(m.AudioUSD)+" por unidad de audio listada")
+		} else {
+			parts = append(parts, priceUSD(m.AudioUSD)+" per listed audio unit")
+		}
+	}
+	if m.AudioOutputUSD > 0 {
+		if es {
+			parts = append(parts, priceUSD(m.AudioOutputUSD)+" por unidad de audio de salida listada")
+		} else {
+			parts = append(parts, priceUSD(m.AudioOutputUSD)+" per listed output-audio unit")
 		}
 	}
 	if m.RequestUSD > 0 {
@@ -128,7 +161,7 @@ func (m ModelInfo) PriceLabel(lang string) string {
 // class: token prices summed, image/request prices scaled to a
 // comparable magnitude. Only order inside the class matters.
 func (m ModelInfo) effectiveCost() (float64, bool) {
-	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && !m.HasBlended && m.ImageUSD <= 0 && m.RequestUSD <= 0) {
+	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && !m.HasBlended && m.ImageUSD <= 0 && m.ImageOutputUSD <= 0 && m.AudioUSD <= 0 && m.AudioOutputUSD <= 0 && m.RequestUSD <= 0) {
 		return 0, false
 	}
 	cost := 0.0
@@ -148,6 +181,46 @@ func (m ModelInfo) effectiveCost() (float64, bool) {
 	}
 	if m.RequestUSD > 0 {
 		cost += m.RequestUSD * 1000 // per 1000 requests
+	}
+	if m.ImageOutputUSD > 0 {
+		cost += m.ImageOutputUSD * 1000 // ~1000 image tokens
+	}
+	if m.AudioUSD > 0 {
+		cost += m.AudioUSD * 1000
+	}
+	if m.AudioOutputUSD > 0 {
+		cost += m.AudioOutputUSD * 1000
+	}
+	return cost, true
+}
+
+// effectiveCostFor adjusts the two classes whose listed unit is
+// not a token: speech quoted per second and transcription quoted
+// per hour must not look near-free next to per-token prices.
+func (m ModelInfo) effectiveCostFor(class AuxClass) (float64, bool) {
+	cost, ok := m.effectiveCost()
+	if !ok {
+		return 0, false
+	}
+	switch class {
+	case AuxSpeech:
+		// A raw completion like 0.0025 is per second of audio
+		// (~US$9/hour), not per million anything.
+		if m.OutputRaw >= 0.001 && m.OutputRaw <= 1 {
+			cost += m.OutputRaw * 3600
+		}
+		if m.PromptRaw >= 0.001 && m.PromptRaw <= 1 {
+			cost += m.PromptRaw * 3600
+		}
+	case AuxTranscription:
+		// Prompt >1 means per-million-seconds (Whisper shape:
+		// 3.33 -> ~US$0.012/hour); prompt <=1 means per hour
+		// already (Microsoft shape: 0.10/hour). Compare per hour.
+		if m.PromptRaw >= 0.001 {
+			cost = m.PromptRaw // per hour already
+		} else if m.PromptRaw > 0 {
+			cost = m.PromptRaw * 3600 // per second -> per hour
+		}
 	}
 	return cost, true
 }
@@ -179,10 +252,13 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 		score := 50.0
 		var reasons []string
 
-		if cost, ok := m.effectiveCost(); ok {
+		if cost, ok := m.effectiveCostFor(class); ok {
 			switch {
 			case cost == 0:
-				score += 18
+				// Free is welcome, but a cheap paid stable model is
+				// the safer default for an old PC that must just
+				// work: free tiers throttle and disappear.
+				score += 6
 				reasons = append(reasons, "gratis en el catálogo (ojo: los tiers gratis tienen límites)")
 			default:
 				// Log scale: each 10x cheaper is worth ~6 points.
@@ -192,7 +268,19 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 				}
 			}
 			if strings.HasSuffix(strings.ToLower(m.ID), ":free") {
-				score -= 3
+				score -= 8
+			}
+			if strings.HasSuffix(strings.ToLower(m.ID), ":batch") {
+				score -= 14
+				reasons = append(reasons, "batch: barato pero no interactivo")
+			}
+			if strings.HasSuffix(strings.ToLower(m.ID), ":tee") {
+				score -= 6
+				reasons = append(reasons, "variante TEE: proveedor menos común")
+			}
+			if strings.HasPrefix(m.ID, "~") {
+				score -= 4
+				reasons = append(reasons, "alias móvil: puede cambiar bajo tus pies")
 			}
 		} else {
 			score -= 5
@@ -210,6 +298,11 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 			score += 4
 		}
 
+		desc := strings.ToLower(m.Description)
+		if strings.Contains(desc, "multilingual") || strings.Contains(desc, "spanish") || strings.Contains(desc, "100 languages") || strings.Contains(desc, "90 languages") || strings.Contains(desc, "99+") {
+			score += 5
+			reasons = append(reasons, "multilingüe según el catálogo")
+		}
 		if m.SupportsTools {
 			switch class {
 			case AuxText, AuxVision, AuxVideo, AuxDecision, AuxAudioDecision:
@@ -235,6 +328,15 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 				}
 			}
 		}
+		// Specialist one-trick models are cheap because they only
+		// do one job; they must not become the general auxiliary.
+		for _, h := range []string{"summarize", "extract", "toolcall", "remove-background", "panorama", "router"} {
+			if strings.Contains(id, h) && class != AuxDecision {
+				score -= 16
+				reasons = append(reasons, "especialista de una sola tarea, no auxiliar general")
+				break
+			}
+		}
 		for _, h := range unstableHints {
 			if strings.Contains(id, h) {
 				score -= 8
@@ -256,8 +358,8 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 		if out[i].Score != out[j].Score {
 			return out[i].Score > out[j].Score
 		}
-		ci, _ := out[i].Model.effectiveCost()
-		cj, _ := out[j].Model.effectiveCost()
+		ci, _ := out[i].Model.effectiveCostFor(class)
+		cj, _ := out[j].Model.effectiveCostFor(class)
 		if ci != cj {
 			return ci < cj
 		}

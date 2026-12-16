@@ -105,3 +105,44 @@ func TestPriceLabelBlendedAndSortByPrice(t *testing.T) {
 		t.Fatalf("sort by price: %+v", cat)
 	}
 }
+
+func TestClassifyOpenRouterOutputModalities(t *testing.T) {
+	cases := []struct {
+		m    ModelInfo
+		want AuxClass
+	}{
+		{ModelInfo{ID: "liquid/d1", InputModalities: []string{"text", "image"}, OutputModalities: []string{"decisions"}, Endpoints: []string{"/api/v1/decisions"}}, AuxDecision},
+		{ModelInfo{ID: "google/gemini-decision", InputModalities: []string{"text", "audio"}, OutputModalities: []string{"decisions"}}, AuxAudioDecision},
+		{ModelInfo{ID: "x/embed", OutputModalities: []string{"embeddings"}}, AuxEmbeddings},
+		{ModelInfo{ID: "x/rerank", OutputModalities: []string{"rerank"}}, AuxRerank},
+		{ModelInfo{ID: "x/tts", OutputModalities: []string{"speech"}}, AuxSpeech},
+		{ModelInfo{ID: "x/asr", OutputModalities: []string{"transcription"}}, AuxTranscription},
+		{ModelInfo{ID: "x/video-gen", OutputModalities: []string{"video"}}, AuxVideoGeneration},
+	}
+	for _, tc := range cases {
+		found := false
+		for _, c := range ClassifyModel(tc.m) {
+			if c == tc.want {
+				found = true
+			}
+			if c == AuxText {
+				t.Fatalf("%s must not classify as text: %v", tc.m.ID, ClassifyModel(tc.m))
+			}
+		}
+		if !found {
+			t.Fatalf("%s missing %s: %v", tc.m.ID, tc.want, ClassifyModel(tc.m))
+		}
+	}
+}
+
+func TestRecommendAuxPaidStableBeatsFreeAndBatch(t *testing.T) {
+	cat := []ModelInfo{
+		{ID: "x/decision:free", PromptUSD: 0, OutputUSD: 0, HasPricing: true, ContextLength: 262144, OutputModalities: []string{"decisions"}},
+		{ID: "x/decision:batch", PromptUSD: 0.001, OutputUSD: 0, HasPricing: true, ContextLength: 262144, OutputModalities: []string{"decisions"}},
+		{ID: "x/decision-flash", PromptUSD: 0.02, OutputUSD: 0, HasPricing: true, ContextLength: 65536, OutputModalities: []string{"decisions"}},
+	}
+	recs := RecommendAux(AuxDecision, cat, 0)
+	if len(recs) != 3 || recs[0].Model.ID != "x/decision-flash" {
+		t.Fatalf("paid stable must win: %+v", recs)
+	}
+}

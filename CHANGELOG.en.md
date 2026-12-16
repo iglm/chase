@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.13] — OpenRouter scan: real auxiliaries
+
+Full note: [docs/version-0.21.13.en.md](docs/version-0.21.13.en.md)
+
+### Added
+- Full OpenRouter catalog by modality, decisions through `/decisions`, paid-stable ranking and the auxiliary pack suggested in `chase setup`. Scan: [docs/openrouter-auxiliary-models.en.md](docs/openrouter-auxiliary-models.en.md).
+
 ## [0.21.12] — Monetizable licenses: Qwen2.5 3B removed
 
 Full note: [docs/version-0.21.12.en.md](docs/version-0.21.12.en.md)

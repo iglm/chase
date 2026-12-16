@@ -11,6 +11,7 @@ package model
 //	vision         CHASE_MODEL_VISION         (image/file in -> text)
 //	image          CHASE_MODEL_IMAGE          (text -> image)
 //	video          CHASE_MODEL_VIDEO          (video in -> text)
+//	video_generation CHASE_MODEL_VIDEO_GENERATION (text/image -> video)
 //	speech         CHASE_MODEL_SPEECH         (text -> voice, TTS)
 //	transcription  CHASE_MODEL_TRANSCRIPTION  (voice -> text, STT;
 //	                 alias of the historical CHASE_STT_MODEL)
@@ -60,16 +61,17 @@ import (
 type AuxClass string
 
 const (
-	AuxText          AuxClass = "text"
-	AuxVision        AuxClass = "vision"
-	AuxImage         AuxClass = "image"
-	AuxVideo         AuxClass = "video"
-	AuxSpeech        AuxClass = "speech"
-	AuxTranscription AuxClass = "transcription"
-	AuxEmbeddings    AuxClass = "embeddings"
-	AuxDecision      AuxClass = "decision"
-	AuxRerank        AuxClass = "rerank"
-	AuxAudioDecision AuxClass = "audio_decision"
+	AuxText            AuxClass = "text"
+	AuxVision          AuxClass = "vision"
+	AuxImage           AuxClass = "image"
+	AuxVideo           AuxClass = "video"
+	AuxVideoGeneration AuxClass = "video_generation"
+	AuxSpeech          AuxClass = "speech"
+	AuxTranscription   AuxClass = "transcription"
+	AuxEmbeddings      AuxClass = "embeddings"
+	AuxDecision        AuxClass = "decision"
+	AuxRerank          AuxClass = "rerank"
+	AuxAudioDecision   AuxClass = "audio_decision"
 )
 
 // AuxSlot describes one auxiliary class and its live configuration.
@@ -100,6 +102,7 @@ var auxDefs = []struct {
 	{AuxVision, "visión (imagen/archivo → texto)", "vision (image/file → text)", true, true},
 	{AuxImage, "imagen (texto → imagen)", "image (text → image)", false, false},
 	{AuxVideo, "video (video → texto)", "video (video → text)", true, true},
+	{AuxVideoGeneration, "generación de video (texto/imagen → video)", "video generation (text/image → video)", false, false},
 	{AuxSpeech, "voz (texto → audio, TTS)", "speech (text → audio, TTS)", false, false},
 	{AuxTranscription, "transcripción (audio → texto, STT)", "transcription (audio → text, STT)", false, false},
 	{AuxEmbeddings, "embeddings (texto → vectores)", "embeddings (text → vectors)", false, false},
@@ -135,6 +138,8 @@ func ParseAuxClass(s string) (AuxClass, bool) {
 		return AuxImage, true
 	case "video", "vídeo":
 		return AuxVideo, true
+	case "video_generation", "video-generation", "generar-video", "generacion-video", "generación-video":
+		return AuxVideoGeneration, true
 	case "speech", "voz", "tts", "audio", "habla":
 		return AuxSpeech, true
 	case "transcription", "transcripcion", "transcripción", "stt", "oido", "oído", "escucha":
@@ -274,8 +279,15 @@ func (c *Client) SetAux(class AuxClass, id string) {
 // hints for APIs that publish none. It never invents a class the
 // catalog does not support: a plain text model is text-only.
 func ClassifyModel(m ModelInfo) []AuxClass {
-	in := strings.Join(m.InputModalities, " ")
-	out := strings.Join(m.OutputModalities, " ")
+	inSet := map[string]bool{}
+	for _, v := range m.InputModalities {
+		inSet[strings.ToLower(strings.TrimSpace(v))] = true
+	}
+	outSet := map[string]bool{}
+	for _, v := range m.OutputModalities {
+		outSet[strings.ToLower(strings.TrimSpace(v))] = true
+	}
+	endpoints := strings.Join(m.Endpoints, " ")
 	id := strings.ToLower(m.ID + " " + m.Name)
 	var classes []AuxClass
 	add := func(c AuxClass) {
@@ -286,38 +298,62 @@ func ClassifyModel(m ModelInfo) []AuxClass {
 		}
 		classes = append(classes, c)
 	}
-	if strings.Contains(in, "image") || strings.Contains(in, "file") {
-		add(AuxVision)
+	// Published output modalities are authoritative. This matters
+	// on OpenRouter, where decisions/speech/transcription/
+	// embeddings/rerank/image/video are separate catalog classes,
+	// not chat models with suggestive names.
+	if outSet["decisions"] || strings.Contains(endpoints, "/decisions") {
+		add(AuxDecision)
+		if inSet["audio"] {
+			add(AuxAudioDecision)
+		}
 	}
-	if strings.Contains(in, "video") {
-		add(AuxVideo)
-	}
-	if strings.Contains(out, "image") {
-		add(AuxImage)
-	}
-	if strings.Contains(out, "audio") || strings.Contains(out, "speech") ||
-		strings.Contains(id, "tts") || strings.Contains(id, "text-to-speech") {
+	if outSet["speech"] || strings.Contains(endpoints, "/audio/speech") {
 		add(AuxSpeech)
 	}
-	if strings.Contains(in, "audio") && strings.Contains(out, "text") ||
-		strings.Contains(id, "whisper") || strings.Contains(id, "transcribe") ||
-		strings.Contains(id, "speech-to-text") || strings.Contains(id, "stt") {
+	if outSet["transcription"] || strings.Contains(endpoints, "/audio/transcriptions") {
 		add(AuxTranscription)
 	}
-	if strings.Contains(id, "embed") {
+	if outSet["embeddings"] || strings.Contains(endpoints, "/embeddings") {
 		add(AuxEmbeddings)
 	}
-	if strings.Contains(id, "rerank") {
+	if outSet["rerank"] || strings.Contains(endpoints, "/rerank") {
 		add(AuxRerank)
 	}
-	if strings.Contains(in, "text") && strings.Contains(out, "text") {
-		add(AuxText)
+	if outSet["image"] || strings.Contains(endpoints, "/images") {
+		add(AuxImage)
 	}
-	if strings.Contains(in, "audio") && (strings.Contains(id, "decision") || strings.Contains(id, "classif") || strings.Contains(id, "moderation")) {
-		add(AuxAudioDecision)
+	if outSet["video"] || strings.Contains(endpoints, "/videos") {
+		add(AuxVideoGeneration)
 	}
-	if strings.Contains(id, "decision") || strings.Contains(id, "classif") ||
-		strings.Contains(id, "moderation") {
+	if outSet["text"] {
+		if inSet["image"] || inSet["file"] {
+			add(AuxVision)
+		}
+		if inSet["video"] {
+			add(AuxVideo)
+		}
+		// A text-output catalog entry is auxiliary text only when
+		// it is chat-shaped (or the API publishes no endpoints).
+		if len(m.Endpoints) == 0 || strings.Contains(endpoints, "/chat/completions") {
+			add(AuxText)
+		}
+	}
+	if len(classes) > 0 {
+		return classes
+	}
+	// Fallback for APIs that publish no modalities/endpoints:
+	// clear ID hints only, never a plain text model in disguise.
+	switch {
+	case strings.Contains(id, "embed"):
+		add(AuxEmbeddings)
+	case strings.Contains(id, "rerank"):
+		add(AuxRerank)
+	case strings.Contains(id, "tts") || strings.Contains(id, "text-to-speech"):
+		add(AuxSpeech)
+	case strings.Contains(id, "whisper") || strings.Contains(id, "transcribe") || strings.Contains(id, "speech-to-text"):
+		add(AuxTranscription)
+	case strings.Contains(id, "decision") || strings.Contains(id, "classif") || strings.Contains(id, "moderation"):
 		add(AuxDecision)
 	}
 	return classes
@@ -379,6 +415,57 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 	}
 	c.LastUsed = ep.Model + "@aux-" + string(class)
 	return data, resp.Header.Get("Content-Type"), nil
+}
+
+// DecisionQuestion is one typed question for a dedicated
+// decisions model (OpenRouter POST /decisions): noul (yes/no
+// probability), choice (one of criteria) or score (ordered levels).
+type DecisionQuestion struct {
+	Type         string         `json:"type"`
+	Instructions string         `json:"instructions"`
+	Criteria     map[string]any `json:"criteria,omitempty"`
+}
+
+// DecisionAnswer is one typed answer; only the fields matching
+// Type are populated.
+type DecisionAnswer struct {
+	Type          string             `json:"type"`
+	Noul          *float64           `json:"noul,omitempty"`
+	Choice        string             `json:"choice,omitempty"`
+	Score         *float64           `json:"score,omitempty"`
+	Probabilities map[string]float64 `json:"probabilities,omitempty"`
+	Confidence    *float64           `json:"confidence,omitempty"`
+}
+
+// Decide calls the dedicated decision slot. It is deliberately
+// separate from AskAux: decision models do not speak chat
+// completions, they return calibrated typed answers in one call,
+// which is why they are so cheap for routing/classification.
+func (c *Client) Decide(state any, questions map[string]DecisionQuestion) (map[string]DecisionAnswer, int, int, error) {
+	ep, slot := c.auxEndpoint(AuxDecision)
+	if slot.Auto {
+		return nil, 0, 0, fmt.Errorf("sin modelo de decisiones dedicado; el diario sigue en modo chat")
+	}
+	if ok, why := c.ShouldUseAuxiliary(AuxDecision, false, 0); !ok {
+		return nil, 0, 0, fmt.Errorf("%s", why)
+	}
+	data, _, err := c.auxPost(AuxDecision, "/decisions", map[string]any{
+		"model": ep.Model, "state": state, "questions": questions,
+	})
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	var r struct {
+		Answers map[string]DecisionAnswer `json:"answers"`
+		Usage   struct {
+			InputTokens  int `json:"input_tokens"`
+			OutputTokens int `json:"output_tokens"`
+		} `json:"usage"`
+	}
+	if json.Unmarshal(data, &r) != nil || len(r.Answers) == 0 {
+		return nil, 0, 0, fmt.Errorf("respuesta de decisiones ilegible")
+	}
+	return r.Answers, r.Usage.InputTokens, r.Usage.OutputTokens, nil
 }
 
 // Embed returns one vector per input text from the embeddings

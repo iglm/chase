@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,10 +21,22 @@ type ModelInfo struct {
 	Name      string
 	PromptUSD float64 // per 1M input tokens; -1 = unknown
 	OutputUSD float64 // per 1M output tokens; -1 = unknown
+	// Raw listed prompt/completion before per-million
+	// normalization; speech/transcription units need the raw
+	// magnitude to tell per-second from per-million pricing.
+	PromptRaw float64
+	OutputRaw float64
 	// Extra OpenRouter-style price units, when published:
 	// per request and per generated image (USD, -1 = unknown).
 	RequestUSD float64
 	ImageUSD   float64
+	// ImageOutputUSD is OpenRouter pricing.image_output, quoted
+	// per output image token (not per finished image).
+	ImageOutputUSD float64
+	AudioUSD       float64
+	AudioOutputUSD float64
+	Description    string
+	Endpoints      []string
 	// BlendedUSD is a single combined input+output price per 1M
 	// tokens, when the catalog publishes that shape instead of
 	// separate in/out prices (measured live 2026-12-15 on an
@@ -51,6 +64,8 @@ type modelsResp struct {
 	Data []struct {
 		ID                  string   `json:"id"`
 		Name                string   `json:"name"`
+		Description         string   `json:"description"`
+		Endpoints           []string `json:"endpoints"`
 		ContextLength       int      `json:"context_length"`
 		SupportedParameters []string `json:"supported_parameters"`
 		Architecture        *struct {
@@ -80,8 +95,15 @@ func (c *Client) ListModels(ctx context.Context) ([]ModelInfo, error) {
 func ListCatalog(ctx context.Context, base, apiKey string, httpc *http.Client) ([]ModelInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	url := strings.TrimRight(base, "/") + "/models"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	endpoint := strings.TrimRight(base, "/") + "/models"
+	// OpenRouter defaults /models to text-output models only.
+	// Auxiliary classes live in the other output modalities
+	// (decisions, speech, transcription, embeddings, rerank,
+	// image and video), so ask for the whole live catalog.
+	if u, perr := url.Parse(base); perr == nil && strings.EqualFold(u.Hostname(), "openrouter.ai") {
+		endpoint += "?output_modalities=all"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -94,10 +116,10 @@ func ListCatalog(ctx context.Context, base, apiKey string, httpc *http.Client) (
 	}
 	resp, err := httpc.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("consultando %s: %w", url, err)
+		return nil, fmt.Errorf("consultando %s: %w", endpoint, err)
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +136,9 @@ func ListCatalog(ctx context.Context, base, apiKey string, httpc *http.Client) (
 			continue
 		}
 		mi := ModelInfo{ID: m.ID, Name: m.Name, PromptUSD: -1, OutputUSD: -1,
-			RequestUSD: -1, ImageUSD: -1, BlendedUSD: -1, CacheReadUSD: -1,
+			RequestUSD: -1, ImageUSD: -1, ImageOutputUSD: -1,
+			AudioUSD: -1, AudioOutputUSD: -1, BlendedUSD: -1, CacheReadUSD: -1,
+			Description: m.Description, Endpoints: m.Endpoints,
 			ContextLength:   m.ContextLength,
 			InputModalities: m.InputModalities, OutputModalities: m.OutputModalities}
 		for _, sp := range m.SupportedParameters {
@@ -190,10 +214,10 @@ func applyPricing(mi *ModelInfo, pricing map[string]json.RawMessage) {
 		return 0, false
 	}
 	if v, ok := get("prompt", "input"); ok {
-		mi.PromptUSD, mi.HasPricing = perMTok(v), true
+		mi.PromptUSD, mi.PromptRaw, mi.HasPricing = perMTok(v), v, true
 	}
 	if v, ok := get("completion", "output"); ok {
-		mi.OutputUSD, mi.HasPricing = perMTok(v), true
+		mi.OutputUSD, mi.OutputRaw, mi.HasPricing = perMTok(v), v, true
 	}
 	if v, ok := get("input_usd_per_mtok", "prompt_usd_per_mtok", "input_price_per_mtok"); ok {
 		mi.PromptUSD, mi.HasPricing = v, true
@@ -207,10 +231,22 @@ func applyPricing(mi *ModelInfo, pricing map[string]json.RawMessage) {
 	if v, ok := get("cache_read_usd_per_mtok", "cache_read_price_per_mtok"); ok && v >= 0 {
 		mi.CacheReadUSD = v
 	}
+	if v, ok := get("input_cache_read"); ok && v >= 0 {
+		mi.CacheReadUSD = perMTok(v)
+	}
 	if v, ok := get("request"); ok && v > 0 {
 		mi.RequestUSD, mi.HasPricing = v, true
 	}
 	if v, ok := get("image"); ok && v > 0 {
 		mi.ImageUSD, mi.HasPricing = v, true
+	}
+	if v, ok := get("image_output"); ok && v > 0 {
+		mi.ImageOutputUSD, mi.HasPricing = v, true
+	}
+	if v, ok := get("audio"); ok && v > 0 {
+		mi.AudioUSD, mi.HasPricing = v, true
+	}
+	if v, ok := get("audio_output"); ok && v > 0 {
+		mi.AudioOutputUSD, mi.HasPricing = v, true
 	}
 }

@@ -96,3 +96,4 @@ tiers have limits), published context, tool calling on
 chat-shaped classes, light/fast hints (flash/mini/haiku/lite),
 and preview/beta ranks lower. If the catalog publishes no price,
 the line says "no published price": a number is never invented.
+OpenRouter scan 2026-12-16 (774 models, what fits per class): [openrouter-auxiliary-models.en.md](openrouter-auxiliary-models.en.md).

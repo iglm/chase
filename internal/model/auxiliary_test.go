@@ -147,3 +147,24 @@ func TestAuxiliaryEightCategoriesGuardrailsLocalFirst(t *testing.T) {
 		t.Fatalf("parse audio_decision: %v %v", class, ok)
 	}
 }
+
+func TestDecideDedicatedEndpoint(t *testing.T) {
+	var gotPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"answers": map[string]any{"categoria": map[string]any{
+				"type": "choice", "choice": "agro",
+				"probabilities": map[string]any{"agro": 0.93, "otro": 0.07}}},
+			"usage": map[string]any{"input_tokens": 42, "output_tokens": 0}})
+	}))
+	defer srv.Close()
+	t.Setenv("CHASE_MODEL_DECISION", "liquid/d1.3")
+	c := &Client{BaseURL: srv.URL + "/v1", APIKey: "k", Cheap: "daily"}
+	answers, inTok, _, err := c.Decide("café pergamino seco", map[string]DecisionQuestion{
+		"categoria": {Type: "choice", Instructions: "¿Categoría?", Criteria: map[string]any{"agro": "campo", "otro": "otro"}},
+	})
+	if err != nil || gotPath != "/v1/decisions" || inTok != 42 || answers["categoria"].Choice != "agro" {
+		t.Fatalf("decide: path=%s in=%d answers=%+v err=%v", gotPath, inTok, answers, err)
+	}
+}

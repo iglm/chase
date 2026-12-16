@@ -243,6 +243,7 @@ type wizard struct {
 	values map[string]string
 	order  []string
 	secret map[string]bool
+	aux    map[model.AuxClass]string
 }
 
 func (w *wizard) set(key, value string, isSecret bool) {
@@ -640,6 +641,9 @@ func (w *wizard) stepAPI() error {
 	w.set("CHASE_API_BASE", strings.TrimRight(base, "/"), false)
 	w.set("CHASE_MODEL_CHEAP", cheap, false)
 	w.set("CHASE_MODEL_STRONG", strong, false)
+	for class, id := range w.aux {
+		w.set("CHASE_MODEL_"+strings.ToUpper(string(class)), id, false)
+	}
 	return nil
 }
 
@@ -662,7 +666,9 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 			return model.ListCatalog(ctx, base, "", nil)
 		}
 	}
-	if models, cerr := catalog(preset.BaseURL); cerr == nil {
+	var models []model.ModelInfo
+	if got, cerr := catalog(preset.BaseURL); cerr == nil {
+		models = got
 		for _, m := range models {
 			prices[m.ID] = m
 		}
@@ -736,7 +742,61 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 		return "", "", err
 	}
 	strong, err = pick(strongTitle, model.OpenRouterStrongModels, true)
-	return cheap, strong, err
+	if err != nil {
+		return "", "", err
+	}
+	// Auxiliary pack (Lucas 2026-12-16): an old PC plus one API
+	// key can borrow eyes, ears, voice and judgment from cheap
+	// specialist models, while local tools still run first and
+	// Chase never depends on the API. Suggest, never impose:
+	// Enter accepts the pack, "n" leaves every slot unset.
+	if len(models) > 0 {
+		classes := []model.AuxClass{
+			model.AuxVision, model.AuxVideo, model.AuxDecision,
+			model.AuxAudioDecision, model.AuxEmbeddings, model.AuxRerank,
+			model.AuxTranscription, model.AuxSpeech, model.AuxImage,
+		}
+		pack := map[model.AuxClass]string{}
+		var lines []string
+		for _, class := range classes {
+			recs := model.RecommendAux(class, models, 1)
+			if len(recs) == 0 {
+				continue
+			}
+			r := recs[0]
+			pack[class] = r.Model.ID
+			price := r.Model.PriceLabel("en")
+			if w.lang == "es" || w.lang == "pt" {
+				price = r.Model.PriceLabel("es")
+			}
+			if price != "" {
+				price = " · " + price
+			}
+			lines = append(lines, fmt.Sprintf("  · %s: %s%s", class, r.Model.ID, price))
+		}
+		if len(pack) > 0 {
+			if w.lang == "es" || w.lang == "pt" {
+				w.println("Modelos auxiliares sugeridos para este equipo (baratos, estables, precio OpenRouter hoy; lo local sigue primero y sin API Chase sigue trabajando):")
+			} else {
+				w.println("Suggested auxiliary models for this machine (cheap, stable, OpenRouter price today; local tools still run first and Chase keeps working without an API):")
+			}
+			for _, line := range lines {
+				w.println(line)
+			}
+			q := "Accept this auxiliary pack? You can change any slot later with /model <class>"
+			if w.lang == "es" || w.lang == "pt" {
+				q = "¿Aceptar este paquete auxiliar? Puedes cambiar cualquier clase después con /model <clase>"
+			}
+			ok, qerr := w.yesNo(q, true)
+			if qerr != nil {
+				return "", "", qerr
+			}
+			if ok {
+				w.aux = pack
+			}
+		}
+	}
+	return cheap, strong, nil
 }
 
 func (w *wizard) stepTelegram() error {

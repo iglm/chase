@@ -98,3 +98,4 @@ calling en clases de chat, pistas de ligero/rápido
 (flash/mini/haiku/lite) y preview/beta baja. Si el catálogo no
 publica precio, la línea dice «sin precio publicado»: nunca se
 inventa un número.
+Paneo OpenRouter 2026-12-16 (774 modelos, qué encaja por clase): [openrouter-modelos-auxiliares.md](openrouter-modelos-auxiliares.md).
