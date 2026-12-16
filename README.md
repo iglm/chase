@@ -10,7 +10,7 @@
 [Proveedores](docs/proveedores.md) ·
 [Tecnologías del autor](docs/tecnologias-del-autor.md) ·
 [Estado](docs/ESTADO.md) ·
-[Filita](docs/filita.md) · [Cola inteligente](docs/cola-inteligente.md) ·
+[Filita](docs/filita.md) · [Cola inteligente](docs/cola-inteligente.md) · [Diseño bacteriano](docs/diseno-bacteriano.md) ·
 [🎬 Videos tutoriales](docs/videos-tutoriales.md)
 
 **Autor: Lucas Mateo Tabares Franco · Licencia MIT · Go · Un solo binario**
@@ -184,6 +184,8 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 | Modelos auxiliares por clase: definición, locales sin API y precio en vivo | Disponible | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) · [docs/auxiliares-locales.md](docs/auxiliares-locales.md) |
 | Binance Spot seguro, solo lectura por defecto | Disponible | [docs/TRADING.md](docs/TRADING.md) |
 | Motor universal de trading y análisis técnico (módulo opcional) | Disponible, paper/solo lectura por defecto | [docs/TRADING.md](docs/TRADING.md) |
+| Chase Negocios: CPM/PERT, valor ganado, KPIs, Pareto/RFM, equilibrio (local y libre) | Disponible, 0 tokens | [docs/negocios.md](docs/negocios.md) |
+| Trading analítico paper: correlación rodante, franjas de calendario, línea base AR(p), registro con costos | Disponible, solo análisis/paper | [docs/TRADING.md](docs/TRADING.md) |
 | Conectores, MCP y CLI | Disponible | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
 | Donaciones Binance/cripto | Activo | [Apoya a Chase](#apoya-a-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
 | Historial de versiones | Al día | [CHANGELOG.md](CHANGELOG.md) |

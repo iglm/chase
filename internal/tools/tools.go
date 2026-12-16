@@ -62,6 +62,14 @@ func Catalog() []Tool {
 	out = append(out, AuxiliaryLocalCatalog()...)
 	out = append(out, Expansion60Catalog()...)
 	out = append(out, Tool{Name: "catalogo-maestro-120", Aliases: []string{"catalogo-120", "herramientas 120"}, Description: "120 herramientas deterministas en Go en 12 familias (contexto, decisión, búsqueda local, código, datos, documentos, tiempo, finanzas, salud referencia, viajes, aprendizaje, seguridad), despacho por nombre explícito «nombre: datos», 0 tokens. Escribe «catalogo-120» para la lista completa.", Examples: []string{"catalogo-120", "matriz-decision-ponderada: pesos=0.6,0.4 | A:9,6 | B:7,10"}})
+	out = append(out,
+		Tool{Name: "chase-negocios", Aliases: []string{"valor ganado", "ruta crítica", "kpi", "pareto", "rfm", "punto de equilibrio", "salud del proyecto"},
+			Description: "Chase Negocios local y libre, 0 tokens: ruta crítica CPM con holguras, PERT, valor ganado (CPI/SPI/EAC/VAC), salud de proyecto con reglas visibles, KPIs con fórmula segura y semáforo, Pareto/ABC, RFM desde CSV pegado, punto de equilibrio y margen. Sin inventar datos: división por cero o variable ausente = sin_dato declarado.",
+			Examples:    []string{"valor ganado: bac=100 pv=50 ev=40 ac=50", "ruta crítica: permiso:3; obra:5>permiso; apertura:1>obra", "kpi margen_bruto_pct ingreso=1000 costo=700", "pareto: cafe=80 panela=15 cacao=5"}},
+		Tool{Name: "chase-trading-analitico-paper", Aliases: []string{"correlación", "franja de trading", "calendario económico", "línea base ar"},
+			Description: "Trading analítico paper, 0 tokens: correlación Pearson/Spearman, franjas operar/precaución/no operar desde el calendario que el usuario carga (sin scraping ni eventos inventados) y línea base AR(p) honesta con intervalo y error walk-forward (no es ARIMA completo). Solo análisis/paper/registro: cero dinero real, cero promesas de ganancia.",
+			Examples:    []string{"correlación: 1 2 3 4 5 | 2 4 6 8 10", "franja de trading XAUUSD", "línea base ar: 100 101 102 … (21+ precios)"}},
+	)
 	return out
 }
 
@@ -230,6 +238,12 @@ func TryIn(text, allowedRoot string) (string, bool) {
 		return out, true
 	}
 	if out, ok := tryChain(payload, folded); ok {
+		return out, true
+	}
+	// Chase Negocios + Trading analítico paper (M-316): intenciones
+	// claras en español natural, antes que herramientas genéricas
+	// que podrían reclamar los números sueltos.
+	if out, ok := tryBizTrading(payload, folded); ok {
 		return out, true
 	}
 	if out, ok := TryExpansion60(payload); ok {

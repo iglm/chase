@@ -288,6 +288,7 @@ func (r *Router) help(lang string) string {
 			"• \"ask Gemini to…\" — big task in the shared workspace (lease + verification)\n" +
 			"• \"search: <topic>\" — cerebro memory only\n" +
 			"• \"gembridge: status\" — optional server hands, read-only\n" +
+			"• \"estado bacteriano\" / \"haz espora\" — bacterial design: spore, CRISPR memory, skill plasmids (0 tokens)\n" +
 			"• \"big task: <description>\" — leave it in the shared workspace for Gemini (lease + verification)\n" +
 			"• \"web: <query>\" / \"research: <query>\" / \"fetch: <url>\" — internet, cited, cheap\n" +
 			"• \"x: <query>\" / \"facebook:\" — official APIs only, read-only, no cookies\n" +
@@ -307,6 +308,7 @@ func (r *Router) help(lang string) string {
 		"• «x: <consulta>» / «facebook:» — solo APIs oficiales, lectura, sin cookies\n" +
 		"• «programa: diario 07:00 :: web: <consulta>» / «crons» — cron seguro, sin shell\n" +
 		"• «gembridge: estado» — manos opcionales en el servidor, solo lectura\n" +
+		"• «estado bacteriano» / «haz espora» / «germina la espora» — diseño bacteriano: espora verificable, memoria CRISPR, plásmidos de habilidades (0 tokens)\n" +
 		"• «tarea grande: <descripción>» — la dejo en el espacio conjunto para Gemini (lease + verificación)\n" +
 		"Lo demás va al modelo solo con los fragmentos de memoria relevantes y presupuesto cerrado de tokens."
 }

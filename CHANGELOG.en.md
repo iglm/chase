@@ -6,6 +6,14 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.1] — Bacterial design + Business and paper trading analytics
+
+Full note: [docs/version-0.22.1.en.md](docs/version-0.22.1.en.md)
+
+### Added
+- M-258 bacterial design wired in: checksummed spore, CRISPR signature memory (hashes only), restricted skill plasmids, chemotaxis in the fallback chain, "estado bacteriano" at 0 tokens.
+- M-316 Business (CPM/PERT/earned value/health/KPI/Pareto/RFM/break-even) and paper trading analytics (indicators, rolling correlation, calendar bands, honest AR(p) baseline, paper ledger with costs), 0-token chat, ES/EN docs. No premium, no prices.
+
 ## [0.22.0] — Big integration: swarm, queue, smart planning, field offline
 
 Full note: [docs/version-0.22.0.en.md](docs/version-0.22.0.en.md)

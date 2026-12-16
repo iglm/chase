@@ -109,3 +109,41 @@ soportes/resistencias por pivotes, tendencia, divergencias y
 patrones de vela, 1m–1w. Estrategia propia: copia
 `strategies/ema-rsi-ejemplo.json` y ajusta reglas, SL/TP y
 riesgo; el stop-loss es obligatorio.
+
+
+## Analítica paper (M-316): correlación, franjas, línea base y costos
+
+Todo local y a 0 tokens, solo análisis/paper/registro. **Cero
+dinero real y cero promesas de ganancia:** operar mercados puede
+producir pérdidas, incluso superiores al capital en productos
+apalancados. Ninguna salida es recomendación personalizada de
+inversión.
+
+- **Indicadores nuevos** en `internal/trading/ta`: OBV, CCI,
+  Williams %R, ROC, MFI, Donchian, Keltner, puntos pivote
+  clásicos y Supertrend, con las mismas convenciones NaN de
+  calentamiento que el resto del paquete.
+- **Correlación rodante** Pearson y Spearman entre activos
+  (sobre retornos, no precios). En el chat: «correlación:
+  1 2 3 4 5 | 2 4 6 8 10». Correlación no es causalidad; dos
+  posiciones muy correlacionadas pueden ser la misma apuesta.
+- **Calendario económico con franjas** operar / precaución /
+  no operar: impacto alto bloquea ±30 min, precaución 2 h
+  alrededor de alto y ±30 min en impacto medio. Los eventos los
+  **carga el usuario** (CSV `fecha_hora,nombre,moneda,impacto,
+  activos`, activos separados por `|`); Chase no scrapea fuentes
+  ni inventa eventos. Sin calendario cargado, la franja es
+  precaución declarada, no vía libre fingida. En el chat:
+  «franja de trading XAUUSD» y pega tus eventos debajo.
+- **Línea base AR(p) honesta:** autorregresivo sobre
+  log-retornos por mínimos cuadrados, orden 0–5 elegido por BIC,
+  intervalo 80/95 % aproximado y error walk-forward sin fuga de
+  futuro. **No es ARIMA completo** (sin parte MA ni
+  diferenciación automática) y se declara en cada salida. En el
+  chat: «línea base ar:» seguido de 21+ precios.
+- **Registro paper con costos:** spread, comisión y
+  deslizamiento restan en cada lado, como se pagarían en real;
+  el motor de riesgo existente veta igual (stop-loss
+  obligatorio, límites y kill switch por pérdida diaria). El
+  backtest histórico sigue sin modelar comisiones y lo declara;
+  el registro paper sí las cobra.

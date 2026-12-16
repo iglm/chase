@@ -111,3 +111,40 @@ stochastic, ADX, relative volume, pivot support/resistance,
 trend, divergences and candle patterns, 1m–1w. Your own
 strategy: copy `strategies/ema-rsi-ejemplo.json` and adjust
 rules, SL/TP and risk; stop-loss is mandatory.
+
+
+## Paper analytics (M-316): correlation, windows, baseline and costs
+
+All local, 0 tokens, analysis/paper/record only. **Zero real
+money and zero profit promises:** trading markets can produce
+losses, even beyond the initial capital in leveraged products.
+No output is personalised investment advice.
+
+- **New indicators** in `internal/trading/ta`: OBV, CCI,
+  Williams %R, ROC, MFI, Donchian, Keltner, classic pivot
+  points and Supertrend, with the same warmup-NaN conventions
+  as the rest of the package.
+- **Rolling correlation**, Pearson and Spearman, between assets
+  (on returns, not prices). In chat: "correlación: 1 2 3 4 5 |
+  2 4 6 8 10". Correlation is not causation; two highly
+  correlated positions can be the same bet.
+- **Economic calendar windows** trade / caution / no-trade:
+  high impact blocks ±30 min, caution 2 h around high impact
+  and ±30 min for medium. Events are **loaded by the user**
+  (CSV `fecha_hora,nombre,moneda,impacto,activos`, assets split
+  by `|`); Chase does not scrape sources or invent events. With
+  no calendar loaded the window is declared caution, not a fake
+  all-clear. In chat: "franja de trading XAUUSD" and paste your
+  events below.
+- **Honest AR(p) baseline:** autoregressive on log-returns by
+  least squares, order 0–5 chosen by BIC, approximate 80/95%
+  intervals and walk-forward error with no lookahead. **It is
+  not full ARIMA** (no MA part, no automatic differencing) and
+  every output says so. In chat: "línea base ar:" plus 21+
+  prices.
+- **Paper record with costs:** spread, commission and slippage
+  subtract on each side, as they would for real; the existing
+  risk engine vetoes the same way (mandatory stop-loss, limits
+  and daily-loss kill switch). The historical backtest still
+  does not model fees and declares it; the paper record does
+  charge them.

@@ -6,6 +6,14 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.1] — Diseño bacteriano + Negocios y trading analítico paper
+
+Nota completa: [docs/version-0.22.1.md](docs/version-0.22.1.md)
+
+### Added
+- M-258 diseño bacteriano cableado: espora con checksum, memoria CRISPR de firmas (solo hashes), plásmidos de habilidades con restricción, quimiotaxis en la cadena de respaldo, «estado bacteriano» a 0 tokens.
+- M-316 Negocios (CPM/PERT/valor ganado/salud/KPI/Pareto/RFM/equilibrio) y trading analítico paper (indicadores, correlación rodante, franjas de calendario, línea base AR(p) honesta, registro paper con costos), chat a 0 tokens, docs ES/EN. Sin premium ni precios.
+
 ## [0.22.0] — Integración grande: swarm, filita, cola inteligente, offline de campo
 
 Nota completa: [docs/version-0.22.0.md](docs/version-0.22.0.md)

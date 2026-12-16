@@ -45,6 +45,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/microbe"
 )
 
 // Defaults for the fallback walk. The backoff is deliberately short:
@@ -546,10 +547,42 @@ func (c *Client) attempts(strong bool) []Endpoint {
 		if len(remote) > 4 {
 			remote = remote[:4]
 		}
-		return append(remote, reserve[:1]...)
+		return append(c.chemotaxisOrder(remote), reserve[:1]...)
 	}
 	if len(out) > 5 {
 		out = out[:5]
+	}
+	return c.chemotaxisOrder(out)
+}
+
+// chemotaxisOrder ranks the remote chain by measured gradient
+// (bacterial design, M-258): configured position is the attractant
+// (earlier = cheaper/preferred by the owner's own chain design),
+// an endpoint in circuit-breaker cooldown is a strong repellent,
+// so healthy endpoints climb first and a cooling one sinks to the
+// end instead of being paid latency on every message. The offline
+// reserve never enters here: attempts() pins it last (M-315).
+// Deterministic, 0 tokens; with no cooldowns the configured order
+// is preserved exactly.
+func (c *Client) chemotaxisOrder(eps []Endpoint) []Endpoint {
+	if len(eps) < 2 {
+		return eps
+	}
+	gradients := make([]microbe.Gradient, len(eps))
+	byKey := make(map[string]Endpoint, len(eps))
+	for i, ep := range eps {
+		key := endpointKey(ep)
+		byKey[key] = ep
+		cost := 0.0
+		if c.breakerOpen(ep) {
+			cost = 100 // repellent: retryable failure within BreakerTTL
+		}
+		gradients[i] = microbe.Gradient{Name: key, Score: float64(len(eps) - i), Cost: cost}
+	}
+	ranked := microbe.RankGradients(gradients)
+	out := make([]Endpoint, 0, len(eps))
+	for _, g := range ranked {
+		out = append(out, byKey[g.Name])
 	}
 	return out
 }

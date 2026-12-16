@@ -7,12 +7,7 @@
 // format inspired by the public SKILL.md convention, no code copied.
 package skills
 
-import (
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
-)
+import "strings"
 
 // Skill is one SKILL.md: index data always, body on demand.
 type Skill struct {
@@ -24,25 +19,11 @@ type Skill struct {
 }
 
 // Load reads <cerebro>/skills/*/SKILL.md. Missing dir = no skills.
+// Folders carrying a plasmid.json manifest pass restriction first
+// (plasmid.go); LoadWithReport also returns that report.
 func Load(cerebro string) []Skill {
-	entries, err := os.ReadDir(filepath.Join(cerebro, "skills"))
-	if err != nil {
-		return nil
-	}
-	var out []Skill
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		path := filepath.Join(cerebro, "skills", e.Name(), "SKILL.md")
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		out = append(out, Parse(string(b), e.Name(), path))
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
+	skills, _ := LoadWithReport(cerebro)
+	return skills
 }
 
 // Parse splits YAML-ish frontmatter (name/description/trigger) from body.

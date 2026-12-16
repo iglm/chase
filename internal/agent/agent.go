@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/localhands"
 	"github.com/iglm/chase/internal/mailbox"
 	"github.com/iglm/chase/internal/memory"
+	"github.com/iglm/chase/internal/microbe"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/packer"
@@ -73,6 +74,8 @@ type Agent struct {
 	Schedule          *schedule.Store
 	Cerebro           string
 	Skills            []skills.Skill
+	SkillsReport      skills.LoadReport // plasmid restriction report (M-258)
+	crispr            *microbe.CRISPR   // immune memory, lazy (microbe_answer.go)
 	Sessions          *session.Store
 	Notes             *notes.Store
 	Daily             *daily.Client
@@ -127,12 +130,13 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	a := &Agent{Store: store, Ledger: ledger, Limits: lim, Client: model.FromEnv(),
 		Bridge: gembridge.FromEnvClient(), Shared: delegate.FromEnv(),
 		Web: web.FromEnv(), Social: social.FromEnv(), Schedule: schedule.FromEnv(ledgerPath),
-		Cerebro: cerebro, Skills: skills.Load(cerebro), Sessions: session.New(sessionPath(ledgerPath)),
+		Cerebro: cerebro, Sessions: session.New(sessionPath(ledgerPath)),
 		Notes: notes.FromEnv(ledgerPath), Daily: daily.NewClient(), Voice: voice.New(), LedgerPath: ledgerPath}
 	a.Router = &router.Router{Store: store, BudgetToday: func() (int, int) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
 	}}
+	a.Skills, a.SkillsReport = skills.LoadWithReport(cerebro)
 	a.wireRouterInfo()
 	return a, nil
 }
@@ -570,7 +574,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 	}
-	if rep, ok := safetyGate(msg); ok {
+	if rep, ok := a.safetyGateCRISPR(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.microbeAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := a.permissionGate(msg); ok {

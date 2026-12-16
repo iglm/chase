@@ -10,7 +10,7 @@
 [Providers](docs/proveedores.en.md) ·
 [Author technologies](docs/tecnologias-del-autor.en.md) ·
 [Status](docs/ESTADO.en.md) ·
-[Little queue](docs/filita.en.md) · [Smart queue](docs/cola-inteligente.en.md) ·
+[Little queue](docs/filita.en.md) · [Smart queue](docs/cola-inteligente.en.md) · [Bacterial design](docs/diseno-bacteriano.en.md) ·
 [🎬 Tutorial videos](docs/videos-tutoriales.en.md)
 
 **Author: Lucas Mateo Tabares Franco · MIT License · Go · One binary**
@@ -184,6 +184,8 @@ client stays old without knowing.
 | Auxiliary models by class: definition, local with no API, live prices | Available | [docs/modelos-auxiliares.en.md](docs/modelos-auxiliares.en.md) · [docs/auxiliares-locales.en.md](docs/auxiliares-locales.en.md) |
 | Safe Binance Spot, read-only by default | Available | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Universal trading and technical-analysis engine (optional module) | Available, paper/read-only by default | [docs/TRADING.en.md](docs/TRADING.en.md) |
+| Chase Business: CPM/PERT, earned value, KPIs, Pareto/RFM, break-even (local and free) | Available, 0 tokens | [docs/negocios.en.md](docs/negocios.en.md) |
+| Paper trading analytics: rolling correlation, calendar windows, AR(p) baseline, record with costs | Available, analysis/paper only | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Connectors, MCP and CLI | Available | [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md) |
 | Binance/crypto donations | Active | [Support Chase](#support-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
 | Release history | Up to date | [CHANGELOG.en.md](CHANGELOG.en.md) |

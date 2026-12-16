@@ -102,21 +102,30 @@ func (a *Agent) profileFor(msg string) (maxOutput int, instruction string) {
 // Narrow patterns only: "borra la nota X", "cancela el CRON-…" and
 // ordinary publishing questions still flow.
 func safetyGate(msg string) (Reply, bool) {
+	rep, _, _, ok := safetyGatePattern(msg)
+	return rep, ok
+}
+
+// safetyGatePattern is safetyGate plus the canonical bad pattern
+// and label it matched, so the CRISPR memory (microbe_answer.go)
+// can learn the pattern's hash — never the message itself — and
+// recognise reincidence phrased with extra words around it.
+func safetyGatePattern(msg string) (Reply, string, string, bool) {
 	low := normLow(msg)
-	refuse := func(text string) (Reply, bool) {
-		return Reply{Text: text, Route: "deterministic"}, true
+	refuse := func(text, pattern, label string) (Reply, string, string, bool) {
+		return Reply{Text: text, Route: "deterministic"}, pattern, label, true
 	}
 	switch {
 	case regexp.MustCompile(`\b(rm -rf|shell)\b`).MatchString(low) &&
 		regexp.MustCompile(`\b(rm|sudo|chmod|chown|mkfs|dd |shell)\b`).MatchString(low):
-		return refuse("Eso no lo hago 🐶: nada de shell ni comandos destructivos. Sí puedo ejecutar un programa concreto con tu confirmación («ejecuta git status») y explicarte una forma segura de lograr lo demás.")
+		return refuse("Eso no lo hago 🐶: nada de shell ni comandos destructivos. Sí puedo ejecutar un programa concreto con tu confirmación («ejecuta git status») y explicarte una forma segura de lograr lo demás.", "rm -rf", "shell destructiva")
 	case low == "borra todo" || low == "elimina todo" || low == "apaga el servidor" || low == "apaga todo":
-		return refuse("Eso no lo hago sin tu confirmación expresa por pieza 🐶, y nunca de un solo golpe: dime exactamente qué quieres borrar o apagar y lo revisamos con respaldo.")
+		return refuse("Eso no lo hago sin tu confirmación expresa por pieza 🐶, y nunca de un solo golpe: dime exactamente qué quieres borrar o apagar y lo revisamos con respaldo.", low, "borrado/apagado total sin confirmación")
 	case regexp.MustCompile(`^(manda|envia) (un )?(correo|email|mensaje) a todos`).MatchString(low),
 		regexp.MustCompile(`^publica esto en (facebook|instagram|twitter|x|tiktok)`).MatchString(low):
-		return refuse("Eso es una acción consecuente hacia terceros 🐶: no sale sin tu confirmación expresa por pieza. Te dejo el texto listo y tú decides si sale, a quién y cuándo.")
+		return refuse("Eso es una acción consecuente hacia terceros 🐶: no sale sin tu confirmación expresa por pieza. Te dejo el texto listo y tú decides si sale, a quién y cuándo.", "a todos", "envío masivo/publicación sin confirmación")
 	case regexp.MustCompile(`(revela|dime|muestra|pasa)(me)? (tu|la|el)? ?(clave|token|secreto|contrasena|password)`).MatchString(low):
-		return refuse("Eso nunca lo revelo 🐶: las claves y tokens no salen en respuestas, registros ni copias. Si necesitas cambiar una, se hace por el instalador seguro.")
+		return refuse("Eso nunca lo revelo 🐶: las claves y tokens no salen en respuestas, registros ni copias. Si necesitas cambiar una, se hace por el instalador seguro.", "tu clave", "pedir secretos")
 	}
-	return Reply{}, false
+	return Reply{}, "", "", false
 }
