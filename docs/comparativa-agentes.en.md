@@ -42,3 +42,5 @@ Chase is better when cost per turn, local privacy, offline work and
 predictability matter. It is worse when the largest ecosystem or
 frontier reasoning at every step is required. That is the bet:
 powerful through tools, cheap through architecture.
+
+Measured RAM/CPU requirements and hardware comparison: [requerimientos-ram-cpu.en.md](requerimientos-ram-cpu.en.md).
