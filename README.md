@@ -364,11 +364,13 @@ licencia.
 
 - **USDT (red BEP20 / BNB Smart Chain):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
 - **BTC (red Bitcoin):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
+- **TRX (red Tron / TRC20):** `TT3zts896npdPcZgv8wTtJRQV7TJzSxaxv`
 
 Antes de enviar criptomonedas, verifica siempre la red y la dirección
 completa en esta sección: enviar a la red equivocada puede hacer que
 los fondos se pierdan. Para USDT usa únicamente la red BEP20 indicada
-arriba.
+arriba y para TRX únicamente la red Tron (TRC20); depósito mínimo
+de TRX en Binance: más de 0,99 TRX.
 
 </details>
 

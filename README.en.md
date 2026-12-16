@@ -359,10 +359,12 @@ support, and does not change the license.
 
 - **USDT (BEP20 / BNB Smart Chain network):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
 - **BTC (Bitcoin network):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
+- **TRX (Tron / TRC20 network):** `TT3zts896npdPcZgv8wTtJRQV7TJzSxaxv`
 
 Before sending cryptocurrency, always verify the network and the full
 address in this section: sending on the wrong network can cause the
-funds to be lost. For USDT, use only the BEP20 network shown above.
+funds to be lost. For USDT, use only the BEP20 network shown above, and for TRX only
+the Tron (TRC20) network; Binance TRX minimum deposit: over 0.99 TRX.
 
 </details>
 
