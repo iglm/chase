@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.4] — Work behaviours without breaking the scheme
+
+Full note: [docs/version-0.21.4.en.md](docs/version-0.21.4.en.md)
+
+### Added
+- `internal/workstyle`: goal autonomy, independent judgement, 4-dimension scoring + 2 rounds, facts/assumptions/unknowns, six roles, 7-day income validation and manual/automate/eliminate workflow, at 0 tokens with no routing, budget or channel change. Guide: [docs/comportamientos-trabajo.en.md](docs/comportamientos-trabajo.en.md).
+
 ## [0.21.3] — USB swap explained honestly
 
 Full note: [docs/version-0.21.3.en.md](docs/version-0.21.3.en.md)

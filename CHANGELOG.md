@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.4] — Comportamientos de trabajo sin romper el esquema
+
+Nota completa: [docs/version-0.21.4.md](docs/version-0.21.4.md)
+
+### Added
+- `internal/workstyle`: autonomía al objetivo, criterio independiente, puntuación 4 dimensiones + 2 rondas, hechos/supuestos/desconocidos, 6 roles, validación de ingresos en 7 días y flujo manual/automatizar/eliminar, a 0 tokens y sin cambiar rutas, presupuesto ni canales. Guía: [docs/comportamientos-trabajo.md](docs/comportamientos-trabajo.md).
+
 ## [0.21.3] — Swap en USB explicado con honestidad
 
 Nota completa: [docs/version-0.21.3.md](docs/version-0.21.3.md)

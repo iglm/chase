@@ -625,6 +625,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.ola1Answer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.workstyleAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.localHandsAnswer(msg); ok {
 		return rep, nil
 	}
@@ -721,6 +724,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if r := promptfix.Improve(msg); len(r.Cambios) > 0 && r.Mejorado != "" {
 		systemPrompt += "\nPetición estructurada localmente (misma intención, sin datos inventados):\n" + r.Mejorado
 	}
+	// Work behaviours ride the same call only for explicitly
+	// complex requests; ordinary chat keeps its previous prompt.
+	systemPrompt += workstyleComplexHint(msg)
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
