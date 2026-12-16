@@ -595,6 +595,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.longTextAnswer(msg, strong); ok {
 		return rep, nil
 	}
+	if rep, ok := a.connectorsAnswer(msg); ok {
+		return rep, nil
+	}
 	// Explicit prefixes win over every heuristic.
 	lowMsg := strings.ToLower(strings.TrimSpace(msg))
 	for _, pre := range []string{"web:", "lee:", "leer:", "fetch:", "x:", "facebook:", "investiga:", "programa:", "schedule:"} {

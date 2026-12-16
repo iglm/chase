@@ -127,6 +127,7 @@ public final class MainActivity extends Activity {
         buttons2.addView(button("🔊 Escuchar", v -> toggleSpeech()));
         buttons2.addView(button("📷 Leer foto", v -> pickImage()));
         buttons2.addView(button("Ahorro 14 días", v -> send("/ahorro14")));
+        buttons2.addView(button("Conectores/MCP", v -> send("conectores")));
         root.addView(buttons2);
 
         scroll = new ScrollView(this);
@@ -437,6 +438,10 @@ public final class MainActivity extends Activity {
         EditText owner = field("Tu ID numérico de Telegram (dueño)", engine.getPlain("owner_id"), false);
         EditText searxng = field("SearXNG propio (opcional, https://…)", engine.getPlain("searxng_url"), false);
         EditText brave = field("Clave Brave Search (opcional)", engine.getSecret("brave_key"), true);
+        EditText gembridge = field("GemBridge MCP URL (opcional, https://…/mcp)", engine.getPlain("gembridge_url"), false);
+        EditText connectorsJson = field("Conectores/MCP JSON (opcional, lista mcp-http)", engine.getSecret("connectors_json"), true);
+        connectorsJson.setSingleLine(false);
+        connectorsJson.setMinLines(2);
         form.addView(providerLabel);
         form.addView(provider);
         form.addView(apiBase);
@@ -451,6 +456,8 @@ public final class MainActivity extends Activity {
         form.addView(owner);
         form.addView(searxng);
         form.addView(brave);
+        form.addView(gembridge);
+        form.addView(connectorsJson);
 
         boolean[] firstSelection = {true};
         provider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -485,6 +492,8 @@ public final class MainActivity extends Activity {
                         engine.putSecret("brave_key", brave.getText().toString());
                         engine.putPlain("owner_id", owner.getText().toString());
                         engine.putPlain("searxng_url", searxng.getText().toString());
+                        engine.putPlain("gembridge_url", gembridge.getText().toString());
+                        engine.putSecret("connectors_json", connectorsJson.getText().toString());
                         Toast.makeText(this, "Guardado cifrado 🐶", Toast.LENGTH_SHORT).show();
                         send("/status");
                     } catch (Exception e) {

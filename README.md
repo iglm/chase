@@ -45,10 +45,10 @@ servidor o tu teléfono. GemBridge es una mano externa
 **opcional** para encargos grandes; si no está, Chase sigue
 igual y el encargo espera.
 
-Versión actual del código: **0.18.1**
+Versión actual del código: **0.19.0**
 > Hablar con Chase no requiere Telegram ni WhatsApp: `chase` abre el chat en terminal y `chase desktop` el de escritorio local.
 
-([notas](docs/version-0.18.1.md)). Instaladores y APK se
+([notas](docs/version-0.19.0.md)). Instaladores y APK se
 publican por versión estable en
 [Releases](https://github.com/iglm/chase/releases); un Chase ya
 instalado se actualiza con `/update` —checksum SHA-256
@@ -120,6 +120,7 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
   tareas, agenda local con exportación `.ics`, documentos,
   modo proyecto, correo local que **nunca envía solo**,
   automatizaciones seguras sin shell y notas de voz declaradas.
+- **Conectores, MCP y CLI diversos**: registro único en desktop, Android, Termux y Linux; di «conectores» y Chase lista qué hay activo en ese equipo a 0 tokens ([docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)).
 - **Canales**: CLI, APK Android nativo —chat, configuración
   cifrada con Keystore, voz y OCR en español en el teléfono—,
   Telegram con pairing aprobado por el dueño, WhatsApp con

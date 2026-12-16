@@ -18,6 +18,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/connectors"
 )
 
 type Server struct {
@@ -35,6 +36,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
 	mux.HandleFunc("/api/chat", s.chat)
+	mux.HandleFunc("/api/connectors", s.connectors)
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)
@@ -50,6 +52,15 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	fmt.Fprint(w, strings.ReplaceAll(page, "__TOKEN__", s.Token))
+}
+
+func (s *Server) connectors(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("X-Chase-Token") != s.Token {
+		http.Error(w, "token", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"text": connectors.List(r.URL.Query().Get("filter")), "platform": connectors.Platform()})
 }
 
 type chatReq struct {
@@ -134,7 +145,7 @@ button{border:0;border-radius:14px;background:#57b96e;color:#07130b;font-weight:
 <h1>🐶 Chase Desktop</h1><div class="sub">Chat local en tu computador. Sin Telegram, sin WhatsApp, sin servidor. Lo frecuente cuesta 0 tokens.</div>
 <div id="log"><div class="msg chase">Hola, Lucas. Pregúntame normal, sin comandos. Prueba: «convierte 2 cargas a kilos» o «busca fertilización en café con fuentes».</div></div>
 <div class="chips">
-<button data-q="herramientas">Herramientas</button><button data-q="cuánto llevo hoy">¿Cuánto llevo hoy?</button>
+<button data-q="herramientas">Herramientas</button><button data-q="conectores">Conectores/MCP/CLI</button><button data-q="cuánto llevo hoy">¿Cuánto llevo hoy?</button>
 <button data-q="convierte 2 cargas a kilos">2 cargas a kilos</button><button data-q="qué puedes hacer">¿Qué puedes hacer?</button>
 </div>
 <form id="f"><textarea id="m" placeholder="Escríbele a Chase…" autofocus></textarea><button>Enviar</button></form>

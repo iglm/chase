@@ -4,4 +4,4 @@
 package buildinfo
 
 // Version is the Chase release version (without the leading v).
-var Version = "0.18.3"
+var Version = "0.19.0"

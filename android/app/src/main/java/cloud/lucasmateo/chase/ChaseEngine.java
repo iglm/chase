@@ -182,6 +182,8 @@ public final class ChaseEngine {
         putEnv(env, "CHASE_SEARXNG_URL", getPlain("searxng_url"));
         putEnv(env, "CHASE_BRAVE_API_KEY", getSecret("brave_key"));
         putEnv(env, "CHASE_TAVILY_API_KEY", getSecret("tavily_key"));
+        putEnv(env, "CHASE_GEMBRIDGE_URL", getPlain("gembridge_url"));
+        putEnv(env, "CHASE_CONNECTORS_JSON", getSecret("connectors_json"));
         return pb;
     }
 

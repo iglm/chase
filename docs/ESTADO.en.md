@@ -15,7 +15,7 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.18.0** (installers per stable release), tested with `go vet`, `go test ./...`
+- **Code version 0.19.0** (installers per stable release), tested with `go vet`, `go test ./...`
   and a `-dry` run in CI. Notes: [version-0.9.1.en.md](version-0.9.1.en.md) (consolidation: [version-0.9.0.en.md](version-0.9.0.en.md)).
 - **A single Go binary, standard library only**, no Python and no
   dependencies. On Android the same binary is embedded in the APK as

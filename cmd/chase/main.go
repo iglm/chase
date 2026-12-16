@@ -23,6 +23,7 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/setup"
@@ -46,10 +47,17 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "connectors" || mode == "conectores" || mode == "mcp" || mode == "cli" {
+		if err := runConnectors(mode, os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 	setupMode := mode == "setup"
 	cerebro := flag.String("cerebro", envfile.DefaultCerebro(), "cerebro memory directory")
@@ -257,4 +265,65 @@ func runTerminalChat(a *agent.Agent, strong bool) {
 		fmt.Println("\nChase:", rep.Text)
 		fmt.Fprintf(os.Stderr, "[ruta %s · %d+%d tokens]\n", rep.Route, rep.Input, rep.Output)
 	}
+}
+
+// runConnectors is the explicit terminal surface for the registry:
+// chase connectors [mcp|cli] · chase mcp <id> [tool {json}] ·
+// chase cli <id> <args...>. Typing it here is the confirmation.
+func runConnectors(mode string, args []string) error {
+	switch mode {
+	case "connectors", "conectores":
+		filter := ""
+		if len(args) > 0 {
+			filter = strings.ToLower(args[0])
+		}
+		fmt.Println(connectors.List(filter))
+		return nil
+	case "mcp":
+		if len(args) == 0 {
+			fmt.Println(connectors.List("mcp"))
+			return nil
+		}
+		entry, ok := connectors.Find(args[0])
+		if !ok {
+			return fmt.Errorf("MCP no catalogado: %s", args[0])
+		}
+		allow := ""
+		if len(args) > 1 {
+			allow = args[1] // explicit terminal call = owner confirmation
+		}
+		client, err := connectors.MCP(entry, allow)
+		if err != nil {
+			return err
+		}
+		ctx := context.Background()
+		if len(args) == 1 {
+			tools, err := client.ListTools(ctx)
+			if err != nil {
+				return err
+			}
+			for _, t := range tools {
+				fmt.Println("-", t)
+			}
+			return nil
+		}
+		margs := map[string]any{}
+		if len(args) > 2 {
+			if err := json.Unmarshal([]byte(strings.Join(args[2:], " ")), &margs); err != nil {
+				return fmt.Errorf("argumentos JSON inválidos: %w", err)
+			}
+		}
+		out, err := client.CallTool(ctx, args[1], margs)
+		fmt.Println(out)
+		return err
+	case "cli":
+		if len(args) == 0 {
+			fmt.Println(connectors.List("cli"))
+			return nil
+		}
+		out, err := connectors.RunCLI(args[0], args[1:])
+		fmt.Println(out)
+		return err
+	}
+	return nil
 }
