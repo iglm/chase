@@ -83,6 +83,11 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 	low := normLow(trim)
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 
+	// --- /model: catálogo vivo de la API y cambio de modelo ---
+	if rep, ok := a.modelAnswer(trim, low); ok {
+		return rep, true
+	}
+
 	// --- /update y lenguaje natural ---
 	if low == "/update" || low == "busca actualizaciones" || low == "hay actualizacion" || low == "hay actualización" {
 		rel, newer, err := updater.Check(context.Background())
