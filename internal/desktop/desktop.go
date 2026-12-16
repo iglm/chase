@@ -62,6 +62,7 @@ func (s *Server) sessions() *session.Store {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
+	mux.HandleFunc("/chase-foto.jpg", s.photo)
 	mux.HandleFunc("/api/chat", s.chat)
 	mux.HandleFunc("/api/chats", s.chats)
 	mux.HandleFunc("/api/chats/new", s.newChat)
@@ -92,6 +93,16 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	fmt.Fprint(w, strings.ReplaceAll(page, "__TOKEN__", s.Token))
+}
+
+// photo serves the big colorful embedded photo of Chase for the
+// desktop hero. Loopback-only server; the photo is public branding,
+// no token needed so the <img> tag just works.
+func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(ui.PhotoJPEG)
 }
 
 // graph serves the knowledge graph of the cerebro (notes,
