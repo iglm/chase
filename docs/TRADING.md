@@ -16,6 +16,7 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 | Cliente Binance Spot nativo (`internal/binance`) | **Implementado y probado en el árbol local, entra en la próxima estable**: firma HMAC-SHA256 en Go stdlib, testnet por defecto, solo lectura por defecto, retiros bloqueados en código |
 | Herramientas Binance en chat (ping, precio, saldo, órdenes, orden de prueba) | **Implementadas** a 0 tokens, entran con la misma estable |
 | Motor universal (`BrokerAdapter`, Binance + genérico REST) | **Implementado y probado en el árbol local, entra en la próxima estable** (`internal/trading/broker`) |
+| Órdenes OCO Binance Spot (`POST /api/v3/order/oco`) | **Implementadas y probadas con mock (`httptest`), sin probar en mainnet real**: pareja protectora límite+stop firmada HMAC, solo por la ruta live con todos los guardarraíles; chat, papel y solo lectura nunca colocan una OCO real |
 | Análisis técnico local (indicadores, estructura, escáner) | **Implementado y probado**, 0 tokens en Go puro (`internal/trading/ta`) |
 | Estrategias JSON propias, backtesting y paper trading | **Implementados y probados** (`strategies/*.json`, ejemplo incluido); papel es el modo por defecto |
 | Puente MetaTrader 4/5 (`bridges/mt4`, `bridges/mt5`) | **Implementado y probado** en Go; EA sin compilar en MetaEditor aún; puente solo en `127.0.0.1` con token local |
@@ -49,6 +50,34 @@ documenta como disponible antes de tiempo.
   (`BINANCE_MAX_ORDER_USDT`, `BINANCE_DAILY_LIMIT_USDT`), lista
   blanca de símbolos y motor de riesgo con veto en Go: sin
   stop-loss no hay orden, y el veto nunca se delega al modelo.
+
+## Órdenes OCO en Binance Spot (SL/TP)
+
+El cliente nativo coloca parejas OCO
+(one-cancels-the-other) con `POST /api/v3/order/oco` firmado
+HMAC-SHA256, y el adaptador Binance las expone así: una
+`OrderRequest` `LIMIT` con `StopLoss` **y** `TakeProfit`
+coloca la pareja protectora independiente —pata límite en el
+take-profit, pata stop-limit disparada en el stop-loss
+(GTC)—, sin colocar orden de entrada, porque Binance Spot no
+adjunta protección a una entrada. Combinaciones inválidas se
+rechazan en local con error claro y sin red: solo SL o solo
+TP, `MARKET` con protección, `Price` distinto del
+take-profit, SELL con take-profit ≤ stop-loss o BUY con
+take-profit ≥ stop-loss. La respuesta se mapea completa
+(`orderListId`, `orders`, `orderReports`); el adaptador
+devuelve el `orderListId` como ID con tipo `OCO`.
+
+Guardarraíles idénticos a la orden simple: solo lectura o
+dry-run rechazan antes de cualquier llamada de red, y la ruta
+live exige topes por orden y diario en USDT más lista blanca
+de símbolos; retiros siguen bloqueados siempre. Binance no
+ofrece endpoint de prueba para OCO (`/api/v3/order/test` es
+solo para órdenes simples), así que `OrderTest` con SL/TP
+valida la combinación en local y lo dice, sin enviar nada.
+Estado honesto: probado con mocks `httptest` (firma,
+parámetros, rechazos sin red); **no probado en mainnet
+real** ni expuesto en chat.
 
 ## Configuración segura de Binance
 

@@ -17,12 +17,16 @@ import (
 //
 // Notes on mapping:
 //   - GetBalances returns nonzero balances only (client behavior).
-//   - StopLoss/TakeProfit are refused: the Spot client has no OCO
-//     path yet, and silently dropping protection would be worse
-//     than failing loudly.
-//   - ClientID is not forwarded (the client does not send
-//     newClientOrderId yet); do not rely on it for idempotency
-//     against Binance.
+//   - StopLoss+TakeProfit together (Type LIMIT) place a standalone
+//     protective OCO pair via POST /api/v3/order/oco: take-profit
+//     is the limit leg, stop-loss triggers a stop-limit leg at the
+//     same price. No entry order is placed; Binance Spot cannot
+//     attach protection to an entry. Only one of StopLoss/
+//     TakeProfit, or MARKET with protection, is refused loudly
+//     instead of silently dropping protection.
+//   - ClientID is forwarded as listClientOrderId on the OCO path
+//     only; plain orders do not send newClientOrderId yet, so do
+//     not rely on it for idempotency there.
 type BinanceAdapter struct {
 	client *binance.Client
 }
@@ -177,7 +181,7 @@ func formatDecimal(v float64) string {
 
 func (a *BinanceAdapter) toBinanceRequest(req OrderRequest) (binance.OrderRequest, error) {
 	if req.StopLoss > 0 || req.TakeProfit > 0 {
-		return binance.OrderRequest{}, errors.New("stop-loss/take-profit no soportados por el adaptador Binance Spot (sin OCO): orden rechazada para no perder la protección")
+		return binance.OrderRequest{}, errors.New("stop-loss/take-profit van por la ruta OCO del adaptador Binance, no por la orden simple: orden rechazada para no perder la protección")
 	}
 	if req.Type != "MARKET" && req.Type != "LIMIT" {
 		return binance.OrderRequest{}, fmt.Errorf("tipo debe ser MARKET o LIMIT, no %q", req.Type)
@@ -192,10 +196,100 @@ func (a *BinanceAdapter) toBinanceRequest(req OrderRequest) (binance.OrderReques
 	return out, nil
 }
 
+// ErrOCOTestUnsupported is returned by OrderTest for a locally
+// valid OCO combination: Binance has no OCO test endpoint
+// (/api/v3/order/test covers single orders only), so nothing was
+// sent and nothing was validated by the exchange.
+var ErrOCOTestUnsupported = errors.New("Binance no ofrece endpoint de prueba para OCO: la combinación es válida localmente pero no se envió nada ni Binance la validó")
+
+// prepareOCO fills Price from TakeProfit (the OCO limit leg) when
+// the caller left it empty, so normalizeOrderRequest's LIMIT rule
+// sees the leg price. A Price that disagrees with TakeProfit is
+// rejected later in toBinanceOCORequest, never silently resolved.
+func prepareOCO(req OrderRequest) OrderRequest {
+	if (req.StopLoss > 0 || req.TakeProfit > 0) && req.Price == 0 {
+		req.Price = req.TakeProfit
+	}
+	return req
+}
+
+// toBinanceOCORequest maps a normalized OrderRequest with
+// protection onto a Binance OCO pair. Semantics are explicit and
+// fail-loud: the order placed IS the protective pair (limit leg =
+// TakeProfit, stop leg triggered at StopLoss as a stop-limit at
+// StopLoss, GTC); no entry order is placed, because Binance Spot
+// cannot attach SL/TP to an entry.
+func (a *BinanceAdapter) toBinanceOCORequest(req OrderRequest) (binance.OCORequest, error) {
+	if req.StopLoss <= 0 || req.TakeProfit <= 0 {
+		return binance.OCORequest{}, errors.New("OCO en Binance exige stop-loss y take-profit juntos (las dos patas): con uno solo la orden se rechaza para no perder la protección")
+	}
+	if req.Type != "LIMIT" {
+		return binance.OCORequest{}, fmt.Errorf("OCO en Binance es una pareja protectora LIMIT independiente, no una entrada %s con protección adjunta: usa Type LIMIT con take-profit como pata límite y stop-loss como disparo, y coloca la entrada aparte", req.Type)
+	}
+	if req.Price > 0 && req.Price != req.TakeProfit {
+		return binance.OCORequest{}, fmt.Errorf("precio ambiguo para OCO: Price (%s) no coincide con take-profit (%s), que es la pata límite; deja Price vacío o igual al take-profit", formatDecimal(req.Price), formatDecimal(req.TakeProfit))
+	}
+	return binance.OCORequest{
+		Symbol:               req.Symbol,
+		Side:                 req.Side,
+		Quantity:             formatDecimal(req.Quantity),
+		Price:                formatDecimal(req.TakeProfit),
+		StopPrice:            formatDecimal(req.StopLoss),
+		StopLimitPrice:       formatDecimal(req.StopLoss),
+		StopLimitTimeInForce: "GTC",
+		ListClientOrderID:    req.ClientID,
+	}, nil
+}
+
+// PlaceOCO places the protective OCO pair for req (see
+// toBinanceOCORequest for semantics) through the guarded client:
+// read-only/dry-run refuse before any network call, and caps plus
+// the symbol allowlist apply exactly as for a plain order. The
+// returned Order carries the orderListId as ID and Type "OCO".
+func (a *BinanceAdapter) PlaceOCO(ctx context.Context, req OrderRequest) (Order, error) {
+	req, err := normalizeOrderRequest(prepareOCO(req))
+	if err != nil {
+		return Order{}, err
+	}
+	oreq, err := a.toBinanceOCORequest(req)
+	if err != nil {
+		return Order{}, err
+	}
+	// Conservative notional for the caps: the dearer leg.
+	leg := req.TakeProfit
+	if req.StopLoss > leg {
+		leg = req.StopLoss
+	}
+	placed, err := a.client.PlaceOCO(ctx, oreq, req.Quantity*leg)
+	if err != nil {
+		return Order{}, err
+	}
+	out := Order{
+		ID: strconv.FormatInt(placed.OrderListID, 10), Symbol: placed.Symbol,
+		Side: req.Side, Type: "OCO", Status: placed.ListOrderStatus,
+		Price: req.TakeProfit, Quantity: req.Quantity,
+	}
+	if out.Symbol == "" {
+		out.Symbol = req.Symbol
+	}
+	if out.Status == "" {
+		out.Status = placed.ListStatusType
+	}
+	if placed.TransactionTime > 0 {
+		out.Time = time.UnixMilli(placed.TransactionTime).UTC()
+	}
+	return out, nil
+}
+
 // PlaceOrder estimates the notional (quantity x price; for MARKET
 // without a reference price it consults the ticker) and delegates
 // to the guarded client, which enforces caps and the allowlist.
+// A request carrying StopLoss/TakeProfit goes down the OCO path
+// (PlaceOCO) instead of placing a plain order.
 func (a *BinanceAdapter) PlaceOrder(ctx context.Context, req OrderRequest) (Order, error) {
+	if req.StopLoss > 0 || req.TakeProfit > 0 {
+		return a.PlaceOCO(ctx, req)
+	}
 	req, err := normalizeOrderRequest(req)
 	if err != nil {
 		return Order{}, err
@@ -233,8 +327,25 @@ func (a *BinanceAdapter) CancelOrder(ctx context.Context, symbol, orderID string
 }
 
 // OrderTest validates the order at /api/v3/order/test. It executes
-// nothing and is allowed in read-only mode.
+// nothing and is allowed in read-only mode. For an OCO request
+// Binance has no test endpoint, so the combination is validated
+// locally only and ErrOCOTestUnsupported is returned; an invalid
+// combination returns its validation error instead.
 func (a *BinanceAdapter) OrderTest(ctx context.Context, req OrderRequest) error {
+	if req.StopLoss > 0 || req.TakeProfit > 0 {
+		req, err := normalizeOrderRequest(prepareOCO(req))
+		if err != nil {
+			return err
+		}
+		oreq, err := a.toBinanceOCORequest(req)
+		if err != nil {
+			return err
+		}
+		if err := binance.ValidateOCORequest(oreq); err != nil {
+			return err
+		}
+		return ErrOCOTestUnsupported
+	}
 	req, err := normalizeOrderRequest(req)
 	if err != nil {
 		return err

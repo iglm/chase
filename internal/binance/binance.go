@@ -778,45 +778,9 @@ func (c *Client) OrderTest(ctx context.Context, r OrderRequest) error {
 // for the caps.
 func (c *Client) PlaceOrder(ctx context.Context, r OrderRequest, estimatedUSDT float64) (Order, error) {
 	var placed Order
-	if c.cfg.ReadOnly {
-		return placed, ErrReadOnly
-	}
-	if c.cfg.DryRun {
-		return placed, ErrDryRun
-	}
-	if c.cfg.MaxOrderUSDT <= 0 || c.cfg.DailyLimitUSDT <= 0 || len(c.cfg.AllowedSymbols) == 0 {
-		return placed, fmt.Errorf("trading real exige BINANCE_MAX_ORDER_USDT, BINANCE_DAILY_LIMIT_USDT y BINANCE_ALLOWED_SYMBOLS")
-	}
-	syms, err := normalizeSymbols([]string{r.Symbol})
-	if err != nil {
+	if _, err := c.checkLiveTrading(r.Symbol, estimatedUSDT); err != nil {
 		return placed, err
 	}
-	allowed := false
-	for _, s := range c.cfg.AllowedSymbols {
-		if s == syms[0] {
-			allowed = true
-		}
-	}
-	if !allowed {
-		return placed, fmt.Errorf("símbolo %s fuera de BINANCE_ALLOWED_SYMBOLS", syms[0])
-	}
-	if estimatedUSDT <= 0 {
-		return placed, fmt.Errorf("orden real exige valoración estimada en USDT > 0")
-	}
-	if estimatedUSDT > c.cfg.MaxOrderUSDT {
-		return placed, fmt.Errorf("orden de %.2f USDT supera BINANCE_MAX_ORDER_USDT=%.2f", estimatedUSDT, c.cfg.MaxOrderUSDT)
-	}
-	c.mu.Lock()
-	day := c.cfg.Now().Format("2006-01-02")
-	if c.dayKey != day {
-		c.dayKey, c.daySpent = day, 0
-	}
-	if c.daySpent+estimatedUSDT > c.cfg.DailyLimitUSDT {
-		spent := c.daySpent
-		c.mu.Unlock()
-		return placed, fmt.Errorf("orden supera BINANCE_DAILY_LIMIT_USDT=%.2f (hoy van %.2f)", c.cfg.DailyLimitUSDT, spent)
-	}
-	c.mu.Unlock()
 	params, err := c.orderParams(r)
 	if err != nil {
 		return placed, err
@@ -824,8 +788,6 @@ func (c *Client) PlaceOrder(ctx context.Context, r OrderRequest, estimatedUSDT f
 	if err := c.do(ctx, http.MethodPost, "/api/v3/order", params, true, &placed); err != nil {
 		return placed, err
 	}
-	c.mu.Lock()
-	c.daySpent += estimatedUSDT
-	c.mu.Unlock()
+	c.recordDailySpend(estimatedUSDT)
 	return placed, nil
 }

@@ -16,6 +16,7 @@ Author: Lucas Mateo Tabares Franco · MIT license
 | Native Binance Spot client (`internal/binance`) | **Implemented and tested in the local tree, ships in the next stable**: HMAC-SHA256 signing in Go stdlib, testnet by default, read-only by default, withdrawals blocked in code |
 | Binance chat tools (ping, price, balance, orders, test order) | **Implemented** at 0 tokens, ship with the same stable |
 | Universal engine (`BrokerAdapter`, Binance + generic REST) | **Implemented and tested in the local tree, ships in the next stable** (`internal/trading/broker`) |
+| Binance Spot OCO orders (`POST /api/v3/order/oco`) | **Implemented and mock-tested (`httptest`), not tested on real mainnet**: HMAC-signed limit+stop protective pair, live route only behind every guardrail; chat, paper and read-only never place a real OCO |
 | Local technical analysis (indicators, structure, scanner) | **Implemented and tested**, 0-token pure Go (`internal/trading/ta`) |
 | Own JSON strategies, backtesting and paper trading | **Implemented and tested** (`strategies/*.json`, example included); paper is the default mode |
 | MetaTrader 4/5 bridge (`bridges/mt4`, `bridges/mt5`) | **Implemented and tested** in Go; EAs not yet compiled in MetaEditor; bridge on `127.0.0.1` only, local token |
@@ -50,6 +51,35 @@ documented as available ahead of time.
   (`BINANCE_MAX_ORDER_USDT`, `BINANCE_DAILY_LIMIT_USDT`), a
   symbol allowlist and a Go risk engine with veto: no stop-loss,
   no order, and the veto is never delegated to the model.
+
+## Binance Spot OCO orders (SL/TP)
+
+The native client places OCO (one-cancels-the-other) pairs
+with HMAC-SHA256-signed `POST /api/v3/order/oco`, and the
+Binance adapter exposes them as follows: a `LIMIT`
+`OrderRequest` carrying both `StopLoss` **and** `TakeProfit`
+places the standalone protective pair —limit leg at the
+take-profit, stop-limit leg triggered at the stop-loss
+(GTC)— and places no entry order, because Binance Spot
+cannot attach protection to an entry. Invalid combinations
+are refused locally with a clear error and no network call:
+SL only or TP only, `MARKET` with protection, `Price`
+differing from the take-profit, SELL with take-profit ≤
+stop-loss or BUY with take-profit ≥ stop-loss. The full
+response is mapped (`orderListId`, `orders`,
+`orderReports`); the adapter returns the `orderListId` as
+the ID with type `OCO`.
+
+Guardrails are identical to a plain order: read-only or
+dry-run refuse before any network call, and the live route
+requires per-order and daily USDT caps plus the symbol
+allowlist; withdrawals stay blocked unconditionally.
+Binance offers no OCO test endpoint (`/api/v3/order/test`
+covers single orders only), so `OrderTest` with SL/TP
+validates the combination locally and says so, sending
+nothing. Honest status: mock-tested with `httptest`
+(signature, parameters, no-network refusals); **not tested
+on real mainnet** and not exposed in chat.
 
 ## Safe Binance setup
 
