@@ -103,6 +103,8 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 		}
 	case low == "modelos auxiliares" || low == "modelos por clase" || low == "/model auxiliares" || low == "/model aux":
 		arg = "auxiliares"
+	case low == "auxiliares locales" || low == "modelos auxiliares locales" || low == "/model auxiliares locales" || low == "auxiliares en local":
+		arg = "auxiliares-locales"
 	case low == "modelo actual" || low == "que modelo usas" || low == "qué modelo usas" || low == "/model actual":
 		arg = "actual"
 	default:
@@ -111,6 +113,9 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 
 	if normLow(arg) == "auxiliares" {
 		return det(a.auxListWithRecommendations())
+	}
+	if arg == "auxiliares-locales" {
+		return det(a.auxLocalList())
 	}
 	if a.Client == nil || !a.Client.Available() {
 		return det("Todavía no hay API con clave configurada 🐶, así que no tengo catálogo que leer. Corre «chase setup», elige tu proveedor (OpenRouter viene listo, solo pegas la clave) y luego dime /model.")
@@ -268,7 +273,9 @@ func (a *Agent) auxList() string {
 	b.WriteString("Modelos auxiliares por clase 🐶 (herramientas locales primero siempre; el auxiliar solo entra cuando lo local no alcanza)\n")
 	for _, slot := range client.AuxModels() {
 		state := "sin configurar"
-		if slot.Configured && slot.Auto {
+		if slot.Configured && slot.Local {
+			state = slot.Model + " (local en tu equipo, sin API)"
+		} else if slot.Configured && slot.Auto {
 			state = slot.Model + " (auto: tu modelo diario)"
 		} else if slot.Configured {
 			state = slot.Model
@@ -391,4 +398,62 @@ func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) stri
 	}
 	fmt.Fprintf(&b, "\nPara ponerlo de auxiliar: /model %s <número> (el 1 es mi recomendación). 0 tokens.", class)
 	return b.String()
+}
+
+// auxLocalList answers "auxiliares locales" (Lucas 2026-12-16):
+// which auxiliary classes run on this machine with Chase's own
+// managed engine — no Ollama, no API — and which honestly do not
+// yet, with the local-first route for each. Nothing is faked: the
+// tested local catalog is text-only, so vision/video never claim
+// the local model can see.
+func (a *Agent) auxLocalList() string {
+	client := a.Client
+	if client == nil {
+		client = &model.Client{}
+	}
+	slots := map[model.AuxClass]model.AuxSlot{}
+	for _, s := range client.AuxModels() {
+		slots[s.Class] = s
+	}
+	var b strings.Builder
+	b.WriteString("Auxiliares locales 🐶 (en tu equipo, con mi motor propio; sin Ollama y sin API)\n")
+	for _, class := range model.AuxClasses() {
+		slot := slots[class]
+		switch {
+		case slot.Configured && slot.Local:
+			fmt.Fprintf(&b, "✅ %s: local, %s en mi motor propio.\n", slot.LabelES, slot.Model)
+		case class == model.AuxRerank && slots[model.AuxDecision].Configured:
+			where := "tu API"
+			if slots[model.AuxDecision].Local {
+				where = "mi motor propio"
+			}
+			fmt.Fprintf(&b, "✅ %s: lo ordeno con el auxiliar de decisiones en %s; el ranking local BM25 va primero.\n", slot.LabelES, where)
+		case slot.Configured:
+			fmt.Fprintf(&b, "☁️ %s: hoy en tu API (%s). Las herramientas locales siguen primero.\n", slot.LabelES, slot.Model)
+		default:
+			fmt.Fprintf(&b, "· %s: %s\n", slot.LabelES, auxLocalGap(class))
+		}
+	}
+	b.WriteString("\nSi todavía no tienes mi modelo local, dime «modelo local» y te recomiendo el adecuado para tu RAM; con «descárgalo» lo descargo y lo uso yo mismo, igual en Telegram y en terminal. Con /model auxiliares ves también las opciones de tu API con precio.")
+	return b.String()
+}
+
+func auxLocalGap(class model.AuxClass) string {
+	switch class {
+	case model.AuxText, model.AuxDecision, model.AuxEmbeddings:
+		return "sin configurar; con mi modelo local descargado corre en tu equipo, sin API."
+	case model.AuxVision, model.AuxVideo:
+		return "sin auxiliar; mi modelo local es solo texto y no finjo ver. OCR y herramientas locales primero; visión real sería un modelo de visión en tu API o uno local que tú apuntes."
+	case model.AuxSpeech:
+		return "la voz del dispositivo va primero (en el celular ya la tienes); TTS local propio todavía no, API opcional."
+	case model.AuxTranscription:
+		return "el dictado del dispositivo va primero; transcripción local propia todavía no, API opcional."
+	case model.AuxImage, model.AuxVideoGeneration:
+		return "sin motor local todavía; generar esto en un PC humilde no es honesto prometerlo, API opcional."
+	case model.AuxRerank:
+		return "el ranking local BM25 ya ordena sin modelo; con auxiliar de decisiones lo refino."
+	case model.AuxAudioDecision:
+		return "sin auxiliar; clasificar audio necesita modelo de audio, API opcional."
+	}
+	return "sin configurar."
 }

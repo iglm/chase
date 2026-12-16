@@ -422,6 +422,13 @@ func main() {
 	} else if stopEngine != nil {
 		defer stopEngine()
 	}
+	// M-315: con API remota elegida, el modelo descargado arranca
+	// como reserva offline (ultimo fallback), sin tocar la API.
+	if stopReserve, err := localmodel.MaybeStartOfflineReserve(); err != nil {
+		fmt.Fprintln(os.Stderr, "reserva offline:", err)
+	} else if stopReserve != nil {
+		defer stopReserve()
+	}
 	a, err := agent.New(*cerebro, *ledgerPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

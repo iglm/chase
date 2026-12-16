@@ -308,3 +308,12 @@ Herramientas locales anticipatorias en `Catalog()`:
 `auditor-transcripcion-local` y `presupuesto-auxiliares`.
 Entrada directa máxima 8.000 runas; media solo dentro de raíz
 autorizada con `filepath.Clean` + `EvalSymlinks`, sin secretos.
+
+## Ampliación M-304: 60 herramientas más
+
+La versión libre completa suma 60 herramientas locales en 12 familias
+de la vida real —hogar, campo, negocio, datos, texto, código, tiempo,
+finanzas, educación, viajes, seguridad y energía— a 0 tokens y sin
+red. Formulación, estándar de aceptación y límites honestos en
+[herramientas-ampliacion-m304.md](herramientas-ampliacion-m304.md).
+Escribe `catalogo ampliado` para verlas vivas.

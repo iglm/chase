@@ -302,3 +302,12 @@ Anticipatory local tools in `Catalog()`:
 `auditor-transcripcion-local`, and `presupuesto-auxiliares`.
 Direct input is capped at 8,000 runes; media stays inside the
 authorized root via `filepath.Clean` + `EvalSymlinks`, no secrets.
+
+## M-304 expansion: 60 more tools
+
+The complete free version adds 60 local tools in 12 real-life
+families —home, field, business, data, text, code, time, finance,
+education, travel, security and energy— at 0 tokens with no network.
+Formulation, acceptance standard and honest limits in
+[herramientas-ampliacion-m304.en.md](herramientas-ampliacion-m304.en.md).
+Type `catalogo ampliado` to see them live.

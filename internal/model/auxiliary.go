@@ -83,6 +83,7 @@ type AuxSlot struct {
 	Model           string // "" = not configured (and not auto)
 	BaseURL         string
 	Auto            bool // model inherited from the daily text model
+	Local           bool // runs on this machine (loopback base: Chase's own managed engine or a local server the owner pointed at)
 	Configured      bool // usable right now (model + key or loopback)
 	ChatShaped      bool // callable through /chat/completions
 	Enabled         bool
@@ -180,7 +181,27 @@ func (c *Client) auxEndpoint(class AuxClass) (Endpoint, AuxSlot) {
 					key = c.APIKey // same API as primary: same key
 				}
 			}
+			slot.Local = isLoopbackBase(base)
 			if modelID == "" && d.autoDaily {
+				// Local auxiliaries (Lucas 2026-12-16): when the
+				// daily model is Chase's own downloaded local
+				// model, text/decision auxiliaries run on that
+				// same managed engine, no API and no Ollama.
+				// Vision/video must NOT inherit it: the tested
+				// local catalog is text-only, and claiming sight
+				// it does not have would be a lie. They stay
+				// unconfigured until the owner points the slot
+				// at a real vision model (local or API).
+				if !(slot.Local && (class == AuxVision || class == AuxVideo)) {
+					modelID, slot.Auto = c.Cheap, true
+				}
+			}
+			if modelID == "" && class == AuxEmbeddings && slot.Local && c.Cheap != "" {
+				// Embeddings on the managed engine: llama.cpp
+				// serves /v1/embeddings for the same GGUF when
+				// started with --embedding (StartEngine does).
+				// Local vectors, 0 API tokens; BM25/semantic
+				// local memory still runs first.
 				modelID, slot.Auto = c.Cheap, true
 			}
 			slot.Model, slot.BaseURL = modelID, base
@@ -547,6 +568,15 @@ func (c *Client) GenerateImage(prompt string) (string, error) {
 // owner configured a rerank model on purpose. Returns document
 // indexes best-first with their relevance scores.
 func (c *Client) Rerank(query string, documents []string) ([]int, []float64, error) {
+	if _, slot := c.auxEndpoint(AuxRerank); !slot.Configured {
+		// Local rerank (Lucas 2026-12-16): no dedicated rerank
+		// model configured, but a chat-shaped auxiliary is —
+		// on the owner's machine that is Chase's own managed
+		// engine. Ask it to order the candidates; validate the
+		// permutation locally before trusting it. BM25 local
+		// ranking still runs first at the call site.
+		return c.rerankViaChat(query, documents)
+	}
 	ep, _ := c.auxEndpoint(AuxRerank)
 	data, _, err := c.auxPost(AuxRerank, "/rerank", map[string]any{
 		"model": ep.Model, "query": query, "documents": documents,
@@ -567,6 +597,54 @@ func (c *Client) Rerank(query string, documents []string) ([]int, []float64, err
 	scores := make([]float64, len(r.Results))
 	for i, x := range r.Results {
 		idx[i], scores[i] = x.Index, x.RelevanceScore
+	}
+	return idx, scores, nil
+}
+
+// rerankViaChat orders documents by relevance using the decision
+// auxiliary (chat-shaped; locally that is the managed engine).
+// The model must answer ONLY a JSON array of indexes; anything
+// that is not an exact permutation of 0..n-1 is rejected and the
+// caller keeps its local BM25 order. Scores are synthetic
+// descending values, declared as such by the caller.
+func (c *Client) rerankViaChat(query string, documents []string) ([]int, []float64, error) {
+	if len(documents) == 0 {
+		return nil, nil, fmt.Errorf("rerank sin documentos")
+	}
+	var b strings.Builder
+	b.WriteString("Consulta: " + query + "\n\nDocumentos:\n")
+	for i, d := range documents {
+		r := []rune(d)
+		if len(r) > 400 {
+			r = r[:400]
+		}
+		fmt.Fprintf(&b, "[%d] %s\n", i, string(r))
+	}
+	answer, _, _, err := c.AskAux(AuxDecision,
+		"Ordena los documentos de más a menos relevante para la consulta. Responde SOLO un arreglo JSON de índices, sin texto ni explicación. Ejemplo: [2,0,1]",
+		b.String(), 200)
+	if err != nil {
+		return nil, nil, err
+	}
+	start := strings.Index(answer, "[")
+	end := strings.LastIndex(answer, "]")
+	if start < 0 || end <= start {
+		return nil, nil, fmt.Errorf("rerank local: respuesta sin arreglo JSON")
+	}
+	var idx []int
+	if json.Unmarshal([]byte(answer[start:end+1]), &idx) != nil || len(idx) != len(documents) {
+		return nil, nil, fmt.Errorf("rerank local: arreglo inválido")
+	}
+	seen := make([]bool, len(documents))
+	for _, i := range idx {
+		if i < 0 || i >= len(documents) || seen[i] {
+			return nil, nil, fmt.Errorf("rerank local: no es una permutación válida")
+		}
+		seen[i] = true
+	}
+	scores := make([]float64, len(idx))
+	for i := range idx {
+		scores[i] = float64(len(idx)-i) / float64(len(idx))
 	}
 	return idx, scores, nil
 }

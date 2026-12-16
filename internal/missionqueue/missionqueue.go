@@ -123,6 +123,8 @@ type Mission struct {
 	State     State        `json:"state"`
 	Seq       int          `json:"seq"` // FIFO order, never reused
 	Owner     string       `json:"owner,omitempty"`
+	DependsOn []string     `json:"depends_on,omitempty"` // cola inteligente: IDs que deben completarse antes
+	Urgent    bool         `json:"urgent,omitempty"`     // cola inteligente: urgente primero entre las listas
 	CreatedAt time.Time    `json:"created_at"`
 	UpdatedAt time.Time    `json:"updated_at"`
 	Evidence  []Evidence   `json:"evidence,omitempty"`

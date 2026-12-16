@@ -358,3 +358,16 @@ func TestUsageAccumulatesAcrossAttempts(t *testing.T) {
 		t.Fatalf("uso en error mal: in=%d out=%d err=%v", in, out, err)
 	}
 }
+
+// M-315: la reserva offline va ultima y sobrevive al tope remoto.
+func TestOfflineReserveLastAndSurvivesCap(t *testing.T) {
+	c := &Client{BaseURL: "https://api.example.com/v1", APIKey: "k", Cheap: "principal"}
+	for _, m := range []string{"a", "b", "c", "d", "e", "f"} {
+		c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: c.BaseURL, Model: m, APIKey: "k"})
+	}
+	c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: "http://127.0.0.1:9999/v1", Model: "local-reserva", Offline: true})
+	att := c.attempts(false)
+	if len(att) != 5 || !att[4].Offline || att[4].Model != "local-reserva" {
+		t.Fatalf("reserva debe ser 5o y ultimo intento: %+v", att)
+	}
+}

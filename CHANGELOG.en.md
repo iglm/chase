@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.0] — Big integration: swarm, queue, smart planning, field offline
+
+Full note: [docs/version-0.22.0.en.md](docs/version-0.22.0.en.md)
+
+### Added
+- M-289 to M-315 integrated: Telegram local-model fix, visible thoughts, local auxiliaries, automatic Swarm, person-like queue, chainlog, 60 tools, smart queue and field offline reserve without touching your API.
+
 ## [0.21.16] — Complete frontend: add connectors and MCP from the interface
 
 Full note: [docs/version-0.21.16.en.md](docs/version-0.21.16.en.md)

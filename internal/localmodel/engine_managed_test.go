@@ -74,3 +74,16 @@ func TestMaybeStartNoModelNoOp(t *testing.T) {
 		t.Fatalf("otro proveedor elegido se respeta: err=%v", err)
 	}
 }
+
+// M-289 regression: relative model dir (as the Telegram service
+// had it) must yield absolute engine/model paths, and StartEngine
+// must not resolve the binary against its own folder.
+func TestRelativePathsBecomeAbsolute(t *testing.T) {
+	if got := EngineDir("modelos"); !filepath.IsAbs(got) {
+		t.Fatalf("EngineDir relativo no se absolutizo: %s", got)
+	}
+	if _, err := StartEngine("modelos/motor-b13361/llama-b13361/llama-server", "modelos/x.gguf"); err == nil ||
+		!strings.Contains(err.Error(), "no está en /") {
+		t.Fatalf("StartEngine debio reportar ruta absoluta faltante, dio: %v", err)
+	}
+}

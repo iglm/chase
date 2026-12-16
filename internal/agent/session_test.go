@@ -41,8 +41,14 @@ func TestMultiTurnThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Text != "respuesta con hilo" || len(prompts) != 2 {
+	// Answer body exact once the visible-thoughts block (owner
+	// order 2026-12-16) is stripped; the block itself must show.
+	if stripReasoning(rep.Text) != "respuesta con hilo" ||
+		!strings.Contains(rep.Text, "🧠 Pensamientos") || len(prompts) != 2 {
 		t.Fatalf("multi-turno mal: %q prompts=%d", rep.Text, len(prompts))
+	}
+	if strings.Contains(prompts[1], "🧠 Pensamientos") {
+		t.Fatalf("thoughts block polluted the thread prompt:\n%s", prompts[1])
 	}
 	if !strings.Contains(prompts[1], "Hilo de esta conversación") ||
 		!strings.Contains(prompts[1], "roya del café") {

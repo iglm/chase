@@ -42,11 +42,13 @@ func TestAllowlistFailsClosed(t *testing.T) {
 		t.Fatalf("stranger got reply: %v", fs.sent)
 	}
 	ch.Handle(Message{ID: "2", From: "573001112233", Text: "¿qué hora es?"})
+	ch.filita.WaitIdle("573001112233", 5*time.Second)
 	if len(fs.sent) != 1 || !strings.Contains(fs.sent[0], "Son las") {
 		t.Fatalf("owner reply wrong: %v", fs.sent)
 	}
 	// Duplicate webhook delivery must not answer twice.
 	ch.Handle(Message{ID: "2", From: "573001112233", Text: "¿qué hora es?"})
+	ch.filita.WaitIdle("573001112233", 5*time.Second)
 	if len(fs.sent) != 1 {
 		t.Fatalf("duplicate answered: %v", fs.sent)
 	}
@@ -120,6 +122,7 @@ func TestReplayWindow(t *testing.T) {
 	// Fresh (2 min old, webhook retry) and timestamp-less pass.
 	ch.Handle(Message{ID: "fresco", From: owner, Text: "¿qué hora es?", Timestamp: now.Add(-2 * time.Minute).Unix()})
 	ch.Handle(Message{ID: "sints", From: owner, Text: "¿qué hora es?"})
+	ch.filita.WaitIdle(owner, 5*time.Second)
 	if len(fs.sent) != 2 {
 		t.Fatalf("fresh messages dropped: %v", fs.sent)
 	}
@@ -131,6 +134,7 @@ func TestDedupReinforced(t *testing.T) {
 	// A stranger cannot burn the owner's dedup slot with the same ID.
 	ch.Handle(Message{ID: "x", From: "573009998877", Text: "¿qué hora es?"})
 	ch.Handle(Message{ID: "x", From: owner, Text: "¿qué hora es?"})
+	ch.filita.WaitIdle(owner, 5*time.Second)
 	if len(fs.sent) != 1 {
 		t.Fatalf("owner blocked by stranger's ID: %v", fs.sent)
 	}
@@ -140,6 +144,7 @@ func TestDedupReinforced(t *testing.T) {
 	ch.Handle(Message{From: owner, Text: "¿qué hora es?", Timestamp: ts})
 	ch.Handle(Message{From: owner, Text: "¿qué hora es?", Timestamp: ts})
 	ch.Handle(Message{From: owner, Text: "¿qué hora es?", Timestamp: ts + 60})
+	ch.filita.WaitIdle(owner, 5*time.Second)
 	if len(fs.sent) != 3 {
 		t.Fatalf("no-ID dedup wrong: %v", fs.sent)
 	}

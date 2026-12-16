@@ -10,6 +10,7 @@
 [Proveedores](docs/proveedores.md) ·
 [Tecnologías del autor](docs/tecnologias-del-autor.md) ·
 [Estado](docs/ESTADO.md) ·
+[Filita](docs/filita.md) · [Cola inteligente](docs/cola-inteligente.md) ·
 [🎬 Videos tutoriales](docs/videos-tutoriales.md)
 
 **Autor: Lucas Mateo Tabares Franco · Licencia MIT · Go · Un solo binario**
@@ -180,7 +181,7 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 | Trabajo de campo: registro de fincas/Excel, programación de visitas, viáticos (0 tokens) | Disponible | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
 | Grafo de interconexiones local (desktop/Android) | Disponible | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
 | Offline con modelos pequeños + frontera sin miedo | Disponible | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
-| Modelos auxiliares por categoría con precio en vivo | Disponible | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) |
+| Modelos auxiliares por clase: definición, locales sin API y precio en vivo | Disponible | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) · [docs/auxiliares-locales.md](docs/auxiliares-locales.md) |
 | Binance Spot seguro, solo lectura por defecto | Disponible | [docs/TRADING.md](docs/TRADING.md) |
 | Motor universal de trading y análisis técnico (módulo opcional) | Disponible, paper/solo lectura por defecto | [docs/TRADING.md](docs/TRADING.md) |
 | Conectores, MCP y CLI | Disponible | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |

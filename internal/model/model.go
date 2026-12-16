@@ -63,6 +63,9 @@ type Endpoint struct {
 	BaseURL string
 	Model   string
 	APIKey  string
+	// Offline marks the local reserve (M-315): last attempt,
+	// survives the remote cap, no key, loopback only.
+	Offline bool
 }
 
 type Client struct {
@@ -76,6 +79,14 @@ type Client struct {
 	// LastUsed names the endpoint that answered last (model@host),
 	// never the key. Empty until a call succeeds.
 	LastUsed string
+	// LastReasoning holds the reasoning the model returned on the
+	// last successful call (reasoning_content / reasoning field, or
+	// a <think> block lifted out of the content), kept separate
+	// from the answer so the agent can show the owner Chase's
+	// thoughts without mixing them into the reply. Reset at the
+	// start of every AskMessages; empty when the provider sends
+	// no reasoning or a local tool answered instead.
+	LastReasoning string
 
 	// Injectable for tests (zero = production defaults): Now and
 	// Sleep let tests exercise backoff/breaker without waiting,
@@ -326,6 +337,13 @@ func FromEnv() *Client {
 		}
 	}
 	c.Fallbacks = append(c.Fallbacks, ParseFallbacks(os.Getenv("CHASE_FALLBACKS"))...)
+	// M-315 offline reserve: published at startup by the managed
+	// engine (dynamic loopback port, never persisted). Always
+	// last, after every remote fallback and local gateway
+	// (9Router/OmniRoute are local processes but NOT offline).
+	if ob, om := os.Getenv("CHASE_OFFLINE_BASE_URL"), os.Getenv("CHASE_OFFLINE_MODEL_ID"); ob != "" && om != "" && ob != c.BaseURL && isLoopbackBase(ob) {
+		c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: ob, Model: om, Offline: true})
+	}
 	return c
 }
 
@@ -406,6 +424,11 @@ type chatResp struct {
 	Choices []struct {
 		Message struct {
 			Content string `json:"content"`
+			// Providers name the reasoning channel differently:
+			// DeepSeek/llama.cpp reasoning_content, OpenRouter
+			// reasoning. Either may be absent.
+			ReasoningContent string `json:"reasoning_content"`
+			Reasoning        string `json:"reasoning"`
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
@@ -507,8 +530,26 @@ func (c *Client) attempts(strong bool) []Endpoint {
 	for _, f := range c.Fallbacks {
 		add(f)
 	}
+	// Hard cap: fallback must not become a token bonfire. The
+	// offline reserve survives it (max 4 remote + reserve), or a
+	// long dead chain in the field would eat the budget before
+	// ever reaching the local model (M-315).
+	var remote, reserve []Endpoint
+	for _, e := range out {
+		if e.Offline {
+			reserve = append(reserve, e)
+		} else {
+			remote = append(remote, e)
+		}
+	}
+	if len(reserve) > 0 {
+		if len(remote) > 4 {
+			remote = remote[:4]
+		}
+		return append(remote, reserve[:1]...)
+	}
 	if len(out) > 5 {
-		out = out[:5] // hard cap: fallback must not become a token bonfire
+		out = out[:5]
 	}
 	return out
 }
@@ -539,6 +580,7 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 // ledger must record real spend, not just the winning attempt.
 // Callers record the totals even when err != nil.
 func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
+	c.LastReasoning = ""
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
@@ -655,6 +697,26 @@ func (c *Client) postChat(ep Endpoint, req chatReq) (string, int, int, error) {
 		return "", 0, 0, &truncatedError{reason: "empty"}
 	}
 	content := cr.Choices[0].Message.Content
+	// Capture the model's reasoning separately from the answer:
+	// dedicated field first, then a <think> block some local
+	// models inline in the content (lifted out so the answer
+	// stays clean and the thoughts can be shown on their own).
+	reasoning := strings.TrimSpace(cr.Choices[0].Message.ReasoningContent)
+	if reasoning == "" {
+		reasoning = strings.TrimSpace(cr.Choices[0].Message.Reasoning)
+	}
+	if think, rest := extractThink(content); think != "" {
+		content = rest
+		if reasoning == "" {
+			reasoning = think
+		}
+	}
+	if reasoning != "" {
+		if c.LastReasoning != "" {
+			c.LastReasoning += "\n"
+		}
+		c.LastReasoning += reasoning
+	}
 	// Truncation/empty/filtered = retryable failure of this model:
 	// the chain falls to the next cheaper model; if none answers,
 	// the caller delivers sources/extractive fallback, never a
@@ -667,4 +729,21 @@ func (c *Client) postChat(ep Endpoint, req chatReq) (string, int, int, error) {
 		return "", cr.Usage.PromptTokens, cr.Usage.CompletionTokens, &truncatedError{reason: "empty"}
 	}
 	return content, cr.Usage.PromptTokens, cr.Usage.CompletionTokens, nil
+}
+
+// extractThink lifts a leading <think>...</think> block out of
+// model content. Returns ("", content) when there is none. An
+// unclosed <think> (truncated thinking) is lifted whole so raw
+// thinking never leaks into the answer presented as final.
+func extractThink(content string) (think, rest string) {
+	t := strings.TrimSpace(content)
+	low := strings.ToLower(t)
+	if !strings.HasPrefix(low, "<think>") {
+		return "", content
+	}
+	if end := strings.Index(low, "</think>"); end >= 0 {
+		return strings.TrimSpace(t[len("<think>"):end]),
+			strings.TrimSpace(t[end+len("</think>"):])
+	}
+	return strings.TrimSpace(t[len("<think>"):]), ""
 }

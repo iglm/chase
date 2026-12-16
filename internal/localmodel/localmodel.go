@@ -129,6 +129,7 @@ func (m Model) EnvLines(modelPath string) []string {
 // the exact byte size from the bench catalog, then renames. A
 // complete file already present is reused (no re-download).
 func Download(m Model, dir string, progress func(done, total int64)) (string, error) {
+	dir = absPath(dir) // M-289: persisted model path must be absolute
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}

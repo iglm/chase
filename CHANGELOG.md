@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.0] — Integración grande: swarm, filita, cola inteligente, offline de campo
+
+Nota completa: [docs/version-0.22.0.md](docs/version-0.22.0.md)
+
+### Added
+- M-289 a M-315 integradas: arreglo modelo local Telegram, pensamientos visibles, auxiliares locales, Swarm automático, filita, chainlog, 60 herramientas, cola inteligente y reserva offline de campo sin tocar tu API.
+
 ## [0.21.16] — Frontend completo: incluir conectores y MCP desde la interfaz
 
 Nota completa: [docs/version-0.21.16.md](docs/version-0.21.16.md)

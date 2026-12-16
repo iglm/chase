@@ -30,6 +30,8 @@ var (
 	localModelYesRe    = regexp.MustCompile(`^(si|dale|hazlo|descargalo|descargala|instalalo|ponlo|usalo|1|ok|va|listo)[.! ]*$`)
 )
 
+var offlineReserveRe = regexp.MustCompile(`\b(preparame para offline|preparame para el campo|modo campo|quiero trabajar sin internet|modelo de reserva|reserva offline|descarga el modelo de reserva)\b`)
+
 // IsLocalModelInstallCommand reports whether a chat message orders
 // Chase to download/switch to the local model (consequential:
 // downloads ~0.5-1.1 GB and changes the provider). Channels with
@@ -38,6 +40,9 @@ func IsLocalModelInstallCommand(msg string) bool {
 	low := normLow(msg)
 	if regexp.MustCompile(`^(descargalo|descargala|instalalo|ponlo|usalo|bajalo)[.! ]*$`).MatchString(low) {
 		return true // confirmation of a pending offer
+	}
+	if offlineReserveRe.MatchString(low) {
+		return true
 	}
 	return localModelIntentRe.MatchString(low) && localModelDoRe.MatchString(low) && !strings.Contains(low, "quiero saber")
 }
@@ -83,6 +88,32 @@ func localModelDir() string {
 
 func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
+
+	// M-315 reserva offline: oferta con sí/no; el no se recuerda.
+	if a.pendingOffline {
+		if localModelYesRe.MatchString(low) {
+			a.pendingOffline = false
+			return det(a.doInstallOfflineReserve())
+		}
+		if regexp.MustCompile(`^(no|no gracias|ahora no|despues|después)[.! ]*$`).MatchString(low) {
+			a.pendingOffline = false
+			_ = os.Setenv("CHASE_OFFLINE_OFFER", "declined")
+			_ = envfile.Set(envfile.LoadedPath(), "CHASE_OFFLINE_OFFER", "declined")
+			return det("Entendido 🐶, no insisto. Sigues con tu API tal cual; si un día quieres la reserva para campo sin señal, dime «prepárame para offline».")
+		}
+	}
+	if offlineReserveRe.MatchString(low) {
+		if os.Getenv("CHASE_OFFLINE_BASE_URL") != "" {
+			return det("Ya estás preparado para offline 🐶: con internet uso tu API y sin señal caigo a tu modelo local de reserva, sin gastar tokens.")
+		}
+		h := localModelDetect()
+		m, ok := localmodel.Recommend(h)
+		if !ok {
+			return det("🐶 " + localmodel.Describe(h, os.Getenv("CHASE_LANG")) + "\nSin RAM suficiente no te ofrezco una reserva que no cabe; tus herramientas locales sí trabajan sin internet.")
+		}
+		a.pendingOffline = true
+		return det(fmt.Sprintf("Te preparo para campo sin señal 🐶: descargo %s y mi propio motor una sola vez y quedan como reserva. Con internet sigo usando tu API tal cual, sin cambiar proveedor ni clave; sin internet respondo con el modelo local, sin costo por uso. ¿Lo descargo ahora? Si dices que no, no insisto.", m.Name))
+	}
 
 	// «sí / descárgalo» tras la oferta: ejecuta, no saluda.
 	if a.pendingLocalModel && localModelYesRe.MatchString(low) {
@@ -153,4 +184,39 @@ func (a *Agent) doInstallLocalModel() string {
 		return fmt.Sprintf("Listo y probado 🐶: ya trabajo con %s en este equipo, sin instalar nada tú. Solo no pude guardarlo en %s (%v): al reiniciar volvería tu API.", m.Name, path, persistErr)
 	}
 	return fmt.Sprintf("Listo y probado 🐶: descargué %s y mi propio motor, y ya trabajo con el modelo local en este equipo. No instalaste nada y no dependes de programas externos; al reiniciar Chase el motor arranca solo. Pregúntame algo y respondo desde aquí, sin internet ni costo por uso.", m.Name)
+}
+
+// doInstallOfflineReserve downloads model+engine as reserve only:
+// provider, daily model and API key are NOT touched (M-315).
+func (a *Agent) doInstallOfflineReserve() string {
+	h := localModelDetect()
+	m, ok := localmodel.Recommend(h)
+	if !ok {
+		return "🐶 " + localmodel.Describe(h, os.Getenv("CHASE_LANG"))
+	}
+	dst, baseURL, stop, err := localModelInstall(m)
+	if err != nil {
+		return fmt.Sprintf("No pude dejar la reserva offline lista 🐶 (tu API sigue igual, sin cambios): %v", err)
+	}
+	if a.localEngineStop != nil {
+		a.localEngineStop()
+	}
+	a.localEngineStop = stop
+	_ = os.Setenv("CHASE_OFFLINE_BASE_URL", baseURL)
+	lines := []string{
+		"CHASE_LOCAL_MODEL_FILE=" + dst,
+		"CHASE_OFFLINE_MODEL_ID=" + m.ID,
+		"CHASE_OFFLINE_FALLBACK=on",
+		"CHASE_OFFLINE_OFFER=accepted",
+	}
+	path := envfile.LoadedPath()
+	for _, line := range lines {
+		k, v, _ := strings.Cut(line, "=")
+		_ = os.Setenv(k, v)
+		_ = envfile.Set(path, k, v)
+	}
+	if a.Client != nil {
+		a.Client.Fallbacks = append(a.Client.Fallbacks, model.Endpoint{BaseURL: baseURL, Model: m.ID, Offline: true})
+	}
+	return fmt.Sprintf("Listo y probado 🐶: %s quedó como reserva offline. Con internet uso tu API de siempre; en campo sin señal sigo respondiendo con el modelo local, sin instalar nada tú y sin costo por uso.", m.Name)
 }

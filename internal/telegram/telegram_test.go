@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/iglm/chase/internal/agent"
 )
@@ -83,6 +84,7 @@ func TestHandleStrangerAndOwner(t *testing.T) {
 		t.Fatalf("approve replies wrong: %v", sent)
 	}
 	bot.handle(mk(7, "¿qué hora es?", "private"))
+	bot.filita.WaitIdle("telegram:7", 5*time.Second)
 	if len(sent) != 5 || !strings.Contains(sent[4], "Son las") {
 		t.Fatalf("approved user reply wrong: %v", sent)
 	}
@@ -99,6 +101,7 @@ func TestHandleStrangerAndOwner(t *testing.T) {
 	}
 	// Owner deterministic question: answered with 0 tokens.
 	bot.handle(mk(42, "¿qué hora es?", "private"))
+	bot.filita.WaitIdle("telegram:42", 5*time.Second)
 	if len(sent) != 8 || !strings.Contains(sent[7], "Son las") {
 		t.Fatalf("owner reply wrong: %v", sent)
 	}

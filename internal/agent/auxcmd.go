@@ -24,7 +24,7 @@ import (
 func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 	needSlot := func(class model.AuxClass) string {
-		return fmt.Sprintf("Esa es tarea del modelo auxiliar de %s 🐶 y todavía no tienes uno puesto. Dime /model %s, escoge uno de tu API con /model %s <número> y repíteme el pedido. Lo local sigue primero; este entra solo para esto.", class, class, class)
+		return fmt.Sprintf("Esa es tarea del modelo auxiliar de %s 🐶 y todavía no tienes uno puesto. Dime «auxiliares locales» y te muestro qué corre en tu equipo sin API, o /model %s para escoger uno de tu API con /model %s <número>, y repíteme el pedido. Lo local sigue primero; este entra solo para esto.", class, class, class)
 	}
 	if a.Client == nil {
 		return Reply{}, false

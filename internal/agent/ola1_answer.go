@@ -52,7 +52,9 @@ func (a *Agent) ola1Answer(msg string) (Reply, bool) {
 		strings.HasPrefix(low, "plazos del caso") || strings.HasPrefix(low, "evidencias de "):
 		return a.caseworkAnswer(msg, low)
 	case low == "cola de misiones" || low == "misiones" || strings.HasPrefix(low, "agrega mision") ||
-		strings.HasPrefix(low, "agregar mision") || low == "siguiente mision":
+		strings.HasPrefix(low, "agregar mision") || low == "siguiente mision" ||
+		low == "plan de la cola" || low == "cola inteligente" || low == "organiza la cola" ||
+		low == "organizar la cola" || low == "que sigue" || low == "que sigue en la cola":
 		return a.missionQueueAnswer(msg, low)
 	case strings.Contains(low, "verifica doi") || strings.Contains(low, "verificar doi") ||
 		strings.HasPrefix(low, "doi "):
@@ -159,7 +161,20 @@ func (a *Agent) missionQueueAnswer(msg, low string) (Reply, bool) {
 		}
 		return det(fmt.Sprintf("🧭 Misión %s registrada (%s, %s): %s. Verificada releyendo la cola.", m.ID, m.Size, m.State, m.Title), "missionqueue")
 	}
-	if low == "siguiente mision" {
+	if low == "plan de la cola" || low == "cola inteligente" ||
+		low == "organiza la cola" || low == "organizar la cola" {
+		plan, err := q.Plan()
+		if err != nil {
+			return det("🧭 No pude organizar la cola: "+shortErr(err), "missionqueue")
+		}
+		return det(plan.Explain(), "missionqueue")
+	}
+	if low == "siguiente mision" || low == "que sigue" || low == "que sigue en la cola" {
+		step, ok, err := q.NextSmart()
+		if err == nil && ok {
+			m := step.Mission
+			return det(fmt.Sprintf("🧭 Siguiente misión: %s (%s, %s) %s — %s. Dime «plan de la cola» y te muestro el orden completo con el porqué.", m.ID, m.Size, m.State, m.Title, step.Reason), "missionqueue")
+		}
 		m, ok, err := q.Next()
 		if err != nil {
 			return det("🧭 No pude leer la cola: "+shortErr(err), "missionqueue")

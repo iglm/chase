@@ -1,0 +1,177 @@
+package agent
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/iglm/chase/internal/statefile"
+)
+
+// Visible reasoning (owner order 2026-12-16: "me gusta que me
+// muestre el reasoning para uno ver los pensamientos"). Every
+// reply carries a short "🧠 Pensamientos" block after the answer:
+// how Chase routed the turn and, when the model returned its own
+// reasoning (reasoning_content / reasoning / <think>), those
+// thoughts verbatim but capped and secret-redacted, never mixed
+// into the answer itself. It is ON by default and the owner can
+// turn it off in natural language ("oculta tu razonamiento") or
+// with CHASE_SHOW_REASONING=0; the preference persists next to
+// the ledger so Telegram, desktop, terminal and WhatsApp agree.
+// This deliberately supersedes the silent-route narration rule
+// for the trace block only: the answer body stays clean, the
+// thoughts live in their own clearly marked section.
+
+const reasoningMarker = "\n\n🧠 Pensamientos\n"
+
+const reasoningCapRunes = 1500
+
+var (
+	reasoningOnRe  = regexp.MustCompile(`(?i)^/?(muestra|mostrar|enseña|ensena|activa|activar|enciende|prende|show|enable|turn on)\b.*\b(razonamiento|reasoning|pensamientos|thoughts)\b|^/(reasoning|pensamientos|razonamiento)\s+(on|si|sí|yes)$`)
+	reasoningOffRe = regexp.MustCompile(`(?i)^/?(oculta|ocultar|esconde|apaga|apagar|desactiva|desactivar|hide|disable|turn off)\b.*\b(razonamiento|reasoning|pensamientos|thoughts)\b|^/(reasoning|pensamientos|razonamiento)\s+(off|no)$`)
+	// Secrets must never ride along in shown thoughts, even if a
+	// model echoes one back.
+	reasoningSecretRe = regexp.MustCompile(`(?i)(sk-[a-z0-9_-]{8,}|ghp_[a-z0-9]{8,}|github_pat_[a-z0-9_]{8,}|xox[baprs]-[a-z0-9-]{8,}|bearer\s+[a-z0-9._-]{8,}|(api[_-]?key|token|clave|contraseña|password)\s*[:=]\s*\S+)`)
+)
+
+func (a *Agent) reasoningPrefPath() string {
+	if a.LedgerPath == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(a.LedgerPath), "reasoning-pref.json")
+}
+
+// showReasoning: env wins when set (0/false/no/off hides,
+// 1/true/yes/on shows); otherwise the persisted owner
+// preference; default ON per the owner's order.
+func (a *Agent) showReasoning() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("CHASE_SHOW_REASONING"))) {
+	case "0", "false", "no", "off":
+		return false
+	case "1", "true", "yes", "si", "sí", "on":
+		return true
+	}
+	if a.reasoningPref != nil {
+		return *a.reasoningPref
+	}
+	if p := a.reasoningPrefPath(); p != "" {
+		if data, err := os.ReadFile(p); err == nil {
+			var pref struct {
+				Show *bool `json:"show"`
+			}
+			if json.Unmarshal(data, &pref) == nil && pref.Show != nil {
+				return *pref.Show
+			}
+		}
+	}
+	return true
+}
+
+func (a *Agent) setShowReasoning(show bool) {
+	a.reasoningPref = &show
+	if p := a.reasoningPrefPath(); p != "" {
+		data, _ := json.Marshal(map[string]bool{"show": show})
+		_ = statefile.WriteAtomic(p, data)
+	}
+}
+
+// reasoningToggleAnswer handles "muestra/oculta tu razonamiento"
+// in natural language, in every channel, before any other route
+// can claim the phrase.
+func (a *Agent) reasoningToggleAnswer(msg string) (Reply, bool) {
+	low := strings.ToLower(strings.TrimSpace(msg))
+	switch {
+	case reasoningOffRe.MatchString(low):
+		a.setShowReasoning(false)
+		return Reply{Text: "Listo 🐶: ya no te muestro mis pensamientos. Cuando quieras verlos otra vez dime «muestra tu razonamiento».", Route: "deterministic"}, true
+	case reasoningOnRe.MatchString(low):
+		a.setShowReasoning(true)
+		return Reply{Text: "Listo 🐶: de ahora en adelante te muestro mis pensamientos al final de cada respuesta, en un bloque aparte para no mezclarlos con la respuesta. Si te estorba, dime «oculta tu razonamiento».", Route: "deterministic"}, true
+	}
+	return Reply{}, false
+}
+
+func reasoningRouteName(route string) string {
+	switch route {
+	case "cheap", "strong", "model":
+		return "le pregunté al modelo de IA"
+	case "gembridge":
+		return "usé la mano externa opcional (GemBridge)"
+	case "gembridge-fallback":
+		return "la mano externa no respondió y resolví local"
+	case "memory":
+		return "busqué en tu memoria local"
+	case "web":
+		return "busqué en la web y cité fuentes"
+	case "tool", "localtools":
+		return "usé una herramienta local de este equipo"
+	case "deterministic":
+		return "resolví con reglas locales, sin modelo"
+	case "schedule":
+		return "revisé tu agenda local"
+	case "delegate":
+		return "preparé un encargo para la mano externa opcional"
+	case "pdf":
+		return "leí el documento en este equipo"
+	case "graph":
+		return "consulté el grafo local de notas"
+	case "permission":
+		return "me detuve a pedirte confirmación antes de actuar"
+	case "budget":
+		return "revisé el presupuesto antes de gastar"
+	case "":
+		return "resolví el turno"
+	default:
+		return "ruta interna: " + route
+	}
+}
+
+func redactReasoning(s string) string {
+	return reasoningSecretRe.ReplaceAllString(s, "[secreto oculto]")
+}
+
+func capReasoning(s string) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= reasoningCapRunes {
+		return string(r)
+	}
+	return string(r[:reasoningCapRunes]) + "\n… (pensamiento recortado para no inundarte)"
+}
+
+// withReasoning appends the thoughts block to a finished reply.
+// The answer body is untouched; the block is clearly separated
+// and stripped again before the turn is recorded in the thread,
+// so thoughts never pollute the conversation context.
+func (a *Agent) withReasoning(rep Reply) Reply {
+	if rep.Text == "" || !a.showReasoning() {
+		return rep
+	}
+	var b strings.Builder
+	b.WriteString(reasoningMarker)
+	b.WriteString("• Así lo pensé: " + reasoningRouteName(rep.Route) + ".")
+	if a.Client != nil && a.Client.LastUsed != "" &&
+		(rep.Route == "cheap" || rep.Route == "strong" || rep.Route == "model" || rep.Input+rep.Output > 0) {
+		b.WriteString("\n• Modelo: " + a.Client.LastUsed + ".")
+	}
+	if rep.Input+rep.Output > 0 {
+		b.WriteString("\n• Tokens del modelo: entrada " + strconv.Itoa(rep.Input) + ", salida " + strconv.Itoa(rep.Output) + ".")
+	}
+	if a.Client != nil && strings.TrimSpace(a.Client.LastReasoning) != "" &&
+		(rep.Route == "cheap" || rep.Route == "strong" || rep.Route == "model" || rep.Input+rep.Output > 0) {
+		b.WriteString("\n• Pensamiento del modelo:\n" + capReasoning(redactReasoning(a.Client.LastReasoning)))
+	}
+	rep.Text += b.String()
+	return rep
+}
+
+// stripReasoning removes the thoughts block before a reply is
+// recorded in the session thread or reused as context.
+func stripReasoning(text string) string {
+	if i := strings.Index(text, reasoningMarker); i >= 0 {
+		return strings.TrimSpace(text[:i])
+	}
+	return text
+}

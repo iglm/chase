@@ -65,9 +65,25 @@ func engineBinaryName(goos string) string {
 	return "llama-server"
 }
 
+// absPath makes a path absolute against the current directory.
+// M-289: a relative engine path ("modelos/motor-.../llama-server")
+// combined with cmd.Dir = its own folder made exec resolve it
+// twice ("modelos/motor/modelos/motor/...") and Telegram failed
+// with "no such file or directory". Every path that reaches exec
+// or is persisted must be absolute.
+func absPath(path string) string {
+	if path == "" || filepath.IsAbs(path) {
+		return path
+	}
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return path
+}
+
 // EngineDir is where the managed engine lives, next to the models.
 func EngineDir(modelDir string) string {
-	return filepath.Join(modelDir, "motor-"+EngineVersion)
+	return filepath.Join(absPath(modelDir), "motor-"+EngineVersion)
 }
 
 func findEngineBinary(dir, goos string) string {
@@ -93,7 +109,8 @@ func EnsureEngine(modelDir string, progress func(done, total int64)) (string, er
 func ensureEngine(modelDir, goos, goarch string, progress func(done, total int64)) (string, error) {
 	dir := EngineDir(modelDir)
 	if bin := findEngineBinary(dir, goos); bin != "" {
-		return bin, nil
+		_ = os.Chmod(bin, 0o755) // repair a lost exec bit
+		return absPath(bin), nil
 	}
 	asset, ok := EngineAssetFor(goos, goarch)
 	if !ok {
@@ -115,7 +132,7 @@ func ensureEngine(modelDir, goos, goarch string, progress func(done, total int64
 		return "", fmt.Errorf("el paquete del motor no traía %s", engineBinaryName(goos))
 	}
 	_ = os.Chmod(bin, 0o755)
-	return bin, nil
+	return absPath(bin), nil
 }
 
 func downloadVerified(url, dst string, size int64, sha string, progress func(done, total int64)) error {
@@ -297,6 +314,12 @@ func (e *RunningEngine) Stop() {
 // a free loopback port and waits until it answers. The user never
 // sees or types this.
 func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
+	engineBin = absPath(engineBin)
+	modelFile = absPath(modelFile)
+	if st, err := os.Stat(engineBin); err != nil || st.IsDir() {
+		return nil, fmt.Errorf("el motor local no está en %s; Chase lo vuelve a descargar con «descárgalo» o chase modelo-local", engineBin)
+	}
+	_ = os.Chmod(engineBin, 0o755)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -309,6 +332,7 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 		"--host", "127.0.0.1",
 		"--port", fmt.Sprint(port),
 		"-c", "2048",
+		"--embedding", // local embeddings auxiliary on the same GGUF (/v1/embeddings), chat unaffected
 		"--no-webui",
 	)
 	cmd.Stdout = logBuf
@@ -404,4 +428,40 @@ func reachable(base string) bool {
 	}
 	resp.Body.Close()
 	return resp.StatusCode == http.StatusOK
+}
+
+// MaybeStartOfflineReserve starts the downloaded local model as
+// the OFFLINE RESERVE (M-315) when the user chose a remote API:
+// with internet the API answers; without signal the chain falls
+// through to this engine. It never changes provider/model/key.
+// No-op when: no model file, reserve disabled, or the local
+// model already IS the primary (MaybeStartFromEnv owns that).
+func MaybeStartOfflineReserve() (func(), error) {
+	if v := strings.ToLower(os.Getenv("CHASE_OFFLINE_FALLBACK")); v == "off" || v == "no" || v == "0" {
+		return nil, nil
+	}
+	modelFile := os.Getenv("CHASE_LOCAL_MODEL_FILE")
+	if modelFile == "" {
+		return nil, nil
+	}
+	if p := os.Getenv("CHASE_PROVIDER"); p == "llamacpp" || p == "" && os.Getenv("CHASE_API_KEY") == "" && os.Getenv("CHASE_API_BASE") == "" {
+		return nil, nil // local is primary (or nothing chosen): not a reserve
+	}
+	modelFile = absPath(modelFile)
+	if _, err := os.Stat(modelFile); err != nil {
+		return nil, nil // reserve not downloaded: honest no-op, offer lives in chat/setup
+	}
+	bin, err := EnsureEngine(filepath.Dir(modelFile), nil)
+	if err != nil {
+		return nil, err
+	}
+	eng, err := StartEngine(bin, modelFile)
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Setenv("CHASE_OFFLINE_BASE_URL", eng.BaseURL)
+	if os.Getenv("CHASE_OFFLINE_MODEL_ID") == "" {
+		_ = os.Setenv("CHASE_OFFLINE_MODEL_ID", strings.TrimSuffix(filepath.Base(modelFile), filepath.Ext(modelFile)))
+	}
+	return eng.Stop, nil
 }

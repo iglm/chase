@@ -91,8 +91,11 @@ type Agent struct {
 	confirmedOnce     bool
 	executingGoal     bool
 	pendingLocalModel bool   // oferta de modelo local esperando «descárgalo»
+	pendingOffline    bool   // oferta de reserva offline esperando sí/no (M-315)
 	localEngineStop   func() // motor local propio arrancado desde el chat
 	turnDepth         int
+	swarmDepth        int // >0 inside a subagent: no nested swarm
+	reasoningPref     *bool // visible-thoughts toggle, nil = persisted/default
 }
 
 // sessionPath places sessions.json next to the token ledger.
@@ -507,7 +510,7 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 	sess := a.Sessions.Get(sessionID)
 	rep, err := a.answerChat(msg, strong, sess, sessionID)
 	if err == nil && rep.Text != "" {
-		a.Sessions.Record(sessionID, msg, rep.Text, rep.Route)
+		a.Sessions.Record(sessionID, msg, stripReasoning(rep.Text), rep.Route)
 	}
 	return rep, err
 }
@@ -530,6 +533,7 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 	a.turnDepth--
 	if err == nil {
 		rep = seamlessReply(msg, rep)
+		rep = a.withReasoning(rep)
 	}
 	route := rep.Route
 	if route == "" && err != nil {
@@ -554,6 +558,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			break
 		}
 		msg = stripped
+	}
+	if rep, ok := a.reasoningToggleAnswer(msg); ok {
+		return rep, nil
 	}
 	// Prompt larguísimo primero: se come completo y se ejecuta por
 	// trozos, sin que rutas cortas (seguridad heurística, status,
@@ -588,6 +595,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return rep, nil
 	}
 	if rep, ok := a.connectorsAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.swarmAnswer(msg, strong); ok {
 		return rep, nil
 	}
 	// Explicit prefixes win over every heuristic.

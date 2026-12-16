@@ -50,6 +50,7 @@ type Config struct {
 	EvolutionKey   string
 	GraphBase      string // default https://graph.facebook.com/v21.0
 	HTTP           *http.Client
+	FilitaPath     string // persist queued text jobs across restarts (0600)
 	// ReplayWindow bounds how old (or future-dated) a message
 	// timestamp may be and still be answered: a webhook replayed
 	// hours later must not spend tokens or re-send replies.
@@ -79,6 +80,7 @@ func FromEnv() Config {
 		EvolutionKey:   os.Getenv("CHASE_WHATSAPP_EVOLUTION_APIKEY"),
 		GraphBase:      "https://graph.facebook.com/v21.0",
 		HTTP:           httpx.Client(30 * time.Second),
+		FilitaPath:     os.Getenv("CHASE_WHATSAPP_FILITA_PATH"),
 	}
 }
 
@@ -128,6 +130,7 @@ type Channel struct {
 	mu     sync.Mutex
 	seen   map[string]bool
 	order  []string
+	filita *agent.Filita
 }
 
 func (ch *Channel) now() time.Time {
@@ -153,7 +156,18 @@ func (ch *Channel) fresh(m Message) bool {
 }
 
 func New(cfg Config, a *agent.Agent) *Channel {
-	return &Channel{cfg: cfg, agent: a, log: log.New(os.Stderr, "chase-whatsapp ", log.LstdFlags), seen: map[string]bool{}}
+	ch := &Channel{cfg: cfg, agent: a, log: log.New(os.Stderr, "chase-whatsapp ", log.LstdFlags), seen: map[string]bool{}}
+	// Filita tipo persona (Lucas 2026-12-16): una misión larga no
+	// bloquea el webhook ni deja la siguiente petición sin acuse.
+	ch.filita = agent.NewFilita(a, cfg.FilitaPath, func(chat string, rep agent.Reply) {
+		if rep.Route != "filita" {
+			ch.log.Printf("numero=%s ruta=%s tokens=%d+%d", chat, rep.Route, rep.Input, rep.Output)
+		}
+		if err := ch.sender().Send(chat, rep.Text); err != nil {
+			ch.log.Printf("send numero=%s: %v", chat, err)
+		}
+	})
+	return ch
 }
 
 func (ch *Channel) sender() Sender {
@@ -386,22 +400,18 @@ func (ch *Channel) Handle(m Message) {
 		return
 	}
 	if m.Text == "" && (m.AudioURL != "" || m.AudioID != "") {
-		ch.handleVoice(m)
+		ch.filita.SubmitJob(m.From, "tu nota de voz", func() (agent.Reply, error) {
+			ch.handleVoice(m)
+			return agent.Reply{}, nil
+		})
 		return
 	}
 	if m.Forwarded {
 		m.Text = voice.FrameUntrusted(voice.SourceForwarded, "whatsapp", m.Text)
 	}
-	rep, err := ch.agent.AnswerInSession("whatsapp:"+m.From, m.Text, false)
-	if err != nil {
-		ch.log.Printf("answer numero=%s: %v", m.From, err)
-		_ = ch.sender().Send(m.From, "No pude responder: "+err.Error())
-		return
-	}
-	ch.log.Printf("numero=%s ruta=%s tokens=%d+%d", m.From, rep.Route, rep.Input, rep.Output)
-	if err := ch.sender().Send(m.From, rep.Text); err != nil {
-		ch.log.Printf("send numero=%s: %v", m.From, err)
-	}
+	// Filita: devuelve de una; si hay misión en curso, acusa y
+	// encola en orden (o resuelve lo rápido/local sin parar).
+	ch.filita.Submit(m.From, "whatsapp:"+m.From, m.Text, false)
 }
 
 func (ch *Channel) validSignature(body []byte, header string) bool {

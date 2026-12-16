@@ -122,18 +122,39 @@ type update struct {
 
 // Bot polls Telegram and answers through the shared agent core.
 type Bot struct {
-	cfg   Config
-	agent *agent.Agent
-	log   *log.Logger
-	store *AccessStore
+	cfg    Config
+	agent  *agent.Agent
+	log    *log.Logger
+	store  *AccessStore
+	filita *agent.Filita
 }
 
 func New(cfg Config, a *agent.Agent) *Bot {
-	return &Bot{
+	b := &Bot{
 		cfg: cfg, agent: a,
 		log:   log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
 		store: &AccessStore{Path: cfg.StorePath},
 	}
+	// Filita tipo persona (Lucas 2026-12-16): una misión larga ya
+	// no bloquea el polling ni deja el siguiente mensaje sin acuse.
+	// Lo encolado en texto persiste junto al offset y se retoma
+	// tras un reinicio, sin perder ninguna petición.
+	filitaPath := ""
+	if cfg.OffsetPath != "" {
+		filitaPath = filepath.Join(filepath.Dir(cfg.OffsetPath), "telegram-filita.json")
+	}
+	b.filita = agent.NewFilita(a, filitaPath, func(chat string, rep agent.Reply) {
+		id, err := strconv.ParseInt(strings.TrimPrefix(chat, "telegram:"), 10, 64)
+		if err != nil {
+			b.log.Printf("filita: chat inválido %q", chat)
+			return
+		}
+		if rep.Route != "filita" {
+			b.log.Printf("chat=%d ruta=%s tokens=%d+%d", id, rep.Route, rep.Input, rep.Output)
+		}
+		b.send(id, rep.Text)
+	})
+	return b
 }
 
 // state reloads persisted access so CLI approvals apply live,
@@ -384,12 +405,10 @@ func (b *Bot) handle(u update) {
 		if agent.IsLocalModelInstallCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
 			return
 		}
-		rep, err := b.agent.AnswerInSession(voice.MemoryScope(voice.ChatGroup,
-			strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
+		b.filita.Submit(fmt.Sprintf("telegram:%d", u.Message.Chat.ID),
+			voice.MemoryScope(voice.ChatGroup,
+				strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
 			u.Message.Text, false)
-		if err == nil {
-			b.send(u.Message.Chat.ID, rep.Text)
-		}
 		return
 	}
 	uid := u.Message.From.ID
@@ -429,15 +448,27 @@ func (b *Bot) handle(u update) {
 	}
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
 	if u.Message.Voice != nil {
-		b.handleVoice(chatID, *u.Message.Voice)
+		v := *u.Message.Voice
+		b.filita.SubmitJob(fmt.Sprintf("telegram:%d", chatID), "tu nota de voz", func() (agent.Reply, error) {
+			b.handleVoice(chatID, v)
+			return agent.Reply{}, nil
+		})
 		return
 	}
 	if u.Message.Audio != nil {
-		b.handleVoice(chatID, *u.Message.Audio)
+		v := *u.Message.Audio
+		b.filita.SubmitJob(fmt.Sprintf("telegram:%d", chatID), "tu audio", func() (agent.Reply, error) {
+			b.handleVoice(chatID, v)
+			return agent.Reply{}, nil
+		})
 		return
 	}
 	if u.Message.Document != nil {
-		b.handleDocument(chatID, *u.Message.Document, u.Message.Caption)
+		d, caption := *u.Message.Document, u.Message.Caption
+		b.filita.SubmitJob(fmt.Sprintf("telegram:%d", chatID), "tu documento", func() (agent.Reply, error) {
+			b.handleDocument(chatID, d, caption)
+			return agent.Reply{}, nil
+		})
 		return
 	}
 	if len(u.Message.Photo) > 0 && text == "" {
@@ -457,14 +488,9 @@ func (b *Bot) handle(u update) {
 			text = "Resume esto que me reenviaron:\n" + framed
 		}
 	}
-	rep, err := b.agent.AnswerInSession(fmt.Sprintf("telegram:%d", chatID), text, false)
-	if err != nil {
-		b.log.Printf("answer user=%d: %v", uid, err)
-		b.send(u.Message.Chat.ID, "No pude responder: "+err.Error())
-		return
-	}
-	b.log.Printf("user=%d ruta=%s tokens=%d+%d", uid, rep.Route, rep.Input, rep.Output)
-	b.send(u.Message.Chat.ID, rep.Text)
+	// Filita: devuelve de una; si hay misión en curso, acusa y
+	// encola en orden (o resuelve lo rápido/local sin parar).
+	b.filita.Submit(fmt.Sprintf("telegram:%d", chatID), fmt.Sprintf("telegram:%d", chatID), text, false)
 }
 
 func (b *Bot) loadOffset() int64 {

@@ -10,6 +10,7 @@
 [Providers](docs/proveedores.en.md) ·
 [Author technologies](docs/tecnologias-del-autor.en.md) ·
 [Status](docs/ESTADO.en.md) ·
+[Little queue](docs/filita.en.md) · [Smart queue](docs/cola-inteligente.en.md) ·
 [🎬 Tutorial videos](docs/videos-tutoriales.en.md)
 
 **Author: Lucas Mateo Tabares Franco · MIT License · Go · One binary**
@@ -180,7 +181,7 @@ client stays old without knowing.
 | Fieldwork: farm registry/spreadsheets, visit programming, travel allowances (0 tokens) | Available | [docs/trabajo-de-campo.en.md](docs/trabajo-de-campo.en.md) |
 | Local interconnection graph (desktop/Android) | Available | [docs/GRAPH_ENGINEERING.en.md](docs/GRAPH_ENGINEERING.en.md) |
 | Offline with tiny models + frontier without fear | Available | [docs/OFFLINE_AND_MODELS.en.md](docs/OFFLINE_AND_MODELS.en.md) |
-| Per-category auxiliary models with live prices | Available | [docs/modelos-auxiliares.en.md](docs/modelos-auxiliares.en.md) |
+| Auxiliary models by class: definition, local with no API, live prices | Available | [docs/modelos-auxiliares.en.md](docs/modelos-auxiliares.en.md) · [docs/auxiliares-locales.en.md](docs/auxiliares-locales.en.md) |
 | Safe Binance Spot, read-only by default | Available | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Universal trading and technical-analysis engine (optional module) | Available, paper/read-only by default | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Connectors, MCP and CLI | Available | [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md) |
