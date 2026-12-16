@@ -84,8 +84,10 @@ func (a *Agent) detailedStatus(lang string) string {
 	}
 	used := d.TodayTotalTokens()
 	paras, terms := 0, 0
+	turboIndexed, turboPacked, turboFloat := 0, 0, 0
 	if a.Store != nil {
 		paras, terms = a.Store.Stats()
+		turboIndexed, _, turboPacked, turboFloat = a.Store.HybridStats()
 	}
 	bridge := a.Bridge != nil && a.Bridge.Enabled()
 	shared := a.Shared != nil && a.Shared.Enabled()
@@ -263,11 +265,11 @@ func (a *Agent) detailedStatus(lang string) string {
 		}
 	}
 	if en {
-		fmt.Fprintf(&b, "• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Cron jobs: %d",
-			a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("en"), a.socialStatus("en"), a.cronCount())
+		fmt.Fprintf(&b, "• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms; turbovec-companion hybrid index: %d paragraphs at 4-bit, %d bytes vs %d float32\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Cron jobs: %d",
+			a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, turboIndexed, turboPacked, turboFloat, gb, a.webStatus("en"), a.socialStatus("en"), a.cronCount())
 	} else {
-		fmt.Fprintf(&b, "• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Trabajos cron: %d",
-			a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("es"), a.socialStatus("es"), a.cronCount())
+		fmt.Fprintf(&b, "• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos; índice híbrido turbovec-companion: %d párrafos a 4-bit, %d bytes vs %d en float32\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Trabajos cron: %d",
+			a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, turboIndexed, turboPacked, turboFloat, gb, a.webStatus("es"), a.socialStatus("es"), a.cronCount())
 	}
 	return b.String()
 }

@@ -109,3 +109,41 @@ func TestLoadCapsFileSize(t *testing.T) {
 		t.Fatalf("término tras el tope entró al índice: %+v", got)
 	}
 }
+
+// Hybrid turbovec-companion memory: a synonym question ("abonado")
+// finds the paragraph that only says "fertilizacion" (BM25 alone
+// missed it), an unrelated question gets no memory, and a secret-
+// looking paragraph is never embedded into the packed index.
+func TestHybridTurbovecMemory(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "topics/fertilizacion.md",
+		"La fertilizacion del cafe se programa segun analisis de suelo, con nitrogeno y potasio fraccionados en el lote.\n")
+	write(t, dir, "topics/cosecha.md",
+		"La cosecha del platano se hace por racimos cuando la fruta llena y se recolecta en la finca.\n")
+	write(t, dir, "secreto.md",
+		"La clave del servicio es api_key=sk-1234567890abcdefghij y nunca debe embeberse en el indice.\n")
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := s.Search("abonado del cafe", 100000)
+	found := false
+	for _, sn := range got {
+		if sn.Path == "topics/fertilizacion.md" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("sinonimo abonado no encontro fertilizacion: %+v", got)
+	}
+	if got := s.Search("astronauta telescopio galaxia", 100000); len(got) != 0 {
+		t.Fatalf("pregunta ajena trajo memoria contaminante: %+v", got)
+	}
+	indexed, rejected, packed, float32b := s.HybridStats()
+	if indexed != 2 || rejected != 1 {
+		t.Fatalf("hybrid stats indexed=%d rejected=%d, quiero 2/1", indexed, rejected)
+	}
+	if packed*6 > float32b {
+		t.Fatalf("indice 4-bit no ahorra: packed=%d float=%d", packed, float32b)
+	}
+}

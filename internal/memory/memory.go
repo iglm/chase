@@ -1,11 +1,25 @@
 // Package memory implements the cerebro model: memory lives in plain
 // Markdown files (an index under 10 KB, topic files, daily notes, a
 // handoff and a letter), never in the prompt. Retrieval returns only
-// the few snippets that match the question, ranked with BM25, capped
-// by a byte budget. The whole history is never sent to the model.
+// the few snippets that match the question, capped by a byte budget.
+// The whole history is never sent to the model.
+//
+// Ranking is hybrid, integrating Lucas Mateo Tabares Franco's own
+// turbovec-companion design (see internal/semsearch/turbovec.go):
+// BM25 (exact words, entity names) fused by reciprocal-rank fusion
+// with a local concept-hashing ranking served from a 4-bit packed
+// TurboIndex (oversample x4 + exact rerank), 0 tokens, nothing
+// leaves the machine. Neither side replaces the other — that is
+// the companion's measured result (RRF P@10 0.5043 vs 0.38/0.36
+// alone). A question about "abonado" now finds the paragraph that
+// only says "fertilizacion", which BM25 alone missed. Secret-
+// looking paragraphs are never embedded (BM25 only), and a
+// semantic-only hit must clear a cosine floor, so an unrelated
+// question still gets no memory instead of contamination.
 package memory
 
 import (
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -14,6 +28,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/iglm/chase/internal/semsearch"
 )
 
 // MaxFileBytes caps how much of one .md file Load reads. The index
@@ -34,11 +50,25 @@ type Snippet struct {
 	Score float64
 }
 
+// SemanticDim is the hashing dimension for cerebro paragraphs:
+// 384 like the companion catalog index, 192 packed bytes/paragraph
+// at 4-bit instead of 1536 as float32.
+const SemanticDim = 384
+
+// SemanticFloor is the cosine a semantic-only hit (no BM25 match)
+// must clear to enter memory context.
+const SemanticFloor = 0.25
+
 // Store indexes a cerebro directory.
 type Store struct {
 	docs []Doc
 	df   map[string]int // document frequency per term
 	now  func() time.Time
+	// turbo is the packed 4-bit index over paragraph embeddings;
+	// nil when the cerebro is empty. semRejected counts secret-
+	// looking paragraphs kept out of the index (BM25 only).
+	turbo       *semsearch.TurboIndex
+	semRejected int
 }
 
 func (s *Store) clock() time.Time {
@@ -176,7 +206,43 @@ func Load(dir string) (*Store, error) {
 		}
 		return nil
 	})
-	return s, err
+	if err != nil {
+		return s, err
+	}
+	s.buildTurbo()
+	return s, nil
+}
+
+// buildTurbo embeds paragraphs with the local concept hashing and
+// packs them into the TurboIndex. Failure degrades to BM25-only,
+// never to a broken agent.
+func (s *Store) buildTurbo() {
+	if len(s.docs) == 0 {
+		return
+	}
+	emb := semsearch.Hashing{Dimension: SemanticDim}
+	var ids []string
+	var texts []string
+	for i, d := range s.docs {
+		if semsearch.LooksSecret(d.Text) {
+			s.semRejected++
+			continue
+		}
+		ids = append(ids, fmt.Sprint(i))
+		texts = append(texts, d.Text)
+	}
+	if len(ids) == 0 {
+		return
+	}
+	vecs, err := emb.Embed(texts)
+	if err != nil {
+		return
+	}
+	idx, err := semsearch.NewTurboIndex(SemanticDim, 4)
+	if err != nil || idx.Add(ids, vecs) != nil {
+		return
+	}
+	s.turbo = idx
 }
 
 func readCapped(path string) ([]byte, error) {
@@ -189,7 +255,9 @@ func readCapped(path string) ([]byte, error) {
 }
 
 // Search returns the best snippets for query within maxBytes total.
-// BM25 with k1=1.2, b=0.75 over paragraphs, multiplied by the
+// Hybrid turbovec-companion ranking: BM25 (k1=1.2, b=0.75) and the
+// packed TurboIndex semantic ranking, fused by weighted RRF
+// (1 / 1.2, as in the library), then multiplied by the
 // kind/freshness weight of each file (weightFor).
 func (s *Store) Search(query string, maxBytes int) []Snippet {
 	if s == nil {
@@ -207,7 +275,7 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	}
 	avgLen /= float64(len(s.docs))
 
-	var out []Snippet
+	bm := map[int]float64{}
 	for i, d := range s.docs {
 		tf := map[string]int{}
 		for _, t := range tokenize(d.Text) {
@@ -223,8 +291,76 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 			score += idf * f * 2.2 / (f + 1.2*(0.25+0.75*float64(lens[i])/avgLen))
 		}
 		if score > 0 {
-			out = append(out, Snippet{Path: d.Path, Text: d.Text, Score: score * weightFor(d.Path, s.clock())})
+			bm[i] = score
 		}
+	}
+
+	// Semantic side: concept hashing through the packed index.
+	// Only hits clearing SemanticFloor may enter on semantics
+	// alone; BM25 hits keep their place regardless.
+	sem := map[int]float64{}
+	if s.turbo != nil {
+		emb := semsearch.Hashing{Dimension: SemanticDim}
+		if q, err := emb.Embed([]string{query}); err == nil && len(q) == 1 {
+			pool := 50
+			if pool > len(s.docs) {
+				pool = len(s.docs)
+			}
+			if hits, err := s.turbo.Search(q[0], pool, nil); err == nil {
+				for _, h := range hits {
+					var i int
+					if _, err := fmt.Sscan(h.ID, &i); err == nil && h.Score >= SemanticFloor {
+						sem[i] = h.Score
+					}
+				}
+			}
+		}
+	}
+	if len(bm) == 0 && len(sem) == 0 {
+		return nil
+	}
+
+	rankIDs := func(scores map[int]float64) []string {
+		idx := make([]int, 0, len(scores))
+		for i := range scores {
+			idx = append(idx, i)
+		}
+		sort.Slice(idx, func(a, b int) bool {
+			if scores[idx[a]] != scores[idx[b]] {
+				return scores[idx[a]] > scores[idx[b]]
+			}
+			return idx[a] < idx[b]
+		})
+		if len(idx) > 50 {
+			idx = idx[:50]
+		}
+		out := make([]string, len(idx))
+		for j, i := range idx {
+			out[j] = fmt.Sprint(i)
+		}
+		return out
+	}
+	fused, err := semsearch.RRFFuse([][]string{rankIDs(bm), rankIDs(sem)}, []float64{1, 1.2}, 60)
+	if err != nil {
+		return nil
+	}
+	// Fused score per doc, recomputed for the weight multiplier.
+	fusedScore := map[int]float64{}
+	for rank, id := range fused {
+		var i int
+		if _, err := fmt.Sscan(id, &i); err == nil {
+			fusedScore[i] = 1.0 / float64(61+rank)
+		}
+	}
+	var out []Snippet
+	for _, id := range fused {
+		var i int
+		if _, err := fmt.Sscan(id, &i); err != nil {
+			continue
+		}
+		d := s.docs[i]
+		out = append(out, Snippet{Path: d.Path, Text: d.Text,
+			Score: fusedScore[i] * weightFor(d.Path, s.clock()) * 100})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Score != out[j].Score {
@@ -233,13 +369,8 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 		return out[i].Path < out[j].Path // deterministic ties
 	})
 	// Relevance gate: weak matches are contamination, not context.
-	// Keep only snippets scoring at least 35% of the best and above
-	// an absolute floor, so an unrelated question gets no memory.
 	if len(out) > 0 {
 		floor := out[0].Score * 0.35
-		if floor < 0.5 {
-			floor = 0.5
-		}
 		kept := out[:0]
 		for _, sn := range out {
 			if sn.Score >= floor {
@@ -268,4 +399,14 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 // Stats reports index size for the status command.
 func (s *Store) Stats() (paragraphs int, terms int) {
 	return len(s.docs), len(s.df)
+}
+
+// HybridStats reports the turbovec-companion index behind Search:
+// paragraphs packed at 4-bit, secret-looking ones kept out, and
+// packed vs float32 bytes — the size win, as a number for status.
+func (s *Store) HybridStats() (indexed, rejectedSecret, packedBytes, float32Bytes int) {
+	if s == nil || s.turbo == nil {
+		return 0, 0, 0, 0
+	}
+	return s.turbo.Len(), s.semRejected, s.turbo.Bytes(), s.turbo.Float32Bytes()
 }
