@@ -50,6 +50,22 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 · Todas las plataformas y versiones:
 [Releases](https://github.com/iglm/chase/releases)
 
+### 📦 Descarga directa de instaladores (sin comandos)
+
+| Tu equipo | Descargar | Qué haces |
+|---|---|---|
+| 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Descomprime y ejecuta `chase.exe setup`; luego `chase.exe` |
+| 🤖 Android (teléfono) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Instala el APK y abre Chase |
+| 🐧 Linux PC/servidor | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Descomprime (o `sudo apt install ./chase-linux-amd64.deb`) y `chase setup` |
+| 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz)** | Descomprime y `./chase setup` |
+| 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz)** | Descomprime y `./chase setup` |
+| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | Descomprime en Termux y `chase setup` |
+| 🔐 Verificar descarga | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt)** | Compara el SHA-256 de tu archivo |
+| 🗂️ Todas las versiones | **[Releases](https://github.com/iglm/chase/releases)** | Historial completo de instaladores |
+
+> Ya tienes Chase instalado: no descargues nada, escribe **`/update`**
+> dentro del chat y sube solo a la última versión estable.
+
 <div align="center">
 
 Al terminar, en cualquier sistema:
@@ -91,10 +107,10 @@ servidor o tu teléfono. GemBridge es una mano externa
 **opcional** para encargos grandes; si no está, Chase sigue
 igual y el encargo espera.
 
-Versión actual del código: **0.20.0**
+Versión actual del código: **0.20.1**
 > Hablar con Chase no requiere Telegram ni WhatsApp: `chase` abre el chat en terminal y `chase desktop` el de escritorio local.
 
-([notas](docs/version-0.20.0.md)). Instaladores y APK se
+([notas](docs/version-0.20.1.md)). Instaladores y APK se
 publican por versión estable en
 [Releases](https://github.com/iglm/chase/releases); un Chase ya
 instalado se actualiza con `/update` —checksum SHA-256
@@ -144,14 +160,14 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 |---|---|---|
 | Arquitectura Go stdlib, 0 tokens local, modelo mínimo | Disponible | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Tecnologías de otros repos del autor, con créditos | Disponible | [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md) |
-| Integración de repos propios a Go (ola 1) | Próxima estable vía `/update` | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Integración de repos propios a Go (ola 1) | Disponible | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Habilidades universales: expedientes, cronologías, evidencias (0 tokens) | Disponible | [docs/habilidades-universales.md](docs/habilidades-universales.md) |
-| Trabajo de campo: SICA/Excel, programación de visitas, viáticos (0 tokens) | Próxima estable vía `/update` | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
-| Grafo de interconexiones local (desktop/Android) | Próxima estable vía `/update` | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
+| Trabajo de campo: registro de fincas/Excel, programación de visitas, viáticos (0 tokens) | Disponible | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
+| Grafo de interconexiones local (desktop/Android) | Disponible | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
 | Offline con modelos pequeños + frontera sin miedo | Disponible | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
 | Modelos auxiliares por categoría con precio en vivo | Disponible | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) |
-| Binance Spot seguro, solo lectura por defecto | Próxima estable vía `/update` | [docs/TRADING.md](docs/TRADING.md) |
-| Motor universal de trading y análisis técnico | En progreso, no disponible aún | [docs/TRADING.md](docs/TRADING.md) |
+| Binance Spot seguro, solo lectura por defecto | Disponible | [docs/TRADING.md](docs/TRADING.md) |
+| Motor universal de trading y análisis técnico (módulo opcional) | Disponible, paper/solo lectura por defecto | [docs/TRADING.md](docs/TRADING.md) |
 | Conectores, MCP y CLI | Disponible | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
 | Donaciones Binance/cripto | Activo | [Apoya a Chase](#apoya-a-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
 | Historial de versiones | Al día | [CHANGELOG.md](CHANGELOG.md) |

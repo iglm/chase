@@ -130,7 +130,7 @@ func TestToolFirstSynthesisProblemCitations(t *testing.T) {
 	results := []web.Result{
 		{Title: "Lucas Mateo Tabares Franco — autor", URL: "https://example.org/lucas", Snippet: "Ingeniero agronomo y autor de libros."},
 		{Title: "Zenodo", URL: "https://example.org/zenodo", Snippet: "Obras publicadas con DOI."},
-		{Title: "Federación de Cafeteros", URL: "https://example.org/federacion", Snippet: "Extension rural cafetera."},
+		{Title: "Asociación Rural Demo", URL: "https://example.org/asociacion", Snippet: "Extension rural cafetera."},
 		// A 4th result exists but is never shown to the model, so
 		// citing it — by number or by URL — is an invented citation.
 		{Title: "Cuarta fuente", URL: "https://example.org/cuarta", Snippet: "No llega al modelo."},

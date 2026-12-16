@@ -6,6 +6,18 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.20.1] — Chase 0.20.1 — generic fieldwork and visible installers
+
+Full note: [docs/version-0.20.1.en.md](docs/version-0.20.1.en.md)
+
+### Added
+- Generic, local fieldwork at 0 tokens (`internal/fieldwork`): farm registry/spreadsheets/CSV joined by code, S/N visit programming, travel allowances, follow-ups and pending items in natural language.
+- Direct per-platform installer download table in the README, next to the one-command installs.
+
+### Changed
+- Fieldwork naming is 100% generic across code, tests and docs; work data lives only in the authorized local folder.
+- Capability-map statuses updated to available in stable.
+
 ## [0.20.0] — Chase 0.20.0 — graph, semantic memory, offline, Binance, trading, casework and mission queue
 
 Full note: [docs/version-0.20.0.en.md](docs/version-0.20.0.en.md)

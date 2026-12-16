@@ -13,20 +13,20 @@ func fixture(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
-		"fincas.csv": "codigo_sica;finca;productor;vereda;area_cafe\n" +
+		"fincas.csv": "codigo_finca;finca;productor;vereda;area_cafe\n" +
 			"1000000001;Finca Demo Uno;Productor Demo;Vereda Demo;2,5\n" +
 			"1000000002;Finca Demo Dos;Productora Demo;Vereda Demo;3,0\n",
-		"lotes.csv": "codigo_sica;codigo_lote;area;variedad\n" +
+		"lotes.csv": "codigo_finca;codigo_lote;area;variedad\n" +
 			"1000000001;100000000101;1,5;Variedad Demo\n" +
 			"1000000001;100000000102;1,0;Variedad Demo\n" +
 			"1000000002;100000000201;3,0;Variedad Demo\n",
-		"programacion.csv": "fecha;codigo_sica;objetivo;vf_realizada;vereda;area_renovada\n" +
+		"programacion.csv": "fecha;codigo_finca;objetivo;vf_realizada;vereda;area_renovada\n" +
 			"2026-12-01;1000000001;VF-POT;S;Vereda Demo;1,2\n" +
 			"2026-12-01;1000000002;VF-POT;S;Vereda Demo;0,8\n" +
 			"2026-12-02;1000000001;VF-ZOCA;N;Vereda Demo;\n" +
 			"2026-12-03;1000000002;VF-ZOCA;;Vereda Demo;\n" +
 			"2026-12-04;9999999999;VF-POT;S;Vereda Lejana;0,5\n",
-		"kardex-chapolas.csv": "codigo_sica;productor;material;fecha_entrega;cantidad;colinos_pendientes\n" +
+		"kardex-chapolas.csv": "codigo_finca;productor;material;fecha_entrega;cantidad;colinos_pendientes\n" +
 			"1000000001;Nombre Viejo Demo;chapola;2026-11-01;1000;200\n",
 		"viaticos.json": `{"valor_dia":10000,"km_por_lugar":{"Vereda Demo":25},` +
 			`"dias_especiales":[{"fecha":"2026-12-05","lugar":"Ciudad Demo","km":300,"valor":15000,"nota":"evento"}]}`,
@@ -120,7 +120,7 @@ func TestFollowUpsAndPending(t *testing.T) {
 func TestNoRateNoInventedMoney(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "programacion.csv"),
-		[]byte("fecha;codigo_sica;vf_realizada\n2026-12-01;1000000001;S\n"), 0600)
+		[]byte("fecha;codigo_finca;vf_realizada\n2026-12-01;1000000001;S\n"), 0600)
 	ds, err := Load(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestNoRateNoInventedMoney(t *testing.T) {
 func TestSymlinkEscapeSkipped(t *testing.T) {
 	dir := fixture(t)
 	outside := filepath.Join(t.TempDir(), "fuera.csv")
-	os.WriteFile(outside, []byte("codigo_sica;finca\n1000000009;Fuera\n"), 0600)
+	os.WriteFile(outside, []byte("codigo_finca;finca\n1000000009;Fuera\n"), 0600)
 	if err := os.Symlink(outside, filepath.Join(dir, "enlace.csv")); err != nil {
 		t.Skip(err)
 	}

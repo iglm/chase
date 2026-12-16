@@ -1,11 +1,11 @@
-# Trabajo de campo: SICA, Excel, programación de visitas y viáticos
+# Trabajo de campo: registro de fincas, Excel, programación de visitas y viáticos
 
 Chase maneja el trabajo diario de un extensionista agrícola con
 herramientas locales determinísticas a **0 tokens**: bases de
-fincas/lotes/caficultores (exportes tipo SICA), Excel operativos
+fincas/lotes/caficultores (exportes en Excel/CSV), Excel operativos
 (compromisos/productos, kardex de entregas, nuevas siembras),
 programación mensual de visitas y viáticos. Todo corre en tu
-equipo sobre la carpeta que autorices; ningún dato del distrito
+equipo sobre la carpeta que autorices; ningún dato de trabajo
 sale de la máquina ni va a un modelo.
 
 ## Reglas que Chase respeta
@@ -30,10 +30,9 @@ sale de la máquina ni va a un modelo.
 
 ## Uso en lenguaje natural
 
-Fija la carpeta una vez con `CHASE_FIELDWORK_DIR=/ruta/distrito`
-(o `CHASE_SICA_DIR`) o dilo en cada mensaje:
+Fija la carpeta una vez con `CHASE_FIELDWORK_DIR=/ruta/trabajo` o dilo en cada mensaje:
 
-- «estado sica» — tablas, fincas, lotes, hectáreas, códigos
+- «estado de campo» — tablas, fincas, lotes, hectáreas, códigos
   huérfanos y nombres desactualizados.
 - «programación de visitas» — programadas / S / N / sin marcar,
   área renovada y conteo por objetivo.

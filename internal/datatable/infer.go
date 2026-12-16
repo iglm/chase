@@ -273,7 +273,7 @@ func parseGroupedDecimal(s string) (float64, bool) {
 		intDigits = s
 	}
 
-	// Leading zeros mark a code (SICA, cédula, lote), not a quantity.
+	// Leading zeros mark a code (farm code, ID, lot), not a quantity.
 	// "0" and "0,5" are quantities; "00123" and "00,5" are not.
 	if len(intDigits) > 1 && intDigits[0] == '0' {
 		return 0, false

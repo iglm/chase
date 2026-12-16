@@ -2,10 +2,10 @@
 
 Chase handles an agricultural extensionist's daily work with
 deterministic local tools at **0 tokens**: farm/lot/grower
-registries (SICA-style exports), operational spreadsheets
+registries (spreadsheet exports), operational spreadsheets
 (commitments, delivery ledgers, new plantings), monthly visit
 programming and travel allowances (viáticos). Everything runs on
-your machine over the folder you authorize; no district data
+your machine over the folder you authorize; no work data
 leaves the computer or reaches a model.
 
 ## Rules Chase follows
@@ -31,10 +31,9 @@ leaves the computer or reaches a model.
 
 ## Natural-language use
 
-Set the folder once with `CHASE_FIELDWORK_DIR=/path/district`
-(or `CHASE_SICA_DIR`) or say it in each message:
+Set the folder once with `CHASE_FIELDWORK_DIR=/path/work` or say it in each message:
 
-- "estado sica" — tables, farms, lots, hectares, orphan codes
+- "estado de campo" (field status) — tables, farms, lots, hectares, orphan codes
   and stale names.
 - "programación de visitas" — programmed / done / not done /
   unmarked, renovated area and counts per objective.

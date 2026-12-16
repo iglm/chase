@@ -6,6 +6,18 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.20.1] — Chase 0.20.1 — trabajo de campo genérico e instaladores visibles
+
+Nota completa / Full note: [docs/version-0.20.1.md](docs/version-0.20.1.md)
+
+### Added
+- Trabajo de campo genérico y local a 0 tokens (`internal/fieldwork`): registro de fincas/Excel/CSV por código, programación de visitas S/N, viáticos, seguimientos y pendientes en lenguaje natural («estado de campo», «viáticos», «finca <código>»).
+- Tabla de descarga directa de instaladores por plataforma en el README, junto a los comandos de un solo paso.
+
+### Changed
+- Nomenclatura de trabajo de campo 100 % genérica en código, pruebas y documentación; los datos de trabajo viven solo en la carpeta local autorizada.
+- Estados del mapa de capacidades actualizados a disponible en estable.
+
 ## [0.20.0] — Chase 0.20.0 — grafo, memoria semántica, offline, Binance, trading, expediente y cola de misiones
 
 Nota completa / Full note: [docs/version-0.20.0.md](docs/version-0.20.0.md)

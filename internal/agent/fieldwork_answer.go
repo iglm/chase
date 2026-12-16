@@ -1,12 +1,12 @@
 package agent
 
-// Trabajo de campo del extensionista (0 tokens, local):
-//   estado sica en /ruta · cruce sica en /ruta
+// Trabajo de campo genérico (0 tokens, local):
+//   estado de campo en /ruta · cruce de campo en /ruta
 //   programacion de visitas en /ruta · viaticos en /ruta
 //   pendientes de campo en /ruta · seguimientos vencidos en /ruta
 //   finca 1000000001 en /ruta · busca finca <nombre> en /ruta
-// Sin ruta usa CHASE_FIELDWORK_DIR (o CHASE_SICA_DIR). Los datos
-// del distrito viven solo en la carpeta autorizada del dueño:
+// Sin ruta usa CHASE_FIELDWORK_DIR. Los datos de trabajo
+// viven solo en la carpeta autorizada del dueño:
 // nada se sube, nada va al modelo, el código manda sobre el nombre.
 
 import (
@@ -24,7 +24,8 @@ var farmCodeRe = regexp.MustCompile(`\b\d{10}\b`)
 
 func (a *Agent) fieldworkAnswer(msg string) (Reply, bool) {
 	low := normLow(msg)
-	trigger := strings.Contains(low, "sica") || strings.Contains(low, "viatico") ||
+	trigger := strings.Contains(low, "estado de campo") || strings.Contains(low, "cruce de campo") ||
+		strings.Contains(low, "registro de fincas") || strings.Contains(low, "viatico") ||
 		strings.Contains(low, "programacion de visitas") || strings.Contains(low, "visitas programadas") ||
 		strings.Contains(low, "pendientes de campo") || strings.Contains(low, "seguimientos vencidos") ||
 		strings.Contains(low, "trabajo de campo") || strings.HasPrefix(low, "finca ") ||
@@ -37,10 +38,7 @@ func (a *Agent) fieldworkAnswer(msg string) (Reply, bool) {
 		root = os.Getenv("CHASE_FIELDWORK_DIR")
 	}
 	if root == "" {
-		root = os.Getenv("CHASE_SICA_DIR")
-	}
-	if root == "" {
-		return det("🌱 Trabajo de campo (0 tokens): dime la carpeta autorizada con tus Excel/CSV, por ejemplo «estado sica en /ruta/distrito», «programación de visitas en /ruta», «viáticos en /ruta» o «finca 1000000001 en /ruta». También puedes fijar CHASE_FIELDWORK_DIR. No leo ninguna carpeta que no me indiques y nada sale de tu equipo.", "fieldwork")
+		return det("🌱 Trabajo de campo (0 tokens): dime la carpeta autorizada con tus Excel/CSV, por ejemplo «estado de campo en /ruta/trabajo», «programación de visitas en /ruta», «viáticos en /ruta» o «finca 1000000001 en /ruta». También puedes fijar CHASE_FIELDWORK_DIR. No leo ninguna carpeta que no me indiques y nada sale de tu equipo.", "fieldwork")
 	}
 	ds, err := fieldwork.Load(root)
 	if err != nil {
@@ -137,7 +135,7 @@ func (a *Agent) fieldworkAnswer(msg string) (Reply, bool) {
 			}
 			b.WriteString("- " + line + "\n")
 		}
-	default: // estado / cruce sica, trabajo de campo
+	default: // estado / cruce de campo
 		s := ds.Summary()
 		fmt.Fprintf(&b, "🌱 Estado de campo (0 tokens): %d tablas, %d filas, %d fincas, %d lotes, %.2f ha en café.\n",
 			s.Tables, s.Rows, s.Farms, s.Lots, s.AreaCoffee)

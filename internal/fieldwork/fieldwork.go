@@ -1,5 +1,5 @@
 // Package fieldwork is Chase's deterministic, 0-token lane for
-// agricultural extension fieldwork: farm registries (SICA-style
+// agricultural fieldwork: farm registries (spreadsheet
 // exports), operational spreadsheets (commitments, deliveries,
 // new plantings), monthly visit programming and travel-allowance
 // (viáticos) calculation.
@@ -212,7 +212,7 @@ func tableFromRows(rows [][]string) (*datatable.Table, bool) {
 	header := -1
 	for i := 0; i < len(rows) && i < 15; i++ {
 		joined := norm(strings.Join(rows[i], " "))
-		if strings.Contains(joined, "sica") || strings.Contains(joined, "codigo") ||
+		if strings.Contains(joined, "codigo") ||
 			(strings.Contains(joined, "fecha") && (strings.Contains(joined, "finca") || strings.Contains(joined, "realizada") || strings.Contains(joined, "vereda"))) {
 			header = i
 			break
@@ -337,7 +337,7 @@ func cell(row []datatable.Value, i int) string {
 }
 
 func codeCol(t *datatable.Table) int {
-	return col(t, "codigo sica", "cod sica", "sica", "codigo finca", "cod finca", "codigo de finca", "codigo")
+	return col(t, "codigo finca", "cod finca", "codigo de finca", "codigo")
 }
 
 // Code normalizes a farm code: digits only, leading zeros kept.
