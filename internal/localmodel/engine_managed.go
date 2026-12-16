@@ -1,0 +1,407 @@
+package localmodel
+
+// Managed engine: Chase downloads and runs its OWN local engine.
+// Lucas (2026-12-16): "no quiero depender de Ollama o asi, yo
+// quiero que el pueda descargar y utilizar". So the default local
+// route installs nothing by hand: Chase fetches a pinned,
+// SHA-256-verified llama.cpp release (MIT) once, starts it
+// invisibly on 127.0.0.1 with the downloaded GGUF, points itself
+// at it and stops it on exit. Ollama/LM Studio/etc. stay optional
+// providers for people who already use them; they are never
+// required. The engine is a managed subprocess, not a service the
+// user must install, configure or keep running.
+
+import (
+	"archive/tar"
+	"archive/zip"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// EngineVersion is pinned: an update is a deliberate Chase change
+// with new hashes, never a silent floating "latest".
+const EngineVersion = "b13361"
+
+type engineAsset struct {
+	File   string
+	Size   int64
+	SHA256 string
+}
+
+// Official ggml-org/llama.cpp release assets (MIT), sizes and
+// digests read from the GitHub release API on 2026-12-16.
+var engineAssets = map[string]engineAsset{
+	"linux/amd64":   {"llama-b13361-bin-ubuntu-x64.tar.gz", 24399106, "873e899923e62c25cf0619b2ce06af144f1442c0ebc6d80501e91a9e1f6066bb"},
+	"linux/arm64":   {"llama-b13361-bin-ubuntu-arm64.tar.gz", 19857970, "4968070211299844f27eace7a427f02d1dbd67fa1e1eac0d94360c41f1efb01d"},
+	"darwin/arm64":  {"llama-b13361-bin-macos-arm64.tar.gz", 17622670, "37b5ee4943c0beba867aa256c050c895eaf85ba7c238afbe09a3bf4e75568dc9"},
+	"windows/amd64": {"llama-b13361-bin-win-cpu-x64.zip", 27350584, "1f5697de2e5a40aedc7ac3397603e1ff48babf8ee0e9fdabbb48155e68ba30dd"},
+	"windows/arm64": {"llama-b13361-bin-win-cpu-arm64.zip", 15280674, "b554f8a766b709bc2887a29148a84ed99f1c683adbf06aed0edf50153168586f"},
+	"android/arm64": {"llama-b13361-bin-android-arm64.tar.gz", 87306448, "90adcb6566a50d434e2fdd14ec7e3c26c3f69221cf4b376707e9ad5dc02f0b05"},
+}
+
+// EngineAssetFor returns the pinned asset for a platform.
+func EngineAssetFor(goos, goarch string) (engineAsset, bool) {
+	a, ok := engineAssets[goos+"/"+goarch]
+	return a, ok
+}
+
+func engineBinaryName(goos string) string {
+	if goos == "windows" {
+		return "llama-server.exe"
+	}
+	return "llama-server"
+}
+
+// EngineDir is where the managed engine lives, next to the models.
+func EngineDir(modelDir string) string {
+	return filepath.Join(modelDir, "motor-"+EngineVersion)
+}
+
+func findEngineBinary(dir, goos string) string {
+	want := engineBinaryName(goos)
+	var found string
+	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() && info.Name() == want {
+			found = path
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
+// EnsureEngine downloads (once) and unpacks Chase's own engine
+// into modelDir/motor-<version>, verifying exact size and SHA-256
+// before extraction. Returns the llama-server path.
+func EnsureEngine(modelDir string, progress func(done, total int64)) (string, error) {
+	return ensureEngine(modelDir, runtime.GOOS, runtime.GOARCH, progress)
+}
+
+func ensureEngine(modelDir, goos, goarch string, progress func(done, total int64)) (string, error) {
+	dir := EngineDir(modelDir)
+	if bin := findEngineBinary(dir, goos); bin != "" {
+		return bin, nil
+	}
+	asset, ok := EngineAssetFor(goos, goarch)
+	if !ok {
+		return "", fmt.Errorf("todavía no hay motor propio de Chase para %s/%s; usa una clave API (chase setup) o un motor local que ya tengas", goos, goarch)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	url := "https://github.com/ggml-org/llama.cpp/releases/download/" + EngineVersion + "/" + asset.File
+	archivePath := filepath.Join(dir, asset.File)
+	if err := downloadVerified(url, archivePath, asset.Size, asset.SHA256, progress); err != nil {
+		return "", err
+	}
+	if err := extractArchive(archivePath, dir); err != nil {
+		return "", err
+	}
+	bin := findEngineBinary(dir, goos)
+	if bin == "" {
+		return "", fmt.Errorf("el paquete del motor no traía %s", engineBinaryName(goos))
+	}
+	_ = os.Chmod(bin, 0o755)
+	return bin, nil
+}
+
+func downloadVerified(url, dst string, size int64, sha string, progress func(done, total int64)) error {
+	if st, err := os.Stat(dst); err == nil && st.Size() == size {
+		if sum, err := fileSHA256(dst); err == nil && sum == sha {
+			return nil
+		}
+	}
+	client := &http.Client{Timeout: 0}
+	resp, err := client.Get(url)
+	if err != nil {
+		return fmt.Errorf("descarga del motor: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("descarga del motor: HTTP %d", resp.StatusCode)
+	}
+	part := dst + ".part"
+	f, err := os.Create(part)
+	if err != nil {
+		return err
+	}
+	h := sha256.New()
+	var done int64
+	buf := make([]byte, 1<<20)
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := f.Write(buf[:n]); werr != nil {
+				f.Close()
+				return werr
+			}
+			h.Write(buf[:n])
+			done += int64(n)
+			if progress != nil {
+				progress(done, size)
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			f.Close()
+			return rerr
+		}
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if done != size || hex.EncodeToString(h.Sum(nil)) != sha {
+		return fmt.Errorf("el motor descargado no coincide con el esperado (%d bytes); no se usa, reintenta", done)
+	}
+	return os.Rename(part, dst)
+}
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// extractArchive unpacks .zip or .tar.gz with a path-traversal
+// guard: nothing may land outside dir.
+func extractArchive(archivePath, dir string) error {
+	cleanDir := filepath.Clean(dir)
+	write := func(name string, mode os.FileMode, r io.Reader) error {
+		target := filepath.Join(cleanDir, name)
+		if target != cleanDir && !strings.HasPrefix(target, cleanDir+string(os.PathSeparator)) {
+			return fmt.Errorf("archivo con ruta insegura: %s", name)
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		f, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
+		if err != nil {
+			return err
+		}
+		_, cerr := io.Copy(f, r)
+		if cerr != nil {
+			f.Close()
+			return cerr
+		}
+		return f.Close()
+	}
+	if strings.HasSuffix(archivePath, ".zip") {
+		zr, err := zip.OpenReader(archivePath)
+		if err != nil {
+			return err
+		}
+		defer zr.Close()
+		for _, entry := range zr.File {
+			if entry.FileInfo().IsDir() {
+				continue
+			}
+			rc, err := entry.Open()
+			if err != nil {
+				return err
+			}
+			err = write(entry.Name, entry.Mode(), rc)
+			rc.Close()
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	f, err := os.Open(archivePath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return err
+	}
+	tr := tar.NewReader(gz)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if hdr.Typeflag == tar.TypeSymlink {
+			// llama.cpp ships libllama.so.1 -> libllama.so.1.x links;
+			// without them the engine cannot start. Only relative
+			// links that stay inside the engine dir are recreated.
+			target := filepath.Join(cleanDir, hdr.Name)
+			if !strings.HasPrefix(target, cleanDir+string(os.PathSeparator)) || filepath.IsAbs(hdr.Linkname) {
+				return fmt.Errorf("enlace inseguro en el paquete: %s", hdr.Name)
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			_ = os.Remove(target)
+			if err := os.Symlink(hdr.Linkname, target); err != nil {
+				return err
+			}
+			continue
+		}
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		if err := write(hdr.Name, os.FileMode(hdr.Mode), tr); err != nil {
+			return err
+		}
+	}
+}
+
+// RunningEngine is Chase's own engine subprocess.
+type RunningEngine struct {
+	BaseURL string // http://127.0.0.1:<port>/v1
+	cmd     *exec.Cmd
+	exited  chan struct{}
+	log     *bytes.Buffer
+}
+
+// Stop kills the engine. Safe to call twice.
+func (e *RunningEngine) Stop() {
+	if e == nil || e.cmd == nil || e.cmd.Process == nil {
+		return
+	}
+	_ = e.cmd.Process.Kill()
+	if e.exited != nil {
+		<-e.exited
+	}
+	e.cmd = nil
+}
+
+// StartEngine launches the managed engine with the model file on
+// a free loopback port and waits until it answers. The user never
+// sees or types this.
+func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	logBuf := &bytes.Buffer{}
+	cmd := exec.Command(engineBin,
+		"-m", modelFile,
+		"--host", "127.0.0.1",
+		"--port", fmt.Sprint(port),
+		"-c", "2048",
+		"--no-webui",
+	)
+	cmd.Stdout = logBuf
+	cmd.Stderr = logBuf
+	cmd.Dir = filepath.Dir(engineBin)
+	cmd.Env = append(os.Environ(),
+		"LD_LIBRARY_PATH="+filepath.Dir(engineBin),
+		"DYLD_LIBRARY_PATH="+filepath.Dir(engineBin))
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("arrancar el motor local: %w", err)
+	}
+	eng := &RunningEngine{BaseURL: fmt.Sprintf("http://127.0.0.1:%d/v1", port), cmd: cmd, log: logBuf}
+	exited := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(exited) }()
+	eng.exited = exited
+	deadline := time.Now().Add(3 * time.Minute) // old PCs load slowly
+	client := &http.Client{Timeout: 2 * time.Second}
+	for time.Now().Before(deadline) {
+		resp, err := client.Get(strings.TrimSuffix(eng.BaseURL, "/v1") + "/health")
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return eng, nil
+			}
+		}
+		select {
+		case <-exited:
+			eng.cmd = nil
+			tail := logBuf.String()
+			if len(tail) > 600 {
+				tail = tail[len(tail)-600:]
+			}
+			return nil, fmt.Errorf("el motor local se detuvo al arrancar. Detalle: %s", strings.TrimSpace(tail))
+		default:
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	eng.Stop()
+	tail := logBuf.String()
+	if len(tail) > 600 {
+		tail = tail[len(tail)-600:]
+	}
+	return nil, fmt.Errorf("el motor local no respondió a tiempo. Detalle: %s", strings.TrimSpace(tail))
+}
+
+// MaybeStartFromEnv is the invisible autostart: when Chase is
+// configured with its downloaded local model (CHASE_LOCAL_MODEL_FILE)
+// and no other API base was chosen by the user, Chase downloads
+// its engine if missing, starts it and points itself at it.
+// Returns a stop func (nil when nothing was started).
+func MaybeStartFromEnv() (func(), error) {
+	modelFile := os.Getenv("CHASE_LOCAL_MODEL_FILE")
+	if modelFile == "" {
+		return nil, nil
+	}
+	if p := os.Getenv("CHASE_PROVIDER"); p != "" && p != "llamacpp" {
+		return nil, nil // user chose another provider; respect it
+	}
+	if base := os.Getenv("CHASE_API_BASE"); base != "" && base != "http://127.0.0.1:8080/v1" {
+		return nil, nil // user pointed Chase somewhere explicit
+	}
+	if _, err := os.Stat(modelFile); err != nil {
+		return nil, fmt.Errorf("el modelo local configurado no está en %s; ejecuta: chase modelo-local", modelFile)
+	}
+	// If something already answers on the classic port, use it
+	// as-is (a user-run engine) instead of starting a second one.
+	if base := os.Getenv("CHASE_API_BASE"); base == "http://127.0.0.1:8080/v1" && reachable(base) {
+		return nil, nil
+	}
+	modelDir := filepath.Dir(modelFile)
+	bin, err := EnsureEngine(modelDir, nil)
+	if err != nil {
+		return nil, err
+	}
+	eng, err := StartEngine(bin, modelFile)
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Setenv("CHASE_API_BASE", eng.BaseURL)
+	return eng.Stop, nil
+}
+
+func reachable(base string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base, "/v1")+"/health", nil)
+	if err != nil {
+		return false
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}

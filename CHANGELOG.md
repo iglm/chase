@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.14] — Motor local propio: sin Ollama, sin instalar nada
+
+Nota completa: [docs/version-0.21.14.md](docs/version-0.21.14.md)
+
+### Added
+- `chase modelo-local` descarga el modelo según tu RAM **y el motor propio de Chase** (llama.cpp fijado b13361, MIT, SHA-256 verificado), lo prueba y lo deja listo. Al abrir `chase`, el motor arranca solo e invisible en 127.0.0.1 y se apaga al salir. No dependes de Ollama ni de ningún programa que debas instalar o arrancar a mano; esos motores quedan como opción en `--motores`.
+
 ## [0.21.13] — Paneo OpenRouter: auxiliares de verdad
 
 Nota completa: [docs/version-0.21.13.md](docs/version-0.21.13.md)

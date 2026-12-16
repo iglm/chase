@@ -148,22 +148,10 @@ func runLocalModel(args []string) error {
 		return nil
 	}
 	fmt.Println(localmodel.Describe(h, lang))
-	if len(running) > 0 && !onlyRecommend && !yes {
-		e := running[0]
-		if en {
-			fmt.Printf("\nDetected running here: %s. Use it and download nothing?\n1) Yes, use %s (recommended)\n2) No, download the Hugging Face model for my RAM instead\n3) Not now\nChoose [1]: ", e.Name, e.Name)
-		} else {
-			fmt.Printf("\nDetecté corriendo aquí: %s. ¿Lo usamos y no descargamos nada?\n1) Sí, usar %s (recomendado)\n2) No, mejor descargar el modelo de Hugging Face según mi RAM\n3) Ahora no\nElige [1]: ", e.Name, e.Name)
-		}
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		switch strings.TrimSpace(line) {
-		case "", "1":
-			return writeChaseEnv(e.EnvLines(), en)
-		case "2":
-		default:
-			return nil
-		}
-	}
+	// Lucas 2026-12-16: no depender de Ollama ni de ningun motor
+	// que el usuario instale. La ruta por defecto es propia: Chase
+	// descarga el modelo Y su motor, y lo arranca solo. Los demas
+	// motores quedan como opcion informativa en --motores.
 	if onlyRecommend {
 		return nil
 	}
@@ -214,15 +202,30 @@ func runLocalModel(args []string) error {
 		return err
 	}
 	fmt.Println()
+	if en {
+		fmt.Println("Downloading Chase's own engine (once, verified)...")
+	} else {
+		fmt.Println("Descargando el motor propio de Chase (una sola vez, verificado)...")
+	}
+	bin, err := localmodel.EnsureEngine(dir, nil)
+	if err != nil {
+		return err
+	}
+	eng, err := localmodel.StartEngine(bin, dst)
+	if err != nil {
+		return err
+	}
+	eng.Stop()
 	envPath := envfile.DefaultSetupPath()
 	if err := mergeChaseEnv(m.EnvLines(dst)); err != nil {
 		return err
 	}
 	if en {
-		fmt.Printf("Done. Model saved at %s and Chase configured in %s.\nStart the local engine once: llama-server -m %s --host 127.0.0.1 --port 8080 -c 2048\nThen just run: chase\n", dst, envPath, dst)
+		fmt.Printf("Done and tested. Chase downloaded the model and its own engine; nothing else to install. Just run: chase\n")
 	} else {
-		fmt.Printf("Listo. Modelo guardado en %s y Chase configurado en %s.\nArranca el motor local una vez: llama-server -m %s --host 127.0.0.1 --port 8080 -c 2048\nY luego simplemente: chase\n", dst, envPath, dst)
+		fmt.Printf("Listo y probado. Chase descargó el modelo y su propio motor; no hay que instalar nada más. Simplemente ejecuta: chase\n")
 	}
+	_ = envPath
 	return nil
 }
 
@@ -412,6 +415,13 @@ func main() {
 		return
 	}
 	_ = envfile.EnsureCerebro(*cerebro)
+	// Modelo local propio: si Chase quedo configurado con su
+	// modelo descargado, arranca su motor solo e invisible.
+	if stopEngine, err := localmodel.MaybeStartFromEnv(); err != nil {
+		fmt.Fprintln(os.Stderr, "modelo local:", err)
+	} else if stopEngine != nil {
+		defer stopEngine()
+	}
 	a, err := agent.New(*cerebro, *ledgerPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

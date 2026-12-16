@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.14] — Own local engine: no Ollama, nothing to install
+
+Full note: [docs/version-0.21.14.en.md](docs/version-0.21.14.en.md)
+
+### Added
+- `chase modelo-local` downloads the model for your RAM **and Chase's own engine** (pinned llama.cpp b13361, MIT, SHA-256 verified), smoke-tests it and leaves it ready. Opening `chase` starts the engine invisibly on 127.0.0.1 and stops it on exit. No Ollama or any program you must install or start by hand; those engines remain an option under `--motores`.
+
 ## [0.21.13] — OpenRouter scan: real auxiliaries
 
 Full note: [docs/version-0.21.13.en.md](docs/version-0.21.13.en.md)

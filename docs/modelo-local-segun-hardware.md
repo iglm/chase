@@ -41,21 +41,15 @@ Face. **Qwen2.5 3B NO se recomienda ni se descarga**: aunque sacó
 investigación/evaluación, sin uso comercial. Ver
 [licencias-monetizacion.md](licencias-monetizacion.md).
 
-## El motor local
+## El motor local es de Chase: no instalas nada
 
-El modelo lo corre `llama-server` (llama.cpp) en tu propio equipo.
-Al terminar la descarga, Chase te imprime el comando exacto, por
-ejemplo:
+Orden de Lucas (2026-12-16): nada de depender de Ollama ni de
+arrancar motores a mano. `chase modelo-local` descarga el modelo
+**y el motor propio de Chase** (llama.cpp fijado b13361, MIT,
+verificado por SHA-256), lo prueba con tu modelo y lo deja listo.
+Al abrir `chase`, el motor arranca solo e invisible en tu equipo
+y se apaga al salir. Tú solo escribes `chase`.
 
-```bash
-llama-server -m ~/.chase/modelos/qwen2.5-1.5b-instruct-q4_k_m.gguf \
-  --host 127.0.0.1 --port 8080 -c 2048
-chase
-```
-
-En ChaseOS (USB Alpine) el primer arranque ofrece esta misma
-elección antes del chat: modelo local según el PC donde conectaste
-la USB, o pegar tu API. La configuración queda en la USB.
 
 ## Hugging Face y los demás motores locales (sin sesgo llama)
 
