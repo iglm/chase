@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/setup"
+	"github.com/iglm/chase/internal/swapadv"
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/ui"
 	"github.com/iglm/chase/internal/whatsapp"
@@ -67,7 +68,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -98,7 +99,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -106,6 +107,26 @@ func main() {
 	if mode == "where" || mode == "instancia" || mode == "universal" {
 		lang := os.Getenv("CHASE_LANG")
 		fmt.Println(envfile.CurrentInstance().Describe(lang))
+		return
+	}
+	if mode == "swap" {
+		// chase swap | chase swap plan linux /ruta/swapfile 1024 ext4
+		// Solo evalúa e imprime el plan; nunca ejecuta sudo ni swapon.
+		args := os.Args[1:]
+		if len(args) == 5 && args[0] == "plan" && args[1] == "linux" {
+			sizeMB := 0
+			fmt.Sscan(args[3], &sizeMB)
+			plan, err := swapadv.LinuxPlan(args[2], sizeMB, args[4])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			for _, line := range plan {
+				fmt.Println(line)
+			}
+			return
+		}
+		fmt.Println(swapadv.Describe(os.Getenv("CHASE_LANG")))
 		return
 	}
 	if mode == "graph" || mode == "grafo" {

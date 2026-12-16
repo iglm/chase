@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.3] — Swap en USB explicado con honestidad
+
+Nota completa: [docs/version-0.21.3.md](docs/version-0.21.3.md)
+
+### Added
+- `chase swap` y plan Linux seguro impreso, guía bilingüe swap-usb.
+
 ## [0.21.2] — USB portable y Telegram remoto
 
 Nota completa: [docs/version-0.21.2.md](docs/version-0.21.2.md)

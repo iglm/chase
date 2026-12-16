@@ -37,3 +37,5 @@ Usa `Chase-Desktop-Windows.bat`, `Chase-Desktop-Linux.sh` o `Chase-Desktop-macOS
 `config/chase.env` contiene claves API y el token del bot. exFAT no ofrece permisos Unix `0600` reales. Trata la USB como una llave: no la compartas, haz respaldo cifrado de `config/` y `cerebro/`, y considera cifrar toda la memoria con BitLocker To Go, VeraCrypt o el cifrado del sistema. Si se pierde, revoca el token en BotFather y rota las claves API.
 
 Antes de retirar la memoria, detén Chase con `Ctrl+C` y expulsa la USB desde el sistema operativo.
+
+Swap en la USB: ver [swap-usb.md](swap-usb.md) — colchón de emergencia, no RAM; Chase solo no lo necesita.

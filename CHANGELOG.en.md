@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.3] — USB swap explained honestly
+
+Full note: [docs/version-0.21.3.en.md](docs/version-0.21.3.en.md)
+
+### Added
+- `chase swap` and printed safe Linux plan, bilingual swap-usb guide.
+
 ## [0.21.2] — Portable USB and remote Telegram
 
 Full note: [docs/version-0.21.2.en.md](docs/version-0.21.2.en.md)
