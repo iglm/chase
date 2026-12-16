@@ -162,6 +162,7 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 | Tecnologías de otros repos del autor, con créditos | Disponible | [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md) |
 | Integración de repos propios a Go (ola 1) | Disponible | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Habilidades universales: expedientes, cronologías, evidencias (0 tokens) | Disponible | [docs/habilidades-universales.md](docs/habilidades-universales.md) |
+| Fase A/B: blindaje + herramientas locales (duplicados, tablas, libro mayor, foto GPS, respaldo cifrado, doctor) | Próxima estable vía `/update` | [docs/fase-a-b-blindaje-herramientas.md](docs/fase-a-b-blindaje-herramientas.md) |
 | Trabajo de campo: registro de fincas/Excel, programación de visitas, viáticos (0 tokens) | Disponible | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
 | Grafo de interconexiones local (desktop/Android) | Disponible | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
 | Offline con modelos pequeños + frontera sin miedo | Disponible | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
