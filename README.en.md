@@ -179,6 +179,7 @@ client stays old without knowing.
   mode, local mail that **never sends on its own**, shell-free
   automations and declared voice notes.
 - **Diverse connectors, MCP and CLI**: one registry on desktop, Android, Termux and Linux; say “conectores” and Chase lists what is active on that device at 0 tokens ([docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md)).
+- **Safe Binance Spot**: native Go stdlib client, testnet and read-only by default, withdrawals blocked in code; “saldo binance”, “precio binance BTCUSDT” and test orders at 0 tokens ([docs/BINANCE.en.md](docs/BINANCE.en.md)).
 - **Channels**: CLI, native Android APK —chat, Keystore-encrypted
   settings, on-device Spanish voice/OCR—, Telegram with owner
   pairing, WhatsApp fail-closed allowlist and safe cron.

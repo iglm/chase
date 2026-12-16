@@ -181,6 +181,7 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
   modo proyecto, correo local que **nunca envía solo**,
   automatizaciones seguras sin shell y notas de voz declaradas.
 - **Conectores, MCP y CLI diversos**: registro único en desktop, Android, Termux y Linux; di «conectores» y Chase lista qué hay activo en ese equipo a 0 tokens ([docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)).
+- **Binance Spot seguro**: cliente nativo Go stdlib, testnet y solo lectura por defecto, retiros bloqueados en código; «saldo binance», «precio binance BTCUSDT» y orden de prueba a 0 tokens ([docs/BINANCE.md](docs/BINANCE.md)).
 - **Canales**: CLI, APK Android nativo —chat, configuración
   cifrada con Keystore, voz y OCR en español en el teléfono—,
   Telegram con pairing aprobado por el dueño, WhatsApp con

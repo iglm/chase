@@ -603,6 +603,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.mailCloudAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.binanceAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.localHandsAnswer(msg); ok {
 		return rep, nil
 	}
