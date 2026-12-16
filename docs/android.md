@@ -19,10 +19,10 @@ publicado junto al APK.
 
 ## Usar
 
-1. Abre Chase y toca **Configurar**: clave 7API, token de tu bot
+1. Abre Chase y toca **Configurar**: clave OpenRouter (recomendado) u oficial/local, token de tu bot
    propio de Telegram (BotFather) y tu ID numérico de dueño. Las
    claves se guardan **cifradas con el Keystore de Android** y solo
-   entran al proceso de Chase; sin clave 7API responde determinista
+   entran al proceso de Chase; sin clave de modelo responde determinista
    y desde la memoria, 0 tokens.
 2. Escríbele natural: «busca quién es…», pégale un enlace,
    «recuérdame mañana a las 7…», «encárgale a Gemini que…» o un
@@ -59,7 +59,7 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 ## API, modelo y respaldo automático
 
 En **Configurar** eliges el proveedor en una **lista desplegable**:
-**7API viene por defecto**, y también están OpenRouter, 9Router
+**OpenRouter viene recomendado**, y también están las APIs oficiales, 9Router
 local, OmniRouter.app, Google, OpenAI, Groq, Together, DeepSeek,
 Mistral, xAI, OmniRoute local, LiteLLM, Ollama Cloud/local,
 LM Studio y otro compatible con OpenAI. Al elegir se rellenan URL
@@ -77,7 +77,7 @@ La búsqueda web viene **encendida por defecto** en el APK (DuckDuckGo Lite + Wi
 En **Configurar** también puedes agregar la **API de Google** (tier
 gratis oficial) como respaldo con su clave de AI Studio y modelo
 (`gemini-3.1-flash-lite` por defecto). Es solo una opción de
-compatibilidad: **7API sigue siendo el preset**. Una sola
+compatibilidad: **OpenRouter sigue siendo el recomendado**. Una sola
 clave/cuenta, sin rotar ni evadir cuotas.
 
 ## Voz, OCR y ahorro en el teléfono

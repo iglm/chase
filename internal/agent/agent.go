@@ -22,7 +22,6 @@ import (
 	"github.com/iglm/chase/internal/agenda"
 	"github.com/iglm/chase/internal/automations"
 	"github.com/iglm/chase/internal/budget"
-	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/daily"
 	"github.com/iglm/chase/internal/delegate"
 	"github.com/iglm/chase/internal/documents"
@@ -153,6 +152,9 @@ func (a *Agent) providerName() string {
 	if a.Client == nil || a.Client.BaseURL == "" {
 		return ""
 	}
+	if model.IsLegacyBase(a.Client.BaseURL) {
+		return model.ProviderName(a.Client.BaseURL)
+	}
 	if a.Client.Provider != "" {
 		if preset, ok := model.ProviderByID(a.Client.Provider); ok {
 			name := preset.Name
@@ -179,11 +181,11 @@ func (a *Agent) identityLine(lang string) string {
 		if lang == "en" {
 			return "I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. " +
 				"Right now no model is configured, so I answer deterministically and from memory at 0 tokens. " +
-				"Run `chase setup` to connect an API (7API by default)."
+				"Run `chase setup` to connect an API (OpenRouter recommended, or an official/local platform)."
 		}
 		return "Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. " +
 			"Ahora mismo no tengo modelo configurado, así que respondo determinista y desde la memoria, con 0 tokens. " +
-			"Con `chase setup` me conectas una API (7API por defecto)."
+			"Con `chase setup` me conectas una API (OpenRouter recomendado, u otra plataforma oficial/local)."
 	}
 	strong := ""
 	if names := a.Client.ChainNames(); len(names) > 1 {
@@ -211,53 +213,11 @@ func (a *Agent) identityLine(lang string) string {
 		a.Client.Cheap, a.providerName(), strong)
 }
 
-// statusLine reports real state: model, provider, today's tokens,
-// memory size, GemBridge on/off and per-turn caps. No secrets.
+// statusLine reports real state, detailed: provider, models,
+// live API balance, today's tokens by model, week/all-time
+// totals and daily budget left (status.go). No secrets.
 func (a *Agent) statusLine(lang string) string {
-	used := 0
-	if a.Ledger != nil {
-		used, _ = a.Ledger.TodayTotal()
-	}
-	paras, terms := 0, 0
-	if a.Store != nil {
-		paras, terms = a.Store.Stats()
-	}
-	bridge := a.Bridge != nil && a.Bridge.Enabled()
-	shared := a.Shared != nil && a.Shared.Enabled()
-	pct := 0.0
-	if a.Limits.MaxPerDay > 0 {
-		pct = 100 * float64(used) / float64(a.Limits.MaxPerDay)
-	}
-	if lang == "en" {
-		model := "not configured (deterministic + memory, 0 tokens)"
-		if a.Client != nil && a.Client.Available() {
-			model = fmt.Sprintf("%s via %s", a.Client.Cheap, a.providerName())
-		}
-		gb := "off (fully local)"
-		if bridge {
-			gb = "on (optional, read-only, local fallback)"
-		}
-		if shared {
-			gb += "; shared assignments on"
-		}
-		return fmt.Sprintf("🐶 Chase status\n• Version: %s\n• Model: %s\n• Tokens today: %d of %d (%.0f%%)\n"+
-			"• Per turn: max %d in / %d out\n• Memory: %d paragraphs, %d terms\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Cron jobs: %d",
-			buildinfo.Version, model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("en"), a.socialStatus("en"), a.cronCount())
-	}
-	model := "sin configurar (determinista + memoria, 0 tokens)"
-	if a.Client != nil && a.Client.Available() {
-		model = fmt.Sprintf("%s vía %s", a.Client.Cheap, a.providerName())
-	}
-	gb := "apagado (100 % local)"
-	if bridge {
-		gb = "encendido (opcional, solo lectura, fallback local)"
-	}
-	if shared {
-		gb += "; encargos compartidos activos"
-	}
-	return fmt.Sprintf("🐶 Estado de Chase\n• Versión: %s\n• Modelo: %s\n• Tokens hoy: %d de %d (%.0f%%)\n"+
-		"• Por turno: máx. %d entrada / %d salida\n• Memoria: %d párrafos, %d términos\n• GemBridge: %s\n• Web: %s\n• Social: %s\n• Trabajos cron: %d",
-		buildinfo.Version, model, used, a.Limits.MaxPerDay, pct, a.Limits.MaxInputPerTurn, a.Limits.MaxOutputPerTurn, paras, terms, gb, a.webStatus("es"), a.socialStatus("es"), a.cronCount())
+	return a.detailedStatus(lang)
 }
 
 // wireRouterInfo injects identity/status into the router. Called by
@@ -501,6 +461,23 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 	return Reply{}, false
 }
 
+// CloneForParallelChat returns a shallow copy with its own per-turn
+// state (turnDepth, confirmedOnce) and its own Router, so several
+// chats (desktop parallel chats) can truly answer at the same time
+// without crossing threads or permission confirmations. Shared
+// stores (sessions, ledger, notes…) are the same objects: they
+// guard themselves with mutexes / file locks.
+func (a *Agent) CloneForParallelChat() *Agent {
+	cp := *a
+	cp.turnDepth = 0
+	cp.confirmedOnce = false
+	if a.Router != nil {
+		r := *a.Router
+		cp.Router = &r
+	}
+	return &cp
+}
+
 // Answer runs the full flow for one message, no thread (CLI/cron).
 func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 	return a.answer(msg, strong, nil)
@@ -570,6 +547,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			break
 		}
 		msg = stripped
+	}
+	// Prompt larguísimo primero: se come completo y se ejecuta por
+	// trozos, sin que rutas cortas (seguridad heurística, status,
+	// notas, onboarding) secuestren o rechacen un fragmento.
+	if len([]rune(strings.TrimSpace(msg))) > longTextRunes {
+		if rep, ok := a.longTextAnswer(msg, strong); ok {
+			return rep, nil
+		}
 	}
 	if rep, ok := safetyGate(msg); ok {
 		return rep, nil
@@ -704,7 +689,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 				fmt.Fprintf(&b, "\n\n[%s] %s", s.Path, s.Text)
 			}
 		}
-		b.WriteString("\n\nCon `chase setup` me conectas la API (7API por defecto) y respondo abierto con presupuesto cerrado. " +
+		b.WriteString("\n\nCon `chase setup` me conectas la API (OpenRouter recomendado, u otra plataforma oficial/local) y respondo abierto con presupuesto cerrado. " +
 			"Mientras tanto: /status, «busca: <tema>» y lo frecuente cuestan 0 tokens.")
 		return Reply{Text: b.String(), Route: "memory"}, nil
 	}

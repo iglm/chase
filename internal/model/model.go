@@ -6,10 +6,10 @@
 // owner-configured — no infinite provider list.
 //
 // Configuration (environment only, keys never in files or chat):
-//   - Provider dropdown: CHASE_PROVIDER=7api|openrouter|9router|
+//   - Provider dropdown: CHASE_PROVIDER=openrouter|9router|
 //     omnirouter|omniroute|google|openai|groq|together|deepseek|
 //     mistral|xai|litellm|ollama-cloud|ollama|lmstudio|custom.
-//     7API stays the preset. Each preset supplies base URL, key
+//     OpenRouter is the recommended preset. Each preset supplies base URL, key
 //     env name and editable default models (providers.go).
 //   - Primary overrides always win: CHASE_API_BASE (or
 //     CHASE_BASE_URL), CHASE_MODEL_CHEAP (or CHASE_MODEL),
@@ -18,7 +18,7 @@
 //     OMNIROUTE_API_KEY, ...) are read only for their own preset:
 //     a key is never silently sent to a different host.
 //   - Same-API fallback models: CHASE_FALLBACK_MODELS=model-a,model-b
-//     (cheapest first). Unset on the default 7API base, a built-in
+//     (cheapest first). Unset on a legacy existing base, a built-in
 //     flash-tier chain applies so a failing primary always falls
 //     to the next cheaper model; CHASE_FALLBACK_MODELS=none opts out.
 //   - Other OpenAI-compatible APIs: CHASE_FALLBACKS entries separated
@@ -26,7 +26,7 @@
 //   - Optional Google Gemini (official OpenAI-compatible endpoint,
 //     free tier), only when the owner explicitly sets
 //     GEMINI_API_KEY: model CHASE_GEMINI_MODEL (default
-//     gemini-3.1-flash-lite). Never a default: 7API stays primary;
+//     gemini-3.1-flash-lite). Never a default: OpenRouter stays primary;
 //     Gemini is first fallback when a primary key exists, primary
 //     only when it is the sole key the owner configured. Single
 //     key/account, official limits respected: a 429 trips the
@@ -66,8 +66,8 @@ type Endpoint struct {
 }
 
 type Client struct {
-	Provider  string // canonical preset ID (7api default)
-	BaseURL   string // default https://7api.st/v1 (7API, OpenAI-compatible)
+	Provider  string // canonical preset ID (openrouter default)
+	BaseURL   string // default https://openrouter.ai/api/v1 (OpenRouter, OpenAI-compatible)
 	APIKey    string
 	Cheap     string
 	Strong    string
@@ -87,8 +87,9 @@ type Client struct {
 	BackoffBase time.Duration
 	BreakerTTL  time.Duration
 
-	mu      sync.Mutex
-	breaker map[string]time.Time // endpoint key -> skip until
+	mu       sync.Mutex
+	breaker  map[string]time.Time // endpoint key -> skip until
+	balCache balanceCache         // 60s live-balance cache for status
 }
 
 func (c *Client) now() time.Time {
@@ -180,7 +181,7 @@ func ParseFallbacks(v string) []Endpoint {
 // Optional Google Gemini: the official OpenAI-compatible endpoint
 // of the Gemini API, usable on its free tier, but ONLY when the
 // owner explicitly sets GEMINI_API_KEY — it is a configurable
-// option, never a default (7API is the default primary). One key,
+// option, never a default (OpenRouter is the default primary). One key,
 // one account: no key/account rotation and no quota evasion — a
 // free-tier 429 is a retryable failure like any other, so it trips
 // the endpoint's circuit breaker and the chain moves on (or waits
@@ -213,22 +214,40 @@ func GeminiEndpoint() (ep Endpoint, ok bool) {
 // models and CHASE_FALLBACKS). attempts() dedupes, so also listing
 // it by hand in CHASE_FALLBACKS is harmless.
 func FromEnv() *Client {
+	baseOverride := os.Getenv("CHASE_API_BASE")
+	if baseOverride == "" {
+		baseOverride = os.Getenv("CHASE_BASE_URL")
+	}
 	preset, hasPreset := ProviderByID(os.Getenv("CHASE_PROVIDER"))
 	if !hasPreset {
-		// No explicit provider: keep the historical 7API preset,
-		// unless the owner configured exactly a provider-specific
-		// key and no 7API/generic key. Then that provider is the
-		// obvious primary (e.g. only OPENROUTER_API_KEY set).
-		preset, _ = ProviderByID("7api")
-		if os.Getenv("SEVENAPI_API_KEY") == "" && os.Getenv("CHASE_API_KEY") == "" {
+		// No explicit provider: OpenRouter is the suggested
+		// preset. A provider-specific key the owner already set
+		// wins (OpenRouter first in the list), a base override
+		// identifies its own provider, and a legacy existing
+		// key alone keeps working silently (never listed or
+		// recommended; see providers.go). A generic key alone
+		// goes to the suggested preset, never to a legacy host.
+		preset, _ = ProviderByID("openrouter")
+		if baseOverride != "" {
+			if inferred, ok := ProviderForBase(baseOverride); ok {
+				preset = inferred
+			} else {
+				preset, _ = ProviderByID("custom")
+			}
+		} else if os.Getenv("CHASE_API_KEY") == "" {
+			found := false
 			for _, cand := range ProviderPresets {
-				if cand.ID == "7api" || cand.ID == "google" || cand.ID == "custom" {
+				if cand.ID == "google" || cand.ID == "custom" {
 					continue
 				}
 				if cand.KeyEnv != "" && os.Getenv(cand.KeyEnv) != "" {
 					preset = cand
+					found = true
 					break
 				}
+			}
+			if !found && os.Getenv(legacyKeyEnv) != "" {
+				preset = legacyProvider
 			}
 		}
 	}
@@ -237,23 +256,18 @@ func FromEnv() *Client {
 		key = os.Getenv(preset.KeyEnv)
 	}
 	if key == "" {
+		// The generic key is the owner's explicit key for the
+		// configured base. A legacy key is read only through
+		// the legacy preset above, so it is never silently
+		// sent to a different host.
 		key = os.Getenv("CHASE_API_KEY")
-	}
-	// Historical alias: a 7API key in SEVENAPI_API_KEY still counts
-	// when the owner explicitly chose another preset only if no
-	// provider/generic key exists AND no base override points
-	// elsewhere. Never send it to a different host silently.
-	baseOverride := os.Getenv("CHASE_API_BASE")
-	if baseOverride == "" {
-		baseOverride = os.Getenv("CHASE_BASE_URL")
-	}
-	if key == "" && preset.ID == "7api" {
-		key = os.Getenv("SEVENAPI_API_KEY")
 	}
 	gemini, hasGemini := GeminiEndpoint()
 	base := preset.BaseURL
 	if base == "" {
-		base = "https://7api.st/v1"
+		// Custom with no base yet: fall back to the suggested
+		// preset's base instead of any legacy host.
+		base = "https://openrouter.ai/api/v1"
 	}
 	if baseOverride != "" {
 		base = baseOverride
@@ -266,7 +280,7 @@ func FromEnv() *Client {
 		cheap = preset.DefaultCheap
 	}
 	if cheap == "" {
-		cheap = "glm-5.3-flash"
+		cheap = "openrouter/auto"
 	}
 	c := &Client{
 		Provider: preset.ID,
@@ -297,14 +311,14 @@ func FromEnv() *Client {
 	case preset.ID != "google" && key != "" && hasGemini:
 		c.Fallbacks = append(c.Fallbacks, gemini)
 	}
-	if c.Strong == "" && key != "" && c.BaseURL == "https://7api.st/v1" {
+	if c.Strong == "" && key != "" && c.BaseURL == legacyBaseURL {
 		// Frontier tier probed clean 2026-12-15; used sparingly,
 		// only when the strong tier is explicitly requested.
 		c.Strong = "gpt-6.3-astra"
 	}
 	fallbackModels, fallbackSet := os.LookupEnv("CHASE_FALLBACK_MODELS")
-	if !fallbackSet && key != "" && c.BaseURL == "https://7api.st/v1" {
-		fallbackModels = strings.Join(Default7APIFallbackModels, ",")
+	if !fallbackSet && key != "" && c.BaseURL == legacyBaseURL {
+		fallbackModels = strings.Join(legacyFallbackModels, ",")
 	}
 	for _, m := range strings.Split(fallbackModels, ",") {
 		if m = strings.TrimSpace(m); m != "" && m != "none" && m != "off" && (c.APIKey != "" || isLoopbackBase(c.BaseURL)) {
@@ -315,17 +329,17 @@ func FromEnv() *Client {
 	return c
 }
 
-// Default7APIFallbackModels is the built-in same-API chain used
-// when the owner configured no fallback models on the default 7API
-// base: models probed live on 2026-12-15 (docs/modelos-7api.md).
+// legacyFallbackModels is the built-in same-API chain used
+// only when an existing legacy configuration set no fallback
+// models: models probed live on 2026-12-15.
 // mimo-v2.6-flash was removed: 403 unavailable in every shape.
 // kimi-k3.1-pro was removed 2026-12-15: 11/25 HTTP 503 in the
-// head-to-head (docs/modelos-7api.md); accurate when it answers,
+// head-to-head; accurate when it answers,
 // but a fallback must be available. It guarantees Lucas's rule
 // "if the current model fails, fall automatically to the next
 // cheaper one, and so on" even with zero fallback configuration.
 // Owner list (CHASE_FALLBACK_MODELS) always wins; =none disables.
-var Default7APIFallbackModels = []string{
+var legacyFallbackModels = []string{
 	"deepseek-v4-flash-0731",
 	"deepseek-v4.1-flash",
 }
@@ -359,7 +373,7 @@ func (c *Client) ChainNames() []string {
 	}
 	for _, f := range c.Fallbacks {
 		name := f.Model
-		if f.BaseURL != c.BaseURL {
+		if f.BaseURL != c.BaseURL && !IsLegacyBase(f.BaseURL) {
 			host := strings.TrimPrefix(strings.TrimPrefix(f.BaseURL, "https://"), "http://")
 			if i := strings.Index(host, "/"); i >= 0 {
 				host = host[:i]
@@ -521,7 +535,11 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 			if i := strings.Index(host, "/"); i >= 0 {
 				host = host[:i]
 			}
-			c.LastUsed = ep.Model + "@" + host
+			if IsLegacyBase(ep.BaseURL) {
+				c.LastUsed = ep.Model
+			} else {
+				c.LastUsed = ep.Model + "@" + host
+			}
 			return answer, spentIn, spentOut, nil
 		}
 		errs = append(errs, ep.Model+": "+shortErr(err))

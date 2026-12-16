@@ -219,19 +219,26 @@ func TestTranscribeEmptyTranscript(t *testing.T) {
 }
 
 func TestFromEnvFallbacks(t *testing.T) {
-	for _, k := range []string{"CHASE_STT_BASE", "CHASE_STT_MODEL", "CHASE_STT_KEY", "CHASE_STT_LANGUAGE", "CHASE_API_BASE", "SEVENAPI_API_KEY", "CHASE_API_KEY"} {
+	for _, k := range []string{"CHASE_STT_BASE", "CHASE_STT_MODEL", "CHASE_STT_KEY", "CHASE_STT_LANGUAGE", "CHASE_API_BASE", "SEVENAPI_API_KEY", "CHASE_API_KEY", "OPENROUTER_API_KEY", "CHASE_MODEL_TRANSCRIPTION_BASE", "CHASE_MODEL_TRANSCRIPTION_KEY", "CHASE_MODEL_TRANSCRIPTION"} {
 		t.Setenv(k, "")
 	}
-	// Nothing set: 7API defaults, no key, not configured.
+	// Nothing set: OpenRouter suggested default, no key.
 	cfg := FromEnv()
-	if cfg.BaseURL != "https://7api.st/v1" || cfg.Model != "whisper-1" || cfg.Language != "es" || cfg.Configured() {
+	if cfg.BaseURL != "https://openrouter.ai/api/v1" || cfg.Model != "whisper-1" || cfg.Language != "es" || cfg.Configured() {
 		t.Fatalf("defaults: %v configured=%v", cfg, cfg.Configured())
 	}
-	// 7API key alone is enough (the economical default path).
-	t.Setenv("SEVENAPI_API_KEY", "clave-7api")
-	if cfg = FromEnv(); cfg.APIKey != "clave-7api" || !cfg.Configured() {
-		t.Fatalf("fallback SEVENAPI: %v", cfg)
+	// A legacy key alone keeps its legacy base silently.
+	t.Setenv("SEVENAPI_API_KEY", "clave-legacy")
+	if cfg = FromEnv(); cfg.APIKey != "clave-legacy" || cfg.BaseURL != "https://7api.st/v1" || !cfg.Configured() {
+		t.Fatalf("fallback legacy: %v", cfg)
 	}
+	// An OpenRouter key alone uses OpenRouter, never the legacy base.
+	t.Setenv("SEVENAPI_API_KEY", "")
+	t.Setenv("OPENROUTER_API_KEY", "clave-openrouter")
+	if cfg = FromEnv(); cfg.APIKey != "clave-openrouter" || cfg.BaseURL != "https://openrouter.ai/api/v1" {
+		t.Fatalf("fallback OpenRouter: %v", cfg)
+	}
+	t.Setenv("OPENROUTER_API_KEY", "")
 	// CHASE_API_KEY is the second fallback; STT-specific wins over both.
 	t.Setenv("SEVENAPI_API_KEY", "")
 	t.Setenv("CHASE_API_KEY", "clave-chase")

@@ -28,7 +28,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * lets an app execute its own binary). No WebView, no Termux, no
  * server required: the phone IS the Chase host.
  *
- * Secrets (7API key, Telegram token) are encrypted with an
+ * Secrets (API key, Telegram token) are encrypted with an
  * Android Keystore AES-GCM key and only decrypted into the child
  * process environment. They never touch disk in plain text.
  */
@@ -161,19 +161,23 @@ public final class ChaseEngine {
         env.put("TMPDIR", ctx.getCacheDir().getAbsolutePath());
         env.put("CHASE_TZ", java.util.TimeZone.getDefault().getID());
         env.put("CHASE_SHARED_DIR", sharedDir().getAbsolutePath());
-        putEnv(env, "CHASE_PROVIDER", plainOr("provider", "7api"));
-        putEnv(env, "SEVENAPI_API_KEY", getSecret("api_key"));
+        String apiBase = plainOr("api_base", "https://openrouter.ai/api/v1");
+        // Existing legacy configs keep resolving silently; new
+        // setups suggest OpenRouter/official/local platforms.
+        putEnv(env, "CHASE_PROVIDER", apiBase.contains("7api.st") ? "7api" : plainOr("provider", "openrouter"));
+        putEnv(env, "OPENROUTER_API_KEY", getSecret("api_key"));
+        if (apiBase.contains("7api.st")) putEnv(env, "SEVENAPI_API_KEY", getSecret("api_key"));
         putEnv(env, "CHASE_API_KEY", getSecret("api_key"));
-        // Provider dropdown preset (7API default; OpenRouter,
-        // 9Router, OmniRouter.app, OmniRoute, local gateways...),
+        // Provider dropdown preset (OpenRouter recommended;
+        // official cloud APIs, OmniRoute, local gateways...),
         // with editable base URL + model below.
-        putEnv(env, "CHASE_API_BASE", plainOr("api_base", "https://7api.st/v1"));
-        putEnv(env, "CHASE_MODEL_CHEAP", plainOr("model_cheap", "glm-5.3-flash"));
+        putEnv(env, "CHASE_API_BASE", apiBase);
+        putEnv(env, "CHASE_MODEL_CHEAP", plainOr("model_cheap", "openrouter/auto"));
         putEnv(env, "CHASE_MODEL_STRONG", getPlain("model_strong"));
         // Automatic fallback chain, Hermes-style.
         putEnv(env, "CHASE_FALLBACK_MODELS", getPlain("fallback_models"));
         putEnv(env, "CHASE_FALLBACKS", getSecret("fallback_chain"));
-        // Google API: compatibility option only, 7API stays preset.
+        // Google API: compatibility option only; OpenRouter stays recommended.
         putEnv(env, "GEMINI_API_KEY", getSecret("gemini_key"));
         putEnv(env, "CHASE_GEMINI_MODEL", plainOr("gemini_model", "gemini-3.1-flash-lite"));
         putEnv(env, "CHASE_TELEGRAM_BOT_TOKEN", getSecret("telegram_token"));

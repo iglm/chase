@@ -10,16 +10,17 @@ import (
 	"time"
 )
 
-func TestFromEnvDefaults7API(t *testing.T) {
-	t.Setenv("SEVENAPI_API_KEY", "test-placeholder")
+func TestFromEnvDefaultsOpenRouterRecommended(t *testing.T) {
+	clearProviderEnv(t)
+	t.Setenv("OPENROUTER_API_KEY", "test-placeholder")
 	t.Setenv("GEMINI_API_KEY", "")
 	t.Setenv("CHASE_API_BASE", "")
 	t.Setenv("CHASE_MODEL_CHEAP", "")
 	c := FromEnv()
-	if c.BaseURL != "https://7api.st/v1" {
-		t.Fatalf("base = %s", c.BaseURL)
+	if c.Provider != "openrouter" || c.BaseURL != "https://openrouter.ai/api/v1" {
+		t.Fatalf("provider/base = %s %s", c.Provider, c.BaseURL)
 	}
-	if c.Cheap != "glm-5.3-flash" {
+	if c.Cheap != "openrouter/auto" {
 		t.Fatalf("cheap = %s", c.Cheap)
 	}
 	if !c.Available() {
@@ -28,6 +29,7 @@ func TestFromEnvDefaults7API(t *testing.T) {
 }
 
 func TestFromEnvNoKeyDeterministicOnly(t *testing.T) {
+	clearProviderEnv(t)
 	t.Setenv("SEVENAPI_API_KEY", "")
 	t.Setenv("CHASE_API_KEY", "")
 	t.Setenv("GEMINI_API_KEY", "")
@@ -207,13 +209,13 @@ func TestGeminiOnlyKeyIsPrimary(t *testing.T) {
 }
 
 func TestGeminiFallbackAfterPrimary(t *testing.T) {
-	t.Setenv("SEVENAPI_API_KEY", "clave-7api")
+	t.Setenv("SEVENAPI_API_KEY", "clave-legacy")
 	t.Setenv("GEMINI_API_KEY", "clave-gemini")
 	t.Setenv("CHASE_GEMINI_MODEL", "gemini-personalizado")
 	t.Setenv("CHASE_FALLBACK_MODELS", "modelo-b")
 	t.Setenv("CHASE_FALLBACKS", "https://api.example.com/v1|modelo-d|k2")
 	c := FromEnv()
-	if c.BaseURL != "https://7api.st/v1" || c.APIKey != "clave-7api" {
+	if c.BaseURL != "https://7api.st/v1" || c.APIKey != "clave-legacy" {
 		t.Fatalf("primary changed: %+v", c)
 	}
 	if len(c.Fallbacks) != 3 {
@@ -308,9 +310,9 @@ func TestReasoningDialect400RetriesSameEndpoint(t *testing.T) {
 	}
 }
 
-// Default 7API chain: unset fallback models -> flash chain;
+// Legacy existing chain: unset fallback models -> flash chain;
 // explicit none -> no fallback; custom list wins.
-func TestDefault7APIFallbackChain(t *testing.T) {
+func TestLegacyFallbackChain(t *testing.T) {
 	t.Setenv("SEVENAPI_API_KEY", "k")
 	t.Setenv("GEMINI_API_KEY", "")
 	t.Setenv("CHASE_API_BASE", "")
@@ -327,8 +329,8 @@ func TestDefault7APIFallbackChain(t *testing.T) {
 	if len(c.Fallbacks) != 2 || c.Fallbacks[0].Model != "barato-1" {
 		t.Fatalf("custom chain: %+v", c.Fallbacks)
 	}
-	if len(Default7APIFallbackModels) != 2 {
-		t.Fatalf("default chain: %v", Default7APIFallbackModels)
+	if len(legacyFallbackModels) != 2 {
+		t.Fatalf("default chain: %v", legacyFallbackModels)
 	}
 }
 

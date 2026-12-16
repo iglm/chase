@@ -31,11 +31,11 @@ its own bot:
 CHASE_TELEGRAM_BOT_TOKEN=<BotFather token, server only>
 CHASE_TELEGRAM_OWNER_IDS=<owner ID, or several comma-separated>
 CHASE_TELEGRAM_ALLOWED_IDS=<optional seed of approved IDs>
-SEVENAPI_API_KEY=<7API key, server only>
+OPENROUTER_API_KEY=tu-clave-openrouter
 ```
 
 Without a token the channel refuses to start. With no owner and no
-approved IDs nobody gets in (pairing flow only). Without a 7API key
+approved IDs nobody gets in (pairing flow only). Without a model key
 Chase answers only deterministic intents and memory (0 tokens).
 
 ## Granting access: owner-approved pairing (like Hermes)

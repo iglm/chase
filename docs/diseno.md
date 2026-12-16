@@ -59,11 +59,13 @@ Canales WhatsApp/Telegram, herramientas con aprobación, compactación
 extractiva de sesión, caché de prefijo cuando el proveedor la
 soporte y benchmark de tokens por tipo de pregunta.
 
-## Proveedor: 7API
+## Proveedor recomendado: OpenRouter
 
-El cliente es compatible con OpenAI y apunta por defecto a 7API
-(`https://7api.st/v1`) con el modelo diario `glm-5.3-flash`.
-La clave se lee solo del entorno (`SEVENAPI_API_KEY`, con
+El cliente es compatible con OpenAI y sugiere OpenRouter
+(`https://openrouter.ai/api/v1`) con el modelo diario
+`openrouter/auto`; también sirven las APIs oficiales de cada
+plataforma o un modelo local, y Chase no recomienda plataformas
+grises. La clave se lee solo del entorno (`OPENROUTER_API_KEY`, con
 `CHASE_API_KEY` como respaldo) y nunca se guarda en archivos,
 repos ni chat. `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` y
 `CHASE_MODEL_STRONG` permiten cambiar proveedor o modelos sin

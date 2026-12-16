@@ -28,7 +28,7 @@ sin servidor ni GemBridge, presupuesto duro y binario único en Go
 3. **Notas de voz económicas.** Telegram y WhatsApp: validación de
    tamaño/duración antes de descargar (máx. 5 MiB / 3 min), una sola
    transcripción STT compatible con OpenAI (por defecto tu misma clave
-   7API; `CHASE_STT_*` para cambiar), eco «Entendí: …» y el texto va
+   tu proveedor configurado; `CHASE_STT_*` para cambiar), eco «Entendí: …» y el texto va
    al router natural de 0 tokens. «Recuérdame mañana a las 8…» hablado
    paga solo segundos de transcripción.
 

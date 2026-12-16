@@ -15,19 +15,19 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.19.0** (installers per stable release), tested with `go vet`, `go test ./...`
+- **Code version 0.18.0** (installers per stable release), tested with `go vet`, `go test ./...`
   and a `-dry` run in CI. Notes: [version-0.9.1.en.md](version-0.9.1.en.md) (consolidation: [version-0.9.0.en.md](version-0.9.0.en.md)).
 - **A single Go binary, standard library only**, no Python and no
   dependencies. On Android the same binary is embedded in the APK as
   `libchase.so` (arm64-v8a); there is no second implementation.
-- **Default provider 7API** (`https://7api.st/v1`, OpenAI-compatible),
-  daily model `glm-5.3-flash`, with an automatic fallback chain
+- **Recommended provider OpenRouter** (`https://openrouter.ai/api/v1`, OpenAI-compatible),
+  daily model `openrouter/auto`, with an automatic fallback chain
   (`CHASE_FALLBACK_MODELS`, `CHASE_FALLBACKS`). Provider dropdown in
   setup/Android: OpenRouter, local 9Router, OmniRouter.app, Google,
   OpenAI, Groq, Together, DeepSeek, Mistral, xAI, local OmniRoute,
   LiteLLM, Ollama Cloud/local, LM Studio and other compatible APIs
   ([proveedores.en.md](proveedores.en.md)). Google is only a
-  compatibility option; 7API stays the preset.
+  compatibility option; OpenRouter stays recommended and grey-area platforms are not recommended.
 - **With no model key, Chase still works**: deterministic + memory,
   0 tokens. Hard per-turn and per-day budget, JSONL ledger that
   never stores question text, fail-closed.

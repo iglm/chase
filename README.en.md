@@ -88,10 +88,10 @@ work, on your PC, server or phone. GemBridge is an **optional**
 external hand for large assignments; without it, Chase carries
 on and the assignment waits.
 
-Current code version: **0.19.4**
+Current code version: **0.19.5**
 > Talking to Chase needs no Telegram or WhatsApp: `chase` opens the terminal chat and `chase desktop` the local desktop chat.
 
-([notes](docs/version-0.19.4.en.md)). Installers and the APK
+([notes](docs/version-0.19.5.en.md)). Installers and the APK
 are published per stable release on
 [Releases](https://github.com/iglm/chase/releases); an installed
 Chase updates with `/update` —verified SHA-256, previous
@@ -111,7 +111,6 @@ client stays old without knowing.
 - Honest agent-by-agent comparison, weaknesses included
   ([docs/comparativa-agentes.en.md](docs/comparativa-agentes.en.md)).
 - Model head-to-head with cost per correct answer
-  ([docs/modelos-7api.en.md](docs/modelos-7api.en.md)).
 
 ## How it works inside
 
@@ -186,11 +185,17 @@ not married to one API. In `chase setup` and Android
 **Settings** you pick from the list and Chase fills in base
 URL, key variable and starting model —all editable—:
 
-**7API** (preset) · **OpenRouter** · local **9Router** ·
-**OmniRouter.app** · Google Gemini · OpenAI · Groq ·
-Together AI · DeepSeek · Mistral AI · xAI · local
-**OmniRoute** · LiteLLM Proxy · Ollama Cloud · local Ollama ·
-LM Studio · any other OpenAI-compatible API.
+**OpenRouter** (recommended) · Google Gemini · OpenAI · Groq ·
+Together AI · DeepSeek · Mistral AI · xAI · **OmniRouter.app** ·
+local **9Router** · local **OmniRoute** · LiteLLM Proxy ·
+Ollama Cloud · local Ollama · LM Studio · FreeLLM/freelm ·
+llama.cpp · LocalAI · vLLM · Jan · GPT4All · any other
+OpenAI-compatible API.
+
+Chase suggests **OpenRouter**, each platform's **official API**,
+or a **local model** on your machine; it does not recommend
+grey-area platforms. An existing compatible configuration keeps
+working without appearing as a recommendation.
 
 ```bash
 CHASE_PROVIDER=openrouter
@@ -205,7 +210,6 @@ One provider's key is never silently sent to another host, and
 changing doors does not open the wallet: hard budget and
 ledger rule the same. Full table, look-alike names explained
 and rules: [docs/proveedores.en.md](docs/proveedores.en.md).
-Preset probes: [docs/modelos-7api.en.md](docs/modelos-7api.en.md).
 
 Without a key, Chase works deterministic + memory at 0 tokens.
 Keys go only through the environment or Android Keystore,

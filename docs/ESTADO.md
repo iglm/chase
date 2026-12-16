@@ -15,19 +15,19 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.19.0** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+- **Versión del código 0.18.1** (instaladores por versión estable), probada con `go vet`, `go test ./...`
   y corrida `-dry` en CI. Notas: [version-0.9.1.md](version-0.9.1.md) (consolidación: [version-0.9.0.md](version-0.9.0.md)).
 - **Un solo binario en Go, solo biblioteca estándar**, sin Python ni
   dependencias. En Android el mismo binario va embebido en el APK
   como `libchase.so` (arm64-v8a); no hay segunda implementación.
-- **Proveedor por defecto 7API** (`https://7api.st/v1`, compatible
-  con OpenAI), modelo diario `glm-5.3-flash`, con cadena de
+- **Proveedor recomendado OpenRouter** (`https://openrouter.ai/api/v1`, compatible
+  con OpenAI), modelo diario `openrouter/auto`, con cadena de
   respaldo automática (`CHASE_FALLBACK_MODELS`, `CHASE_FALLBACKS`).
   Lista desplegable de proveedores en setup/Android: OpenRouter,
   9Router local, OmniRouter.app, Google, OpenAI, Groq, Together,
   DeepSeek, Mistral, xAI, OmniRoute local, LiteLLM, Ollama
   Cloud/local, LM Studio y otro compatible ([proveedores.md](proveedores.md)).
-  La API de Google es solo opción de compatibilidad; 7API sigue preset.
+  La API de Google es solo opción de compatibilidad; OpenRouter sigue recomendado y no se recomiendan plataformas grises.
 - **Sin clave de modelo, Chase igual trabaja**: determinista +
   memoria, 0 tokens. Presupuesto duro por turno y por día, ledger
   JSONL que nunca guarda el texto de las preguntas, falla cerrado.

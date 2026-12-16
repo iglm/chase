@@ -18,10 +18,10 @@ SHA-256 next to the APK.
 
 ## Use
 
-1. Open Chase and tap **Configurar** (Settings): 7API key, your own
+1. Open Chase and tap **Configurar** (Settings): OpenRouter key (recommended) or official/local, your own
    Telegram bot token (BotFather) and your numeric owner ID. Keys
    are stored **encrypted with the Android Keystore** and only enter
-   the Chase process; without a 7API key it answers deterministically
+   the Chase process; without a model key it answers deterministically
    and from memory, 0 tokens.
 2. Write naturally: "search who is…", paste a link, "remind me
    tomorrow at 7…", "ask Gemini to…", or a long text (chunked under
@@ -56,7 +56,7 @@ Author: Lucas Mateo Tabares Franco · MIT License
 ## API, model and automatic fallback
 
 In **Settings** you pick the provider from a **dropdown**:
-**7API is the default**, alongside OpenRouter, local 9Router,
+**OpenRouter is the recommended default**, alongside official APIs, local 9Router,
 OmniRouter.app, Google, OpenAI, Groq, Together, DeepSeek, Mistral,
 xAI, local OmniRoute, LiteLLM, Ollama Cloud/local, LM Studio and
 any other OpenAI-compatible API. Choosing fills in editable base
@@ -75,7 +75,7 @@ Web search is **on by default** in the APK (DuckDuckGo Lite + Wikipedia, no key)
 In **Settings** you can also add the **Google API** (official free
 tier) as fallback with its AI Studio key and model
 (`gemini-3.1-flash-lite` by default). It is only a compatibility
-option: **7API stays the preset**. One key/account, no rotation or
+option: **OpenRouter stays the recommended preset**. One key/account, no rotation or
 quota evasion.
 
 ## Voice, OCR and savings on the phone

@@ -10,7 +10,7 @@ import (
 	"github.com/iglm/chase/internal/router"
 )
 
-// conversationAgent mirrors production wiring: 7API + cheap model
+// conversationAgent mirrors production wiring: OpenRouter + cheap model
 // configured (never called by deterministic intents), cerebro memory.
 func conversationAgent(t *testing.T) *Agent {
 	t.Helper()
@@ -21,7 +21,7 @@ func conversationAgent(t *testing.T) *Agent {
 	return &Agent{
 		Store: store, Ledger: budget.NewLedger(t.TempDir() + "/l.jsonl"),
 		Limits: budget.Default(), Router: &router.Router{Store: store},
-		Client: &model.Client{BaseURL: "https://7api.st/v1", APIKey: "test-key",
+		Client: &model.Client{BaseURL: "https://openrouter.ai/api/v1", APIKey: "test-key",
 			Cheap: "deepseek-v4.1-flash"},
 	}
 }
@@ -38,9 +38,9 @@ func TestConversationGreetingStatusModel(t *testing.T) {
 		{"hola", []string{"Soy Chase", "0 tokens"}},
 		{"buenas tardes", []string{"Soy Chase"}},
 		{"¿cómo estás?", []string{"Soy Chase"}},
-		{"/status", []string{"Estado de Chase", "deepseek-v4.1-flash", "7API", "Tokens hoy:", "Memoria:", "GemBridge:"}},
+		{"/status", []string{"Estado de Chase", "deepseek-v4.1-flash", "OpenRouter", "Tokens hoy:", "Memoria:", "GemBridge:"}},
 		{"estado", []string{"Estado de Chase", "Tokens hoy:"}},
-		{"¿qué modelo eres?", []string{"Soy Chase", "deepseek-v4.1-flash", "7API"}},
+		{"¿qué modelo eres?", []string{"Soy Chase", "deepseek-v4.1-flash", "OpenRouter"}},
 		{"¿quién eres?", []string{"Soy Chase", "agente liviano"}},
 		{"what model are you?", []string{"I'm Chase", "deepseek-v4.1-flash"}},
 		{"hello", []string{"I'm Chase"}},
@@ -106,7 +106,7 @@ func TestMemoryDoesNotContaminate(t *testing.T) {
 // not a raw memory dump.
 func TestNoModelFriendlyAnswer(t *testing.T) {
 	a := conversationAgent(t)
-	a.Client = &model.Client{BaseURL: "https://7api.st/v1", Cheap: "deepseek-v4.1-flash"}
+	a.Client = &model.Client{BaseURL: "https://openrouter.ai/api/v1", Cheap: "deepseek-v4.1-flash"}
 	rep, err := a.Answer("explícame la fotosíntesis en café", false)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestNoModelFriendlyAnswer(t *testing.T) {
 		!strings.Contains(rep.Text, "chase setup") {
 		t.Fatalf("unfriendly no-model answer:\n%s", rep.Text)
 	}
-	if strings.Contains(rep.Text, "Sin modelo configurado (SEVENAPI") {
+	if strings.Contains(rep.Text, "Sin modelo configurado (") {
 		t.Fatalf("old robotic answer still present:\n%s", rep.Text)
 	}
 	// Identity/status stay truthful without a model too.

@@ -31,11 +31,11 @@ necesita su propio bot:
 CHASE_TELEGRAM_BOT_TOKEN=<token de BotFather, solo en el servidor>
 CHASE_TELEGRAM_OWNER_IDS=<ID del dueño, o varios separados por coma>
 CHASE_TELEGRAM_ALLOWED_IDS=<semilla opcional de IDs aprobados>
-SEVENAPI_API_KEY=<clave 7API, solo en el servidor>
+OPENROUTER_API_KEY=tu-clave-openrouter
 ```
 
 Sin token, el canal se niega a arrancar. Sin dueño ni aprobados,
-nadie entra (solo el flujo de pairing). Sin clave 7API, Chase
+nadie entra (solo el flujo de pairing). Sin clave de modelo, Chase
 responde solo lo determinista y la memoria (0 tokens).
 
 ## Dar acceso: pairing aprobado por el dueño (como Hermes)

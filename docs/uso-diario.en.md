@@ -27,7 +27,7 @@ binary (standard library only, no new dependencies).
    tasks", "I did…" (project/status/due/last progress, no Gantt).
 3. **Cheap voice notes.** Telegram and WhatsApp: size/duration checked
    before downloading (max 5 MiB / 3 min), one OpenAI-compatible STT
-   call (your 7API key by default; `CHASE_STT_*` to change), an
+   call (your configured provider key by default; `CHASE_STT_*` to change), an
    "Understood: …" echo, then the transcript runs the 0-token natural
    router. A spoken "remind me tomorrow at 8…" pays only seconds of
    transcription.

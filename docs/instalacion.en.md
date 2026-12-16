@@ -37,8 +37,14 @@ blocks it the first time: right-click → Open, or
 
 ```powershell
 irm https://raw.githubusercontent.com/iglm/chase/main/scripts/install.ps1 | iex
-& "$env:LOCALAPPDATA\Chase\chase.exe" setup
+chase setup
+chase
 ```
+
+The installer adds Chase to your user PATH and creates a **Chase**
+desktop shortcut: `chase` opens the terminal chat (Hermes-style) and
+`chase desktop` the desktop chat. Talking to Chase needs no Telegram
+or WhatsApp. Reopen PowerShell so it picks up the PATH.
 
 Or manually: download `chase-windows-amd64.zip`, unzip and run
 `chase.exe setup`. If SmartScreen warns: "More info" → "Run anyway"
@@ -68,7 +74,7 @@ go build -o chase ./cmd/chase && ./chase setup
 
 ## After installing
 
-`chase setup` asks, in order: provider/model (7API by default or any
+`chase setup` asks, in order: provider/model (OpenRouter recommended or any official/local
 OpenAI-compatible API, or no model), your own Telegram bot (BotFather),
 optional WhatsApp, owner ID and optional GemBridge. Without an API key,
 Chase still answers deterministic questions and searches its memory at

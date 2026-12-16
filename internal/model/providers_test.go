@@ -33,7 +33,6 @@ func clearProviderEnv(t *testing.T) {
 
 func TestProviderPresetsCoverRequestedRouters(t *testing.T) {
 	want := map[string]string{
-		"7api":       "https://7api.st/v1",
 		"openrouter": "https://openrouter.ai/api/v1",
 		"9router":    "http://127.0.0.1:20128/v1",
 		"omnirouter": "https://omnirouter.app/api/v1",
@@ -41,6 +40,13 @@ func TestProviderPresetsCoverRequestedRouters(t *testing.T) {
 		"litellm":    "http://127.0.0.1:4000/v1",
 		"ollama":     "http://127.0.0.1:11434/v1",
 		"lmstudio":   "http://127.0.0.1:1234/v1",
+		"freellm":    "http://127.0.0.1:3001/v1",
+		"freelm":     "http://127.0.0.1:4000/v1",
+		"llamacpp":   "http://127.0.0.1:8080/v1",
+		"localai":    "http://127.0.0.1:8080/v1",
+		"vllm":       "http://127.0.0.1:8000/v1",
+		"jan":        "http://127.0.0.1:1337/v1",
+		"gpt4all":    "http://127.0.0.1:4891/v1",
 	}
 	seen := map[string]bool{}
 	for _, p := range ProviderPresets {
@@ -57,8 +63,23 @@ func TestProviderPresetsCoverRequestedRouters(t *testing.T) {
 			t.Fatalf("missing provider %s", id)
 		}
 	}
-	if ProviderPresets[0].ID != "7api" {
-		t.Fatalf("7API must stay first/preset, got %s", ProviderPresets[0].ID)
+	if ProviderPresets[0].ID != "openrouter" {
+		t.Fatalf("OpenRouter must stay first/recommended, got %s", ProviderPresets[0].ID)
+	}
+	// Lucas's rule: the grey-area platform is never listed or
+	// named; an existing configuration still resolves silently
+	// under a generic display name with no host shown.
+	for _, p := range ProviderPresets {
+		if p.ID == legacyProviderID || strings.Contains(p.Name, "7API") {
+			t.Fatalf("legacy provider must not be listed: %+v", p)
+		}
+	}
+	legacy, ok := ProviderByID(legacyProviderID)
+	if !ok || legacy.BaseURL != legacyBaseURL {
+		t.Fatalf("legacy existing config must still resolve: %+v %v", legacy, ok)
+	}
+	if name := ProviderName(legacyBaseURL); strings.Contains(name, "7API") || strings.Contains(name, "7api.st") {
+		t.Fatalf("legacy display name must stay generic, got %q", name)
 	}
 }
 
@@ -135,12 +156,28 @@ func TestProviderKeyNeverSentToDifferentPreset(t *testing.T) {
 	}
 }
 
+func TestLocalProvidersAvailableWithoutKey(t *testing.T) {
+	for _, id := range []string{"ollama", "lmstudio", "freellm", "freelm", "llamacpp", "localai", "vllm", "jan", "gpt4all"} {
+		clearProviderEnv(t)
+		t.Setenv("CHASE_PROVIDER", id)
+		c := FromEnv()
+		if c.Provider != id || !c.Available() || c.BaseURL == "" || c.Cheap == "" {
+			t.Fatalf("%s local should be available without key: %+v", id, c)
+		}
+	}
+}
+
 func TestProviderAliasesAndName(t *testing.T) {
 	if NormalizeProviderID(" Omni-Router ") != "omnirouter" {
 		t.Fatal("alias omni-router")
 	}
 	if NormalizeProviderID("9-router") != "9router" {
 		t.Fatal("alias 9-router")
+	}
+	for alias, want := range map[string]string{"FreeLLM": "freellm", "llama.cpp": "llamacpp", "Local AI": "localai", "GPT-4-All": "gpt4all"} {
+		if got := NormalizeProviderID(alias); got != want {
+			t.Fatalf("alias %q=%q want %q", alias, got, want)
+		}
 	}
 	if got := ProviderName("https://openrouter.ai/api/v1"); got != "OpenRouter (openrouter.ai)" {
 		t.Fatalf("name=%q", got)

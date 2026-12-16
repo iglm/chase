@@ -40,7 +40,7 @@ import (
 // plain line" (pipes and tests). TestAPI/TestTelegram are injectable
 // so tests never touch the network; nil uses the real HTTP checks.
 type Config struct {
-	Lang         string // "es" (default), "en", or "" to ask
+	Lang         string // language code (es, en, pt, fr, de, it, nl, ru, zh, ja) or "" to ask
 	OutPath      string // env file to write (default "chase.env")
 	Force        bool   // overwrite OutPath without asking first
 	In           io.Reader
@@ -60,7 +60,7 @@ type Result struct {
 
 type texts struct {
 	welcome, langQ, invalid, eofAbort, overwriteQ, aborted                                 string
-	stepAPI, apiChoice, apiNone, api7, apiGemini, apiCustom                                string
+	stepAPI, apiChoice, apiNone, apiOpenRouter, apiGemini, apiCustom                       string
 	baseURL, cheapModel, strongModel, apiKey                                               string
 	fallbackModels, fallbackChain, geminiFallbackQ, geminiFallbackKey, geminiFallbackModel string
 	stepTelegram, telegramQ, telegramHelp, telegramToken                                   string
@@ -73,6 +73,8 @@ type texts struct {
 	testQ, testAPIok, testAPIfail, testTGok, testTGfail                                    string
 	continueQ, summary, writeQ, written, backupNote                                        string
 	nextSteps, yes, no, optional, secretHint, masked                                       string
+	providerReady, stepPathsAuto, noModel, customModel, exactModelID                       string
+	dailyModelTitle, strongModelTitle, skipForNow                                          string
 }
 
 var es = texts{
@@ -83,11 +85,11 @@ var es = texts{
 	overwriteQ:          "Ya existe %s. ¿Reconfigurar? Se guarda una copia de respaldo (600) antes de reemplazarlo",
 	aborted:             "Instalación cancelada. No se escribió nada.",
 	stepAPI:             "\n— Paso 1 de 5 · Modelo (API) —\nSin clave, Chase responde solo lo determinista y la memoria (0 tokens). Puedes agregarla después.",
-	apiChoice:           "Proveedor (lista desplegable; Enter = 7API recomendado)",
+	apiChoice:           "Proveedor (lista desplegable; Enter = OpenRouter recomendado)",
 	apiNone:             "Modo determinista + memoria. Nada de gasto.",
-	api7:                "7API: la clave la obtienes en tu cuenta de 7API; pégala aquí, no se verá.",
+	apiOpenRouter:       "OpenRouter (recomendado): crea tu clave en openrouter.ai/keys y pégala aquí, no se verá. También sirven plataformas oficiales (Google, OpenAI, Groq, Together, DeepSeek, Mistral, xAI) o locales.",
 	apiGemini:           "Gemini gratis oficial: crea tu clave en Google AI Studio (aistudio.google.com/apikey) y pégala aquí, no se verá. Respeta los límites del tier gratis; Chase no rota claves ni evade cuotas.",
-	apiCustom:           "Cualquier API compatible con OpenAI (base /v1). Los locales (9Router, OmniRoute, LiteLLM, Ollama, LM Studio) deben estar corriendo en tu equipo o servidor; en Android, 127.0.0.1 es el teléfono.",
+	apiCustom:           "Cualquier API compatible con OpenAI (base /v1). Los locales (9Router, OmniRoute, LiteLLM, Ollama, LM Studio, FreeLLM, freelm, llama.cpp, LocalAI, vLLM, Jan, GPT4All) deben estar corriendo en tu equipo o servidor; en Android, 127.0.0.1 es el teléfono.",
 	baseURL:             "URL base de la API",
 	cheapModel:          "Modelo diario (barato)",
 	strongModel:         "Modelo fuerte (opcional, Enter para omitir)",
@@ -139,6 +141,14 @@ var es = texts{
 	optional:            "opcional",
 	secretHint:          "no se verá al escribir",
 	masked:              "•••• (%d caracteres)",
+	providerReady:       "✅ %s viene listo: URL automática. Escoge tus modelos y pega tu clave.",
+	stepPathsAuto:       "\n— Paso 5 de 5 · Memoria — creada sola en %s",
+	noModel:             "Sin modelo por ahora",
+	customModel:         "Otro modelo: escribir su ID exacto (catálogo: openrouter.ai/models)",
+	exactModelID:        "ID exacto del modelo",
+	dailyModelTitle:     "Modelo diario de OpenRouter (Enter = automático)",
+	strongModelTitle:    "Modelo fuerte de OpenRouter, solo cuando lo pidas (Enter = omitir)",
+	skipForNow:          "Omitir por ahora (Enter)",
 }
 
 var en = texts{
@@ -149,11 +159,11 @@ var en = texts{
 	overwriteQ:          "%s already exists. Reconfigure? A backup copy (0600) is kept before replacing it",
 	aborted:             "Setup cancelled. Nothing was written.",
 	stepAPI:             "\n— Step 1 of 5 · Model (API) —\nWithout a key, Chase answers deterministic + memory only (0 tokens). You can add it later.",
-	apiChoice:           "Provider (dropdown list; Enter = recommended 7API)",
+	apiChoice:           "Provider (dropdown list; Enter = recommended OpenRouter)",
 	apiNone:             "Deterministic + memory mode. Zero spend.",
-	api7:                "7API: get the key from your 7API account; paste it here, it will not be shown.",
+	apiOpenRouter:       "OpenRouter (recommended): create your key at openrouter.ai/keys and paste it here, it will not be shown. Official platforms (Google, OpenAI, Groq, Together, DeepSeek, Mistral, xAI) or local runtimes also work.",
 	apiGemini:           "Official free Gemini: create your key in Google AI Studio (aistudio.google.com/apikey) and paste it here, it will not be shown. Free-tier limits apply; Chase never rotates keys or evades quotas.",
-	apiCustom:           "Any OpenAI-compatible API (/v1 base). Local ones (9Router, OmniRoute, LiteLLM, Ollama, LM Studio) must be running on your machine or server; on Android, 127.0.0.1 is the phone.",
+	apiCustom:           "Any OpenAI-compatible API (/v1 base). Local ones (9Router, OmniRoute, LiteLLM, Ollama, LM Studio, FreeLLM, freelm, llama.cpp, LocalAI, vLLM, Jan, GPT4All) must be running on your machine or server; on Android, 127.0.0.1 is the phone.",
 	baseURL:             "API base URL",
 	cheapModel:          "Daily (cheap) model",
 	strongModel:         "Strong model (optional, Enter to skip)",
@@ -205,6 +215,14 @@ var en = texts{
 	optional:            "optional",
 	secretHint:          "will not be shown while typing",
 	masked:              "•••• (%d characters)",
+	providerReady:       "✅ %s is ready: URL is automatic. Pick your models, then paste your key.",
+	stepPathsAuto:       "\n— Step 5 of 5 · Memory — created automatically at %s",
+	noModel:             "No model for now",
+	customModel:         "Another model: type its exact ID (catalog: openrouter.ai/models)",
+	exactModelID:        "Exact model ID",
+	dailyModelTitle:     "OpenRouter daily model (Enter = automatic)",
+	strongModelTitle:    "OpenRouter strong model, only when you ask for it (Enter = skip)",
+	skipForNow:          "Skip for now (Enter)",
 }
 
 type wizard struct {
@@ -311,9 +329,9 @@ func (w *wizard) yesNo(prompt string, def bool) (bool, error) {
 		switch strings.ToLower(s) {
 		case "":
 			return def, nil
-		case "s", "si", "sí", "y", "yes":
+		case "s", "si", "sí", "y", "yes", "sim", "oui", "o", "ja", "j", "sì", "да", "д", "是", "好", "はい":
 			return true, nil
-		case "n", "no":
+		case "n", "no", "não", "nao", "non", "nein", "nee", "нет", "否", "不", "いいえ":
 			return false, nil
 		}
 		w.println(w.t.invalid)
@@ -422,24 +440,18 @@ func Run(cfg Config) (Result, error) {
 	}
 
 	// Language first, before anything else, unless preset.
-	w.lang = strings.ToLower(cfg.Lang)
-	if w.lang != "es" && w.lang != "en" {
+	w.lang = normalizeSetupLang(cfg.Lang)
+	if w.lang == "" {
 		w.t = es
-		n, err := w.choice(es.langQ, 1, 2)
+		lang, err := w.askLanguage()
 		if err != nil {
 			return Result{}, err
 		}
-		if n == 2 {
-			w.lang = "en"
-		} else {
-			w.lang = "es"
-		}
+		w.lang = lang
 	}
-	if w.lang == "en" {
-		w.t = en
-	} else {
-		w.t = es
-	}
+	w.t = textsFor(w.lang)
+	// Remember the choice so Chase keeps speaking it later.
+	w.set("CHASE_LANG", w.lang, false)
 	w.println(w.t.welcome)
 
 	if _, err := os.Stat(cfg.OutPath); err == nil && !cfg.Force {
@@ -503,22 +515,18 @@ func Run(cfg Config) (Result, error) {
 func (w *wizard) stepAPI() error {
 	w.println(w.t.stepAPI)
 	// Dropdown: canonical preset registry from internal/model,
-	// 7API first, then routers/cloud/local, custom, and no-model.
+	// OpenRouter first (recommended), then official cloud/local, custom, and no-model.
 	var menu strings.Builder
 	menu.WriteString(w.t.apiChoice)
 	for i, preset := range model.ProviderPresets {
 		note := preset.NoteES
-		if w.lang == "en" {
+		if w.lang != "es" && w.lang != "pt" {
 			note = preset.NoteEN
 		}
 		fmt.Fprintf(&menu, "\n  %d) %s — %s", i+1, preset.Name, note)
 	}
 	noneChoice := len(model.ProviderPresets) + 1
-	if w.lang == "en" {
-		fmt.Fprintf(&menu, "\n  %d) No model for now", noneChoice)
-	} else {
-		fmt.Fprintf(&menu, "\n  %d) Sin modelo por ahora", noneChoice)
-	}
+	fmt.Fprintf(&menu, "\n  %d) %s", noneChoice, w.t.noModel)
 	n, err := w.choice(menu.String(), 1, noneChoice)
 	if err != nil {
 		return err
@@ -530,8 +538,8 @@ func (w *wizard) stepAPI() error {
 	preset := model.ProviderPresets[n-1]
 	defBase, defCheap := preset.BaseURL, preset.DefaultCheap
 	switch preset.ID {
-	case "7api":
-		w.println(w.t.api7)
+	case "openrouter":
+		w.println(w.t.apiOpenRouter)
 	case "google":
 		w.println(w.t.apiGemini)
 	default:
@@ -557,10 +565,18 @@ func (w *wizard) stepAPI() error {
 		if err != nil {
 			return err
 		}
-	} else if w.lang == "en" {
-		w.println("✅ " + preset.Name + " is ready: URL is automatic. Pick your models, then paste your key.")
 	} else {
-		w.println("✅ " + preset.Name + " viene listo: URL automática. Escoge tus modelos y pega tu clave.")
+		w.println(fmt.Sprintf(w.t.providerReady, preset.Name))
+	}
+	if preset.Local {
+		// Local runtimes serve whatever model the owner loaded or
+		// downloaded; Enter keeps the preset default, typing the
+		// exact local model name makes it work first try.
+		var err error
+		cheap, err = w.ask(w.t.cheapModel, defCheap, false, nil)
+		if err != nil {
+			return err
+		}
 	}
 	if preset.ID == "openrouter" {
 		var err error
@@ -584,7 +600,7 @@ func (w *wizard) stepAPI() error {
 		}
 		w.set(keyEnv, key, true)
 		// Google API is only a compatibility option: offered as
-		// fallback, never replacing the 7API preset by itself.
+		// fallback, never replacing the chosen primary by itself.
 		addGemini, err := w.yesNo(w.t.geminiFallbackQ, false)
 		if err != nil {
 			return err
@@ -621,25 +637,17 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 		offset := 1
 		if allowSkip {
 			offset = 2
-			if w.lang == "en" {
-				menu.WriteString("\n  1) Skip for now (Enter)")
-			} else {
-				menu.WriteString("\n  1) Omitir por ahora (Enter)")
-			}
+			menu.WriteString("\n  1) " + w.t.skipForNow)
 		}
 		for i, opt := range options {
 			note := opt.NoteES
-			if w.lang == "en" {
+			if w.lang != "es" && w.lang != "pt" {
 				note = opt.NoteEN
 			}
 			fmt.Fprintf(&menu, "\n  %d) %s — %s", i+offset, opt.ID, note)
 		}
 		custom := len(options) + offset
-		if w.lang == "en" {
-			fmt.Fprintf(&menu, "\n  %d) Another model: type its exact ID (catalog: openrouter.ai/models)", custom)
-		} else {
-			fmt.Fprintf(&menu, "\n  %d) Otro modelo: escribir su ID exacto (catálogo: openrouter.ai/models)", custom)
-		}
+		fmt.Fprintf(&menu, "\n  %d) %s", custom, w.t.customModel)
 		n, err := w.choice(menu.String(), 1, custom)
 		if err != nil {
 			return "", err
@@ -648,21 +656,13 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 		case allowSkip && n == 1:
 			return "", nil
 		case n == custom:
-			prompt := "ID exacto del modelo"
-			if w.lang == "en" {
-				prompt = "Exact model ID"
-			}
-			return w.ask(prompt, "", false, nil)
+			return w.ask(w.t.exactModelID, "", false, nil)
 		default:
 			return options[n-offset].ID, nil
 		}
 	}
-	dailyTitle := "Modelo diario de OpenRouter (Enter = automático)"
-	strongTitle := "Modelo fuerte de OpenRouter, solo cuando lo pidas (Enter = omitir)"
-	if w.lang == "en" {
-		dailyTitle = "OpenRouter daily model (Enter = automatic)"
-		strongTitle = "OpenRouter strong model, only when you ask for it (Enter = skip)"
-	}
+	dailyTitle := w.t.dailyModelTitle
+	strongTitle := w.t.strongModelTitle
 	cheap, err = pick(dailyTitle, model.OpenRouterDailyModels, false)
 	if err != nil {
 		return "", "", err
@@ -796,11 +796,7 @@ func (w *wizard) stepPaths() error {
 	}
 	w.set("CHASE_CEREBRO", cerebro, false)
 	w.set("CHASE_LEDGER", "", false)
-	if w.lang == "en" {
-		w.println("\n— Step 5 of 5 · Memory — created automatically at " + cerebro)
-	} else {
-		w.println("\n— Paso 5 de 5 · Memoria — creada sola en " + cerebro)
-	}
+	w.println(fmt.Sprintf(w.t.stepPathsAuto, cerebro))
 	return nil
 }
 
@@ -978,5 +974,5 @@ func Diagnose(lang, what string, err error) string {
 	if err == nil {
 		err = fmt.Errorf("unknown")
 	}
-	return "   \u2192 " + onboarding.Diagnose(onboarding.NormalizeLang(lang), onboarding.Area(what), err)
+	return "   \u2192 " + onboarding.Diagnose(diagnoseLang(lang), onboarding.Area(what), err)
 }

@@ -53,7 +53,7 @@ sin servidor y se usa hablando natural? Si no, no entra.
   hilo corto y los últimos artefactos reducen re-preguntas, no las
   eliminan.
 
-Proveedor: el preset es **7API**. Google Gemini (tier gratis oficial, clave de AI Studio) es solo una opción configurable en `chase setup` o con `GEMINI_API_KEY`; entra como respaldo, respetando límites, sin rotar claves ni evadir cuotas.
+Proveedor: el recomendado es **OpenRouter** (o una API oficial/local; no plataformas grises). Google Gemini (tier gratis oficial, clave de AI Studio) es solo una opción configurable en `chase setup` o con `GEMINI_API_KEY`; entra como respaldo, respetando límites, sin rotar claves ni evadir cuotas.
 
 ## Cercado system/user, truncamiento y cadena de fallback (2026-12-15)
 
@@ -81,9 +81,9 @@ Proveedor: el preset es **7API**. Google Gemini (tier gratis oficial, clave de A
   `GEMINI_API_KEY` → modelos de respaldo de la misma API
   (`CHASE_FALLBACK_MODELS`, del más barato al siguiente) → otras
   APIs (`CHASE_FALLBACKS`). Sin configuración de respaldo en la
-  base por defecto 7API, aplica la cadena flash incorporada
+  base de una configuración existente compatible, aplica la cadena incorporada
   `deepseek-v4-flash-0731 → deepseek-v4.1-flash`
-  (verificados en el listado `/models` de 7API el 2026-12-15);
+  (verificados en el listado `/models` de ese proveedor el 2026-12-15);
   `CHASE_FALLBACK_MODELS=none` la apaga y una lista propia manda.
   Un 400 que nombra `reasoning_effort` o `max_tokens` reintenta
   el mismo endpoint en su dialecto antes de bajar de modelo; un

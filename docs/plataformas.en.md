@@ -190,7 +190,7 @@ and the leash change.
   scare me"** → Termux. Freer than the APK, same binary.
 
 And on all of them: with no model key, Chase still works
-deterministically and from its memory at 0 tokens; with a key (7API
+deterministically and from its memory at 0 tokens; with a key (OpenRouter recommended
 by default or any OpenAI-compatible API, with an automatic fallback
 chain), the model enters only for the open-ended question, under a
 hard budget. GemBridge/Gemini is optional everywhere and mandatory

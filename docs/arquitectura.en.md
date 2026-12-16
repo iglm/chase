@@ -30,7 +30,7 @@ message (CLI / Telegram / WhatsApp)
   │                          gate; no weak snippets
   4. Packer ─────────────── persona + real identity + only the
   │                          relevant memory that fits
-  5. Tiered model ───────── cheap (7API by default); strong only
+  5. Tiered model ───────── cheap (OpenRouter recommended); strong only
   │                          on request; hard output cap
   6. Ledger ─────────────── input/output tokens and route; never
                              the question text
@@ -45,7 +45,7 @@ message (CLI / Telegram / WhatsApp)
 | Relevance gate | ES/EN stopwords out, terms deduped, snippets under 35% of the best (or under the absolute floor) are dropped | A greeting or unrelated question gets **zero** memory: no contamination |
 | Packer (`internal/packer`) | Chase persona + real identity/model + only relevant memory that fits the budget; with no relevant memory the section does not exist | Minimal prompt; the model can say what model it is without hallucinating |
 | Budget and ledger (`internal/budget`) | Per-turn cap (2000 in / 500 out) and per-day cap (50000), conservative estimate, fail-closed, 0600 JSONL ledger **without question text** | No surprise spend; accounting never contaminates memory or logs |
-| Tiered model (`internal/model`) | OpenAI-compatible client; 7API by default (`glm-5.3-flash`), optional strong tier; key from environment only | Cost per task, not per conversation |
+| Tiered model (`internal/model`) | OpenAI-compatible client; OpenRouter recommended (`openrouter/auto`), optional strong tier; key from environment only | Cost per task, not per conversation |
 | Native Android (`android/`) | APK with the Go binary embedded as arm64 `libchase.so`, Java UI, Keystore-encrypted secrets, Telegram/cron foreground service; no Termux, no server | The phone is the host; same core and budget |
 | On-demand skills | One-line index (~15 tokens); the body loads only on trigger match and if it fits | No giant catalog every turn |
 | Optional GemBridge (`internal/gembridge`) | MCP on the owner's server, explicit (`gembridge:`), read-only by default, 5 s timeout, circuit breaker, truncated output, declared local fallback | Powerful hands without depending on the server or loading tools |
@@ -65,7 +65,7 @@ irrelevant memory. Fixed, and pinned down with conversation tests:
   hora es?" greets and answers the real question.
 - **Truthful identity and model:** "what model are you?" answers
   the actually configured model and provider (e.g.
-  `glm-5.3-flash` via 7API), or admits there is no model and
+  `openrouter/auto` via OpenRouter), or admits there is no model and
   how to connect one. The same real identity is injected into the
   prompt.
 - **Real `/status`:** model/provider, today's tokens against the
@@ -84,7 +84,7 @@ irrelevant memory. Fixed, and pinned down with conversation tests:
 Hermes-style: it shows each step and asks for each value, in
 Spanish or English. Full detail in [setup.en.md](setup.en.md).
 
-1. **Model:** 7API, another OpenAI-compatible API, or no model;
+1. **Model:** OpenRouter recommended, another official/local compatible API, or no model;
    base URL, cheap/strong models and the key **hidden** while
    typing (no-echo terminal on Linux).
 2. **Telegram:** how to create your own bot with BotFather, hidden

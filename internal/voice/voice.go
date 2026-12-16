@@ -21,12 +21,14 @@
 // files, chat or error messages:
 //
 //   - CHASE_STT_BASE: STT base URL. Default: CHASE_API_BASE if set,
-//     else https://7api.st/v1 (the same 7API default as
-//     internal/model). The endpoint called is {base}/audio/transcriptions.
+//     else OpenRouter (the suggested preset in internal/model);
+//     an existing legacy key alone keeps its legacy base silently.
+//     The endpoint called is {base}/audio/transcriptions.
 //   - CHASE_STT_MODEL: STT model name (default "whisper-1").
-//   - CHASE_STT_KEY: STT API key. Fallback: SEVENAPI_API_KEY, then
-//     CHASE_API_KEY, so an owner who already configured 7API for
-//     chat needs no second key when the same API serves STT.
+//   - CHASE_STT_KEY: STT API key. Fallback: the key matching the
+//     configured base (OpenRouter key for OpenRouter, legacy key
+//     only for a legacy base), then CHASE_API_KEY. A key is never
+//     sent to a different host than the one it belongs to.
 //   - CHASE_STT_LANGUAGE: optional language hint (default "es";
 //     set the field directly to "" to let the STT auto-detect).
 //
@@ -166,7 +168,7 @@ type Doer interface {
 // Config is the STT endpoint configuration. Build it with FromEnv
 // in production; construct it directly in tests.
 type Config struct {
-	BaseURL  string // e.g. https://7api.st/v1 (no trailing slash needed)
+	BaseURL  string // e.g. https://openrouter.ai/api/v1 (no trailing slash needed)
 	Model    string // e.g. whisper-1
 	APIKey   string // secret: never logged, never in errors
 	Language string // optional hint, e.g. "es"; "" = auto-detect
@@ -193,26 +195,44 @@ func (c Config) Configured() bool {
 }
 
 // FromEnv reads CHASE_STT_BASE / CHASE_STT_MODEL / CHASE_STT_KEY
-// (with the 7API fallbacks documented on the package). It never
+// (with the base-matched key fallbacks on the package). It never
 // fails: an unconfigured result simply makes Transcribe return
 // ErrNotConfigured, so voice notes degrade to a clear message
 // instead of breaking the connector.
 func FromEnv() Config {
 	base := os.Getenv("CHASE_STT_BASE")
 	if base == "" {
+		base = os.Getenv("CHASE_MODEL_TRANSCRIPTION_BASE")
+	}
+	if base == "" {
 		base = os.Getenv("CHASE_API_BASE")
 	}
 	if base == "" {
-		base = "https://7api.st/v1"
+		if os.Getenv("OPENROUTER_API_KEY") == "" && os.Getenv("CHASE_API_KEY") == "" && os.Getenv("SEVENAPI_API_KEY") != "" {
+			base = "https://7api.st/v1" // existing legacy config only
+		} else {
+			base = "https://openrouter.ai/api/v1"
+		}
 	}
 	key := os.Getenv("CHASE_STT_KEY")
 	if key == "" {
+		key = os.Getenv("CHASE_MODEL_TRANSCRIPTION_KEY")
+	}
+	if key == "" && strings.Contains(base, "openrouter.ai") {
+		key = os.Getenv("OPENROUTER_API_KEY")
+	}
+	if key == "" && strings.Contains(base, "7api.st") {
 		key = os.Getenv("SEVENAPI_API_KEY")
 	}
 	if key == "" {
 		key = os.Getenv("CHASE_API_KEY")
 	}
 	model := os.Getenv("CHASE_STT_MODEL")
+	if model == "" {
+		// Auxiliary-models slot (Hermes-style classes): the
+		// transcription class is the same slot, one name.
+		model = os.Getenv("CHASE_MODEL_TRANSCRIPTION")
+	}
 	if model == "" {
 		model = "whisper-1"
 	}

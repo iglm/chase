@@ -53,7 +53,7 @@ server, and get used by speaking naturally? If not, it stays out.
 - Extractive compaction without a model can lose nuance; the
   short thread and last artifacts reduce re-asking, not eliminate it.
 
-Provider: the preset is **7API**. Google Gemini (official free tier, AI Studio key) is only a configurable option in `chase setup` or via `GEMINI_API_KEY`; it joins as fallback, respecting limits, never rotating keys or evading quotas.
+Provider: the recommended preset is **OpenRouter** (or an official/local API; no grey-area platforms). Google Gemini (official free tier, AI Studio key) is only a configurable option in `chase setup` or via `GEMINI_API_KEY`; it joins as fallback, respecting limits, never rotating keys or evading quotas.
 
 ## System/user fencing, truncation and fallback chain (2026-12-15)
 
@@ -80,9 +80,9 @@ Provider: the preset is **7API**. Google Gemini (official free tier, AI Studio k
   `GEMINI_API_KEY` → same-API fallback models
   (`CHASE_FALLBACK_MODELS`, cheapest first) → other APIs
   (`CHASE_FALLBACKS`). With no fallback configuration on the
-  default 7API base, the built-in flash chain applies:
+  legacy existing base, the built-in chain applies:
   `deepseek-v4-flash-0731 → deepseek-v4.1-flash`
-  (verified in 7API's `/models` listing on 2026-12-15);
+  (verified in that provider's `/models` listing on 2026-12-15);
   `CHASE_FALLBACK_MODELS=none` disables it and an owner list wins.
   A 400 naming `reasoning_effort` or `max_tokens` retries the
   same endpoint in its dialect before falling to the next model;

@@ -87,10 +87,10 @@ servidor o tu teléfono. GemBridge es una mano externa
 **opcional** para encargos grandes; si no está, Chase sigue
 igual y el encargo espera.
 
-Versión actual del código: **0.19.4**
+Versión actual del código: **0.19.5**
 > Hablar con Chase no requiere Telegram ni WhatsApp: `chase` abre el chat en terminal y `chase desktop` el de escritorio local.
 
-([notas](docs/version-0.19.4.md)). Instaladores y APK se
+([notas](docs/version-0.19.5.md)). Instaladores y APK se
 publican por versión estable en
 [Releases](https://github.com/iglm/chase/releases); un Chase ya
 instalado se actualiza con `/update` —checksum SHA-256
@@ -109,8 +109,8 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
   ([docs/benchmark-profesional.md](docs/benchmark-profesional.md)).
 - Comparación honesta agente por agente, con debilidades
   ([docs/comparativa-agentes.md](docs/comparativa-agentes.md)).
-- Cara a cara de modelos con costo por respuesta correcta
-  ([docs/modelos-7api.md](docs/modelos-7api.md)).
+- Cara a cara de modelos con costo por respuesta correcta,
+  medido y documentado con sus fallas.
 
 ## Así trabaja por dentro
 
@@ -188,11 +188,17 @@ no estás casado con una sola API. En `chase setup` y en Android
 **Configurar** eliges de la lista y Chase rellena URL base,
 variable de clave y modelo inicial —todo editable—:
 
-**7API** (preset) · **OpenRouter** · **9Router** local ·
-**OmniRouter.app** · Google Gemini · OpenAI · Groq ·
-Together AI · DeepSeek · Mistral AI · xAI · **OmniRoute**
-local · LiteLLM Proxy · Ollama Cloud · Ollama local ·
-LM Studio · otro compatible con OpenAI.
+**OpenRouter** (recomendado) · Google Gemini · OpenAI · Groq ·
+Together AI · DeepSeek · Mistral AI · xAI · **OmniRouter.app** ·
+**9Router** local · **OmniRoute** local · LiteLLM Proxy ·
+Ollama Cloud · Ollama local · LM Studio · FreeLLM/freelm ·
+llama.cpp · LocalAI · vLLM · Jan · GPT4All · otro compatible
+con OpenAI.
+
+Chase sugiere **OpenRouter**, las **APIs oficiales** de cada
+plataforma o un **modelo local** en tu equipo; no recomienda
+plataformas grises. Una configuración compatible ya existente
+sigue funcionando sin aparecer como recomendación.
 
 ```bash
 CHASE_PROVIDER=openrouter
@@ -207,8 +213,7 @@ La clave de un proveedor nunca se manda en silencio a otro
 host, y cambiar de puerta no abre la billetera: presupuesto
 duro y ledger mandan igual. Tabla completa, homónimos
 explicados y reglas:
-[docs/proveedores.md](docs/proveedores.md). Sondas del preset:
-[docs/modelos-7api.md](docs/modelos-7api.md).
+[docs/proveedores.md](docs/proveedores.md).
 
 Sin clave, Chase trabaja determinista + memoria a 0 tokens.
 Las claves van solo por entorno o Keystore de Android, nunca

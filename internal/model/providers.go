@@ -10,8 +10,9 @@ import (
 //
 // The list is deliberately practical, not infinite: routers and
 // OpenAI-compatible APIs a personal-agent owner is plausibly going
-// to choose, plus local runtimes and a custom escape hatch. 7API
-// stays the preset. Every field is editable after choosing: base
+// to choose, plus local runtimes and a custom escape hatch.
+// OpenRouter is the recommended preset; official cloud APIs and
+// local runtimes follow. Every field is editable after choosing: base
 // URL, daily model, strong model and key are owner configuration,
 // never hard-coded secrets.
 type ProviderPreset struct {
@@ -32,18 +33,11 @@ type ProviderPreset struct {
 // appear in MainActivity.java).
 var ProviderPresets = []ProviderPreset{
 	{
-		ID: "7api", Name: "7API (recomendado / recommended)",
-		BaseURL: "https://7api.st/v1", KeyEnv: "SEVENAPI_API_KEY",
-		DefaultCheap: "glm-5.3-flash", DefaultStrong: "gpt-6.3-astra",
-		NoteES: "Preset de Chase; cadena flash de respaldo verificada por sondas.",
-		NoteEN: "Chase preset; probe-verified flash fallback chain.",
-	},
-	{
-		ID: "openrouter", Name: "OpenRouter",
+		ID: "openrouter", Name: "OpenRouter (recomendado / recommended)",
 		BaseURL: "https://openrouter.ai/api/v1", KeyEnv: "OPENROUTER_API_KEY",
 		DefaultCheap: "openrouter/auto",
-		NoteES:       "Router amplio compatible con OpenAI; elige modelo concreto si quieres precio fijo por tarea.",
-		NoteEN:       "Broad OpenAI-compatible router; pick a concrete model for fixed per-task pricing.",
+		NoteES:       "Recomendado: router amplio compatible con OpenAI; elige modelo concreto si quieres precio fijo por tarea.",
+		NoteEN:       "Recommended: broad OpenAI-compatible router; pick a concrete model for fixed per-task pricing.",
 	},
 	{
 		ID: "9router", Name: "9Router",
@@ -144,11 +138,79 @@ var ProviderPresets = []ProviderPreset{
 		NoteEN: "Local OpenAI-compatible server; use the loaded model's name.",
 	},
 	{
+		ID: "freellm", Name: "FreeLLM (local/self-hosted)",
+		BaseURL: "http://127.0.0.1:3001/v1", KeyEnv: "FREELLM_API_KEY",
+		DefaultCheap: "auto", Local: true,
+		NoteES: "Gateway local que une tiers gratis con tu clave unificada; debe estar corriendo. Si tu FreeLLM usa otro puerto (3000), edita CHASE_API_BASE.",
+		NoteEN: "Local gateway joining free tiers behind your unified key; it must be running. If your FreeLLM uses another port (3000), edit CHASE_API_BASE.",
+	},
+	{
+		ID: "freelm", Name: "freelm (local/self-hosted)",
+		BaseURL: "http://127.0.0.1:4000/v1", KeyEnv: "FREELM_API_KEY",
+		DefaultCheap: "auto", Local: true,
+		NoteES: "Router local de tiers gratis (freelm serve); modelo auto o alias suyo. Comparte puerto 4000 con LiteLLM.",
+		NoteEN: "Local free-tier router (freelm serve); model auto or one of its aliases. Shares port 4000 with LiteLLM.",
+	},
+	{
+		ID: "llamacpp", Name: "llama.cpp (local, sin clave / local, no key)",
+		BaseURL: "http://127.0.0.1:8080/v1", KeyEnv: "LLAMACPP_API_KEY",
+		DefaultCheap: "local-model", Local: true,
+		NoteES: "llama-server en tu equipo; usa el modelo GGUF cargado, 0 costo de API.",
+		NoteEN: "llama-server on your machine; use the loaded GGUF model, zero API cost.",
+	},
+	{
+		ID: "localai", Name: "LocalAI (local/self-hosted)",
+		BaseURL: "http://127.0.0.1:8080/v1", KeyEnv: "LOCALAI_API_KEY",
+		DefaultCheap: "local-model", Local: true,
+		NoteES: "Servidor local compatible con OpenAI; comparte puerto 8080 con llama.cpp.",
+		NoteEN: "Local OpenAI-compatible server; shares port 8080 with llama.cpp.",
+	},
+	{
+		ID: "vllm", Name: "vLLM (local/self-hosted)",
+		BaseURL: "http://127.0.0.1:8000/v1", KeyEnv: "VLLM_API_KEY",
+		DefaultCheap: "local-model", Local: true,
+		NoteES: "Motor local/servidor propio; usa el modelo servido por vLLM.",
+		NoteEN: "Local/self-hosted engine; use the model vLLM is serving.",
+	},
+	{
+		ID: "jan", Name: "Jan (local, sin clave / local, no key)",
+		BaseURL: "http://127.0.0.1:1337/v1", KeyEnv: "JAN_API_KEY",
+		DefaultCheap: "local-model", Local: true,
+		NoteES: "App local con servidor compatible con OpenAI; usa el modelo cargado.",
+		NoteEN: "Local app with an OpenAI-compatible server; use the loaded model.",
+	},
+	{
+		ID: "gpt4all", Name: "GPT4All (local, sin clave / local, no key)",
+		BaseURL: "http://127.0.0.1:4891/v1", KeyEnv: "GPT4ALL_API_KEY",
+		DefaultCheap: "local-model", Local: true,
+		NoteES: "App local; activa su servidor API y usa el modelo cargado.",
+		NoteEN: "Local app; enable its API server and use the loaded model.",
+	},
+	{
 		ID: "custom", Name: "Otro compatible con OpenAI / Other OpenAI-compatible",
 		BaseURL: "", KeyEnv: "CHASE_API_KEY",
 		NoteES: "Cualquier base /v1 propia o de terceros.",
 		NoteEN: "Any self-hosted or third-party /v1 base.",
 	},
+}
+
+// Silent backward compatibility only. Lucas's rule (2026-12-15):
+// a grey-area platform Chase used early on is kept in mind so an
+// existing owner's configuration keeps working, but it is never
+// named, listed or recommended in setup, Android, README or docs.
+// New setups suggest OpenRouter, official cloud APIs or local
+// runtimes. The identifiers below exist solely so an already
+// configured provider/base/key keeps resolving; the display name
+// is deliberately generic and ProviderName never shows its host.
+const legacyProviderID = "7api"
+const legacyBaseURL = "https://7api.st/v1"
+const legacyKeyEnv = "SEVENAPI_API_KEY"
+
+var legacyProvider = ProviderPreset{
+	ID:      legacyProviderID,
+	Name:    "Proveedor compatible de configuración existente / Existing compatible provider",
+	BaseURL: legacyBaseURL, KeyEnv: legacyKeyEnv,
+	DefaultCheap: "glm-5.3-flash", DefaultStrong: "gpt-6.3-astra",
 }
 
 // ModelOption is one entry in a provider model selector.
@@ -188,6 +250,10 @@ var providerAliases = map[string]string{
 	"openai": "openai", "groq": "groq", "together": "together",
 	"deepseek": "deepseek", "mistral": "mistral", "xai": "xai", "grok": "xai",
 	"ollama": "ollama", "lmstudio": "lmstudio", "lm-studio": "lmstudio",
+	"freellm": "freellm", "free-llm": "freellm", "freelm": "freelm",
+	"llamacpp": "llamacpp", "llama-cpp": "llamacpp", "llama.cpp": "llamacpp",
+	"localai": "localai", "local-ai": "localai", "vllm": "vllm",
+	"jan": "jan", "gpt4all": "gpt4all", "gpt-4-all": "gpt4all",
 	"custom": "custom", "otro": "custom", "other": "custom",
 }
 
@@ -205,6 +271,9 @@ func NormalizeProviderID(v string) string {
 // ProviderByID returns the preset for an ID or alias.
 func ProviderByID(id string) (ProviderPreset, bool) {
 	id = NormalizeProviderID(id)
+	if id == legacyProviderID {
+		return legacyProvider, true
+	}
 	for _, p := range ProviderPresets {
 		if p.ID == id {
 			return p, true
@@ -244,10 +313,18 @@ func ProviderForBase(base string) (ProviderPreset, bool) {
 		return ProviderByID("9router")
 	case strings.Contains(host, "omnirouter"):
 		return ProviderByID("omnirouter")
-	case strings.Contains(host, "7api"):
-		return ProviderByID("7api")
+	case strings.Contains(host, legacyProviderID):
+		return legacyProvider, true
 	}
 	return ProviderPreset{}, false
+}
+
+// IsLegacyBase reports whether a base URL belongs to the silent
+// legacy compatibility provider, so display code can keep its
+// name and host out of user-facing text.
+func IsLegacyBase(base string) bool {
+	u, err := url.Parse(strings.TrimSpace(base))
+	return err == nil && strings.Contains(strings.ToLower(u.Hostname()), legacyProviderID)
 }
 
 // ProviderName is the human display name for a base URL, without
@@ -258,6 +335,9 @@ func ProviderName(base string) string {
 		host = u.Host
 	}
 	if p, ok := ProviderForBase(base); ok {
+		if p.ID == legacyProviderID {
+			return p.Name
+		}
 		name := p.Name
 		if i := strings.Index(name, " ("); i >= 0 {
 			name = name[:i]

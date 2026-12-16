@@ -192,7 +192,7 @@ Chase; cambia la puerta y la correa.
   terminal»** → Termux. Más libre que el APK, mismo binario.
 
 Y en todas: sin clave de modelo, Chase igual trabaja determinista y
-desde su memoria a 0 tokens; con clave (7API por defecto o cualquier
+desde su memoria a 0 tokens; con clave (OpenRouter recomendado o cualquier oficial/local
 API compatible con OpenAI, con cadena de respaldo automática), el
 modelo entra solo para la pregunta abierta, bajo presupuesto duro.
 GemBridge/Gemini es opcional en todas y obligatorio en ninguna.

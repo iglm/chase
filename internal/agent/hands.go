@@ -27,7 +27,7 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 	// Onboarding / primera carpeta
 	if strings.Contains(low, "primera carpeta") || low == "como empiezo" || low == "cómo empiezo" || strings.Contains(low, "checklist") {
 		st := onboarding.State{FirstFolder: a.Cerebro, MemoryReady: a.Cerebro != "",
-			APIKeyConfigured: os.Getenv("SEVENAPI_API_KEY") != "" || os.Getenv("CHASE_API_KEY") != "",
+			APIKeyConfigured: os.Getenv("OPENROUTER_API_KEY") != "" || os.Getenv("CHASE_API_KEY") != "" || os.Getenv("SEVENAPI_API_KEY") != "",
 			ModelConfigured:  true, TelegramConfigured: os.Getenv("CHASE_TELEGRAM_TOKEN") != "",
 			OwnerKnown: os.Getenv("CHASE_TELEGRAM_OWNER_IDS") != ""}
 		return det(onboarding.Render(onboarding.ES, st))

@@ -16,7 +16,7 @@ go build -o chase ./cmd/chase
 
 ## The 5 steps
 
-1. **Model (API).** Provider dropdown: 7API (recommended/preset),
+1. **Model (API).** Provider dropdown: OpenRouter (recommended),
    OpenRouter, local 9Router, OmniRouter.app, Google, OpenAI, Groq,
    Together, DeepSeek, Mistral, xAI, local OmniRoute, LiteLLM,
    Ollama Cloud/local, LM Studio, another OpenAI-compatible API, or
@@ -84,7 +84,7 @@ same API (`CHASE_FALLBACK_MODELS`) and other compatible APIs
 the primary fails, Chase walks the chain in order, Hermes-style,
 capped at 5 attempts.
 
-**Google API (compatibility option):** the preset is **7API**. The
+**Google API (compatibility option):** the recommended preset is **OpenRouter** (or an official/local API). The
 Google API (official free tier, AI Studio key) only joins if you
 choose it in step 1 or add it as fallback (`GEMINI_API_KEY`, model
 `CHASE_GEMINI_MODEL`, default `gemini-3.1-flash-lite`, official

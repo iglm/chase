@@ -58,11 +58,13 @@ WhatsApp/Telegram channels, approved tools, extractive session
 compaction, prefix caching where the provider supports it, and a
 tokens-per-question-type benchmark.
 
-## Provider: 7API
+## Recommended provider: OpenRouter
 
-The client is OpenAI-compatible and points by default to 7API
-(`https://7api.st/v1`) with the daily model `glm-5.3-flash`.
-The key is read only from the environment (`SEVENAPI_API_KEY`, with
+The client is OpenAI-compatible and suggests OpenRouter
+(`https://openrouter.ai/api/v1`) with the daily model
+`openrouter/auto`; official platform APIs or a local model also
+work, and Chase does not recommend grey-area platforms. The key
+is read only from the environment (`OPENROUTER_API_KEY`, with
 `CHASE_API_KEY` as fallback) and is never stored in files, repos
 or chat. `CHASE_API_BASE`, `CHASE_MODEL_CHEAP` and
 `CHASE_MODEL_STRONG` switch provider or models without code
