@@ -6,6 +6,20 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.0] — Chase 0.21.0 — desktop de verdad, precios a la vista y foto de Chase
+
+Nota completa / Full note: [docs/version-0.21.0.md](docs/version-0.21.0.md)
+
+### Added
+- `/model` con precios de tu API y `/model baratos` ordenado por precio.
+- Chase Desktop funcional: resumen vivo, notas del cerebro, paleta `Ctrl+K`, adjuntos, plantillas, exportar, fijar chats y ajustes; foto grande y colorida e icono Windows igual al de la APK.
+- Gráficos estadísticos locales a 0 tokens (barras, líneas, histograma, torta, dispersión) desde chat o CSV.
+- Fase A/B: índice incremental, bóveda/respaldo cifrados, doctor, cortafuegos de privacidad y herramientas locales nuevas.
+- Órdenes OCO Binance Spot con guardarraíles; tabla de 6 modelos pequeños reales probados.
+
+### Fixed
+- `/update` valida SHA-256 con línea exacta y no muere con carpeta de instalación de solo lectura.
+
 ## [0.20.1] — Chase 0.20.1 — trabajo de campo genérico e instaladores visibles
 
 Nota completa / Full note: [docs/version-0.20.1.md](docs/version-0.20.1.md)
