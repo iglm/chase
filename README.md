@@ -146,6 +146,7 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 | Tecnologías de otros repos del autor, con créditos | Disponible | [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md) |
 | Integración de repos propios a Go (ola 1) | Próxima estable vía `/update` | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Habilidades universales: expedientes, cronologías, evidencias (0 tokens) | Disponible | [docs/habilidades-universales.md](docs/habilidades-universales.md) |
+| Trabajo de campo: SICA/Excel, programación de visitas, viáticos (0 tokens) | Próxima estable vía `/update` | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
 | Grafo de interconexiones local (desktop/Android) | Próxima estable vía `/update` | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
 | Offline con modelos pequeños + frontera sin miedo | Disponible | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
 | Modelos auxiliares por categoría con precio en vivo | Disponible | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) |

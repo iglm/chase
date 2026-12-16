@@ -612,6 +612,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.tradingAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.fieldworkAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.ola1Answer(msg); ok {
 		return rep, nil
 	}

@@ -144,6 +144,8 @@ client stays old without knowing.
 | Go stdlib architecture, 0 local tokens, minimal model | Available | [docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md) |
 | Author's own repository technologies, with credits | Available | [docs/tecnologias-del-autor.en.md](docs/tecnologias-del-autor.en.md) |
 | Own-repository Go integration (wave 1) | Next stable via `/update` | [docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md) |
+| Universal skills: case files, timelines, evidence (0 tokens) | Available | [docs/habilidades-universales.en.md](docs/habilidades-universales.en.md) |
+| Fieldwork: farm registry/spreadsheets, visit programming, travel allowances (0 tokens) | Next stable via `/update` | [docs/trabajo-de-campo.en.md](docs/trabajo-de-campo.en.md) |
 | Local interconnection graph (desktop/Android) | Next stable via `/update` | [docs/GRAPH_ENGINEERING.en.md](docs/GRAPH_ENGINEERING.en.md) |
 | Offline with tiny models + frontier without fear | Available | [docs/OFFLINE_AND_MODELS.en.md](docs/OFFLINE_AND_MODELS.en.md) |
 | Per-category auxiliary models with live prices | Available | [docs/modelos-auxiliares.en.md](docs/modelos-auxiliares.en.md) |
