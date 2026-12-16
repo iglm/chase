@@ -6,6 +6,14 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.1] — "yes" runs your goal
+
+Full note: [docs/version-0.21.1.en.md](docs/version-0.21.1.en.md)
+
+### Fixed
+- After `/goal`, saying "sí"/"yes" (or "dale", "hazlo", "ejecuta la meta") now actually runs the planned goal: web searches return the cited listing at 0 model tokens, typos like "githun" → GitHub are fixed, and steps are only marked done when it really succeeded. Before, "sí" fell into the generic greeting.
+- With no active goal, "sí" asks "yes to what?" instead of a robot greeting.
+
 ## [0.21.0] — Chase 0.21.0 — a real desktop, prices in plain sight, and Chase's photo
 
 Full note: [docs/version-0.21.0.en.md](docs/version-0.21.0.en.md)

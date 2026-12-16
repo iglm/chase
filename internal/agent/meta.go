@@ -149,6 +149,22 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		return det("Actualizado a " + rel.Tag + " ✅ con SHA-256 verificado y respaldo .prev. Reinicia Chase (o el servicio) para usar la versión nueva. 0 tokens." + informe)
 	}
 
+	// --- Ejecutar la meta: «sí» tras un /goal EJECUTA, no saluda ---
+	// Lucas 2026-12-15: /goal buscar repositorios… y al decir «si»
+	// Chase respondió el saludo genérico (la afirmación de 2 letras
+	// caía en el router de ruido). Una afirmación corta con meta
+	// activa es la orden de ejecutar esa meta ya planificada.
+	if !a.executingGoal && isGoalExecuteTrigger(low) {
+		if rep, ok := a.executeGoal(); ok {
+			return rep, true
+		}
+		// Sin meta activa, una afirmación pelada no es un saludo:
+		// se pregunta a qué, sin fingir que se hizo algo.
+		if isBareAffirmation(low) {
+			return det("¿Sí a qué, Lucas? 🐶 No tengo ninguna meta activa esperando. Dime qué quieres que haga, o crea una con «/goal <lo que quieres lograr>» y al decir «sí» la ejecuto de una.")
+		}
+	}
+
 	// --- /goal ---
 	if low == "/goal" || low == "cual es mi meta" || low == "cuál es mi meta" || low == "en que va mi meta" {
 		s, err := a.goalStore().Summary()
@@ -164,7 +180,7 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 			if err != nil {
 				return det("No pude guardar la meta: " + err.Error())
 			}
-			return det("Meta guardada 🎯 y planificada antes de ejecutar (0 tokens):\n\n" + goal.Summarize(g))
+			return det("Meta guardada 🎯 y planificada antes de ejecutar (0 tokens):\n\n" + goal.Summarize(g) + "\n\nDime «sí» o «ejecuta la meta» y la hago ya, sin que repitas el pedido.")
 		}
 	}
 	if low == "/goal completar" || low == "meta completada" || low == "complete la meta" {
@@ -420,4 +436,106 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		}
 	}
 	return Reply{}, false
+}
+
+// isBareAffirmation: afirmaciones cortas que, con una meta activa
+// esperando, significan «ejecútala ya». normLow ya quitó acentos.
+func isBareAffirmation(low string) bool {
+	switch strings.Trim(low, " .!¡") {
+	case "si", "dale", "hazlo", "ejecutalo", "ejecuta", "adelante",
+		"ok", "vale", "de una", "hagale", "yes", "go", "procede",
+		"haz eso", "ejecuta eso", "listo hazlo", "si hazlo", "si dale":
+		return true
+	}
+	return false
+}
+
+func isGoalExecuteTrigger(low string) bool {
+	if isBareAffirmation(low) {
+		return true
+	}
+	switch strings.Trim(low, " .!¡") {
+	case "/goal ejecutar", "ejecuta la meta", "ejecutar la meta",
+		"haz la meta", "cumple la meta", "ejecuta mi meta",
+		"dale a la meta", "a ejecutar la meta":
+		return true
+	}
+	return false
+}
+
+// fixGoalTypos corrige los typos frecuentes del dueño antes de
+// ejecutar, para que la búsqueda no muera por una letra («githun»).
+func fixGoalTypos(text string) string {
+	repl := []struct{ from, to string }{
+		{"githun", "github"}, {"githb", "github"}, {"git hub", "github"},
+		{"guit hub", "github"}, {"repositorioa", "repositorios"},
+	}
+	out := text
+	low := strings.ToLower(out)
+	for _, r := range repl {
+		for {
+			i := strings.Index(low, r.from)
+			if i < 0 {
+				break
+			}
+			out = out[:i] + r.to + out[i+len(r.from):]
+			low = strings.ToLower(out)
+		}
+	}
+	return out
+}
+
+// executeGoal corre la meta activa de verdad: si es una búsqueda,
+// busca en la web y entrega el listado citado a 0 tokens de modelo;
+// si no, reentra al pipeline normal con el texto de la meta (las
+// herramientas locales y el modelo resuelven como si lo acabara de
+// pedir). Solo marca pasos/completa si el resultado no fue un
+// fallo declarado: lo que no se hizo, no se finge hecho.
+func (a *Agent) executeGoal() (Reply, bool) {
+	g, ok, err := a.goalStore().Current()
+	if err != nil || !ok || g.Estado == goal.StatusCompletado {
+		return Reply{}, false
+	}
+	if g.Estado == goal.StatusPausado {
+		if _, err := a.goalStore().Resume(); err != nil {
+			return Reply{Text: "No pude reanudar la meta: " + err.Error(), Route: "tool"}, true
+		}
+	}
+	text := fixGoalTypos(g.Texto)
+	var rep Reply
+	if query, _, isWeb := naturalWebIntent(text); isWeb {
+		q := strings.TrimSpace(query)
+		ql := normLow(q)
+		// «busca en github repositorios de trading… y dame el
+		// listado» -> consulta limpia con github como término.
+		q = strings.TrimPrefix(q, "en github ")
+		q = strings.TrimPrefix(q, "en GitHub ")
+		for _, tail := range []string{" y dame el listado", " y dame la lista", " dame el listado", " y listalos", " y lístalos"} {
+			q = strings.TrimSuffix(q, tail)
+		}
+		if strings.Contains(ql, "github") && !strings.Contains(normLow(q), "github") {
+			q += " github"
+		}
+		rep = a.naturalSearchAnswer(context.Background(), strings.TrimSpace(q), false, false)
+	} else {
+		a.executingGoal = true
+		r, err := a.answerInner(text, false, nil)
+		a.executingGoal = false
+		if err != nil && r.Text == "" {
+			return Reply{Text: "Intenté ejecutar tu meta 🎯 «" + g.Texto + "» y falló: " + err.Error() + "\nLa meta sigue activa, sin marcar nada como hecho.", Route: "tool"}, true
+		}
+		rep = r
+	}
+	fallo := strings.Contains(rep.Text, "búsqueda falló") ||
+		strings.Contains(rep.Text, "búsqueda web está apagada") ||
+		strings.Contains(rep.Text, "no tengo modelo configurado")
+	header := "Ejecutando tu meta 🎯: " + g.Texto + "\n\n"
+	if fallo {
+		return Reply{Text: header + rep.Text + "\n\nLa meta sigue activa (no marqué pasos: esto todavía no salió). Dime «sí» para reintentarla.", Route: rep.Route, Input: rep.Input, Output: rep.Output}, true
+	}
+	for i := range g.Pasos {
+		_, _ = a.goalStore().MarkStep(i+1, true)
+	}
+	done, _ := a.goalStore().Complete()
+	return Reply{Text: header + rep.Text + "\n\n✅ Meta ejecutada y completada (" + fmt.Sprint(len(done.Pasos)) + "/" + fmt.Sprint(len(done.Pasos)) + " pasos).", Route: rep.Route, Input: rep.Input, Output: rep.Output}, true
 }

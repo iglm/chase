@@ -89,6 +89,7 @@ type Agent struct {
 	Plans         *plan.Store
 	LocalHands    *localhands.Hands // hands on this device; nil = from env
 	confirmedOnce bool
+	executingGoal bool
 	turnDepth     int
 }
 

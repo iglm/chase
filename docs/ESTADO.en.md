@@ -15,9 +15,9 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.21.0** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.21.0.en.md](version-0.21.0.en.md). The version
-  lives in `internal/buildinfo` (`Version = "0.21.0"`); this page must
+- **Code version 0.21.1** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.21.1.en.md](version-0.21.1.en.md). The version
+  lives in `internal/buildinfo` (`Version = "0.21.1"`); this page must
   match that value.
 - **A single Go binary, standard library plus one versioned
   dependency of the author's own** (`github.com/iglm/lectura-web-universal`

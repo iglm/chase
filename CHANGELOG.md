@@ -6,6 +6,14 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.1] — «sí» ejecuta tu meta
+
+Nota completa / Full note: [docs/version-0.21.1.md](docs/version-0.21.1.md)
+
+### Fixed
+- Tras `/goal`, decir «sí» (o «dale», «hazlo», «ejecuta la meta») ahora ejecuta la meta planificada de verdad: si es una búsqueda, busca en la web y entrega el listado citado a 0 tokens de modelo, corrigiendo typos como «githun» → GitHub, y solo marca pasos/completa si salió. Antes «sí» caía en el saludo genérico.
+- Sin meta activa, «sí» pregunta a qué en vez de saludar como robot.
+
 ## [0.21.0] — Chase 0.21.0 — desktop de verdad, precios a la vista y foto de Chase
 
 Nota completa / Full note: [docs/version-0.21.0.md](docs/version-0.21.0.md)
