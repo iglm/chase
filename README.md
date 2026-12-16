@@ -135,6 +135,23 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 7. **Skills bajo demanda** — índice de una línea; el cuerpo
    carga solo si el tema coincide.
 
+## Mapa de capacidades y guías
+
+| Capacidad | Estado | Guía |
+|---|---|---|
+| Arquitectura Go stdlib, 0 tokens local, modelo mínimo | Disponible | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Tecnologías de otros repos del autor, con créditos | Disponible | [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md) |
+| Integración de repos propios a Go (ola 1) | Próxima estable vía `/update` | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Habilidades universales: expedientes, cronologías, evidencias (0 tokens) | Disponible | [docs/habilidades-universales.md](docs/habilidades-universales.md) |
+| Grafo de interconexiones local (desktop/Android) | Próxima estable vía `/update` | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
+| Offline con modelos pequeños + frontera sin miedo | Disponible | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
+| Modelos auxiliares por categoría con precio en vivo | Disponible | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) |
+| Binance Spot seguro, solo lectura por defecto | Próxima estable vía `/update` | [docs/TRADING.md](docs/TRADING.md) |
+| Motor universal de trading y análisis técnico | En progreso, no disponible aún | [docs/TRADING.md](docs/TRADING.md) |
+| Conectores, MCP y CLI | Disponible | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
+| Donaciones PayPal/Binance/cripto | Pendiente de activar | [Apoya a Chase](#apoya-a-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| Historial de versiones | Al día | [CHANGELOG.md](CHANGELOG.md) |
+
 ## Qué trae en la mochila
 
 ![120 herramientas deterministas](docs/assets/herramientas-120.svg)

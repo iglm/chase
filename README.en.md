@@ -134,6 +134,22 @@ client stays old without knowing.
 7. **On-demand skills** — one-line index; the body loads only
    on topic match.
 
+## Capability map and guides
+
+| Capability | Status | Guide |
+|---|---|---|
+| Go stdlib architecture, 0 local tokens, minimal model | Available | [docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md) |
+| Author's own repository technologies, with credits | Available | [docs/tecnologias-del-autor.en.md](docs/tecnologias-del-autor.en.md) |
+| Own-repository Go integration (wave 1) | Next stable via `/update` | [docs/ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md) |
+| Local interconnection graph (desktop/Android) | Next stable via `/update` | [docs/GRAPH_ENGINEERING.en.md](docs/GRAPH_ENGINEERING.en.md) |
+| Offline with tiny models + frontier without fear | Available | [docs/OFFLINE_AND_MODELS.en.md](docs/OFFLINE_AND_MODELS.en.md) |
+| Per-category auxiliary models with live prices | Available | [docs/modelos-auxiliares.en.md](docs/modelos-auxiliares.en.md) |
+| Safe Binance Spot, read-only by default | Next stable via `/update` | [docs/TRADING.en.md](docs/TRADING.en.md) |
+| Universal trading and technical-analysis engine | In progress, not available yet | [docs/TRADING.en.md](docs/TRADING.en.md) |
+| Connectors, MCP and CLI | Available | [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md) |
+| PayPal/Binance/crypto donations | Pending activation | [Support Chase](#support-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| Release history | Up to date | [CHANGELOG.en.md](CHANGELOG.en.md) |
+
 ## What is in the backpack
 
 ![120 deterministic tools](docs/assets/herramientas-120.svg)
