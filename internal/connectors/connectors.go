@@ -179,24 +179,18 @@ func Configured() []Entry {
 		}
 		add(e)
 	}
-	for _, raw := range []string{readFileEnv("CHASE_CONNECTORS_FILE"), os.Getenv("CHASE_CONNECTORS_JSON"), os.Getenv("CHASE_MCP_SERVERS")} {
+	// Owner file saved from the desktop form (connectors.json next
+	// to chase.env) always counts, even without any env var: that
+	// is what "incluir un MCP desde la interfaz" persists to.
+	if b, err := os.ReadFile(UserFilePath()); err == nil {
+		for _, e := range parseEntries(string(b)) {
+			normalize(&e)
+			add(e)
+		}
+	}
+	for _, raw := range []string{os.Getenv("CHASE_CONNECTORS_JSON"), os.Getenv("CHASE_MCP_SERVERS")} {
 		for _, e := range parseEntries(raw) {
-			if e.Kind == "" {
-				e.Kind = KindMCP
-			}
-			if e.Transport == "" {
-				if e.URL != "" {
-					e.Transport = "mcp-http"
-				} else if e.Command != "" {
-					e.Transport = "mcp-stdio"
-				}
-			}
-			if len(e.Platforms) == 0 {
-				e.Platforms = all
-			}
-			if e.Name == "" {
-				e.Name = e.ID
-			}
+			normalize(&e)
 			add(e)
 		}
 	}
@@ -205,6 +199,25 @@ func Configured() []Entry {
 		out = append(out, byID[id])
 	}
 	return out
+}
+
+func normalize(e *Entry) {
+	if e.Kind == "" {
+		e.Kind = KindMCP
+	}
+	if e.Transport == "" {
+		if e.URL != "" {
+			e.Transport = "mcp-http"
+		} else if e.Command != "" {
+			e.Transport = "mcp-stdio"
+		}
+	}
+	if len(e.Platforms) == 0 {
+		e.Platforms = all
+	}
+	if e.Name == "" {
+		e.Name = e.ID
+	}
 }
 
 func readFileEnv(key string) string {
@@ -278,14 +291,13 @@ func (e Entry) status(platform string) string {
 // List renders the grouped catalog for this device (0 tokens).
 // filter: "" all, or conector|mcp|cli.
 func List(filter string) string {
-	switch strings.ToLower(strings.TrimSpace(filter)) {
+	filter = strings.ToLower(strings.TrimSpace(filter))
+	switch filter {
 	case "conectores", "connectors", "connector":
 		filter = string(KindConnector)
-	case "mcp", "cli", "conector", "":
-		filter = strings.ToLower(strings.TrimSpace(filter))
-	default:
-		return "Filtro no conocido: «" + filter + "». Usa conectores, mcp o cli."
 	}
+	// Any other filter is free text (correo, git, nube…): the
+	// desktop search box promises it, so the list must honor it.
 	platform := Platform()
 	entries := Configured()
 	var b strings.Builder
@@ -298,14 +310,25 @@ func List(filter string) string {
 		{KindConnector, "Conectores"}, {KindMCP, "MCP"}, {KindCLI, "CLI local"},
 	}
 	for _, g := range groups {
-		if filter != "" && string(g.kind) != filter {
+		if filter != "" && (filter == string(KindConnector) || filter == string(KindMCP) || filter == string(KindCLI)) && string(g.kind) != filter {
 			continue
 		}
-		fmt.Fprintf(&b, "\n%s:\n", g.title)
+		var group []Entry
 		for _, e := range entries {
 			if e.Kind != g.kind {
 				continue
 			}
+			if filter != "" && string(e.Kind) != filter &&
+				!strings.Contains(strings.ToLower(e.ID+" "+e.Name+" "+e.Description+" "+e.Transport), filter) {
+				continue
+			}
+			group = append(group, e)
+		}
+		if len(group) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "\n%s:\n", g.title)
+		for _, e := range group {
 			fmt.Fprintf(&b, "• %s [%s · %s] %s — %s\n", e.Name, e.ID, e.status(platform), e.Transport, e.Description)
 			if e.Setup != "" && e.status(platform) != "configurado" && e.status(platform) != "activo" {
 				fmt.Fprintf(&b, "  Configurar: %s\n", e.Setup)

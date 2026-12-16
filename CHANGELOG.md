@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.16] — Frontend completo: incluir conectores y MCP desde la interfaz
+
+Nota completa: [docs/version-0.21.16.md](docs/version-0.21.16.md)
+
+### Added
+- Desktop Conectores deja de ser una lista de texto: tarjetas con estado real y botones Probar / Usar en el chat / Incluir / Activar / Apagar / Borrar. Formulario «＋ Incluir conector / MCP» (MCP HTTP, MCP local, CLI, API) que guarda en `connectors.json` 0600 sin pegar secretos (solo el nombre de la variable del token), con validación anti-shell. Buscador de conectores con texto libre real (`correo`, `nube`, `git`). Test permanente contra botones muertos.
+
 ## [0.21.15] — Modelo local desde el chat, igual que en terminal
 
 Nota completa: [docs/version-0.21.15.md](docs/version-0.21.15.md)

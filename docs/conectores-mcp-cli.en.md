@@ -12,8 +12,12 @@ configured Chase stays complete locally and frequent work costs
   `lista mcp`, `lista cli`.
 - Terminal: `chase connectors`, `chase connectors mcp`,
   `chase connectors cli`.
-- Desktop: **Conectores/MCP/CLI** button and local
-  `/api/connectors` endpoint (127.0.0.1 only, session token).
+- Desktop: **Connectors** button with cards and real status per
+  entry; **Test**, **Use in chat**, **Include/activate**,
+  **Disable/enable** and **Delete** (your own only) buttons,
+  free-text search, and a **＋ Include connector / MCP** form.
+  Local `/api/connectors` endpoints (+ `/save`, `/delete`,
+  `/test`), 127.0.0.1 only with session token.
 - Android: **Conectores/MCP** button plus Settings fields for
   GemBridge MCP and connectors JSON (stored encrypted).
 
@@ -36,7 +40,15 @@ installed, unconfigured, a disabled template, or not applicable.
 
 ## Configure your own MCP
 
-In `chase.env` (0600) or Android Settings:
+The easy way is the desktop: **Connectors → ＋ Include connector /
+MCP**, fill in name, id and URL or command, and it is saved to
+`connectors.json` (0600) next to your config; chat, terminal,
+Telegram and Android read the same registry. Never paste the key
+into the form: only its variable name (`MY_MCP_TOKEN`). Disabled
+templates are included the same way, with **＋ Include /
+activate** on their card.
+
+By hand also works, in `chase.env` (0600) or Android Settings:
 
 ```text
 CHASE_CONNECTORS_JSON=[{"id":"my-mcp","name":"My MCP","kind":"mcp","transport":"mcp-http","url":"https://example.com/mcp","token_env":"MY_MCP_TOKEN"}]

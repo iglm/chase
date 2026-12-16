@@ -103,6 +103,29 @@ min-height:48px;max-height:190px;padding:6px 8px}
 #grafoCanvas{width:100%;flex:1;min-height:320px;background:var(--panel);border:1px solid var(--line);border-radius:16px;cursor:grab;touch-action:none}
 .info{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;white-space:pre-wrap;line-height:1.55;margin-top:10px;overflow-y:auto}
 #panelBody{flex:1;overflow-y:auto}
+/* connectors / MCP manager */
+#panelBody{white-space:normal}
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.conn-card{border:1px solid var(--line);background:var(--panel2);border-radius:15px;padding:13px 14px;line-height:1.45}
+.conn-card h3{margin:0 0 4px;font-size:15.5px}
+.conn-card p{color:var(--mut);font-size:13px;margin:5px 0}
+.conn-meta{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+.badge{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mut)}
+.badge.ok{color:var(--acc);border-color:var(--acc)}
+.badge.warn{color:var(--warn);border-color:var(--warn)}
+.conn-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.conn-actions button{padding:7px 11px;font-size:13px}
+#connForm{display:none;border:1px solid var(--acc);background:var(--panel);border-radius:16px;padding:16px;margin-bottom:12px}
+#connForm.show{display:block}
+#connForm h3{margin:0 0 4px}
+#connForm p{color:var(--mut);font-size:13.5px;line-height:1.5}
+.conn-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.conn-fields label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:5px}
+.conn-fields .full{grid-column:1/-1}
+.conn-fields input,.conn-fields select,.conn-fields textarea{padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit}
+#connMsg{white-space:pre-wrap;line-height:1.55}
+@media(max-width:820px){.conn-fields{grid-template-columns:1fr}}
+
 /* help dialog */
 dialog{border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:18px;max-width:640px;width:92vw;padding:22px 26px;line-height:1.6}
 dialog::backdrop{background:rgba(0,0,0,.55)}dialog h2{margin-top:0}dialog kbd{background:var(--panel2);border:1px solid var(--line);
@@ -282,10 +305,43 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 
 <section class="view" id="viewPanel">
 <div class="tools">
-<input id="panelFiltro" type="search" placeholder="Filtrar conectores (mcp, cli, correo…)" aria-label="Filtrar" style="flex:1;min-width:180px">
-<button class="cbtn" id="panelAplicar">Aplicar filtro</button>
+<input id="panelFiltro" type="search" placeholder="Buscar: mcp, cli, correo, nube, git…" aria-label="Buscar conectores" style="flex:1;min-width:180px">
+<button class="cbtn" id="panelAplicar">🔎 Buscar</button>
+<button class="cbtn" id="connTodos">Todos</button>
+<button class="cbtn" id="connSoloMcp">MCP</button>
+<button class="cbtn" id="connSoloCli">CLI</button>
+<button class="cbtn" id="btnConnNuevo" style="border-color:var(--acc)">＋ Incluir conector / MCP</button>
 <button class="cbtn" id="panelVolver">💬 Volver al chat</button>
 </div>
+<div id="connForm">
+<h3>🔌 Incluir un conector, MCP o CLI tuyo</h3>
+<p>Se guarda solo en este computador y Chase lo puede usar en el chat, la terminal y Telegram.
+<b>Nunca pegues aquí una clave o token:</b> escribe solo el <b>nombre</b> de la variable donde vive
+(ej. <code>MI_MCP_TOKEN</code>). Las herramientas MCP que actúan y los CLI siempre piden tu sí antes de ejecutar.</p>
+<div class="conn-fields">
+<label>Nombre visible<input id="cfNombre" placeholder="Mi MCP de archivos"></label>
+<label>Id corto (minúsculas)<input id="cfId" placeholder="mi-mcp"></label>
+<label>Tipo<select id="cfTipo">
+<option value="mcp-http">MCP por internet / red (HTTP)</option>
+<option value="mcp-stdio">MCP local (programa en este equipo)</option>
+<option value="cli">CLI local (programa instalado)</option>
+<option value="api">Conector API (URL)</option>
+</select></label>
+<label id="cfUrlWrap">URL<input id="cfUrl" placeholder="https://ejemplo.com/mcp"></label>
+<label id="cfCmdWrap" style="display:none">Comando (un solo programa, sin shell)<input id="cfCmd" placeholder="npx"></label>
+<label id="cfArgsWrap" style="display:none">Argumentos, uno por línea<textarea id="cfArgs" rows="3" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;/ruta/de/tu/carpeta"></textarea></label>
+<label>Variable del token (solo el nombre, opcional)<input id="cfTokenEnv" placeholder="MI_MCP_TOKEN"></label>
+<label>Herramientas permitidas MCP (opcional, separadas por coma)<input id="cfTools" placeholder="list_files, read_file"></label>
+<label class="full">Descripción (opcional)<input id="cfDesc" placeholder="Para qué sirve"></label>
+<label><span><input type="checkbox" id="cfActivo" checked style="width:20px;height:20px;vertical-align:middle"> Activado al guardar</span></label>
+</div>
+<div class="conn-actions">
+<button class="cbtn" id="cfGuardar" style="border-color:var(--acc)">💾 Guardar en este computador</button>
+<button class="cbtn" id="cfCancelar">Cancelar</button>
+</div>
+<p id="cfMsg" role="status"></p>
+</div>
+<div class="info" id="connMsg" style="display:none"></div>
 <div class="info" id="panelBody">Cargando…</div>
 </section>
 </main>
@@ -559,14 +615,96 @@ $('btnTools').onclick=()=>send('herramientas');
 $('btnStatus').onclick=()=>send('status');
 $('btnAyuda').onclick=()=>$('ayuda').showModal();
 $('menuBtn').onclick=()=>$('side').classList.toggle('open');
+/* ---------- conectores / MCP: ver, incluir, probar, activar ---------- */
+let connEntries=[];
+function connMsg(t){const el=$('connMsg');el.style.display=t?'block':'none';el.textContent=t||''}
+function connBadge(t,cls){const b=document.createElement('span');b.className='badge'+(cls?' '+cls:'');b.textContent=t;return b}
+function connBtn(label,title,fn){const b=document.createElement('button');b.className='cbtn';b.textContent=label;b.title=title||'';b.onclick=fn;return b}
+async function connTest(e){connMsg('Probando «'+e.name+'» de verdad, sin ejecutar herramientas…');
+ try{const j=await api('/api/connectors/test',{method:'POST',body:JSON.stringify({id:e.id})});connMsg(j.message)}
+ catch(err){connMsg('⚠️ No pude probar: '+err)}}
+function connUsar(e){show('chat');
+ const pre=e.kind==='mcp'?('mcp '+e.id+' '):(e.kind==='cli'?('cli '+e.id+' '):'conectores');
+ m.value=pre;cuenta();m.focus();
+ toast(e.kind==='conector'?'Escribe «conectores» o pide lo que necesitas en lenguaje normal.':'Completa el mensaje y envía: Chase pide tu sí si la acción actúa.')}
+function connEditar(e){$('connForm').classList.add('show');
+ $('cfNombre').value=e.name||'';$('cfId').value=e.id||'';
+ $('cfTipo').value=(e.transport==='mcp-http'||e.transport==='mcp-stdio'||e.transport==='cli')?e.transport:'api';
+ $('cfUrl').value=e.url||'';$('cfCmd').value=e.command||'';
+ $('cfArgs').value=(e.args||[]).join('\n');$('cfTokenEnv').value=e.token_env||'';
+ $('cfTools').value=(e.tools||[]).join(', ');$('cfDesc').value=e.description||'';
+ $('cfActivo').checked=!!e.enabled;$('cfMsg').textContent='';
+ cfTipoUI();$('connForm').scrollIntoView({behavior:'smooth',block:'start'});$('cfNombre').focus()}
+async function connToggle(e){const copy=Object.assign({},e);copy.enabled=!e.enabled;
+ delete copy.status;delete copy.applies;delete copy.user;
+ try{const j=await api('/api/connectors/save',{method:'POST',body:JSON.stringify(copy)});
+  toast(j.message);abrirPanel()}catch(err){connMsg('⚠️ '+err)}}
+async function connBorrar(e){if(!confirm('¿Borrar «'+e.name+'» de tus conectores guardados?'))return;
+ try{const j=await api('/api/connectors/delete',{method:'POST',body:JSON.stringify({id:e.id})});
+  toast(j.message);abrirPanel()}catch(err){connMsg('⚠️ '+err)}}
+function pintarConectores(entries){
+ const body=$('panelBody');body.textContent='';
+ if(!entries.length){body.textContent='Sin resultados para esa búsqueda. Prueba: mcp, cli, correo, nube, git…';return}
+ const grid=document.createElement('div');grid.className='conn-grid';
+ entries.forEach(e=>{
+  const card=document.createElement('div');card.className='conn-card';
+  const h=document.createElement('h3');h.textContent=e.name;card.appendChild(h);
+  const meta=document.createElement('div');meta.className='conn-meta';
+  const ok=['activo','configurado','instalado','disponible'].includes(e.status);
+  meta.appendChild(connBadge(e.status,ok?'ok':'warn'));
+  meta.appendChild(connBadge(e.kind+' · '+e.transport));
+  meta.appendChild(connBadge(e.id));
+  if(e.user)meta.appendChild(connBadge('tuyo, guardado aquí','ok'));
+  if(!e.applies)meta.appendChild(connBadge('no aplica aquí','warn'));
+  card.appendChild(meta);
+  const d=document.createElement('p');d.textContent=e.description||'';card.appendChild(d);
+  if(e.setup&&!ok){const sp=document.createElement('p');sp.textContent='Configurar: '+e.setup;card.appendChild(sp)}
+  const act=document.createElement('div');act.className='conn-actions';
+  act.appendChild(connBtn('▶ Probar','Prueba real sin ejecutar herramientas',()=>connTest(e)));
+  act.appendChild(connBtn('💬 Usar en el chat','Prepara el mensaje en el chat',()=>connUsar(e)));
+  if(e.transport!=='builtin'&&e.transport!=='channel')
+   act.appendChild(connBtn(e.user?'✏️ Editar':'＋ Incluir / activar','Incluirlo o editarlo con el formulario',()=>connEditar(e)));
+  if(e.user||e.status==='plantilla apagada')
+   act.appendChild(connBtn(e.enabled?'⏸ Apagar':'▶ Activar','Activar o apagar sin borrar',()=>connToggle(e)));
+  if(e.user)act.appendChild(connBtn('🗑 Borrar','Borrar de tus conectores guardados',()=>connBorrar(e)));
+  card.appendChild(act);grid.appendChild(card)});
+ body.appendChild(grid)}
 async function abrirPanel(){show('panel');$('titulo').textContent='🔌 Conectores, MCP y CLI';
- $('estado').textContent='Catálogo local de Chase para esta plataforma. Filtra por palabra: mcp, cli, correo, nube…';
+ $('estado').textContent='Todo lo que Chase puede conectar en este equipo: prueba, incluye los tuyos, actívalos o apágalos desde aquí. Nada es obligatorio y listar cuesta 0 tokens.';
  $('panelBody').textContent='Cargando…';
  try{const f=$('panelFiltro').value.trim();
   const j=await api('/api/connectors'+(f?'?filter='+encodeURIComponent(f):''));
-  $('panelBody').textContent=j.text||'Sin resultados para ese filtro.'}
+  connEntries=j.entries||[];pintarConectores(connEntries)}
  catch(e){$('panelBody').textContent='No pude cargar conectores: '+e}}
+function cfTipoUI(){const t=$('cfTipo').value;
+ $('cfUrlWrap').style.display=(t==='mcp-http'||t==='api')?'flex':'none';
+ $('cfCmdWrap').style.display=(t==='mcp-stdio'||t==='cli')?'flex':'none';
+ $('cfArgsWrap').style.display=(t==='mcp-stdio'||t==='cli')?'flex':'none'}
+async function cfGuardarFn(){
+ const t=$('cfTipo').value;
+ const kind=t==='cli'?'cli':(t==='api'?'conector':'mcp');
+ const entry={id:$('cfId').value.trim().toLowerCase(),name:$('cfNombre').value.trim(),
+  kind:kind,transport:t,description:$('cfDesc').value.trim(),
+  url:$('cfUrl').value.trim(),command:$('cfCmd').value.trim(),
+  args:$('cfArgs').value.split('\n').map(x=>x.trim()).filter(x=>x),
+  token_env:$('cfTokenEnv').value.trim(),
+  tools:$('cfTools').value.split(',').map(x=>x.trim()).filter(x=>x),
+  enabled:$('cfActivo').checked};
+ $('cfMsg').textContent='Guardando…';
+ try{const j=await api('/api/connectors/save',{method:'POST',body:JSON.stringify(entry)});
+  $('cfMsg').textContent=j.message;connMsg(j.message);toast('Conector guardado en este computador.');
+  $('panelFiltro').value='';abrirPanel()}
+ catch(e){$('cfMsg').textContent='⚠️ '+e}}
 $('btnConn').onclick=abrirPanel;$('panelAplicar').onclick=abrirPanel;
+$('connTodos').onclick=()=>{$('panelFiltro').value='';abrirPanel()};
+$('connSoloMcp').onclick=()=>{$('panelFiltro').value='mcp';abrirPanel()};
+$('connSoloCli').onclick=()=>{$('panelFiltro').value='cli';abrirPanel()};
+$('btnConnNuevo').onclick=()=>{const f=$('connForm');f.classList.toggle('show');
+ if(f.classList.contains('show')){$('cfMsg').textContent='';cfTipoUI();$('cfNombre').focus()}};
+$('cfTipo').addEventListener('change',cfTipoUI);
+$('cfGuardar').onclick=cfGuardarFn;
+$('cfCancelar').onclick=()=>$('connForm').classList.remove('show');
+let connT;$('panelFiltro').addEventListener('input',()=>{clearTimeout(connT);connT=setTimeout(abrirPanel,220)});
 $('panelFiltro').addEventListener('keydown',e=>{if(e.key==='Enter')abrirPanel()});
 $('panelVolver').onclick=()=>show('chat');
 /* theme + font size, remembered on this computer */

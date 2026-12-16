@@ -75,6 +75,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/chats/rename", s.renameChat)
 	mux.HandleFunc("/api/chats/delete", s.deleteChat)
 	mux.HandleFunc("/api/connectors", s.connectors)
+	mux.HandleFunc("/api/connectors/save", s.connectorsSave)
+	mux.HandleFunc("/api/connectors/delete", s.connectorsDelete)
+	mux.HandleFunc("/api/connectors/test", s.connectorsTest)
 	mux.HandleFunc("/api/graph", s.graph)
 	mux.HandleFunc("/api/status", s.status)
 	mux.HandleFunc("/api/notes", s.notes)
@@ -134,8 +137,84 @@ func (s *Server) connectors(w http.ResponseWriter, r *http.Request) {
 	if !s.authed(w, r) {
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"text": connectors.List(r.URL.Query().Get("filter")), "platform": connectors.Platform()})
+	filter := r.URL.Query().Get("filter")
+	writeJSON(w, map[string]any{
+		"text": connectors.List(filter), "platform": connectors.Platform(),
+		"entries": connectors.Views(filter),
+	})
+}
+
+// connectorsSave includes or edits one owner connector/MCP/CLI
+// from the desktop form. Validation and persistence live in the
+// connectors package; secrets never pass through here (only the
+// NAME of the token variable).
+func (s *Server) connectorsSave(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	var e connectors.Entry
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&e); err != nil {
+		http.Error(w, "datos inválidos", http.StatusBadRequest)
+		return
+	}
+	saved, err := connectors.SaveUserEntry(e)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "id": saved.ID,
+		"message": "✅ «" + saved.Name + "» guardado en este computador. Ya lo puedes probar aquí o usarlo en el chat."})
+}
+
+func (s *Server) connectorsDelete(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil {
+		http.Error(w, "datos inválidos", http.StatusBadRequest)
+		return
+	}
+	if err := connectors.DeleteUserEntry(req.ID); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "message": "🗑 «" + req.ID + "» borrado de tus conectores guardados."})
+}
+
+// connectorsTest proves one entry for real (MCP tools/list, CLI
+// installed, built-in active) without executing tools or commands.
+func (s *Server) connectorsTest(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil {
+		http.Error(w, "datos inválidos", http.StatusBadRequest)
+		return
+	}
+	text, err := connectors.Test(req.ID)
+	if err != nil {
+		writeJSON(w, map[string]any{"ok": false, "message": "⚠️ " + err.Error()})
+		return
+	}
+	writeJSON(w, map[string]any{"ok": true, "message": text})
 }
 
 // chatKind classifies a session for the sidebar. Legacy sessions

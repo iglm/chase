@@ -12,8 +12,13 @@ ninguno, Chase sigue completo en local y lo frecuente cuesta
   `lista mcp`, `lista cli`, `qué conectores tienes`.
 - Terminal: `chase connectors`, `chase connectors mcp`,
   `chase connectors cli`.
-- Desktop: botón **Conectores/MCP/CLI** y endpoint local
-  `/api/connectors` (solo 127.0.0.1, con token de sesión).
+- Desktop: botón **Conectores** con tarjetas y estado real de
+  cada entrada; botones **Probar**, **Usar en el chat**,
+  **Incluir/activar**, **Apagar/activar** y **Borrar** (solo los
+  tuyos), buscador con texto libre (`correo`, `nube`, `git`…) y
+  formulario **＋ Incluir conector / MCP**. Endpoints locales
+  `/api/connectors` (+ `/save`, `/delete`, `/test`), solo
+  127.0.0.1 con token de sesión.
 - Android: botón **Conectores/MCP** y campos en Configurar para
   GemBridge MCP y conectores JSON (guardados cifrados).
 
