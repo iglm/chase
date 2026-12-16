@@ -33,8 +33,22 @@ web, PDF y texto largo:
 - Contrato de micro-tarea: «Chase es el agente, tú solo redactas
   la respuesta final breve: sin razonamiento visible, sin JSON,
   sin tool-calls, sin inventar que buscaste o ejecutaste».
-- Contexto encogido cabeza+cola conservando la pregunta, para
-  contextos de 2k–8k; techo de 400 tokens de salida.
+- **Ventana pequeña gestionada, no sufrida** (`internal/model/context.go`):
+  declara la ventana real con `CHASE_MODEL_CONTEXT_TOKENS`
+  (ej. `2048`); sin declarar, el perfil `tiny` asume 2048 en
+  vez de desbordar en silencio. Chase reserva primero la
+  respuesta (máx. 1/4 de la ventana), conserva la pregunta
+  textual, pagina la evidencia por relevancia a 0 tokens
+  —deduplicada, en orden original— y declara dentro del
+  prompt cuántas líneas quedaron fuera; la evidencia completa
+  sigue en la memoria/grafo local y se re-pagina en la
+  siguiente micro-tarea. Si el proveedor rechaza por longitud
+  de contexto, Chase reduce el presupuesto a la mitad y
+  reintenta (2 veces) en vez de fallar el turno. El troceo de
+  textos largos adapta su tamaño a la misma ventana. La
+  ventana limita **una llamada**, nunca la memoria ni el
+  trabajo total de Chase: estado, herramientas, planificación
+  y verificación viven en Go, no en el contexto del modelo.
 - Limpieza local de bloques de razonamiento y fugas de
   tool-call, validación y **una** reparación corta si el modelo
   fuga formato. Todos los intentos quedan en el ledger.

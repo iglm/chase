@@ -32,8 +32,21 @@ web, PDF and long text:
 - Micro-task contract: "Chase is the agent, you only write the
   short final answer: no visible reasoning, no JSON, no
   tool-calls, no pretending you searched or executed".
-- Head+tail shrunk context keeping the question, for 2k–8k
-  contexts; 400-token output ceiling.
+- **Small window managed, not suffered** (`internal/model/context.go`):
+  declare the real window with `CHASE_MODEL_CONTEXT_TOKENS`
+  (e.g. `2048`); undeclared, the `tiny` profile assumes 2048
+  instead of overflowing silently. Chase reserves the answer
+  first (max 1/4 of the window), keeps the question verbatim,
+  pages evidence by relevance at 0 tokens —deduplicated, in
+  original order— and declares inside the prompt how many
+  lines were paged out; the full evidence stays in local
+  memory/graph and is re-paged on the next micro-task. If the
+  provider rejects for context length, Chase halves the
+  budget and retries (twice) instead of failing the turn.
+  Long-text chunking adapts to the same window. The window
+  limits **one call**, never Chase's memory or total work:
+  state, tools, planning and verification live in Go, not in
+  the model's context.
 - Local cleanup of reasoning blocks and tool-call leakage,
   validation and **one** short repair if the model leaks
   format. Every attempt lands in the ledger.

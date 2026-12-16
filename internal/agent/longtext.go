@@ -86,9 +86,37 @@ func splitInstruction(msg string) (instruction, body string, explicit bool) {
 	return "Ejecuta íntegramente el prompt del usuario: cumple cada requisito, conserva cada dato y entrega el resultado completo, sin omitir partes.", msg, false
 }
 
+// chunkRunesFor adapts chunk size to the model's declared
+// context window: a 2048-token local model gets ~2700-rune
+// chunks so instruction+chunk+answer fit its window, instead
+// of the 4200-rune default sized for larger windows. The
+// window limits one call, never the total text Chase eats.
+func (a *Agent) chunkRunesFor(strong bool) int {
+	if a.Client == nil {
+		return chunkRunes
+	}
+	w := a.Client.ContextWindowTokens(strong)
+	if w <= 0 {
+		return chunkRunes
+	}
+	// Reserve ~700 tokens for instruction, fences and answer.
+	size := (w - 700) * 3
+	if size < 900 {
+		size = 900
+	}
+	if size > chunkRunes {
+		size = chunkRunes
+	}
+	return size
+}
+
 // chunkLongText splits by paragraphs first, then sentences, then
-// hard rune cuts, so no chunk exceeds chunkRunes.
+// hard rune cuts, so no chunk exceeds the given size.
 func chunkLongText(body string) []string {
+	return chunkLongTextSize(body, chunkRunes)
+}
+
+func chunkLongTextSize(body string, chunkRunes int) []string {
 	var chunks []string
 	var cur strings.Builder
 	flush := func() {
@@ -196,7 +224,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 	if explicit {
 		body = stripNoise(body)
 	}
-	chunks := chunkLongText(body)
+	chunks := chunkLongTextSize(body, a.chunkRunesFor(strong))
 	totalRunes := len([]rune(body))
 	header := fmt.Sprintf("📄 Prompt largo recibido completo: %d caracteres, partido en %d trozos (sin límite de tamaño ni de trozos). ",
 		totalRunes, len(chunks))

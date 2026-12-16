@@ -127,15 +127,34 @@ func (c *Client) ManagedAskMessages(system, user string, strong bool, maxOutput 
 	profile := c.ProfileFor(strong)
 	switch profile {
 	case ProfileTiny:
-		system = tinyContract + "\n" + capRunes(system, 700, 500)
-		user = capRunes(user, 2200, 3800)
+		system = tinyContract + "\n" + system
 		if maxOutput <= 0 || maxOutput > 400 {
 			maxOutput = 400
 		}
 	case ProfileFrontier:
 		system = system + "\n" + frontierContract
 	}
-	answer, inTok, outTok, err := c.AskMessages(system, user, strong, maxOutput)
+	// Page the call into the declared context window (tiny
+	// assumes 2048): output reserved first, question verbatim,
+	// evidence ranked and omission declared. If the real
+	// window is smaller than declared, halve and retry twice
+	// instead of failing the turn.
+	window := c.ContextWindowTokens(strong)
+	var answer string
+	var inTok, outTok int
+	var err error
+	scale := 1.0
+	for attempt := 0; attempt < 3; attempt++ {
+		plan := planContext(system, user, maxOutput, window, scale)
+		var aIn, aOut int
+		answer, aIn, aOut, err = c.AskMessages(plan.system, plan.user, strong, plan.maxOut)
+		inTok += aIn
+		outTok += aOut
+		if err == nil || !isContextOverflow(err) || window <= 512 {
+			break
+		}
+		scale /= 2
+	}
 	if err != nil {
 		return answer, inTok, outTok, err
 	}
@@ -149,7 +168,8 @@ func (c *Client) ManagedAskMessages(system, user string, strong bool, maxOutput 
 	// One repair micro-call: the model failed the contract, Chase
 	// re-asks shorter instead of delivering leakage or giving up.
 	repairUser := "Tu respuesta anterior no cumplió el formato. Responde de nuevo SOLO la respuesta final breve, sin razonamiento, sin JSON y sin herramientas.\n\nPregunta original:\n" + capRunes(user, 800, 2200)
-	answer2, in2, out2, err2 := c.AskMessages(tinyContract, repairUser, strong, maxOutput)
+	repairPlan := planContext(tinyContract, repairUser, maxOutput, window, scale)
+	answer2, in2, out2, err2 := c.AskMessages(repairPlan.system, repairPlan.user, strong, repairPlan.maxOut)
 	inTok += in2
 	outTok += out2
 	if err2 != nil {
