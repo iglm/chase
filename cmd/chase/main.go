@@ -27,6 +27,7 @@ import (
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/envfile"
+	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
@@ -66,7 +67,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -97,10 +98,34 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "graph" || mode == "grafo" {
+		// chase graph [--json] [-cerebro dir]: Android/desktop data, 0 tokens.
+		dir := envfile.DefaultCerebro()
+		asJSON := false
+		for i, arg := range os.Args[1:] {
+			if arg == "--json" || arg == "-json" {
+				asJSON = true
+			}
+			if arg == "-cerebro" && i+2 < len(os.Args) {
+				dir = os.Args[i+2]
+			}
+		}
+		g, err := graph.Build(dir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if asJSON {
+			_ = json.NewEncoder(os.Stdout).Encode(g)
+		} else {
+			fmt.Printf("Grafo: %d notas, %d etiquetas, %d faltantes, %d conexiones, %d huérfanas\n", g.Stats.Notes, g.Stats.Tags, g.Stats.Missing, g.Stats.Edges, g.Stats.Orphans)
+		}
+		return
 	}
 	if mode == "connectors" || mode == "conectores" || mode == "mcp" || mode == "cli" {
 		if err := runConnectors(mode, os.Args[1:]); err != nil {
@@ -129,10 +154,20 @@ func main() {
 	sched := flag.Bool("scheduler", false, "run the safe cron daemon (allowlisted actions, budget, JSONL log)")
 	usageDays := flag.Int("usage-days", 0, "print the real savings measurement for the last N days (14 = standard) and exit; 0 tokens")
 	usageJSON := flag.Bool("usage-json", false, "with -usage-days, print the measurement as JSON instead of text")
+	graphJSON := flag.Bool("graph-json", false, "print cerebro knowledge graph as JSON and exit; 0 tokens")
 	usageLang := flag.String("usage-lang", "", "language of the usage report: es or en (default: CHASE_LANG, Spanish unless configured otherwise)")
 	flag.Parse()
 	if *version {
 		fmt.Println("Chase", buildinfo.Version)
+		return
+	}
+	if *graphJSON {
+		g, err := graph.Build(*cerebro)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(g)
 		return
 	}
 	if setupMode || *setupFlag {

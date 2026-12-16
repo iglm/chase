@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/connectors"
+	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/ui"
 )
@@ -67,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/chats/rename", s.renameChat)
 	mux.HandleFunc("/api/chats/delete", s.deleteChat)
 	mux.HandleFunc("/api/connectors", s.connectors)
+	mux.HandleFunc("/api/graph", s.graph)
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)
@@ -90,6 +92,21 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	fmt.Fprint(w, strings.ReplaceAll(page, "__TOKEN__", s.Token))
+}
+
+// graph serves the knowledge graph of the cerebro (notes,
+// wikilinks, tags) built locally at 0 tokens for the Grafo section.
+func (s *Server) graph(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) {
+		return
+	}
+	g, err := graph.Build(s.Agent.Cerebro)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(g)
 }
 
 func (s *Server) connectors(w http.ResponseWriter, r *http.Request) {

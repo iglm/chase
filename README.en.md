@@ -307,6 +307,12 @@ never enters; from the public one, only method. Canonical map with
 credits, licenses, what is integrated, what is optional and how
 Chase updates when the author improves a companion:
 [docs/tecnologias-del-autor.en.md](docs/tecnologias-del-autor.en.md).
+Wave-1 integration map (which Go repo already lives in Chase, what is
+a reimplementation, what is optional and what is not claimed yet):
+[docs/integracion-repos-go.en.md](docs/integracion-repos-go.en.md).
+Cerebro interconnection graph, local and at 0 tokens
+(desktop, Android and `chase graph`):
+[docs/grafo-interconexiones.en.md](docs/grafo-interconexiones.en.md).
 
 ## Tiny offline models and frontier without fear
 

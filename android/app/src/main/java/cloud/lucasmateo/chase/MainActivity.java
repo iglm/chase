@@ -136,6 +136,7 @@ public final class MainActivity extends Activity {
         buttons2.addView(button("📷 Leer foto", v -> pickImage()));
         buttons2.addView(button("Ahorro 14 días", v -> send("/ahorro14")));
         buttons2.addView(button("Conectores/MCP", v -> send("conectores")));
+        buttons2.addView(button("🕸 Grafo", v -> showGraph()));
         root.addView(buttons2);
 
         scroll = new ScrollView(this);
@@ -194,6 +195,40 @@ public final class MainActivity extends Activity {
                     : intent.getParcelableExtra(Intent.EXTRA_STREAM);
             if (uri != null) runOcr(uri);
         }
+    }
+
+    /** Graph section: interconnections of the cerebro, native canvas. */
+    private void showGraph() {
+        append("Chase", "🕸 Cargando grafo local (0 tokens)…");
+        io.execute(() -> {
+            try {
+                String json = engine.graphJson();
+                runOnUiThread(() -> {
+                    GraphView gv = new GraphView(this);
+                    TextView info = new TextView(this);
+                    info.setPadding(dp(14), dp(10), dp(14), dp(10));
+                    LinearLayout box = new LinearLayout(this);
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.addView(gv, new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, dp(520)));
+                    box.addView(info);
+                    gv.setListener(info::setText);
+                    try {
+                        gv.load(json);
+                        info.setText(gv.stats() + "\nToca un nodo para ver vecinos; pellizca para zoom.");
+                    } catch (Exception e) {
+                        info.setText("No pude leer el grafo: " + e.getMessage());
+                    }
+                    new AlertDialog.Builder(this)
+                            .setTitle("🕸 Grafo de interconexiones")
+                            .setView(box)
+                            .setPositiveButton("Cerrar", null)
+                            .show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> append("Chase", "🕸 No pude cargar el grafo: " + e.getMessage()));
+            }
+        });
     }
 
     private String localeTag() {

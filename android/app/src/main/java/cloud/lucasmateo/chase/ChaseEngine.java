@@ -223,6 +223,21 @@ public final class ChaseEngine {
         return text;
     }
 
+    /** Knowledge graph JSON from the Go core, local, 0 tokens. */
+    public String graphJson() throws Exception {
+        List<String> args = new ArrayList<>();
+        args.add("-graph-json");
+        Process p = builder(args).redirectErrorStream(true).start();
+        StringBuilder out = new StringBuilder();
+        try (BufferedReader r = new BufferedReader(
+                new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) out.append(line).append('\n');
+        }
+        p.waitFor();
+        return out.toString().trim();
+    }
+
     /** Long-running channel process (-telegram / -scheduler). */
     public Process startDaemon(String flag) throws Exception {
         List<String> args = new ArrayList<>();

@@ -237,6 +237,11 @@ func detectRatePeriod(s string) (float64, string) {
 
 var reRateConv = regexp.MustCompile(`(?i)convierte\s+(\d+(?:[.,]\d+)?)\s*%?\s*(.+?)\s+a\s+(.+)`)
 
+// reFinanceEval matches TIR/VPN/VAN/payback as whole words only:
+// a substring match hijacked phrases like "partir la aplicación"
+// (contains "tir") into the finance suite (real-test defect M-220).
+var reFinanceEval = regexp.MustCompile(`\b(tir|vpn|van|payback)\b`)
+
 func RunFinanceSuite(input string) (string, bool) {
 	low := strings.ToLower(strings.TrimSpace(input))
 
@@ -302,7 +307,7 @@ func RunFinanceSuite(input string) (string, bool) {
 	}
 
 	// 3. TIR, VPN y Payback
-	if strings.Contains(low, "tir") || strings.Contains(low, "vpn") || strings.Contains(low, "van") || strings.Contains(low, "payback") {
+	if reFinanceEval.MatchString(low) {
 		nums := ExtractNumbers(input)
 		if len(nums) < 3 {
 			return "Para TIR/VPN/Payback indica tasa y flujos (ej: calcula tir y vpn al 10% de inversión -50000 y flujos 15000, 20000, 25000).", true

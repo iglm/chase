@@ -40,7 +40,7 @@ var localRuntimes = map[string]bool{
 	"localai": true, "vllm": true, "jan": true, "gpt4all": true,
 }
 
-var tinySizeRe = regexp.MustCompile(`(?i)(^|[^0-9])(0\.[0-9]+|[1-4])\s*b([^a-z0-9]|$)|mini|tiny|small|nano|micro|lite|haiku|flash-lite`)
+var tinySizeRe = regexp.MustCompile(`(?i)(^|[^0-9])(0\.[0-9]+|[1-4](\.[0-9]+)?)\s*b([^a-z0-9]|$)|mini|tiny|small|nano|micro|lite|haiku|flash-lite`)
 
 // ProfileFor reports the managed profile for this client/tier.
 func (c *Client) ProfileFor(strong bool) Profile {

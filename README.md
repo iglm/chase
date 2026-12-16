@@ -311,6 +311,12 @@ privado no entra; del público solo método. Mapa canónico con
 créditos, licencias, qué está integrado, qué es opcional y cómo se
 actualiza Chase cuando el autor mejora un companion:
 [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md).
+Mapa de integración ola 1 (qué repo Go ya vive en Chase, qué es
+reimplementación, qué es opcional y qué todavía no se afirma):
+[docs/integracion-repos-go.md](docs/integracion-repos-go.md).
+Grafo de interconexiones del cerebro, local y a 0 tokens
+(desktop, Android y `chase graph`):
+[docs/grafo-interconexiones.md](docs/grafo-interconexiones.md).
 
 ## Modelos pequeñísimos offline y frontera sin miedo
 

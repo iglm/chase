@@ -600,6 +600,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return Reply{Text: res.Answer, Route: res.Route}, nil
 		}
 	}
+	if rep, ok := a.graphAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.mailCloudAnswer(msg); ok {
 		return rep, nil
 	}
