@@ -67,7 +67,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -98,10 +98,15 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "where" || mode == "instancia" || mode == "universal" {
+		lang := os.Getenv("CHASE_LANG")
+		fmt.Println(envfile.CurrentInstance().Describe(lang))
+		return
 	}
 	if mode == "graph" || mode == "grafo" {
 		// chase graph [--json] [-cerebro dir]: Android/desktop data, 0 tokens.

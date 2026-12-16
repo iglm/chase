@@ -121,6 +121,37 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {path: dist, merge-multiple: true}
+      - name: Assemble USB portable package
+        run: |
+          python3 - <<'PYEOF'
+          import io, os, shutil, tarfile, zipfile
+          root = "usb/ChaseUSB"
+          shutil.rmtree("usb", ignore_errors=True)
+          shutil.copytree("portable", root)
+          shutil.copy("README.md", root); shutil.copy("README.en.md", root); shutil.copy("LICENSE", root)
+          shutil.copy("docs/usb-portable.md", root); shutil.copy("docs/usb-portable.en.md", root)
+          def from_zip(asset, dest):
+              with zipfile.ZipFile(asset) as z:
+                  data = z.read("chase/chase.exe")
+              os.makedirs(os.path.dirname(dest), exist_ok=True)
+              open(dest, "wb").write(data)
+          def from_tar(asset, dest):
+              with tarfile.open(asset, "r:gz") as t:
+                  data = t.extractfile("chase/chase").read()
+              os.makedirs(os.path.dirname(dest), exist_ok=True)
+              open(dest, "wb").write(data); os.chmod(dest, 0o755)
+          from_zip("dist/chase-windows-amd64.zip", f"{root}/bin/windows-amd64/chase.exe")
+          from_tar("dist/chase-linux-amd64.tar.gz", f"{root}/bin/linux-amd64/chase")
+          from_tar("dist/chase-linux-arm64.tar.gz", f"{root}/bin/linux-arm64/chase")
+          from_tar("dist/chase-macos-amd64.tar.gz", f"{root}/bin/macos-amd64/chase")
+          from_tar("dist/chase-macos-arm64.tar.gz", f"{root}/bin/macos-arm64/chase")
+          with zipfile.ZipFile("dist/chase-usb-portable.zip", "w", zipfile.ZIP_DEFLATED) as z:
+              for base, _, files in os.walk(root):
+                  for name in files:
+                      path = os.path.join(base, name)
+                      z.write(path, os.path.relpath(path, "usb"))
+          PYEOF
+          unzip -l dist/chase-usb-portable.zip
       - name: Checksums and release
         env:
           GH_TOKEN: ${{ github.token }}

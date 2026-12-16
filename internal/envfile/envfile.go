@@ -18,6 +18,9 @@ func Candidates() []string {
 	if v := os.Getenv("CHASE_ENV_FILE"); v != "" {
 		out = append(out, v)
 	}
+	if v := PortableConfigPath(); v != "" {
+		out = append(out, v)
+	}
 	// Per-user config (where setup writes) wins over a stray
 	// ./chase.env in the current folder: an old file in Descargas
 	// must never shadow the fresh setup or hijack the API base.
@@ -48,6 +51,9 @@ func DefaultSetupPath() string {
 	if v := os.Getenv("CHASE_ENV_FILE"); v != "" {
 		return v
 	}
+	if v := PortableConfigPath(); v != "" {
+		return v
+	}
 	if runtime.GOOS == "windows" {
 		if v := os.Getenv("LOCALAPPDATA"); v != "" {
 			return filepath.Join(v, "Chase", "chase.env")
@@ -63,6 +69,9 @@ func DefaultSetupPath() string {
 // Windows install (examples/cerebro does not ship in the zip).
 func DefaultCerebro() string {
 	if v := os.Getenv("CHASE_CEREBRO"); v != "" {
+		return v
+	}
+	if v := PortableCerebroPath(); v != "" {
 		return v
 	}
 	if runtime.GOOS == "windows" {

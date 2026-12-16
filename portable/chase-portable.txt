@@ -1,0 +1,2 @@
+Chase portable USB. Config and memory stay in this folder.
+Chase portable USB. La configuración y la memoria quedan en esta carpeta.

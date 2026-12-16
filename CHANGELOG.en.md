@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.2] — Portable USB and remote Telegram
+
+Full note: [docs/version-0.21.2.en.md](docs/version-0.21.2.en.md)
+
 ## [0.21.1] — "yes" runs your goal
 
 Full note: [docs/version-0.21.1.en.md](docs/version-0.21.1.en.md)

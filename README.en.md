@@ -57,6 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Unzip and run `chase.exe setup`; then `chase.exe` |
 | 🤖 Android (phone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Install the APK and open Chase |
+| 💾 Portable USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Extract to USB, open the Telegram/Desktop launcher; guide: [docs/usb-portable.en.md](docs/usb-portable.en.md) |
 | 🐧 Linux PC/server | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Unzip (or `sudo apt install ./chase-linux-amd64.deb`) and `chase setup` |
 | 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz)** | Unzip and `./chase setup` |
 | 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz)** | Unzip and `./chase setup` |
@@ -108,10 +109,10 @@ work, on your PC, server or phone. GemBridge is an **optional**
 external hand for large assignments; without it, Chase carries
 on and the assignment waits.
 
-Current code version: **0.21.1**
+Current code version: **0.21.2**
 > Talking to Chase needs no Telegram or WhatsApp: `chase` opens the terminal chat and `chase desktop` the local desktop chat.
 
-([notes](docs/version-0.21.1.en.md)). Installers and the APK
+([notes](docs/version-0.21.2.en.md)). Installers and the APK
 are published per stable release on
 [Releases](https://github.com/iglm/chase/releases); an installed
 Chase updates with `/update` —verified SHA-256, previous

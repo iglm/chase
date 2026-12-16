@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.2] — USB portable y Telegram remoto
+
+Nota completa: [docs/version-0.21.2.md](docs/version-0.21.2.md)
+
 ## [0.21.1] — «sí» ejecuta tu meta
 
 Nota completa / Full note: [docs/version-0.21.1.md](docs/version-0.21.1.md)

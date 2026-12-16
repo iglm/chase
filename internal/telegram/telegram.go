@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/statefile"
 	"github.com/iglm/chase/internal/voice"
 )
@@ -480,6 +481,14 @@ func (b *Bot) saveOffset(n int64) {
 // Run long-polls until ctx is cancelled. Without a token it refuses
 // to start (fail closed) instead of crash-looping under systemd.
 func (b *Bot) Run(ctx context.Context) error {
+	if role := envfile.TelegramRole(); role != "active" {
+		// Universal wiring: USB/Termux/server copies may share the
+		// cerebro, but only one may poll a bot token. Standby waits
+		// without touching getUpdates, so it never causes HTTP 409.
+		b.log.Printf("Telegram en %s: esta instancia no escucha el bot (CHASE_TELEGRAM_ROLE=%s)", role, role)
+		<-ctx.Done()
+		return nil
+	}
 	if b.cfg.Token == "" {
 		return fmt.Errorf("falta CHASE_TELEGRAM_BOT_TOKEN en el entorno: crea un bot propio con BotFather (no reutilices el token de otro bot en marcha)")
 	}

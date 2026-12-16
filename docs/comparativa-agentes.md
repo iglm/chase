@@ -43,5 +43,3 @@ Chase es mejor cuando el costo por turno, la privacidad local, el
 offline y la previsibilidad importan. Es peor cuando se necesita el
 ecosistema más grande o razonamiento de frontera en cada paso. Esa
 es la apuesta: poderoso por herramientas, barato por arquitectura.
-
-Requerimientos de RAM/CPU medidos y comparativa de hardware: [requerimientos-ram-cpu.md](requerimientos-ram-cpu.md).
