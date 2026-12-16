@@ -340,6 +340,27 @@ func codeCol(t *datatable.Table) int {
 	return col(t, "codigo finca", "cod finca", "codigo de finca", "codigo")
 }
 
+// nameCol finds the grower/farm name column, never the code column
+// (a header like "codigo finca" contains "finca" but holds codes).
+func nameCol(t *datatable.Table) int {
+	ci := codeCol(t)
+	for _, a := range []string{"nombre productor", "productor", "caficultor", "nombre finca", "finca"} {
+		for i, h := range t.Headers() {
+			if i != ci && !strings.Contains(norm(h), "codigo") && norm(h) == a {
+				return i
+			}
+		}
+	}
+	for _, a := range []string{"nombre productor", "productor", "caficultor", "nombre finca", "finca"} {
+		for i, h := range t.Headers() {
+			if i != ci && !strings.Contains(norm(h), "codigo") && strings.Contains(norm(h), a) {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
 // Code normalizes a farm code: digits only, leading zeros kept.
 func Code(s string) string {
 	var b strings.Builder
@@ -491,7 +512,7 @@ func (ds *Dataset) NameMismatches() []NameMismatch {
 			continue
 		}
 		ci := codeCol(nt.Table)
-		ni := col(nt.Table, "nombre productor", "productor", "caficultor", "nombre finca", "finca")
+		ni := nameCol(nt.Table)
 		for _, row := range nt.Table.Rows {
 			if c := Code(cell(row, ci)); c != "" && cell(row, ni) != "" {
 				registry[c] = cell(row, ni)
@@ -505,7 +526,7 @@ func (ds *Dataset) NameMismatches() []NameMismatch {
 			continue
 		}
 		ci := codeCol(nt.Table)
-		ni := col(nt.Table, "nombre productor", "productor", "caficultor", "nombre finca", "finca")
+		ni := nameCol(nt.Table)
 		if ci < 0 || ni < 0 {
 			continue
 		}
