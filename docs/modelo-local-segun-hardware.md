@@ -53,6 +53,38 @@ En ChaseOS (USB Alpine) el primer arranque ofrece esta misma
 elección antes del chat: modelo local según el PC donde conectaste
 la USB, o pegar tu API. La configuración queda en la USB.
 
+## Hugging Face y los demás motores locales (sin sesgo llama)
+
+Corrección de Lucas (2026-12-16): Chase no debe contar la historia
+como si solo existiera descargar un GGUF para llama.cpp. Son tres
+capas distintas:
+
+1. **La biblioteca: Hugging Face.** Es el gran almacén público de
+   modelos abiertos (GGUF, safetensors, ONNX). De ahí descarga Chase
+   su modelo probado, y de ahí sacan modelos casi todos los motores.
+   Hugging Face no es un motor; su ruta en la nube (Inference
+   Providers, `router.huggingface.co/v1`, con tu token HF) es una
+   opción API más en `chase setup`, no es local.
+2. **Los motores que corren el modelo en tu equipo**, todos con
+   servidor compatible con OpenAI y ya en el selector de Chase:
+   llama.cpp (el más liviano, PCs viejos y ChaseOS), Ollama (el más
+   fácil en PC normal), LM Studio y Jan (apps con ventana, buscan en
+   Hugging Face), GPT4All (equipos modestos), LocalAI (servidor
+   local completo) y vLLM (alta gama con GPU, carga el modelo
+   directo de Hugging Face).
+3. **Las pasarelas locales** FreeLLM y freelm: unen tiers gratis
+   detrás de un endpoint local usando tus claves. No son offline y
+   Chase no las vende como tal.
+
+`chase modelo-local` ahora **detecta si un motor ya corre en tu
+equipo** y te ofrece usarlo sin descargar nada. Solo si ninguno
+corre propone descargar el modelo probado de Hugging Face según tu
+RAM. Mapa completo en cualquier momento:
+
+```bash
+chase modelo-local --motores
+```
+
 ## Opciones
 
 - `chase modelo-local --solo-recomendar` — solo mira y recomienda,

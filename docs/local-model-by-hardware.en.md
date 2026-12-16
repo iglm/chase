@@ -23,3 +23,23 @@ honest: use an API key or deterministic mode.
 Options: `--solo-recomendar` (recommend only), `--si` (download
 without asking), `CHASE_RAM_GB=4` (manual RAM override). On
 ChaseOS the first boot offers this same choice before the chat.
+
+## Hugging Face and the other local engines (no llama bias)
+
+Lucas's correction (2026-12-16): three distinct layers. **Hugging
+Face is the library** — the big public store of open models (GGUF,
+safetensors, ONNX) Chase downloads its tested model from; its cloud
+Inference Providers route (`router.huggingface.co/v1`, your HF token)
+is one more API option in `chase setup`, not local. **Engines** run
+the model on your machine, all OpenAI-compatible and already in
+Chase's selector: llama.cpp (lightest, old PCs, ChaseOS), Ollama
+(easiest on a normal PC), LM Studio and Jan (windowed apps searching
+Hugging Face), GPT4All (modest machines), LocalAI (full local
+server) and vLLM (GPU high-end, loads straight from Hugging Face).
+**Gateways** FreeLLM/freelm join free tiers behind a local endpoint
+with your keys: not offline, never sold as such.
+
+`chase modelo-local` now **detects an engine already running** and
+offers to use it with no download; only if none runs does it propose
+the tested Hugging Face model for your RAM. Full map anytime:
+`chase modelo-local --motores`.

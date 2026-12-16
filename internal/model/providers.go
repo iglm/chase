@@ -82,6 +82,13 @@ var ProviderPresets = []ProviderPreset{
 		NoteEN:       "Hosted open models, OpenAI-compatible.",
 	},
 	{
+		ID: "huggingface", Name: "Hugging Face (Inference Providers)",
+		BaseURL: "https://router.huggingface.co/v1", KeyEnv: "HF_TOKEN",
+		DefaultCheap: "Qwen/Qwen2.5-7B-Instruct:cheapest",
+		NoteES:       "Nube, no local: router de modelos abiertos del Hub con tu token HF (permiso Inference Providers). El Hub también es la biblioteca de donde Chase descarga el modelo local.",
+		NoteEN:       "Cloud, not local: router over the Hub's open models with your HF token (Inference Providers permission). The Hub is also the library Chase downloads the local model from.",
+	},
+	{
 		ID: "deepseek", Name: "DeepSeek",
 		BaseURL: "https://api.deepseek.com", KeyEnv: "DEEPSEEK_API_KEY",
 		DefaultCheap: "deepseek-flash",
@@ -247,7 +254,7 @@ var providerAliases = map[string]string{
 	"9router": "9router", "9-router": "9router", "ninerouter": "9router",
 	"omnirouter": "omnirouter", "omni-router": "omnirouter", "omni": "omnirouter", "omniroute": "omniroute", "omni-route": "omniroute", "litellm": "litellm", "ollama-cloud": "ollama-cloud",
 	"google": "google", "gemini": "google", "google-gemini": "google",
-	"openai": "openai", "groq": "groq", "together": "together",
+	"openai": "openai", "groq": "groq", "together": "together", "huggingface": "huggingface", "hf": "huggingface",
 	"deepseek": "deepseek", "mistral": "mistral", "xai": "xai", "grok": "xai",
 	"ollama": "ollama", "lmstudio": "lmstudio", "lm-studio": "lmstudio",
 	"freellm": "freellm", "free-llm": "freellm", "freelm": "freelm",

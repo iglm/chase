@@ -134,7 +134,7 @@ func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// English, no model, no Telegram, no WhatsApp, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n24\nn\nn\nn\ns\n"
+	input := "2\n25\nn\nn\nn\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -170,7 +170,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 	input := strings.Join([]string{
 		"s",                          // reconfigurar
 		"99",                         // proveedor inválido
-		"23",                         // otro OpenAI-compatible
+		"24",                         // otro OpenAI-compatible
 		"http://evil.example.com/v1", // URL inválida (http no local)
 		"https://api.example.com/v1",
 		"modelo-barato",
@@ -336,9 +336,9 @@ func TestWizardOpenRouterCustomModel(t *testing.T) {
 
 func TestWizardLocalOllamaAsksLoadedModelNoKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	// Ollama is preset 14; local setup asks the exact downloaded
+	// Ollama is preset 15; local setup asks the exact downloaded
 	// model, key stays optional, channels off, write yes.
-	input := "14\nllama3.2\n\nn\nn\nn\nn\ns\n"
+	input := "15\nllama3.2\n\nn\nn\nn\nn\ns\n"
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)

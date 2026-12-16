@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.11] — Hugging Face and local engines, no llama bias
+
+Full note: [docs/version-0.21.11.en.md](docs/version-0.21.11.en.md)
+
+### Added
+- `chase modelo-local --motores` and detection of an already-running local engine (Ollama, LM Studio, Jan, GPT4All, LocalAI, vLLM, llama.cpp; FreeLLM/freelm gateways marked non-offline). Hugging Face as model library and Inference Providers in the selector.
+
 ## [0.21.9] — Mini agent OS USB
 
 Full note: [docs/version-0.21.9.en.md](docs/version-0.21.9.en.md)

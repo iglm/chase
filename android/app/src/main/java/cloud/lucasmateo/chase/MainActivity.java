@@ -54,14 +54,14 @@ public final class MainActivity extends Activity {
     // the owner's machine/server; on Android 127.0.0.1 is the phone.
     private static final String[] PROVIDER_IDS = {
             "openrouter", "9router", "omnirouter", "google",
-            "openai", "groq", "together", "deepseek", "mistral", "xai",
+            "openai", "groq", "together", "huggingface", "deepseek", "mistral", "xai",
             "omniroute", "litellm", "ollama-cloud", "ollama", "lmstudio",
             "freellm", "freelm", "llamacpp", "localai", "vllm", "jan", "gpt4all", "custom"
     };
     private static final String[] PROVIDER_LABELS = {
             "OpenRouter (recomendado)", "9Router (local)",
             "OmniRouter.app", "Google Gemini (tier gratis oficial)",
-            "OpenAI", "Groq", "Together AI", "DeepSeek", "Mistral AI", "xAI",
+            "OpenAI", "Groq", "Together AI", "Hugging Face", "DeepSeek", "Mistral AI", "xAI",
             "OmniRoute (local)", "LiteLLM Proxy (local)", "Ollama Cloud",
             "Ollama (local)", "LM Studio (local)", "FreeLLM (local)", "freelm (local)",
             "llama.cpp (local)", "LocalAI (local)", "vLLM (local)", "Jan (local)",
@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
             "http://127.0.0.1:20128/v1", "https://omnirouter.app/api/v1",
             "https://generativelanguage.googleapis.com/v1beta/openai",
             "https://api.openai.com/v1", "https://api.groq.com/openai/v1",
-            "https://api.together.ai/v1", "https://api.deepseek.com",
+            "https://api.together.ai/v1", "https://router.huggingface.co/v1", "https://api.deepseek.com",
             "https://api.mistral.ai/v1", "https://api.x.ai/v1",
             "http://127.0.0.1:20128/v1", "http://127.0.0.1:4000/v1",
             "https://ollama.com/v1", "http://127.0.0.1:11434/v1",
@@ -84,7 +84,7 @@ public final class MainActivity extends Activity {
     private static final String[] PROVIDER_MODELS = {
             "openrouter/auto", "kr/claude-sonnet-4.5",
             "Flux/claude-opus-5.5", "gemini-3.1-flash-lite", "gpt-4o-mini",
-            "openai/gpt-oss-20b", "openai/gpt-oss-20b", "deepseek-flash",
+            "openai/gpt-oss-20b", "openai/gpt-oss-20b", "Qwen/Qwen2.5-7B-Instruct:cheapest", "deepseek-flash",
             "mistral-small-latest", "grok-3-mini", "auto", "auto",
             "gpt-oss:20b", "llama3.1", "local-model", "auto", "auto",
             "local-model", "local-model", "local-model", "local-model", "local-model", ""

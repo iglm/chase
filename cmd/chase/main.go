@@ -78,6 +78,47 @@ func normalizeArgs(args []string, exe string) []string {
 	return args
 }
 
+// mergeChaseEnv merges lines into chase.env (0600, backup kept),
+// preserving everything else the owner configured.
+func mergeChaseEnv(lines []string) error {
+	envPath := envfile.DefaultSetupPath()
+	existing, _ := os.ReadFile(envPath)
+	replace := map[string]bool{}
+	for _, l := range lines {
+		replace[strings.SplitN(l, "=", 2)[0]] = true
+	}
+	keep := []string{}
+	for _, line := range strings.Split(string(existing), "\n") {
+		k := strings.SplitN(line, "=", 2)[0]
+		if replace[k] || k == "CHASE_LOCAL_MODEL_FILE" {
+			continue
+		}
+		if strings.TrimSpace(line) != "" {
+			keep = append(keep, line)
+		}
+	}
+	keep = append(keep, lines...)
+	if err := os.MkdirAll(filepath.Dir(envPath), 0o755); err != nil && filepath.Dir(envPath) != "." {
+		return err
+	}
+	if len(existing) > 0 {
+		_ = os.WriteFile(envPath+".bak", existing, 0o600)
+	}
+	return os.WriteFile(envPath, []byte(strings.Join(keep, "\n")+"\n"), 0o600)
+}
+
+func writeChaseEnv(lines []string, en bool) error {
+	if err := mergeChaseEnv(lines); err != nil {
+		return err
+	}
+	if en {
+		fmt.Printf("Done. Chase configured in %s. Just run: chase\n", envfile.DefaultSetupPath())
+	} else {
+		fmt.Printf("Listo. Chase configurado en %s. Simplemente ejecuta: chase\n", envfile.DefaultSetupPath())
+	}
+	return nil
+}
+
 // runLocalModel is the intuitive no-API path: detect the machine,
 // recommend the tested local model for its RAM, download it once
 // and point chase.env at it. Option 2 hands over to `chase setup`
@@ -86,16 +127,43 @@ func runLocalModel(args []string) error {
 	lang := os.Getenv("CHASE_LANG")
 	en := strings.HasPrefix(strings.ToLower(lang), "en")
 	h := localmodel.Detect()
-	onlyRecommend, yes := false, false
+	onlyRecommend, yes, enginesOnly := false, false, false
 	for _, a := range args {
 		switch a {
 		case "--solo-recomendar", "--recommend-only":
 			onlyRecommend = true
 		case "--si", "--yes", "-y":
 			yes = true
+		case "--motores", "--engines", "--proveedores", "--providers":
+			enginesOnly = true
 		}
 	}
+	// No llama-only bias (Lucas 2026-12-16): if a local engine
+	// already runs here (Ollama, LM Studio, Jan, ...), using it
+	// beats downloading anything. Hugging Face is the model
+	// library behind the download route, not an engine.
+	running := localmodel.Probe(context.Background(), nil)
+	if enginesOnly {
+		fmt.Print(localmodel.DescribeEngines(lang, running))
+		return nil
+	}
 	fmt.Println(localmodel.Describe(h, lang))
+	if len(running) > 0 && !onlyRecommend && !yes {
+		e := running[0]
+		if en {
+			fmt.Printf("\nDetected running here: %s. Use it and download nothing?\n1) Yes, use %s (recommended)\n2) No, download the Hugging Face model for my RAM instead\n3) Not now\nChoose [1]: ", e.Name, e.Name)
+		} else {
+			fmt.Printf("\nDetecté corriendo aquí: %s. ¿Lo usamos y no descargamos nada?\n1) Sí, usar %s (recomendado)\n2) No, mejor descargar el modelo de Hugging Face según mi RAM\n3) Ahora no\nElige [1]: ", e.Name, e.Name)
+		}
+		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		switch strings.TrimSpace(line) {
+		case "", "1":
+			return writeChaseEnv(e.EnvLines(), en)
+		case "2":
+		default:
+			return nil
+		}
+	}
 	if onlyRecommend {
 		return nil
 	}
@@ -146,29 +214,8 @@ func runLocalModel(args []string) error {
 		return err
 	}
 	fmt.Println()
-	// Merge env lines into chase.env (0600, backup kept), preserving
-	// everything else the owner configured.
 	envPath := envfile.DefaultSetupPath()
-	existing, _ := os.ReadFile(envPath)
-	keep := []string{}
-	for _, line := range strings.Split(string(existing), "\n") {
-		k := strings.SplitN(line, "=", 2)[0]
-		switch k {
-		case "CHASE_PROVIDER", "CHASE_MODEL_CHEAP", "CHASE_MODEL_CONTEXT_TOKENS", "CHASE_LOCAL_MODEL_FILE":
-			continue
-		}
-		if strings.TrimSpace(line) != "" {
-			keep = append(keep, line)
-		}
-	}
-	keep = append(keep, m.EnvLines(dst)...)
-	if err := os.MkdirAll(filepath.Dir(envPath), 0o755); err != nil && filepath.Dir(envPath) != "." {
-		return err
-	}
-	if len(existing) > 0 {
-		_ = os.WriteFile(envPath+".bak", existing, 0o600)
-	}
-	if err := os.WriteFile(envPath, []byte(strings.Join(keep, "\n")+"\n"), 0o600); err != nil {
+	if err := mergeChaseEnv(m.EnvLines(dst)); err != nil {
 		return err
 	}
 	if en {
