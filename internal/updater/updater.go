@@ -574,9 +574,16 @@ func targetPath() (string, error) {
 }
 
 // parseChecksums lee un SHA256SUMS.txt ("<hex>  <nombre>" o
-// "<hex> *<nombre>" por línea) y devuelve el hash esperado para
-// assetName. Acepta que el nombre traiga ruta y compara por base.
+// "<hex> *<nombre>" por línea, el formato que genera release.yml
+// con sha256sum dentro de dist/) y devuelve el hash esperado para
+// assetName. Solo cuenta la línea exacta del asset: un nombre con
+// ruta ("dist/<asset>"), con sufijo ("<asset>.sig") o parecido no
+// vale, un hash que no sea de 64 dígitos hexadecimales es formato
+// malo y dos líneas exactas con hashes distintos son ambiguas.
+// En todos esos casos —y si la línea no está— devuelve error y
+// Apply aborta sin descargar ni reemplazar nada.
 func parseChecksums(data []byte, assetName string) (string, error) {
+	found := ""
 	for _, line := range strings.Split(string(data), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) != 2 {
@@ -584,7 +591,7 @@ func parseChecksums(data []byte, assetName string) (string, error) {
 		}
 		hash := strings.ToLower(fields[0])
 		name := strings.TrimPrefix(fields[1], "*")
-		if path.Base(name) != assetName {
+		if name != assetName {
 			continue
 		}
 		if len(hash) != 64 {
@@ -593,9 +600,15 @@ func parseChecksums(data []byte, assetName string) (string, error) {
 		if _, err := hex.DecodeString(hash); err != nil {
 			return "", fmt.Errorf("SHA256SUMS.txt trae un hash no hexadecimal para %s: %q", assetName, fields[0])
 		}
-		return hash, nil
+		if found != "" && found != hash {
+			return "", fmt.Errorf("SHA256SUMS.txt trae dos checksums distintos para %s; no se instala nada sin verificar", assetName)
+		}
+		found = hash
 	}
-	return "", fmt.Errorf("SHA256SUMS.txt no trae el checksum de %s; no se instala nada sin verificar", assetName)
+	if found == "" {
+		return "", fmt.Errorf("SHA256SUMS.txt no trae el checksum de %s; no se instala nada sin verificar", assetName)
+	}
+	return found, nil
 }
 
 // wantedEntry dice si una entrada del archivo es el binario de
