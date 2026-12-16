@@ -8,6 +8,7 @@
 **[⬇️ Install](#-install-chase--one-command)** ·
 [Releases](https://github.com/iglm/chase/releases) ·
 [Providers](docs/proveedores.en.md) ·
+[Author technologies](docs/tecnologias-del-autor.en.md) ·
 [Status](docs/ESTADO.en.md)
 
 **Author: Lucas Mateo Tabares Franco · MIT License · Go · One binary**
@@ -272,6 +273,23 @@ plugins, anti-SSRF, fail-closed allowlists and atomic 0600
 state. Full hardening:
 [docs/endurecimiento.en.md](docs/endurecimiento.en.md) ·
 [docs/blindaje-integral-chase-go.en.md](docs/blindaje-integral-chase-go.en.md).
+
+## Technologies from the author's other repositories
+
+Chase brings together technologies created by **Lucas Mateo
+Tabares Franco** in his other repositories, adapted to Go and one
+binary:
+[lectura-web-universal](https://github.com/iglm/lectura-web-universal)
+as the sole dependency, his own
+[turbovec-companion](https://github.com/iglm/turbovec-companion) in
+semantic memory, account-free X/Facebook companions, optional
+delegation via
+[gembridge-companion-go](https://github.com/iglm/gembridge-companion-go)
+and the public continuity and research method. The private brain
+never enters; from the public one, only method. Canonical map with
+credits, licenses, what is integrated, what is optional and how
+Chase updates when the author improves a companion:
+[docs/tecnologias-del-autor.en.md](docs/tecnologias-del-autor.en.md).
 
 ## Status and honest limits
 
