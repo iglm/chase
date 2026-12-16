@@ -63,3 +63,29 @@ func TestBatchNotesNeverTruncates(t *testing.T) {
 		t.Fatalf("notes truncated in batching: %d chars", len(joined))
 	}
 }
+
+// Real small-model bench 2026-12-15: a question over 121 notes
+// used to chunk into 5 model calls, truncate on tiny models and
+// lose the relevant middle line. Deterministic relevance
+// extraction must keep it before any model call.
+func TestRelevantNoteLinesKeepsMiddleDatum(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("Segun las notas siguientes, cual es la clave de bodega del Proyecto Demo y cuando vence?\n")
+	for i := 1; i <= 120; i++ {
+		if i == 74 {
+			b.WriteString("Dato clave del Proyecto Demo: la clave de bodega es 4815 y vence el 2027-03-04.\n")
+		}
+		b.WriteString("Nota del Proyecto Demo: lote de muestra revisado sin novedades en la semana.\n")
+	}
+	q, kept, total, keptN, ok := relevantNoteLines(b.String())
+	if !ok || total < 120 || keptN == 0 || keptN >= total {
+		t.Fatalf("extraction failed ok=%v total=%d keptN=%d", ok, total, keptN)
+	}
+	if !strings.Contains(q, "clave de bodega") || !strings.Contains(kept, "4815") || !strings.Contains(kept, "2027-03-04") {
+		t.Fatalf("relevant datum lost: q=%q kept=%.300q", q, kept)
+	}
+	// A huge execution order is NOT a question: map/reduce keeps it.
+	if _, _, _, _, ok := relevantNoteLines("Ejecuta todo esto:\n" + strings.Repeat("requisito completo sin omitir\n", 40)); ok {
+		t.Fatal("execution order must not take the QA shortcut")
+	}
+}

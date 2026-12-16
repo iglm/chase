@@ -48,9 +48,9 @@ El cerebro crece con tus notas; el programa no.
 | 128 MB | Chase determinista + canales, modelo en la nube o en otro equipo de la red. Linux ligero. | Gateway IoT, router con Linux, placa ARM pequeña |
 | 256 MB | Lo anterior cómodo, cerebro mediano, scheduler 24/7 | Raspberry Pi Zero 2 W / Pi 3, mini-PC viejo |
 | 512 MB–1 GB | Desktop, varios canales, cerebro grande, documentos | Raspberry Pi 4 (1 GB), teléfono con Termux |
-| 2 GB | Todo lo anterior con holgura; modelo local muy pequeño suma aparte (ver abajo) | PC modesto, VPS barato |
-| 4 GB+ | Modelo local pequeño en el mismo equipo (medido: Qwen2.5-1.5B ocupó ~1,9 GB de RAM) | PC de escritorio, Pi 5 (4/8 GB) |
-| 8 GB+ | Modelos locales mayores; el límite pasa a ser el modelo, no Chase | Estación de trabajo |
+| 2 GB | Todo lo anterior con holgura + Qwen2.5-0.5B local medido (646 MB RAM pico, 4/5 tareas) | PC modesto, Pi 4/5, VPS barato |
+| 4 GB | Chase + Qwen2.5-1.5B local medido (1.888 MB RAM pico, 4/5) | PC de escritorio, Pi 5 |
+| 8 GB+ | Chase + Qwen2.5-3B local medido (3.596 MB RAM pico, 5/5); modelos mayores según RAM, el límite es el modelo, no Chase | Estación de trabajo |
 
 Regla práctica: **Chase = ~36 MB; el modelo local es el que manda**.
 Sin modelo local, cualquier equipo con Linux y 128 MB de RAM total

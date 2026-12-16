@@ -345,7 +345,10 @@ sin habilidades agénticas puede llevarlo **offline** —Chase es el
 agente: herramientas locales primero, micro-tarea con contexto
 recortado, contrato estricto, limpieza y una reparación— y un
 modelo de **frontera** se usa sin miedo, raro y con contexto
-mínimo. Receta, perfiles `tiny`/`frontier` y límites honestos:
+mínimo. **Probados de verdad 6 modelos de 360M a 3B con contexto
+2048** (RAM, disco, tokens y resultado por modelo): 2 GB de RAM →
+Qwen2.5-0.5B, 4 GB → Qwen2.5-1.5B, 8 GB → Qwen2.5-3B. Receta,
+perfiles `tiny`/`frontier` y límites honestos:
 [docs/modelos-pequenos-offline-frontera.md](docs/modelos-pequenos-offline-frontera.md).
 
 ## Estado y límites honestos

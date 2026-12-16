@@ -48,9 +48,9 @@ Your brain grows with your notes; the program does not.
 | 128 MB | Deterministic Chase + channels, model in the cloud or on another LAN machine. Light Linux. | IoT gateway, Linux router, small ARM board |
 | 256 MB | The above comfortably, medium brain, 24/7 scheduler | Raspberry Pi Zero 2 W / Pi 3, old mini-PC |
 | 512 MB–1 GB | Desktop, several channels, large brain, documents | Raspberry Pi 4 (1 GB), phone with Termux |
-| 2 GB | All of the above with headroom; a very small local model adds on top (below) | Modest PC, cheap VPS |
-| 4 GB+ | Small local model on the same machine (measured: Qwen2.5-1.5B used ~1.9 GB RAM) | Desktop PC, Pi 5 (4/8 GB) |
-| 8 GB+ | Larger local models; the model becomes the limit, not Chase | Workstation |
+| 2 GB | All of the above with headroom + measured local Qwen2.5-0.5B (646 MB peak RAM, 4/5 tasks) | Modest PC, Pi 4/5, cheap VPS |
+| 4 GB | Chase + measured local Qwen2.5-1.5B (1,888 MB peak RAM, 4/5) | Desktop PC, Pi 5 |
+| 8 GB+ | Chase + measured local Qwen2.5-3B (3,596 MB peak RAM, 5/5); larger models per RAM, the model is the limit, not Chase | Workstation |
 
 Rule of thumb: **Chase = ~36 MB; the local model is what sizes
 the machine**. Without a local model, any Linux device with

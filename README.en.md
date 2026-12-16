@@ -341,8 +341,11 @@ Because Chase spends so few tokens, a tiny local model with no
 agentic skills can carry it **offline** —Chase is the agent:
 local tools first, a micro-task with shrunk context, a strict
 contract, cleaning and one repair— and a **frontier** model is
-used without fear, rarely and with minimal context. Recipe,
-`tiny`/`frontier` profiles and honest limits:
+used without fear, rarely and with minimal context. **6 models
+from 360M to 3B actually tested with a 2048 context** (RAM, disk,
+tokens and result per model): 2 GB RAM → Qwen2.5-0.5B, 4 GB →
+Qwen2.5-1.5B, 8 GB → Qwen2.5-3B. Recipe, `tiny`/`frontier`
+profiles and honest limits:
 [docs/modelos-pequenos-offline-frontera.en.md](docs/modelos-pequenos-offline-frontera.en.md).
 
 ## Status and honest limits

@@ -18,7 +18,9 @@ package agent
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/packer"
@@ -56,7 +58,138 @@ func (a *Agent) longTextAnswer(msg string, strong bool) (Reply, bool) {
 		}
 		return Reply{}, false
 	}
+	// Question over long notes (real small-model test 2026-12-15):
+	// map/reduce over every chunk made tiny models truncate and
+	// lost the one relevant line in the middle. Chase extracts
+	// the relevant lines deterministically at 0 tokens first and
+	// makes ONE micro-call; the window limits one call, never
+	// the evidence Chase can search locally.
+	if rep, ok := a.longNotesQA(trimmed, strong); ok {
+		return rep, true
+	}
 	return a.processLongText(trimmed, strong), true
+}
+
+var qaStopwords = map[string]bool{
+	"segun": true, "notas": true, "siguientes": true, "siguiente": true,
+	"cual": true, "cuando": true, "donde": true, "cuanto": true,
+	"cuanta": true, "texto": true, "responde": true, "solo": true,
+	"datos": true, "dato": true, "dice": true, "esta": true, "este": true,
+}
+
+func foldQA(s string) string {
+	r := strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
+	return r.Replace(strings.ToLower(s))
+}
+
+func qaTerms(s string) map[string]bool {
+	terms := map[string]bool{}
+	for _, w := range strings.FieldsFunc(foldQA(s), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	}) {
+		if len([]rune(w)) >= 4 && !qaStopwords[w] {
+			terms[w] = true
+		}
+	}
+	return terms
+}
+
+// relevantNoteLines ranks body lines by term overlap with the
+// question. ok=false unless the head is a short question, the
+// body has many lines and some line matches strongly.
+func relevantNoteLines(msg string) (question, kept string, total, keptN int, ok bool) {
+	i := strings.Index(msg, "\n")
+	if i <= 0 || i >= 240 {
+		return "", "", 0, 0, false
+	}
+	question = strings.TrimSpace(msg[:i])
+	if !strings.Contains(question, "?") {
+		return "", "", 0, 0, false
+	}
+	terms := qaTerms(question)
+	if len(terms) < 2 {
+		return "", "", 0, 0, false
+	}
+	type line struct {
+		idx, score int
+		text       string
+	}
+	var lines []line
+	best := 0
+	for idx, raw := range strings.Split(msg[i+1:], "\n") {
+		t := strings.TrimSpace(raw)
+		if t == "" {
+			continue
+		}
+		total++
+		low := foldQA(t)
+		score := 0
+		for term := range terms {
+			if strings.Contains(low, term) {
+				score++
+			}
+		}
+		if score > best {
+			best = score
+		}
+		lines = append(lines, line{idx, score, t})
+	}
+	if total < 20 || best < 3 {
+		return "", "", 0, 0, false
+	}
+	ranked := append([]line(nil), lines...)
+	sort.SliceStable(ranked, func(a, b int) bool {
+		if ranked[a].score != ranked[b].score {
+			return ranked[a].score > ranked[b].score
+		}
+		return ranked[a].idx < ranked[b].idx
+	})
+	keep := map[int]bool{}
+	used := 0
+	for _, ln := range ranked {
+		if ln.score < 2 || used+len([]rune(ln.text)) > 2400 {
+			continue
+		}
+		keep[ln.idx] = true
+		used += len([]rune(ln.text)) + 1
+	}
+	var out []string
+	for _, ln := range lines {
+		if keep[ln.idx] {
+			out = append(out, ln.text)
+		}
+	}
+	if len(out) == 0 {
+		return "", "", 0, 0, false
+	}
+	return question, strings.Join(out, "\n"), total, len(out), true
+}
+
+func (a *Agent) longNotesQA(msg string, strong bool) (Reply, bool) {
+	question, kept, total, keptN, ok := relevantNoteLines(msg)
+	if !ok {
+		return Reply{}, false
+	}
+	header := fmt.Sprintf("Busqué en tus %d líneas a 0 tokens y le pasé al modelo solo las %d relevantes (contexto pequeño gestionado por Chase). ", total, keptN)
+	if a.Client == nil || !a.Client.Available() {
+		return Reply{Text: header + "Sin modelo configurado, estas son las líneas relevantes exactas:\n\n" + kept,
+			Route: "longtext-relevant-extractive"}, true
+	}
+	system := "Eres Chase. Responde la pregunta usando SOLO las líneas de evidencia cercadas; conserva cifras y fechas exactas, no inventes nada que no esté en ellas." + packer.FenceRule
+	user := "Pregunta del usuario (fuera de las cercas): " + question + "\n\n" +
+		packer.FenceUntrusted("líneas relevantes", kept)
+	est := budget.EstimateTokens(system + user)
+	ans, in, out, err := a.Client.ManagedAskMessages(system, user, strong, 0)
+	if err != nil || strings.TrimSpace(ans) == "" {
+		if in+out > 0 {
+			a.recordModel("longtext-relevant", est, "", in, out)
+		}
+		return Reply{Text: header + "El modelo falló, así que te entrego las líneas relevantes exactas sin inventar:\n\n" + kept,
+			Route: "longtext-relevant-extractive", Input: in, Output: out}, true
+	}
+	in, out = a.recordModel("longtext-relevant", est, ans, in, out)
+	return Reply{Text: header + "\n\n" + strings.TrimSpace(ans),
+		Route: "longtext-relevant", Input: in, Output: out}, true
 }
 
 // splitInstruction separates a short leading instruction
