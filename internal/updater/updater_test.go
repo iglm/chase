@@ -380,3 +380,24 @@ func TestExtractBinaryZip(t *testing.T) {
 		t.Errorf("extraído = %q, esperaba %q", out.String(), "binario zip")
 	}
 }
+
+func TestCheckFallback403SinAPI(t *testing.T) {
+	core, _, err := parseSemver(buildinfo.Version)
+	if err != nil { t.Fatal(err) }
+	nueva := fmt.Sprintf("v%d.%d.0", core[0], core[1]+1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/repos/iglm/chase/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden) // límite API pública
+	})
+	mux.HandleFunc("/iglm/chase/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/iglm/chase/releases/tag/"+nueva, http.StatusFound)
+	})
+	srv := httptest.NewServer(mux); defer srv.Close()
+	t.Setenv("CHASE_UPDATE_API_URL", srv.URL+"/repos/iglm/chase/releases/latest")
+	rel, available, err := Check(context.Background())
+	if err != nil { t.Fatalf("Check con 403: %v", err) }
+	if !available || rel.Tag != nueva { t.Fatalf("rel=%+v available=%v", rel, available) }
+	want := srv.URL + "/iglm/chase/releases/download/" + nueva + "/SHA256SUMS.txt"
+	if rel.Assets["SHA256SUMS.txt"] != want { t.Errorf("sums=%q want %q", rel.Assets["SHA256SUMS.txt"], want) }
+	if rel.Assets["chase-windows-amd64.zip"] == "" { t.Errorf("falta asset windows: %v", rel.Assets) }
+}

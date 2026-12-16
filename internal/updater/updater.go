@@ -292,6 +292,7 @@ func Check(ctx context.Context) (Release, bool, error) {
 		return Release{}, false, fmt.Errorf("no se pudo preparar la consulta de actualización: %w", err)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	req.Header.Set("User-Agent", "chase/"+buildinfo.Version)
 	resp, err := client(checkTimeout).Do(req)
 	if err != nil {
@@ -299,7 +300,18 @@ func Check(ctx context.Context) (Release, bool, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return Release{}, false, fmt.Errorf("consultando la última versión: GitHub respondió %s", resp.Status)
+		// La API pública sin autenticar tiene un límite bajo por IP
+		// (60/hora): al agotarse responde 403/429 aunque la release
+		// exista. No es un fallo de Chase ni del usuario: se sigue
+		// la redirección pública de Releases, que no usa esa cuota,
+		// y las URLs de assets se construyen con el patrón estable
+		// de descarga. El checksum se sigue verificando en Apply.
+		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			if rel, available, ferr := checkViaLatestRedirect(ctx, apiURL); ferr == nil {
+				return rel, available, nil
+			}
+		}
+		return Release{}, false, fmt.Errorf("consultando la última versión: GitHub respondió %s (suele ser el límite temporal de su API pública; espera unos minutos o repite el instalador)", resp.Status)
 	}
 	var gh githubRelease
 	dec := json.NewDecoder(io.LimitReader(resp.Body, maxCheckBytes))
@@ -327,6 +339,92 @@ func Check(ctx context.Context) (Release, bool, error) {
 	available, err := IsNewer(rel.Version, buildinfo.Version)
 	if err != nil {
 		// Versión local no semver (desarrollo): no bloquear el aviso.
+		return rel, true, nil
+	}
+	return rel, available, nil
+}
+
+
+// knownAssetNames son los assets que publica release.yml; con el
+// tag basta para construir sus URLs de descarga sin la API.
+var knownAssetNames = []string{
+	"chase-linux-amd64.tar.gz", "chase-linux-arm64.tar.gz",
+	"chase-linux-armv7.tar.gz", "chase-linux-armv6.tar.gz",
+	"chase-linux-386.tar.gz", "chase-linux-riscv64.tar.gz",
+	"chase-linux-ppc64le.tar.gz", "chase-linux-s390x.tar.gz",
+	"chase-linux-amd64.deb", "chase-linux-arm64.deb",
+	"chase-linux-armv7.deb", "chase-linux-386.deb",
+	"chase-windows-amd64.zip", "chase-macos-amd64.tar.gz",
+	"chase-macos-arm64.tar.gz", "chase-termux-android-arm64.tar.gz",
+	"Chase.apk", "Chase.apk.sha256", "SHA256SUMS.txt",
+}
+
+// checkViaLatestRedirect resuelve la última release siguiendo la
+// redirección pública https://github.com/<owner>/<repo>/releases/latest
+// -> .../releases/tag/<tag>, sin consumir la cuota de la API.
+// Solo aplica si apiURL tiene forma .../repos/<owner>/<repo>/releases/latest.
+func checkViaLatestRedirect(ctx context.Context, apiURL string) (Release, bool, error) {
+	u, err := url.Parse(apiURL)
+	if err != nil {
+		return Release{}, false, err
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) != 5 || parts[0] != "repos" || parts[3] != "releases" || parts[4] != "latest" {
+		return Release{}, false, fmt.Errorf("URL de actualización sin forma de repo de GitHub: %q", apiURL)
+	}
+	owner, repo := parts[1], parts[2]
+	origin := u.Scheme + "://" + u.Host
+	if u.Host == "api.github.com" {
+		origin = "https://github.com"
+	}
+	latestURL := origin + "/" + owner + "/" + repo + "/releases/latest"
+	if err := validateURL(latestURL); err != nil {
+		return Release{}, false, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestURL, nil)
+	if err != nil {
+		return Release{}, false, err
+	}
+	req.Header.Set("User-Agent", "chase/"+buildinfo.Version)
+	c := client(checkTimeout)
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return Release{}, false, err
+	}
+	defer resp.Body.Close()
+	loc := resp.Header.Get("Location")
+	if loc == "" {
+		return Release{}, false, fmt.Errorf("la página de releases no redirigió al tag (HTTP %s)", resp.Status)
+	}
+	lu, err := url.Parse(loc)
+	if err != nil {
+		return Release{}, false, err
+	}
+	if !lu.IsAbs() {
+		base, _ := url.Parse(latestURL)
+		lu = base.ResolveReference(lu)
+	}
+	if err := validateURL(lu.String()); err != nil {
+		return Release{}, false, err
+	}
+	lparts := strings.Split(strings.Trim(lu.Path, "/"), "/")
+	if len(lparts) != 5 || lparts[2] != "releases" || lparts[3] != "tag" || lparts[4] == "" {
+		return Release{}, false, fmt.Errorf("redirección de releases inesperada: %q", loc)
+	}
+	tag := lparts[4]
+	version := strings.TrimPrefix(tag, "v")
+	if _, _, err := parseSemver(version); err != nil {
+		return Release{}, false, fmt.Errorf("la última release tiene un tag que no es semver: %w", err)
+	}
+	rel := Release{Tag: tag, Version: version, URL: lu.String(), Assets: make(map[string]string, len(knownAssetNames))}
+	for _, name := range knownAssetNames {
+		rel.Assets[name] = origin + "/" + owner + "/" + repo + "/releases/download/" + tag + "/" + name
+	}
+	available, err := IsNewer(version, buildinfo.Version)
+	if err != nil {
 		return rel, true, nil
 	}
 	return rel, available, nil
