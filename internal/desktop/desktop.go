@@ -19,6 +19,7 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/connectors"
+	"github.com/iglm/chase/internal/ui"
 )
 
 type Server struct {
@@ -107,7 +108,7 @@ func (s *Server) Run(openBrowser bool) error {
 		}
 	}
 	url := "http://" + ln.Addr().String() + "/"
-	fmt.Println("🐶 Chase Desktop en", url, "— solo en este computador. Ctrl+C para salir.")
+	fmt.Println(ui.Banner("Desktop en " + url + " — solo en este computador. Ctrl+C para salir."))
 	fmt.Println("   Sin Telegram ni WhatsApp: habla aquí o en terminal con: chase")
 	if openBrowser {
 		OpenBrowser(url)

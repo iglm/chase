@@ -10,12 +10,20 @@ under a hard budget.
 
 ## /update and periodic checks
 
-- `/update` or "check for updates": queries the latest GitHub
-  release and says whether you are current. 0 model tokens.
-- `/update aplicar` ("apply"): downloads your platform installer,
-  verifies SHA-256 against `SHA256SUMS.txt`, keeps a `.prev`
-  backup, and atomically replaces the binary. No checksum, no
-  install; on any failure nothing is left half-done.
+- Plain `/update` **updates by itself**, no "apply" step: it
+  queries the latest GitHub release, downloads your platform
+  installer, verifies SHA-256 against `SHA256SUMS.txt`, keeps a
+  `.prev` backup, and atomically replaces the binary. No checksum,
+  no install; on any failure nothing is left half-done. 0 model
+  tokens. The old `/update aplicar` alias still works.
+- When it updates (and also when you are already current) Chase
+  shows a **small improvements report**: title and bullets from
+  the release notes, or from the tag's `docs/version-X.Y.Z.md`
+  document if the GitHub API answered 403. It never blocks the
+  update.
+- "check for updates" only queries and reports, without applying.
+- On startup, the terminal chat and desktop greet you with
+  Chase's **Shih Tzu face in code** (ASCII, no images).
 - Periodic check: the scheduler (`chase -scheduler`) checks every
   24 hours (`CHASE_UPDATE_INTERVAL_HOURS`) and reports a new
   version, so no client stays on an old version unknowingly. It

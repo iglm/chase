@@ -10,12 +10,21 @@ hace falta y con presupuesto cerrado.
 
 ## /update y búsqueda periódica
 
-- `/update` o «busca actualizaciones»: consulta la última release
-  de GitHub y dice si estás al día. 0 tokens de modelo.
-- `/update aplicar` o «actualízate»: descarga el instalador de tu
-  plataforma, verifica SHA-256 contra `SHA256SUMS.txt`, guarda
-  respaldo `.prev` y reemplaza el binario atómicamente. Sin
-  checksum no instala; si algo falla, nada queda a medias.
+- `/update` a secas (o «actualízate») **se actualiza solo**, sin
+  pedir «aplicar»: consulta la última release de GitHub, descarga
+  el instalador de tu plataforma, verifica SHA-256 contra
+  `SHA256SUMS.txt`, guarda respaldo `.prev` y reemplaza el binario
+  atómicamente. Sin checksum no instala; si algo falla, nada queda
+  a medias. 0 tokens de modelo. El alias viejo `/update aplicar`
+  sigue valiendo.
+- Al actualizar (y también si ya estás al día) Chase muestra un
+  **informe pequeño de mejoras**: título y viñetas de las notas de
+  la release, o del documento `docs/version-X.Y.Z.md` del tag si la
+  API de GitHub dio 403. Nunca bloquea la actualización.
+- «busca actualizaciones» / «hay actualización» solo consultan y
+  avisan, sin aplicar.
+- Al iniciar el chat en terminal o el desktop, Chase saluda con
+  su **carita Shih Tzu en código** (ASCII, sin imágenes).
 - Búsqueda periódica: el programador (`chase -scheduler`) revisa
   cada 24 horas (`CHASE_UPDATE_INTERVAL_HOURS`) y avisa si hay
   versión nueva, para que ningún cliente se quede en una versión

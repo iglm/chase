@@ -20,12 +20,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -343,7 +345,6 @@ func Check(ctx context.Context) (Release, bool, error) {
 	}
 	return rel, available, nil
 }
-
 
 // knownAssetNames son los assets que publica release.yml; con el
 // tag basta para construir sus URLs de descarga sin la API.
@@ -714,35 +715,106 @@ func backupPrev(target string) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("no se pudo cerrar el respaldo: %w", err)
 	}
-	if err := os.Rename(tmpName, target+".prev"); err != nil {
+	// En Windows rename no pisa un destino existente: si ya había
+	// un .prev hay que quitarlo (o apartarlo) antes, nunca tragar
+	// el error en silencio (ese era el "Access is denied" de
+	// Lucas el 2026-12-15 al renombrar chase.exe a chase.exe.prev).
+	clearPrev(target)
+	if err := retryRename(tmpName, target+".prev"); err != nil {
 		return fmt.Errorf("no se pudo guardar el respaldo %s: %w", target+".prev", err)
 	}
 	return nil
 }
 
+// ErrStagedUpdate: Windows no dejó reemplazar el .exe en uso, pero
+// la versión nueva quedó preparada junto al ejecutable y un
+// ayudante desprendido la aplica en cuanto Chase se cierre. No es
+// un fracaso: el llamador debe decir "sal y vuelve a abrir".
+var ErrStagedUpdate = errors.New("actualización preparada para aplicar al salir")
+
+// Ganchos para tests (simular el Access denied de Windows en Unix).
+var (
+	renameFile        = os.Rename
+	removeFile        = os.Remove
+	spawnStagedHelper = spawnHelperReal
+	renameRetryDelay  = 250 * time.Millisecond
+)
+
+// retryRename reintenta un rename unas veces: en Windows el
+// antivirus o el indexador retienen el .exe recién descargado unos
+// instantes y el primer intento da Access denied transitorio.
+// Antes de cada intento quita el atributo de solo lectura (en
+// Windows Chmod 0666 lo limpia), otra causa clásica del denegado.
+func retryRename(oldPath, newPath string) error {
+	var err error
+	for i := 0; i < 5; i++ {
+		_ = os.Chmod(oldPath, 0o666)
+		if err = renameFile(oldPath, newPath); err == nil {
+			return nil
+		}
+		if i < 4 {
+			time.Sleep(renameRetryDelay)
+		}
+	}
+	return err
+}
+
+func retryRemove(p string) error {
+	var err error
+	for i := 0; i < 5; i++ {
+		_ = os.Chmod(p, 0o666)
+		if err = removeFile(p); err == nil || os.IsNotExist(err) {
+			return nil
+		}
+		if i < 4 {
+			time.Sleep(renameRetryDelay)
+		}
+	}
+	return err
+}
+
+// uniqueSibling devuelve una ruta hermana que no existe, p. ej.
+// chase.exe.prev-1234-5678. Renombrar a un destino que seguro no
+// existe elimina de raíz el Access denied por destino ocupado.
+func uniqueSibling(target, suffix string) string {
+	for i := 0; ; i++ {
+		cand := fmt.Sprintf("%s%s%d-%d-%d", target, suffix, os.Getpid(), time.Now().UnixNano(), i)
+		if _, err := os.Stat(cand); os.IsNotExist(err) {
+			return cand
+		}
+	}
+}
+
+// clearPrev quita el .prev anterior; si está bloqueado (otro Chase
+// corriendo desde él, antivirus), lo aparta a un nombre único en
+// vez de dejarlo estorbando el rename siguiente.
+func clearPrev(target string) {
+	prev := target + ".prev"
+	if _, err := os.Stat(prev); err != nil {
+		return
+	}
+	if err := retryRemove(prev); err != nil {
+		_ = retryRename(prev, uniqueSibling(target, ".prev-viejo-"))
+	}
+	// Limpieza de apartados de actualizaciones anteriores.
+	if stale, _ := filepath.Glob(target + ".prev-*"); stale != nil {
+		for _, s := range stale {
+			_ = retryRemove(s)
+		}
+	}
+}
+
 // replaceExecutable pone el binario nuevo (tmpName, mismo directorio)
 // en target dejando el anterior en target+".prev". En Unix el
 // rename pisa el ejecutable en uso sin problema y es atómico; en
-// Windows no se puede renombrar encima de un .exe existente, así
-// que primero se mueve el actual a .prev y, si el segundo rename
-// falla, se restaura.
+// Windows no se puede renombrar encima de un .exe existente ni
+// siempre se deja mover el que está en uso, así que va por
+// replaceExecutableWindows.
 func replaceExecutable(tmpName, target string) error {
 	_, statErr := os.Stat(target)
 	exists := statErr == nil
 	if runtime.GOOS == "windows" {
-		if exists {
-			_ = os.Remove(target + ".prev")
-			if err := os.Rename(target, target+".prev"); err != nil {
-				return fmt.Errorf("no se pudo mover el ejecutable actual a %s: %w", target+".prev", err)
-			}
-		}
-		if err := os.Rename(tmpName, target); err != nil {
-			if exists {
-				_ = os.Rename(target+".prev", target) // restaurar
-			}
-			return fmt.Errorf("no se pudo poner el binario nuevo en %s: %w", target, err)
-		}
-		return nil
+		return replaceExecutableWindows(tmpName, target, exists)
 	}
 	if exists {
 		if err := backupPrev(target); err != nil {
@@ -752,6 +824,159 @@ func replaceExecutable(tmpName, target string) error {
 	if err := os.Rename(tmpName, target); err != nil {
 		return fmt.Errorf("no se pudo reemplazar el ejecutable %s (¿permisos de escritura en %s?): %w", target, filepath.Dir(target), err)
 	}
+	return nil
+}
+
+// replaceExecutableWindows: el actual se aparta a un nombre único
+// (nunca a .prev fijo, que puede existir y dar Access denied), el
+// nuevo entra en su sitio y el apartado pasa a ser el .prev. Si
+// Windows no deja mover el .exe en uso ni con reintentos, la
+// versión nueva queda preparada como chase.exe.new y un ayudante
+// desprendido (el propio binario nuevo, sin shell) espera a que
+// este proceso salga y hace el reemplazo entonces.
+func replaceExecutableWindows(tmpName, target string, exists bool) error {
+	if !exists {
+		if err := retryRename(tmpName, target); err != nil {
+			return fmt.Errorf("no se pudo poner el binario nuevo en %s: %w", target, err)
+		}
+		return nil
+	}
+	clearPrev(target)
+	aside := uniqueSibling(target, ".prev-")
+	if err := retryRename(target, aside); err != nil {
+		staged, serr := stageForHelper(tmpName, target)
+		if serr != nil {
+			return fmt.Errorf("no se pudo mover el ejecutable actual (%v) ni preparar la actualización para aplicar al salir: %w", err, serr)
+		}
+		if herr := spawnStagedHelper(staged, target, os.Getpid()); herr != nil {
+			return fmt.Errorf("no se pudo mover el ejecutable actual (%v) ni lanzar el ayudante de actualización: %w; sal de Chase y repite el instalador", err, herr)
+		}
+		return fmt.Errorf("%w: Windows no dejó reemplazar %s en uso; la versión nueva quedó en %s y se aplica sola cuando salgas de Chase, luego vuelve a abrirlo", ErrStagedUpdate, filepath.Base(target), staged)
+	}
+	if err := retryRename(tmpName, target); err != nil {
+		_ = retryRename(aside, target) // restaurar el anterior
+		return fmt.Errorf("no se pudo poner el binario nuevo en %s: %w", target, err)
+	}
+	// El apartado pasa a ser el respaldo .prev; si ese último
+	// rename falla, el respaldo queda con nombre único y la
+	// actualización ya entró: no se declara fracaso por eso.
+	if err := retryRename(aside, target+".prev"); err == nil {
+		_ = os.Chmod(target+".prev", 0o755)
+	}
+	return nil
+}
+
+// stageForHelper copia el binario nuevo a target+".new" (o a un
+// nombre único si el .new anterior está bloqueado) para que el
+// ayudante lo aplique al salir este proceso.
+func stageForHelper(tmpName, target string) (string, error) {
+	staged := target + ".new"
+	if _, err := os.Stat(staged); err == nil {
+		if err := retryRemove(staged); err != nil {
+			staged = uniqueSibling(target, ".new-")
+		}
+	}
+	src, err := os.Open(tmpName)
+	if err != nil {
+		return "", err
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(staged, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
+	if err != nil {
+		return "", err
+	}
+	if err := copyCapped(dst, src, "la actualización preparada"); err != nil {
+		dst.Close()
+		_ = os.Remove(staged)
+		return "", err
+	}
+	if err := dst.Sync(); err != nil {
+		dst.Close()
+		return "", err
+	}
+	if err := dst.Close(); err != nil {
+		return "", err
+	}
+	_ = os.Chmod(staged, 0o755)
+	return staged, nil
+}
+
+// spawnHelperReal lanza el binario nuevo ya preparado como ayudante
+// desprendido: espera a que este proceso (parentPID) salga y
+// reemplaza target. Sin shell, argumentos fijos y validados en
+// ApplyStagedUpdate.
+func spawnHelperReal(staged, target string, parentPID int) error {
+	cmd := exec.Command(staged, "-apply-staged-update", target, strconv.Itoa(parentPID))
+	cmd.Dir = filepath.Dir(target)
+	cmd.SysProcAttr = detachAttr()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+// ApplyStagedUpdate es el modo ayudante: corre desde el binario
+// nuevo preparado (staged), espera a que el Chase anterior
+// (parentPID) salga y entonces reemplaza target dejando el
+// anterior en .prev. Reintenta mientras otro Chase siga abierto
+// con el .exe en uso, hasta 10 minutos.
+func ApplyStagedUpdate(staged, target string, parentPID int) error {
+	if parentPID <= 0 || filepath.Dir(staged) != filepath.Dir(target) ||
+		!strings.HasPrefix(filepath.Base(staged), filepath.Base(target)+".new") {
+		return fmt.Errorf("ayudante de actualización: rutas no válidas (%s -> %s)", staged, target)
+	}
+	deadline := time.Now().Add(10 * time.Minute)
+	for processAlive(parentPID) {
+		if time.Now().After(deadline) {
+			return fmt.Errorf("ayudante de actualización: el Chase anterior (pid %d) no salió en 10 minutos", parentPID)
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	// Copia propia a temporal: el reemplazo final es rename y el
+	// staged (imagen en uso del ayudante) no se renombra a sí mismo.
+	dir := filepath.Dir(target)
+	tmp, err := os.CreateTemp(dir, ".chase-nuevo-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	src, err := os.Open(staged)
+	if err != nil {
+		tmp.Close()
+		return err
+	}
+	err = copyCapped(tmp, src, "la actualización preparada")
+	src.Close()
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	_ = os.Chmod(tmpName, 0o755)
+	for {
+		if _, err := os.Stat(target); err == nil {
+			_ = backupPrev(target)
+			if err := retryRemove(target); err != nil {
+				if time.Now().After(deadline) {
+					return fmt.Errorf("ayudante de actualización: %s sigue en uso por otro Chase: %w", target, err)
+				}
+				time.Sleep(2 * time.Second)
+				continue
+			}
+		}
+		if err := retryRename(tmpName, target); err != nil {
+			if time.Now().After(deadline) {
+				return fmt.Errorf("ayudante de actualización: no se pudo poner la versión nueva en %s: %w", target, err)
+			}
+			time.Sleep(2 * time.Second)
+			continue
+		}
+		break
+	}
+	_ = os.Chmod(target, 0o755)
+	_ = retryRemove(staged) // en Windows puede fallar: es la imagen del ayudante; queda para la próxima limpieza
 	return nil
 }
 

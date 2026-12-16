@@ -28,6 +28,7 @@ import (
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/telegram"
+	"github.com/iglm/chase/internal/ui"
 	"github.com/iglm/chase/internal/whatsapp"
 )
 
@@ -238,8 +239,8 @@ func main() {
 // runTerminalChat is the interactive terminal chat: natural
 // language, short thread, route+tokens per answer.
 func runTerminalChat(a *agent.Agent, strong bool) {
-	fmt.Println("🐶 Chase — chat en terminal. Habla normal, sin comandos.")
-	fmt.Println("   Salir: salir · Escritorio: chase desktop · Lo frecuente cuesta 0 tokens.")
+	fmt.Println(ui.Banner("chat en terminal. Habla normal, sin comandos."))
+	fmt.Println("   Salir: salir · Escritorio: chase desktop · Actualizar: /update · Lo frecuente cuesta 0 tokens.")
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for {
