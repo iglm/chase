@@ -2,20 +2,41 @@
 # After this: `chase setup` once, then just `chase` (terminal chat)
 # or `chase desktop`. Telegram/WhatsApp are optional, never required.
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+if (-not [Environment]::Is64BitOperatingSystem) { throw "Chase para Windows necesita Windows de 64 bits." }
 $Dest = Join-Path $env:LOCALAPPDATA "Chase"
 New-Item -ItemType Directory -Force $Dest | Out-Null
 $Url = "https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip"
-$Zip = Join-Path $env:TEMP "chase.zip"
+$Tmp = Join-Path $env:TEMP ("chase-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force $Tmp | Out-Null
+$Zip = Join-Path $Tmp "chase.zip"
 Write-Host "Descargando Chase (windows-amd64)..."
 Invoke-WebRequest $Url -OutFile $Zip
-Expand-Archive $Zip -DestinationPath $env:TEMP -Force
-Copy-Item (Join-Path $env:TEMP "chase\*") $Dest -Recurse -Force
+# Verify SHA-256 against the release sums before expanding.
+$Sums = Join-Path $Tmp "SHA256SUMS.txt"
+Invoke-WebRequest "https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt" -OutFile $Sums
+$Expected = (Select-String -Path $Sums -Pattern "chase-windows-amd64.zip" | Select-Object -First 1).Line.Split(" ")[0]
+$Actual = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
+if (-not $Expected -or $Actual -ne $Expected.ToLower()) { throw "SHA-256 no coincide: no instalo un binario sin verificar." }
+Expand-Archive $Zip -DestinationPath $Tmp -Force
+# Windows no deja pisar un chase.exe en uso (Access denied): si
+# Chase está abierto desde el destino, pedir cerrarlo en vez de
+# morir con un error críptico a mitad de la copia.
+$ExeDest = Join-Path $Dest "chase.exe"
+$Running = Get-Process chase -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $ExeDest }
+if ($Running) {
+  throw "Chase está abierto: ciérralo (escribe salir en su chat) y repite el instalador. Tu configuración no se pierde."
+}
+Copy-Item (Join-Path $Tmp "chase\*") $Dest -Recurse -Force
+Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 # PATH: so `chase` works in any new PowerShell, like Hermes.
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
-if ($UserPath -notlike "*$Dest*") {
+if (($UserPath -split ";") -notcontains $Dest) {
   [Environment]::SetEnvironmentVariable("Path", "$UserPath;$Dest", "User")
-  $env:Path = "$env:Path;$Dest"
 }
+# Current session too, even if the user PATH already had it:
+# an old PowerShell must find `chase` right after installing.
+if (($env:Path -split ";") -notcontains $Dest) { $env:Path = "$env:Path;$Dest" }
 # Desktop + Start Menu shortcuts to the desktop chat.
 $Shell = New-Object -ComObject WScript.Shell
 foreach ($Dir in @([Environment]::GetFolderPath("Desktop"),

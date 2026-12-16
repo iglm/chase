@@ -62,6 +62,11 @@ func (a *Agent) pdfAnswer(msg string, strong bool, sess *session.Session) (Reply
 	if path == "" || strings.HasPrefix(strings.ToLower(path), "http") {
 		return Reply{}, false // web PDFs go through the web reader
 	}
+	// Action verbs belong to local hands, not the PDF reader:
+	// "borra/copia/mueve/abre factura.pdf" must never be ficha'd.
+	if regexp.MustCompile(`(?i)^(borra|elimina|copia|mueve|manda|tira|abre|lista|muestra)\b`).MatchString(strings.TrimSpace(msg)) {
+		return Reply{}, false
+	}
 	abs, ok := a.pdfAllowedPath(path)
 	if !ok {
 		return Reply{Text: "Ese PDF está fuera de la carpeta permitida (cerebro o CHASE_PDF_DIR) y no leo archivos arbitrarios del equipo 🐶. Muévelo ahí y lo trabajamos.", Route: "pdf"}, true

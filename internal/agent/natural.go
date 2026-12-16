@@ -167,7 +167,7 @@ func (a *Agent) memoryFallback(query, note string) Reply {
 
 // --- Delegate intent ------------------------------------------------
 
-var naturalDelegateRe = regexp.MustCompile(`(?i)^(deja|dejar|pon|poner|crea|crear)?\s*(una\s+)?tarea grande\s*(para gemini)?\s*[:,-]?\s*(.+)$|^(encargale|encárgale|encarga|delega|delegale|delégale)\s+(esto\s+)?(a\s+)?gemini\s*(que\s+|:,-\s*)?\s*(.+)$|^que gemini se encargue de\s+(.+)$|^(pon|deja|dejar)\s+esto en el espacio (conjunto|compartido)\s*[:,-]?\s*(.+)$`)
+var naturalDelegateRe = regexp.MustCompile(`(?i)^(?:(?:deja|dejar|pon|poner|crea|crear)\s+(?:una\s+)?tarea grande(?:\s+para gemini)?\s*[:,-]?\s*(.+)|(?:una\s+)?tarea grande\s+para gemini\s*[:,-]?\s*(.+)|(?:una\s+)?tarea grande\s*:\s*(.+))$|^(encargale|encárgale|encarga|delega|delegale|delégale)\s+(esto\s+)?(a\s+)?gemini\s*(que\s+|:,-\s*)?\s*(.+)$|^que gemini se encargue de\s+(.+)$|^(pon|deja|dejar)\s+esto en el espacio (conjunto|compartido)\s*[:,-]?\s*(.+)$`)
 var delegateListRe = regexp.MustCompile(`(?i)^(como van|cómo van|qué|cuales|cuáles|lista|muestra).{0,30}(encargos|tareas grandes|tareas de gemini)|^(encargos|tareas grandes)$`)
 
 // --- Schedule intent ------------------------------------------------

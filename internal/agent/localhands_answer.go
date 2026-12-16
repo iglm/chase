@@ -16,18 +16,18 @@ import (
 // trash-only, secrets are never touched, no shell ever.
 
 var (
-	localDescribeRe = regexp.MustCompile(`(?i)^(puedes|podes|podés|sabes) (usar|manejar|controlar) (mi|el|este) (computador|computadora|pc|celular|telefono|teléfono|equipo|maquina|máquina)|^(manos locales|que puedes hacer en mi (computador|pc|celular|equipo)|qué puedes hacer en mi (computador|pc|celular|equipo))`)
-	localListRe     = regexp.MustCompile(`(?i)^(lista|listar|muestra|mostrar|que hay|qué hay|ver)(me)? (los |las |el |la )?(archivos|arhivos|archibos|carpetas|contenido)? ?(en|de|del)? ?(.+)$`)
+	localDescribeRe   = regexp.MustCompile(`(?i)^(puedes|podes|podés|sabes) (usar|manejar|controlar) (mi|el|este) (computador|computadora|pc|celular|telefono|teléfono|equipo|maquina|máquina)|^(manos locales|que puedes hacer en mi (computador|pc|celular|equipo)|qué puedes hacer en mi (computador|pc|celular|equipo))`)
+	localListRe       = regexp.MustCompile(`(?i)^(lista|listar|listá|muestra|mostrar|mostrame|muéstrame|enséñame|ensenamé|dime que hay|dime qué hay|que archivos hay|qué archivos hay|que hay|qué hay|quiero ver|puedes listar|me listas|revisa|mira|ver)(me)? (los |las |el |la )?(archivos|arhivos|archibos|carpetas|contenido)? ?(en|de|del)? ?(.+)$`)
 	localBareFolderRe = regexp.MustCompile(`(?i)^en (mi |la |el )?(carpeta )?(de |del )?(.+)$`)
-	localReadRe     = regexp.MustCompile(`(?i)^(lee|leer|abre y lee|muestra el archivo|ver el archivo) (el archivo |la nota )?(.+)$`)
-	localSearchRe   = regexp.MustCompile(`(?i)^busca (archivos? )?(llamados? |con nombre |que contengan? )?(.+?) en (.+)$`)
-	localMkdirRe    = regexp.MustCompile(`(?i)^crea (la |una )?carpeta (.+)$`)
-	localWriteRe    = regexp.MustCompile(`(?is)^escribe en (.+?):\s*(.+)$`)
-	localCopyRe     = regexp.MustCompile(`(?i)^copia (.+?) a (.+)$`)
-	localMoveRe     = regexp.MustCompile(`(?i)^mueve (.+?) a (.+)$`)
-	localTrashRe    = regexp.MustCompile(`(?i)^(manda|mueve|tira|envia|envía) (.+?) a la papelera$|^(borra|elimina) (el archivo |la carpeta )?(.+)$`)
-	localOpenRe     = regexp.MustCompile(`(?i)^abre (la |el |una |un )?(.+)$`)
-	localRunRe      = regexp.MustCompile(`(?i)^(ejecuta|corre|run) (el comando )?(.+)$`)
+	localReadRe       = regexp.MustCompile(`(?i)^(lee|leer|abre y lee|muestra el archivo|ver el archivo) (el archivo |la nota )?(.+)$`)
+	localSearchRe     = regexp.MustCompile(`(?i)^busca (archivos? )?(llamados? |con nombre |que contengan? )?(.+?) en (.+)$`)
+	localMkdirRe      = regexp.MustCompile(`(?i)^crea (la |una )?carpeta (.+)$`)
+	localWriteRe      = regexp.MustCompile(`(?is)^escribe en ([A-Za-z]:\\[^:]+|[^:]+?):\s*(.+)$`)
+	localCopyRe       = regexp.MustCompile(`(?i)^copia (.+?) a (.+)$`)
+	localMoveRe       = regexp.MustCompile(`(?i)^mueve (.+?) a (.+)$`)
+	localTrashRe      = regexp.MustCompile(`(?i)^(manda|mueve|tira|envia|envía) (.+?) a la papelera$|^(borra|elimina) (el archivo |la carpeta )?(.+)$`)
+	localOpenRe       = regexp.MustCompile(`(?i)^abre (la |el |una |un )?(.+)$`)
+	localRunRe        = regexp.MustCompile(`(?i)^(ejecuta|corre|run) (el comando )?(.+)$`)
 )
 
 func (a *Agent) hands() *localhands.Hands {
@@ -91,6 +91,13 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 	}
 	if m := localListRe.FindStringSubmatch(trimmed); m != nil {
 		target := strings.TrimSpace(m[6])
+		target = strings.Trim(target, " ¿¡?!.\"'")
+		if normLow(target) == "mi carpeta" || normLow(target) == "carpeta" {
+			if remembered := a.rememberedFolder(); remembered != "" {
+				return det(h.List(remembered))
+			}
+			return det(h.List("inicio"))
+		}
 		target = strings.TrimPrefix(target, "mi carpeta ")
 		target = strings.TrimPrefix(target, "la carpeta ")
 		if _, known := h.KnownFolder(target); known || strings.ContainsAny(target, `/\`) || strings.HasPrefix(target, "~") {
@@ -103,6 +110,12 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 		if normLow(trimmed) == "que hay en mi carpeta" || normLow(trimmed) == "qué hay en mi carpeta" {
 			return det(h.List("inicio"))
 		}
+	}
+	if normLow(trimmed) == "en mi carpeta" || normLow(trimmed) == "mi carpeta" {
+		if remembered := a.rememberedFolder(); remembered != "" {
+			return det(h.List(remembered))
+		}
+		return det(h.List("inicio"))
 	}
 	if m := localBareFolderRe.FindStringSubmatch(trimmed); m != nil {
 		// Continuation: "en mi carpeta de descargas" / "en descargas"
@@ -156,6 +169,11 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 			target = m[5]
 		}
 		target = strings.TrimSpace(target)
+		// Notes/reminders/tasks/projects/documents are Chase records,
+		// not files: their own routes handle borrar/elimina.
+		if regexp.MustCompile(`(?i)^(la nota|el recordatorio|la tarea|el proyecto|el documento|lo de)\b`).MatchString(target) {
+			return Reply{}, false
+		}
 		if target != "" && normLow(target) != "todo" {
 			if rep, stop := a.askFirst("local-write", trimmed); stop {
 				return rep, true
@@ -183,6 +201,9 @@ func (a *Agent) localHandsAnswer(msg string) (Reply, bool) {
 		knownApp := map[string]bool{"calculadora": true, "calculator": true,
 			"bloc de notas": true, "notepad": true, "explorador": true,
 			"terminal": true, "navegador": true}
+		if _, knownFolder := h.KnownFolder(target); knownFolder {
+			return det(h.List(target))
+		}
 		if knownApp[low] || strings.HasPrefix(low, "http") ||
 			strings.ContainsAny(target, `/\`) {
 			if rep, stop := a.askFirst("local-open", trimmed); stop {

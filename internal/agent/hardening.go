@@ -27,7 +27,9 @@ var (
 // budgetPrivacyAnswer: "¿cuánto llevo hoy?" and "¿qué tienes
 // guardado de este chat?" from real local state, 0 tokens.
 func (a *Agent) budgetPrivacyAnswer(msg string, sess *session.Session) (Reply, bool) {
-	if budgetAskRe.MatchString(msg) {
+	lowB := normLow(msg)
+	farmSpend := regexp.MustCompile(`\b(fertilizante|cafe|finca|jornales|abono|insumos)\b`).MatchString(lowB) && !strings.Contains(lowB, "token")
+	if budgetAskRe.MatchString(msg) && !farmSpend {
 		used := 0
 		if a.Ledger != nil {
 			used, _ = a.Ledger.TodayTotal()

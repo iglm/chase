@@ -44,8 +44,19 @@ var (
 )
 
 func isOnboardingIntent(msg string) bool {
-	for _, re := range onboardingRes {
+	low := normLow(strings.Trim(strings.TrimSpace(msg), " ¿¡?!."))
+	// Exact short forms are onboarding; generic "quiero empezar a
+	// cultivar cafe" is a farm question, never the 2-minute guide.
+	switch low {
+	case "quiero empezar", "como empiezo", "por donde empiezo", "no se comandos", "sin comandos", "how do i start", "where do i start", "no commands":
+		return true
+	}
+	ctx := strings.Contains(low, "chase") || strings.Contains(low, "carpeta") || strings.Contains(low, "comandos") || strings.Contains(low, "folder") || strings.Contains(low, "commands")
+	for i, re := range onboardingRes {
 		if re.MatchString(msg) {
+			if i == 1 && !ctx {
+				continue
+			}
 			return true
 		}
 	}

@@ -25,8 +25,15 @@ BIN_DIR="${CHASE_BIN:-$HOME/.local/bin}"
 mkdir -p "$DEST" "$BIN_DIR"
 URL="https://github.com/$REPO/releases/latest/download/chase-$LABEL.tar.gz"
 echo "Descargando Chase ($LABEL)..."
-curl -fL "$URL" -o /tmp/chase.tar.gz
-tar -xzf /tmp/chase.tar.gz -C "$DEST" --strip-components=1
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+curl -fL "$URL" -o "$TMP/chase.tar.gz"
+curl -fL "https://github.com/$REPO/releases/latest/download/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt"
+EXPECTED=$(grep "chase-$LABEL.tar.gz" "$TMP/SHA256SUMS.txt" | awk '{print $1}' | head -n 1)
+if command -v sha256sum >/dev/null 2>&1; then ACTUAL=$(sha256sum "$TMP/chase.tar.gz" | awk '{print $1}');
+else ACTUAL=$(shasum -a 256 "$TMP/chase.tar.gz" | awk '{print $1}'); fi
+[ -n "$EXPECTED" ] && [ "$ACTUAL" = "$EXPECTED" ] || { echo "SHA-256 no coincide: no instalo un binario sin verificar."; exit 1; }
+tar -xzf "$TMP/chase.tar.gz" -C "$DEST" --strip-components=1
 chmod +x "$DEST/chase"
 ln -sf "$DEST/chase" "$BIN_DIR/chase"
 echo "Chase instalado en $BIN_DIR/chase"

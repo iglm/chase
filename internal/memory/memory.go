@@ -192,6 +192,9 @@ func readCapped(path string) ([]byte, error) {
 // BM25 with k1=1.2, b=0.75 over paragraphs, multiplied by the
 // kind/freshness weight of each file (weightFor).
 func (s *Store) Search(query string, maxBytes int) []Snippet {
+	if s == nil {
+		return nil // nil store must never panic an open question
+	}
 	terms := queryTerms(query)
 	if len(terms) == 0 || len(s.docs) == 0 {
 		return nil

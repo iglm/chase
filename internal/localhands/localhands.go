@@ -119,8 +119,11 @@ func sensitive(path string) bool {
 		}
 	}
 	base := strings.ToLower(filepath.Base(path))
-	if strings.HasPrefix(base, ".env") || strings.HasSuffix(base, ".pem") ||
-		strings.HasSuffix(base, ".key") || strings.Contains(base, "secret") ||
+	if base == ".env" || strings.HasPrefix(base, ".env.") && base != ".env.example" ||
+		strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") ||
+		strings.HasSuffix(base, ".kdbx") || base == ".npmrc" || base == ".git-credentials" ||
+		base == "id_ecdsa" || base == "id_dsa" ||
+		(strings.Contains(base, "secret") && !strings.HasPrefix(base, "secretaria")) ||
 		strings.Contains(base, "token") && strings.HasSuffix(base, ".json") {
 		return true
 	}
@@ -152,10 +155,25 @@ func (h *Hands) Resolve(p string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		abs = real
-	} else if parent, err := filepath.EvalSymlinks(filepath.Dir(abs)); err == nil {
-		abs = filepath.Join(parent, filepath.Base(abs))
+	// Resolve the deepest existing ancestor: a symlinked ancestor
+	// with a not-yet-existing tail must not smuggle writes outside.
+	{
+		probe, tail := abs, []string{}
+		for {
+			if real, err := filepath.EvalSymlinks(probe); err == nil {
+				abs = real
+				for i := len(tail) - 1; i >= 0; i-- {
+					abs = filepath.Join(abs, tail[i])
+				}
+				break
+			}
+			parent := filepath.Dir(probe)
+			if parent == probe {
+				break
+			}
+			tail = append(tail, filepath.Base(probe))
+			probe = parent
+		}
 	}
 	if sensitive(abs) {
 		return "", fmt.Errorf("esa ruta es sensible (claves/credenciales) y no la toco")
@@ -275,6 +293,9 @@ func (h *Hands) Search(root, term string) (string, error) {
 			}
 			return nil
 		}
+		if d.Type()&os.ModeSymlink != 0 {
+			return nil // never follow links: content oracle for secrets
+		}
 		if sensitive(path) {
 			return nil
 		}
@@ -323,14 +344,27 @@ func (h *Hands) Write(p, content string) (string, error) {
 	}
 	note := "creado"
 	if old, err := os.ReadFile(abs); err == nil {
-		_ = os.WriteFile(abs+".bak-chase", old, 0o600)
+		if st, lerr := os.Lstat(abs + ".bak-chase"); lerr != nil || st.Mode()&os.ModeSymlink == 0 {
+			_ = os.WriteFile(abs+".bak-chase", old, 0o600)
+		}
 		note = "actualizado (respaldo en " + filepath.Base(abs) + ".bak-chase)"
 	}
-	tmp := abs + ".tmp-chase"
-	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+	tf, err := os.CreateTemp(filepath.Dir(abs), ".chase-tmp-*")
+	if err != nil {
+		return "", err
+	}
+	tmp := tf.Name()
+	if _, err := tf.Write([]byte(content)); err != nil {
+		tf.Close()
+		os.Remove(tmp)
+		return "", err
+	}
+	if err := tf.Close(); err != nil {
+		os.Remove(tmp)
 		return "", err
 	}
 	if err := os.Rename(tmp, abs); err != nil {
+		os.Remove(tmp)
 		return "", err
 	}
 	return fmt.Sprintf("✍️ Archivo %s: %s (%d bytes)", note, abs, len(content)), nil
@@ -346,17 +380,49 @@ func (h *Hands) Copy(src, dst string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	data, err := os.ReadFile(s)
+	info, err := os.Stat(s)
 	if err != nil {
 		return "", err
+	}
+	if info.IsDir() {
+		return "", fmt.Errorf("copiar carpetas enteras no; copia archivo por archivo")
+	}
+	if _, err := os.Stat(d); err == nil {
+		return "", fmt.Errorf("el destino ya existe y no lo sobrescribo en silencio: %s", d)
 	}
 	if err := os.MkdirAll(filepath.Dir(d), 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(d, data, 0o644); err != nil {
+	in, err := os.Open(s)
+	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("📋 Copiado %s → %s (%s)", s, d, humanSize(int64(len(data)))), nil
+	defer in.Close()
+	out, err := os.OpenFile(d, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return "", err
+	}
+	buf := make([]byte, 64*1024)
+	var total int64
+	for {
+		n, rerr := in.Read(buf)
+		if n > 0 {
+			if _, werr := out.Write(buf[:n]); werr != nil {
+				out.Close()
+				os.Remove(d)
+				return "", werr
+			}
+			total += int64(n)
+		}
+		if rerr != nil {
+			break
+		}
+	}
+	if err := out.Close(); err != nil {
+		os.Remove(d)
+		return "", err
+	}
+	return fmt.Sprintf("📋 Copiado %s → %s (%s)", s, d, humanSize(total)), nil
 }
 
 // Move renames inside the roots.
@@ -368,6 +434,9 @@ func (h *Hands) Move(src, dst string) (string, error) {
 	d, err := h.Resolve(dst)
 	if err != nil {
 		return "", err
+	}
+	if _, err := os.Stat(d); err == nil {
+		return "", fmt.Errorf("el destino ya existe y no lo sobrescribo en silencio: %s", d)
 	}
 	if err := os.MkdirAll(filepath.Dir(d), 0o755); err != nil {
 		return "", err
@@ -393,8 +462,21 @@ func (h *Hands) Trash(p string) (string, error) {
 		return "", err
 	}
 	dst := filepath.Join(dir, filepath.Base(abs))
+	for i := 1; ; i++ {
+		if _, err := os.Stat(dst); os.IsNotExist(err) {
+			break
+		}
+		ext := filepath.Ext(abs)
+		dst = filepath.Join(dir, fmt.Sprintf("%s-%d%s", strings.TrimSuffix(filepath.Base(abs), ext), i, ext))
+	}
 	if err := os.Rename(abs, dst); err != nil {
-		return "", err
+		// Cross-volume: copy then remove original (still recoverable).
+		if _, cerr := h.Copy(abs, dst); cerr != nil {
+			return "", err
+		}
+		if rerr := os.Remove(abs); rerr != nil {
+			return "", rerr
+		}
 	}
 	return "🗑️ A la papelera de Chase (recuperable, no borrado): " + dst, nil
 }
@@ -432,6 +514,10 @@ func (h *Hands) Open(target string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	switch strings.ToLower(filepath.Ext(abs)) {
+	case ".exe", ".bat", ".cmd", ".msi", ".lnk", ".scr", ".ps1", ".sh", ".com":
+		return "", fmt.Errorf("eso es un ejecutable, no un documento: abrirlo sería ejecutarlo; pídeme «ejecuta ...» si de verdad quieres correrlo con confirmación")
+	}
 	return h.openWithOS(abs)
 }
 
@@ -457,8 +543,15 @@ var deniedPrograms = map[string]bool{
 	"rm": true, "del": true, "erase": true, "format": true, "mkfs": true,
 	"shutdown": true, "reboot": true, "sudo": true, "su": true,
 	"chmod": true, "chown": true, "dd": true, "reg": true, "regedit": true,
-	"powershell": true, "cmd": true, "bash": true, "sh": true, "zsh": true,
+	"powershell": true, "pwsh": true, "cmd": true, "bash": true, "sh": true, "zsh": true,
 	"curl": true, "wget": true, "ssh": true, "scp": true,
+	// Interpreters / env dumpers / indirect executors are shell by
+	// another name and can read secrets: never through Run.
+	"python": true, "python3": true, "node": true, "deno": true, "bun": true,
+	"perl": true, "ruby": true, "php": true, "lua": true, "wscript": true,
+	"cscript": true, "rundll32": true, "certutil": true, "mshta": true,
+	"printenv": true, "env": true, "set": true, "export": true,
+	"find": true, "xargs": true, "awk": true, "sed": true,
 }
 
 // Run executes ONE allowlisted-style program with fixed argv (no
@@ -477,6 +570,17 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 	if deniedPrograms[prog] {
 		return "", fmt.Errorf("«%s» está en mi lista prohibida (destructivo o shell); te explico una forma segura si quieres", prog)
 	}
+	// Arguments must not point at sensitive paths or outside roots.
+	for _, arg := range argv[1:] {
+		if sensitive(arg) {
+			return "", fmt.Errorf("ese argumento apunta a una ruta sensible y no lo toco")
+		}
+		if filepath.IsAbs(arg) {
+			if _, err := h.Resolve(arg); err != nil {
+				return "", err
+			}
+		}
+	}
 	dir := h.Home
 	if cwd != "" {
 		if dir, err = h.Resolve(cwd); err != nil {
@@ -487,6 +591,17 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = dir
+	// Sanitized environment: child never inherits API keys/tokens.
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		ku := strings.ToUpper(k)
+		if strings.Contains(ku, "KEY") || strings.Contains(ku, "TOKEN") ||
+			strings.Contains(ku, "SECRET") || strings.Contains(ku, "PASSWORD") ||
+			strings.Contains(ku, "CREDENTIAL") {
+			continue
+		}
+		cmd.Env = append(cmd.Env, kv)
+	}
 	out, runErr := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(out))
 	if r := []rune(text); len(r) > 6000 {
