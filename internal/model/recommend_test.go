@@ -89,3 +89,19 @@ func TestRecommendAuxAutoRouterOnlyForTextAndNoPriceIsNotFree(t *testing.T) {
 		t.Fatalf("auto price label=%q, want empty", got)
 	}
 }
+
+func TestPriceLabelBlendedAndSortByPrice(t *testing.T) {
+	m := ModelInfo{ID: "x/blended", PromptUSD: -1, OutputUSD: -1, BlendedUSD: 0.65, HasBlended: true, CacheReadUSD: 0.06, HasPricing: true}
+	if got := m.PriceLabel("es"); got != "US$0.65 por 1M tokens (entrada+salida) · caché US$0.06/1M" {
+		t.Fatalf("blended label: %q", got)
+	}
+	cat := []ModelInfo{
+		{ID: "sin/precio", PromptUSD: -1, OutputUSD: -1},
+		{ID: "caro/x", PromptUSD: 3, OutputUSD: 15, HasPricing: true},
+		m,
+	}
+	SortByPrice(cat)
+	if cat[0].ID != "x/blended" || cat[1].ID != "caro/x" || cat[2].ID != "sin/precio" {
+		t.Fatalf("sort by price: %+v", cat)
+	}
+}

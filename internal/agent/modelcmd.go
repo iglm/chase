@@ -69,8 +69,12 @@ func (a *Agent) loadModelList() []string {
 
 func modelLine(i int, m model.ModelInfo, current string) string {
 	s := fmt.Sprintf("%d) %s", i+1, m.ID)
+	// Precio siempre visible (Lucas 2026-12-15): el que lista tu
+	// propia API, o declarado sin precio cuando no lo publica.
 	if price := m.PriceLabel("es"); price != "" {
 		s += " · " + price
+	} else {
+		s += " · sin precio publicado en tu API"
 	}
 	if m.ID == current {
 		s += " ← actual"
@@ -162,7 +166,11 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if err != nil {
 		return det("No pude leer los modelos de tu API 🐶: " + err.Error() + "\nSigues con " + a.Client.Cheap + ", sin cambios.")
 	}
+	byPrice := normLow(sel) == "baratos" || normLow(sel) == "precios" || normLow(sel) == "precio"
 	filter := normLow(sel)
+	if byPrice {
+		filter = ""
+	}
 	var shown []model.ModelInfo
 	for _, m := range models {
 		if filter == "" || strings.Contains(normLow(m.ID+" "+m.Name), filter) {
@@ -171,6 +179,9 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	}
 	if len(shown) == 0 {
 		return det(fmt.Sprintf("Tu API (%s) tiene %d modelos, pero ninguno coincide con «%s» 🐶. Prueba /model sin filtro o con otra palabra (ej.: /model flash).", provider, len(models), sel))
+	}
+	if byPrice {
+		model.SortByPrice(shown)
 	}
 	ids := make([]string, len(shown))
 	for i, m := range shown {
@@ -182,6 +193,9 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	fmt.Fprintf(&b, "Modelos en tu API 🐶 · %s · %d disponibles", provider, len(models))
 	if filter != "" {
 		fmt.Fprintf(&b, ", %d coinciden con «%s»", len(shown), sel)
+	}
+	if byPrice {
+		b.WriteString(", ordenados del más barato al más caro según el precio de tu API")
 	}
 	fmt.Fprintf(&b, "\nDiario actual: %s", a.Client.Cheap)
 	if a.Client.Strong != "" {
@@ -198,7 +212,7 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if len(shown) > n {
 		fmt.Fprintf(&b, "… y %d más. Filtra con /model <palabra> (ej.: /model flash, /model deepseek, /model free).\n", len(shown)-n)
 	}
-	b.WriteString("\nPara cambiar y seguir trabajando: /model <número> (diario) o /model fuerte <número>. También vale el ID exacto. Queda guardado, sin reiniciar. 0 tokens.")
+	b.WriteString("\nPrecios tal como los lista tu API (por 1M de tokens); si tu API no publica el de un modelo, la línea lo dice, nunca lo invento. /model baratos ordena del más barato al más caro.\nPara cambiar y seguir trabajando: /model <número> (diario) o /model fuerte <número>. También vale el ID exacto. Queda guardado, sin reiniciar. 0 tokens.")
 	return det(b.String())
 }
 
@@ -364,9 +378,6 @@ func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) stri
 	for i := 0; i < n; i++ {
 		r := recs[i]
 		line := modelLine(i, r.Model, current)
-		if r.Model.PriceLabel("es") == "" {
-			line += " · sin precio publicado en el catálogo"
-		}
 		if i < 5 {
 			line += fmt.Sprintf("  ★ recomendado #%d", i+1)
 			if len(r.Reasons) > 0 {

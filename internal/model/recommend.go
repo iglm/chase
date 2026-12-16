@@ -53,10 +53,40 @@ func priceUSD(v float64) string {
 // instead of inventing a number.
 func (m ModelInfo) PriceLabel(lang string) string {
 	es := lang == "es" || lang == "pt"
-	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && m.ImageUSD <= 0 && m.RequestUSD <= 0) {
+	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && !m.HasBlended && m.ImageUSD <= 0 && m.RequestUSD <= 0) {
 		return ""
 	}
 	var parts []string
+	if m.HasBlended {
+		if m.BlendedUSD == 0 && m.PromptUSD < 0 && m.OutputUSD < 0 {
+			if es {
+				parts = append(parts, "gratis según catálogo")
+			} else {
+				parts = append(parts, "free per catalog")
+			}
+		} else if es {
+			parts = append(parts, fmt.Sprintf("%s por 1M tokens (entrada+salida)", priceUSD(m.BlendedUSD)))
+		} else {
+			parts = append(parts, fmt.Sprintf("%s per 1M tokens (in+out)", priceUSD(m.BlendedUSD)))
+		}
+		if m.CacheReadUSD > 0 {
+			if es {
+				parts = append(parts, "caché "+priceUSD(m.CacheReadUSD)+"/1M")
+			} else {
+				parts = append(parts, "cache "+priceUSD(m.CacheReadUSD)+"/1M")
+			}
+		}
+		// A blended price already covers in+out; a separate
+		// output price, when also published, is shown after it.
+		if m.OutputUSD >= 0 && m.PromptUSD < 0 {
+			if es {
+				parts = append(parts, "salida "+priceUSD(m.OutputUSD)+"/1M")
+			} else {
+				parts = append(parts, "out "+priceUSD(m.OutputUSD)+"/1M")
+			}
+		}
+		return strings.Join(parts, " · ")
+	}
 	if m.PromptUSD >= 0 || m.OutputUSD >= 0 {
 		if m.PromptUSD == 0 && m.OutputUSD == 0 && m.ImageUSD <= 0 && m.RequestUSD <= 0 {
 			if es {
@@ -98,10 +128,15 @@ func (m ModelInfo) PriceLabel(lang string) string {
 // class: token prices summed, image/request prices scaled to a
 // comparable magnitude. Only order inside the class matters.
 func (m ModelInfo) effectiveCost() (float64, bool) {
-	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && m.ImageUSD <= 0 && m.RequestUSD <= 0) {
+	if !m.HasPricing || (m.PromptUSD < 0 && m.OutputUSD < 0 && !m.HasBlended && m.ImageUSD <= 0 && m.RequestUSD <= 0) {
 		return 0, false
 	}
 	cost := 0.0
+	if m.HasBlended {
+		// Combined in+out: count it twice so it compares fairly
+		// against separate prompt+completion sums.
+		cost += 2 * m.BlendedUSD
+	}
 	if m.PromptUSD > 0 {
 		cost += m.PromptUSD
 	}
@@ -232,4 +267,21 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 		out = out[:limit]
 	}
 	return out
+}
+
+// SortByPrice orders catalog models cheapest first by the price
+// the catalog itself lists; models without a published price go
+// last, alphabetically. Deterministic, 0 tokens.
+func SortByPrice(models []ModelInfo) {
+	sort.SliceStable(models, func(i, j int) bool {
+		ci, oki := models[i].effectiveCost()
+		cj, okj := models[j].effectiveCost()
+		if oki != okj {
+			return oki
+		}
+		if oki && ci != cj {
+			return ci < cj
+		}
+		return models[i].ID < models[j].ID
+	})
 }

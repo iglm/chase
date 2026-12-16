@@ -24,7 +24,16 @@ type ModelInfo struct {
 	// per request and per generated image (USD, -1 = unknown).
 	RequestUSD float64
 	ImageUSD   float64
-	HasPricing bool
+	// BlendedUSD is a single combined input+output price per 1M
+	// tokens, when the catalog publishes that shape instead of
+	// separate in/out prices (measured live 2026-12-15 on an
+	// existing compatible provider: pricing.price_usd_per_mtok,
+	// numeric, plus cache_read_usd_per_mtok). HasBlended tells a
+	// real published 0 apart from "not published".
+	BlendedUSD   float64
+	HasBlended   bool
+	CacheReadUSD float64 // per 1M cached input tokens; -1 = unknown
+	HasPricing   bool
 	// ContextLength in tokens and tool-calling support, when the
 	// catalog publishes them (OpenRouter does). Used only to rank
 	// Chase's own recommendations; never invented when absent.
@@ -48,12 +57,9 @@ type modelsResp struct {
 			InputModalities  []string `json:"input_modalities"`
 			OutputModalities []string `json:"output_modalities"`
 		} `json:"architecture"`
-		Pricing *struct {
-			Prompt     string `json:"prompt"`
-			Completion string `json:"completion"`
-			Request    string `json:"request"`
-			Image      string `json:"image"`
-		} `json:"pricing"`
+		InputModalities  []string                   `json:"input_modalities"`
+		OutputModalities []string                   `json:"output_modalities"`
+		Pricing          map[string]json.RawMessage `json:"pricing"`
 	} `json:"data"`
 }
 
@@ -108,30 +114,23 @@ func ListCatalog(ctx context.Context, base, apiKey string, httpc *http.Client) (
 			continue
 		}
 		mi := ModelInfo{ID: m.ID, Name: m.Name, PromptUSD: -1, OutputUSD: -1,
-			RequestUSD: -1, ImageUSD: -1, ContextLength: m.ContextLength}
+			RequestUSD: -1, ImageUSD: -1, BlendedUSD: -1, CacheReadUSD: -1,
+			ContextLength:   m.ContextLength,
+			InputModalities: m.InputModalities, OutputModalities: m.OutputModalities}
 		for _, sp := range m.SupportedParameters {
 			if sp == "tools" || sp == "tool_choice" {
 				mi.SupportsTools = true
 			}
 		}
 		if m.Architecture != nil {
-			mi.InputModalities = m.Architecture.InputModalities
-			mi.OutputModalities = m.Architecture.OutputModalities
-		}
-		if m.Pricing != nil {
-			if p, err := strconv.ParseFloat(m.Pricing.Prompt, 64); err == nil {
-				mi.PromptUSD, mi.HasPricing = p*1e6, true
+			if len(m.Architecture.InputModalities) > 0 {
+				mi.InputModalities = m.Architecture.InputModalities
 			}
-			if p, err := strconv.ParseFloat(m.Pricing.Completion, 64); err == nil {
-				mi.OutputUSD, mi.HasPricing = p*1e6, true
-			}
-			if p, err := strconv.ParseFloat(m.Pricing.Request, 64); err == nil && p > 0 {
-				mi.RequestUSD, mi.HasPricing = p, true
-			}
-			if p, err := strconv.ParseFloat(m.Pricing.Image, 64); err == nil && p > 0 {
-				mi.ImageUSD, mi.HasPricing = p, true
+			if len(m.Architecture.OutputModalities) > 0 {
+				mi.OutputModalities = m.Architecture.OutputModalities
 			}
 		}
+		applyPricing(&mi, m.Pricing)
 		out = append(out, mi)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -146,3 +145,72 @@ func ListCatalog(ctx context.Context, base, apiKey string, httpc *http.Client) (
 // chase.env is the caller's job (envfile.Set).
 func (c *Client) SetDaily(id string)  { c.Cheap = id }
 func (c *Client) SetStrong(id string) { c.Strong = id }
+
+// flexPrice reads a pricing value that may arrive as a JSON
+// number or as a numeric string (both shapes exist in the wild).
+func flexPrice(raw json.RawMessage) (float64, bool) {
+	if len(raw) == 0 {
+		return 0, false
+	}
+	var f float64
+	if json.Unmarshal(raw, &f) == nil {
+		return f, true
+	}
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(str), 64); err == nil {
+			return v, true
+		}
+	}
+	return 0, false
+}
+
+// perMTok normalizes a prompt/completion price: catalogs that
+// quote per token send tiny fractions (0.000003 = US$3 per 1M);
+// catalogs that quote per 1M send the plain number. The cut is
+// far above any real per-token price and far below any real
+// per-1M price, so the two shapes never collide in practice.
+func perMTok(v float64) float64 {
+	if v > 0 && v < 0.001 {
+		return v * 1e6
+	}
+	return v
+}
+
+// applyPricing folds every pricing shape we have measured live
+// into ModelInfo. Unknown keys are ignored; nothing is invented
+// when the catalog publishes no price at all.
+func applyPricing(mi *ModelInfo, pricing map[string]json.RawMessage) {
+	get := func(keys ...string) (float64, bool) {
+		for _, k := range keys {
+			if v, ok := flexPrice(pricing[k]); ok {
+				return v, true
+			}
+		}
+		return 0, false
+	}
+	if v, ok := get("prompt", "input"); ok {
+		mi.PromptUSD, mi.HasPricing = perMTok(v), true
+	}
+	if v, ok := get("completion", "output"); ok {
+		mi.OutputUSD, mi.HasPricing = perMTok(v), true
+	}
+	if v, ok := get("input_usd_per_mtok", "prompt_usd_per_mtok", "input_price_per_mtok"); ok {
+		mi.PromptUSD, mi.HasPricing = v, true
+	}
+	if v, ok := get("output_usd_per_mtok", "completion_usd_per_mtok", "output_price_per_mtok"); ok {
+		mi.OutputUSD, mi.HasPricing = v, true
+	}
+	if v, ok := get("price_usd_per_mtok", "blended_usd_per_mtok", "price_per_mtok"); ok {
+		mi.BlendedUSD, mi.HasBlended, mi.HasPricing = v, true, true
+	}
+	if v, ok := get("cache_read_usd_per_mtok", "cache_read_price_per_mtok"); ok && v >= 0 {
+		mi.CacheReadUSD = v
+	}
+	if v, ok := get("request"); ok && v > 0 {
+		mi.RequestUSD, mi.HasPricing = v, true
+	}
+	if v, ok := get("image"); ok && v > 0 {
+		mi.ImageUSD, mi.HasPricing = v, true
+	}
+}
