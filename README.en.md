@@ -5,6 +5,7 @@
 ### The lightweight personal agent that works with its hands and spends its mouth only when it must
 
 [Español](README.md) · [English](README.en.md) ·
+**[⬇️ Install](#-install-chase--one-command)** ·
 [Releases](https://github.com/iglm/chase/releases) ·
 [Providers](docs/proveedores.en.md) ·
 [Status](docs/ESTADO.en.md)
@@ -17,6 +18,47 @@
 attentive. He does not bark at everything. First he looks,
 calculates and searches his memory… and only if needed does he
 talk to the model.*
+
+</div>
+
+
+<div align="center">
+
+## ⬇️ Install Chase — one command
+
+**Copy, paste, Enter. No complicated URLs, nothing to compile.**
+Then: `chase setup` once, and after that just `chase`.
+
+</div>
+
+### 🪟 Windows — PowerShell
+
+```powershell
+irm https://raw.githubusercontent.com/iglm/chase/main/scripts/install.ps1 | iex
+```
+
+### 🐧 Linux · 🍎 macOS · 📱 Termux — terminal
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+```
+
+### 🤖 Android — direct APK
+
+**[⬇️ Download Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)**
+· Every platform and version:
+[Releases](https://github.com/iglm/chase/releases)
+
+<div align="center">
+
+When it finishes, on any system:
+
+**`chase setup`** → pick a provider (OpenRouter ready, just paste
+the key) → **`chase`** opens the chat · **`chase desktop`** the
+desktop one. Telegram and WhatsApp are optional, never required.
+Once installed, it updates itself with **`/update`**.
+
+Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md)
 
 </div>
 
@@ -171,6 +213,10 @@ never in repo files or chat; the ledger never stores question
 text.
 
 ## Install and first test
+
+> ⬆️ The one-step install commands are **at the very top, in
+> [Install Chase](#-install-chase--one-command)**. This section
+> is the detail and building from source.
 
 ![Chase platforms](docs/assets/plataformas-chase.svg)
 

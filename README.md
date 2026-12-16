@@ -5,6 +5,7 @@
 ### El agente personal liviano que trabaja con las manos y gasta la boca solo cuando hace falta
 
 [Español](README.md) · [English](README.en.md) ·
+**[⬇️ Instalar](#-instalar-chase--un-solo-comando)** ·
 [Releases](https://github.com/iglm/chase/releases) ·
 [Proveedores](docs/proveedores.md) ·
 [Estado](docs/ESTADO.md)
@@ -16,6 +17,47 @@
 *Chase lleva el nombre del Shih Tzu de Lucas: pequeño, fiel y
 siempre atento. No ladra por todo. Primero mira, calcula,
 busca en su memoria… y solo si hace falta, habla con el modelo.*
+
+</div>
+
+
+<div align="center">
+
+## ⬇️ Instalar Chase — un solo comando
+
+**Copia, pega, Enter. Sin URL complicadas, sin compilar nada.**
+Después: `chase setup` una vez y luego solo `chase`.
+
+</div>
+
+### 🪟 Windows — PowerShell
+
+```powershell
+irm https://raw.githubusercontent.com/iglm/chase/main/scripts/install.ps1 | iex
+```
+
+### 🐧 Linux · 🍎 macOS · 📱 Termux — terminal
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+```
+
+### 🤖 Android — APK directo
+
+**[⬇️ Descargar Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)**
+· Todas las plataformas y versiones:
+[Releases](https://github.com/iglm/chase/releases)
+
+<div align="center">
+
+Al terminar, en cualquier sistema:
+
+**`chase setup`** → eliges proveedor (OpenRouter listo, solo pegas
+la clave) → **`chase`** abre el chat · **`chase desktop`** el de
+escritorio. Telegram y WhatsApp son opcionales, nunca requisito.
+Ya instalado, se actualiza solo con **`/update`**.
+
+Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md)
 
 </div>
 
@@ -174,6 +216,10 @@ en archivos del repo ni en el chat; el ledger nunca guarda el
 texto de las preguntas.
 
 ## Instalación y primera prueba
+
+> ⬆️ Los comandos de instalación de un solo paso están
+> **arriba de todo, en [Instalar Chase](#-instalar-chase--un-solo-comando)**.
+> Esta sección es el detalle y la compilación desde código.
 
 ![Plataformas de Chase](docs/assets/plataformas-chase.svg)
 
