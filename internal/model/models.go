@@ -21,12 +21,22 @@ type ModelInfo struct {
 	PromptUSD  float64 // per 1M input tokens; -1 = unknown
 	OutputUSD  float64 // per 1M output tokens; -1 = unknown
 	HasPricing bool
+	// Modalities the API itself publishes (OpenRouter:
+	// architecture.input/output_modalities: text/image/file/
+	// audio/video/speech...). Empty when the API publishes none;
+	// ClassifyModel then falls back to clear ID hints only.
+	InputModalities  []string
+	OutputModalities []string
 }
 
 type modelsResp struct {
 	Data []struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
+		ID           string `json:"id"`
+		Name         string `json:"name"`
+		Architecture *struct {
+			InputModalities  []string `json:"input_modalities"`
+			OutputModalities []string `json:"output_modalities"`
+		} `json:"architecture"`
 		Pricing *struct {
 			Prompt     string `json:"prompt"`
 			Completion string `json:"completion"`
@@ -78,6 +88,10 @@ func (c *Client) ListModels(ctx context.Context) ([]ModelInfo, error) {
 			continue
 		}
 		mi := ModelInfo{ID: m.ID, Name: m.Name, PromptUSD: -1, OutputUSD: -1}
+		if m.Architecture != nil {
+			mi.InputModalities = m.Architecture.InputModalities
+			mi.OutputModalities = m.Architecture.OutputModalities
+		}
 		if m.Pricing != nil {
 			if p, err := strconv.ParseFloat(m.Pricing.Prompt, 64); err == nil {
 				mi.PromptUSD, mi.HasPricing = p*1e6, true

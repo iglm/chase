@@ -283,3 +283,22 @@ Security: input capped at 8,000 runes; every path resolves with
 is denied without a root; walks never follow symlinks and are
 bounded in files and bytes. Notes:
 [version-0.15.0.en.md](version-0.15.0.en.md).
+
+## Auxiliary categories and anticipatory local tools
+
+Hermes-style configurable categories: `text`, `image`, `video`,
+`speech`, `transcription`, `rerank`, `audio_decision`, and
+`embeddings` (legacy vision/decision remain available). Each uses
+`CHASE_MODEL_<CATEGORY>` plus optional `_BASE`, `_KEY`,
+`_ENABLED`, `_TIMEOUT_SECONDS`, `_MAX_INPUT_RUNES`, and
+`_MAX_OUTPUT_TOKENS`. Unconfigured, disabled, invalid, or
+oversized slots degrade cleanly to local-only and never call a
+model. **Local tools first, always**: deterministic 0-token work
+wins before any auxiliary model.
+
+Anticipatory local tools in `Catalog()`:
+`preparador-texto-chunks`, `inspector-media-local`,
+`filtro-candidatos-local`, `preparador-guion-voz`,
+`auditor-transcripcion-local`, and `presupuesto-auxiliares`.
+Direct input is capped at 8,000 runes; media stays inside the
+authorized root via `filepath.Clean` + `EvalSymlinks`, no secrets.

@@ -289,3 +289,22 @@ con `filepath.Clean` + `EvalSymlinks` dentro de la raíz
 autorizada y sin raíz se deniega; el recorrido no sigue enlaces
 simbólicos y tiene topes de archivos y bytes. Notas:
 [version-0.15.0.md](version-0.15.0.md).
+
+## Auxiliares por categoría y herramientas anticipatorias
+
+Categorías configurables estilo Hermes: `text`, `image`, `video`,
+`speech`, `transcription`, `rerank`, `audio_decision` y
+`embeddings` (visión y decisión heredadas siguen disponibles).
+Cada una usa `CHASE_MODEL_<CATEGORÍA>` y acepta `_BASE`, `_KEY`,
+`_ENABLED`, `_TIMEOUT_SECONDS`, `_MAX_INPUT_RUNES` y
+`_MAX_OUTPUT_TOKENS`. Sin configurar, deshabilitada, inválida o
+con entrada sobre el tope, Chase degrada limpio a modo local y no
+llama al modelo. **Herramientas locales primero siempre**: si lo
+determinista resuelve a 0 tokens, el auxiliar no entra.
+
+Herramientas locales anticipatorias en `Catalog()`:
+`preparador-texto-chunks`, `inspector-media-local`,
+`filtro-candidatos-local`, `preparador-guion-voz`,
+`auditor-transcripcion-local` y `presupuesto-auxiliares`.
+Entrada directa máxima 8.000 runas; media solo dentro de raíz
+autorizada con `filepath.Clean` + `EvalSymlinks`, sin secretos.
