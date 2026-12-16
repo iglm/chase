@@ -71,19 +71,15 @@ func (a *Agent) PeriodicUpdateCheck(ctx context.Context) string {
 		return ""
 	}
 	if os.Getenv("CHASE_AUTO_UPDATE") == "1" {
-		informe := updater.FetchImprovements(ctx, rel)
-		if informe != "" {
-			informe = "\n" + informe
-		}
 		if err := updater.Apply(ctx, rel); err != nil {
 			if errors.Is(err, updater.ErrStagedUpdate) {
-				return "update: " + rel.Tag + " quedó preparada y se aplica sola al salir de Chase; vuelve a abrirlo para usarla" + informe
+				return "update: " + rel.Tag + " lista; sal de Chase y vuelve a abrirlo para usarla"
 			}
 			return "update: hay " + rel.Tag + " pero no se aplicó: " + err.Error()
 		}
-		return "update: actualizado a " + rel.Tag + " (respaldo .prev guardado; reinicia el servicio para usarla)" + informe
+		return "update: actualizado a " + rel.Tag + "; reinicia Chase para usarla"
 	}
-	return "update: hay una versión nueva " + rel.Tag + " (tienes " + buildinfo.Version + "); dime /update y se actualiza solo, con informe de mejoras"
+	return "update: hay una versión nueva " + rel.Tag + " (tienes " + buildinfo.Version + "); dime /update"
 }
 
 func (a *Agent) metaAnswer(msg string) (Reply, bool) {
@@ -94,7 +90,7 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 	// --- versión: determinista, nunca web/modelo (M-205) ---
 	switch low {
 	case "/version", "/versión", "version", "versión", "que version eres", "qué versión eres", "que version tienes", "qué versión tienes", "cual es tu version", "cuál es tu versión", "what version are you", "your version":
-		return det("🐶 Chase " + buildinfo.Version + " (0 tokens).")
+		return det("🐶 Chase " + buildinfo.Version + ".")
 	}
 
 	// --- /model: catálogo vivo de la API y cambio de modelo ---
@@ -109,9 +105,11 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 
 	// --- /update y lenguaje natural ---
 	// Lucas 2026-12-15: «simplemente si le digo /update se actualiza
-	// y ya», sin «/update aplicar» (ese alias viejo sigue valiendo),
-	// y al actualizar Chase muestra un informe pequeño de mejoras.
-	// Solo las preguntas («hay actualización») consultan sin aplicar.
+	// y ya», sin «/update aplicar» (ese alias viejo sigue valiendo).
+	// Corrección 2026-12-16: /update confirma corto y nada más; el
+	// informe de mejoras solo sale si lo pide («informe de mejoras»,
+	// «qué cambió»), no pegado a cada chequeo. Solo las preguntas
+	// («hay actualización») consultan sin aplicar.
 	if low == "busca actualizaciones" || low == "hay actualizacion" || low == "hay actualización" {
 		rel, newer, err := updater.Check(context.Background())
 		_ = updater.RecordCheck(a.updateStatePath(), rel.Version)
@@ -119,9 +117,26 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 			return det("No pude buscar actualización 🐶: " + err.Error() + "\nSigues en Chase " + buildinfo.Version + ", sin cambios.")
 		}
 		if !newer {
-			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + " es la última versión publicada (" + rel.Tag + "). Búsqueda periódica cada " + updateInterval().String() + ", 0 tokens.")
+			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + ".")
 		}
-		return det("Hay versión nueva 🐶: " + rel.Tag + " (tienes " + buildinfo.Version + ").\n" + rel.URL + "\nDime «/update» y se actualiza solo, con checksum verificado, respaldo .prev e informe de mejoras, 0 tokens.")
+		return det("Hay versión nueva 🐶: " + rel.Tag + " (tienes " + buildinfo.Version + "). Dime «/update» y se actualiza solo.")
+	}
+	// Informe de mejoras SOLO a demanda explícita.
+	if low == "/update informe" || low == "informe de mejoras" || low == "que cambio" || low == "qué cambió" ||
+		low == "que cambio en esta version" || low == "qué cambió en esta versión" ||
+		low == "notas de la version" || low == "notas de la versión" || low == "que trae la version" || low == "qué trae la versión" {
+		rel, _, err := updater.Check(context.Background())
+		_ = updater.RecordCheck(a.updateStatePath(), rel.Version)
+		if err != nil {
+			return det("No pude buscar las notas 🐶: " + err.Error())
+		}
+		if informe := updater.FetchImprovements(context.Background(), rel); informe != "" {
+			return det(informe)
+		}
+		if rel.URL != "" {
+			return det("Notas de la versión: " + rel.URL)
+		}
+		return det("Sin notas de mejoras para " + rel.Tag + " 🐶.")
 	}
 	if low == "/update" || low == "/update aplicar" || low == "actualizate" || low == "actualízate" || low == "aplica la actualizacion" || low == "actualiza chase" {
 		rel, newer, err := updater.Check(context.Background())
@@ -129,24 +144,16 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		if err != nil {
 			return det("No pude buscar actualización 🐶: " + err.Error() + "\nSigues en Chase " + buildinfo.Version + ", sin cambios.")
 		}
-		// Informe de mejoras: de las notas de la release, o del
-		// documento de versión si la API dio 403. Nunca bloquea.
-		informe := updater.FetchImprovements(context.Background(), rel)
-		if informe != "" {
-			informe = "\n\n" + informe
-		} else if rel.URL != "" {
-			informe = "\n\nNotas de la versión: " + rel.URL
-		}
 		if !newer {
-			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + " (" + rel.Tag + "). Nada que actualizar." + informe)
+			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + ".")
 		}
 		if err := updater.Apply(context.Background(), rel); err != nil {
 			if errors.Is(err, updater.ErrStagedUpdate) {
-				return det("Actualización a " + rel.Tag + " preparada ✅ con SHA-256 verificado 🐶. Windows no deja reemplazar chase.exe mientras está abierto, así que sal de Chase (escribe salir), espera unos segundos y vuelve a abrirlo: la versión nueva se aplica sola al salir. 0 tokens." + informe)
+				return det("Actualización a " + rel.Tag + " lista ✅. Sal de Chase (escribe salir), espera unos segundos y vuelve a abrirlo: se aplica sola al salir.")
 			}
-			return det("No se aplicó la actualización 🐶 (nada quedó a medias): " + err.Error() + informe)
+			return det("No se aplicó la actualización 🐶 (nada quedó a medias): " + err.Error())
 		}
-		return det("Actualizado a " + rel.Tag + " ✅ con SHA-256 verificado y respaldo .prev. Reinicia Chase (o el servicio) para usar la versión nueva. 0 tokens." + informe)
+		return det("Actualizado a " + rel.Tag + " ✅. Reinicia Chase para usar la versión nueva.")
 	}
 
 	// --- Ejecutar la meta: «sí» tras un /goal EJECUTA, no saluda ---

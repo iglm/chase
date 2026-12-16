@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.7] — /update sin contar de más
+
+Nota completa: [docs/version-0.21.7.md](docs/version-0.21.7.md)
+
+### Fixed
+- `/update` al día responde una sola línea y al actualizar confirma corto; el informe de mejoras solo sale a demanda («informe de mejoras», «qué cambió»), sin narración de checksum/respaldo/tokens.
+
 ## [0.21.6] — Saludo sin narración de tokens
 
 Nota completa: [docs/version-0.21.6.md](docs/version-0.21.6.md)

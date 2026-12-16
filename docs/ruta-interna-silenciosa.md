@@ -14,6 +14,8 @@ que cambia es que deja de contarlo en cada turno.
 
 ## Qué se mantiene visible
 
+- **`/update` (0.21.7):** confirma corto; el informe de mejoras
+  solo sale si lo pides («informe de mejoras», «qué cambió»).
 - **A demanda:** `/status`, «¿qué modelo eres?», presupuesto,
   informe de uso, ayuda, herramientas y conectores conservan todo
   el detalle de modelo, tokens y gasto.

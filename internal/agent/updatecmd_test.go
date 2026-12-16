@@ -11,10 +11,11 @@ import (
 	"github.com/iglm/chase/internal/buildinfo"
 )
 
-// Regresión Lucas 2026-12-15: «simplemente si le digo /update se
-// actualiza y ya» — nada de «/update aplicar» — y al actualizar
-// muestra un informe pequeño de mejoras.
-func TestUpdateSoloActualizaConInforme(t *testing.T) {
+// Lucas 2026-12-15: «simplemente si le digo /update se actualiza
+// y ya». Corrección 2026-12-16: «sigue contándome cosas que no
+// necesito saber» — /update confirma corto, sin informe pegado;
+// el informe de mejoras solo sale si lo pide.
+func TestUpdateSoloActualizaSinInforme(t *testing.T) {
 	var srv *httptest.Server
 	tag := "v99.0.0"
 	mux := http.NewServeMux()
@@ -29,7 +30,6 @@ func TestUpdateSoloActualizaConInforme(t *testing.T) {
 	srv = httptest.NewServer(mux)
 	defer srv.Close()
 	t.Setenv("CHASE_UPDATE_API_URL", srv.URL+"/latest")
-	// Nunca tocar el ejecutable real del test.
 	t.Setenv("CHASE_UPDATE_TARGET", filepath.Join(t.TempDir(), "chase"))
 
 	a := &Agent{LedgerPath: filepath.Join(t.TempDir(), "ledger.jsonl")}
@@ -37,32 +37,40 @@ func TestUpdateSoloActualizaConInforme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Sin asset en la release falsa, Apply falla limpio: lo que se
-	// prueba es que /update a secas intentó aplicar (antes solo
-	// avisaba y pedía «/update aplicar») y que trae el informe.
 	if strings.Contains(rep.Text, "/update aplicar") {
 		t.Fatalf("/update sigue pidiendo aplicar:\n%s", rep.Text)
 	}
 	if !strings.Contains(rep.Text, "No se aplicó la actualización") {
 		t.Fatalf("/update no intentó actualizar:\n%s", rep.Text)
 	}
-	for _, want := range []string{"Informe de mejoras de v99.0.0", "Carita Shih Tzu", "/update solo"} {
-		if !strings.Contains(rep.Text, want) {
-			t.Errorf("sin %q en la respuesta:\n%s", want, rep.Text)
+	for _, ban := range []string{"Informe de mejoras", "Carita Shih Tzu", "0 tokens", "SHA-256", ".prev"} {
+		if strings.Contains(rep.Text, ban) {
+			t.Errorf("/update contó de más %q:\n%s", ban, rep.Text)
 		}
 	}
 	if rep.Input+rep.Output != 0 {
 		t.Errorf("/update gastó tokens: %+v", rep)
 	}
 
-	// Al día: /update también muestra el informe de la versión.
+	// Al día: una sola línea, sin informe ni tag duplicado.
 	tag = "v" + buildinfo.Version
 	rep, err = a.Answer("/update", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rep.Text, "Ya estás al día") ||
-		!strings.Contains(rep.Text, "Informe de mejoras") {
-		t.Fatalf("al día sin informe:\n%s", rep.Text)
+	want := "Ya estás al día 🐶: Chase " + buildinfo.Version + "."
+	if rep.Text != want {
+		t.Fatalf("al día debe ser solo %q, salió:\n%s", want, rep.Text)
+	}
+
+	// El informe sigue disponible a demanda explícita.
+	rep, err = a.Answer("informe de mejoras", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Informe de mejoras", "Carita Shih Tzu"} {
+		if !strings.Contains(rep.Text, want) {
+			t.Errorf("informe a demanda sin %q:\n%s", want, rep.Text)
+		}
 	}
 }

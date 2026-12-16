@@ -14,6 +14,8 @@ announcing it every turn.
 
 ## What stays visible
 
+- **`/update` (0.21.7):** confirms briefly; the improvements
+  report only appears if you ask ("informe de mejoras", "qué cambió").
 - **On request:** `/status`, "what model are you?", budget, usage
   report, help, tools and connectors keep full model, token and
   spend detail.
