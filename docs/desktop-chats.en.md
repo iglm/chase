@@ -18,6 +18,30 @@ Telegram, no WhatsApp, no server) with a real chat-app sidebar:
   another. The first message titles it (rename anytime) and it can
   be deleted; the main chat and channels cannot be deleted here.
 
+## Full interface (buttons and panels)
+
+Desktop is a complete app, not a bare chat box:
+
+- **Top bar**: new chat, graph, tools, connectors, status and
+  balance, light/dark theme, font size, help, and a local health
+  indicator with the version.
+- **Quick actions**: cards that tap and work at 0 tokens (tools,
+  status, connectors, field work, trading, read-only Binance,
+  bar/pie charts, conversions, graph, sample backtest).
+- **Connectors panel**: MCP/CLI/mail/cloud catalog with a filter,
+  served by the local API.
+- **Parallel chats with buttons**: rename and delete from the
+  sidebar, wired to the API.
+- **Full composer**: voice dictation when the browser offers it,
+  strong-model toggle, character counter, copy reply, and a
+  session token meter.
+- **Graph controls**: search, filter, zoom, center, reload.
+- **Shortcuts**: `Ctrl+K` search, `Alt+N` new chat, `Alt+G` graph.
+  On small screens the sidebar becomes a drawer behind the menu.
+
+Everything is embedded in the binary (no CDN, no external fonts):
+it works offline, loopback only, with a session token.
+
 ## Truly parallel
 
 Not decorative tabs: each chat answers through its own agent clone,

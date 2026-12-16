@@ -21,6 +21,31 @@ una app de chat de verdad:
   (puedes renombrarlo) y se puede borrar; el principal y los
   canales no se borran desde aquí.
 
+## Interfaz completa (botones y paneles)
+
+Desktop es una app completa, no una caja de chat pelada:
+
+- **Barra superior**: nuevo chat, grafo, herramientas, conectores,
+  estado y saldo, tema claro/oscuro, tamaño de letra, ayuda y un
+  indicador de salud local con la versión.
+- **Acciones rápidas**: tarjetas que tocan y trabajan a 0 tokens
+  (herramientas, status, conectores, trabajo de campo, trading,
+  Binance solo lectura, gráficos de barras/torta, conversiones,
+  grafo y backtest de ejemplo).
+- **Panel de conectores**: catálogo MCP/CLI/correo/nubes con filtro,
+  servido por la API local.
+- **Chats paralelos con botones**: renombrar ✏️ y borrar 🗑 desde la
+  barra lateral, cableados a la API (antes existía la API sin botón).
+- **Composer completo**: dictado por voz si el navegador lo ofrece,
+  interruptor de modelo fuerte, contador de caracteres, copiar
+  respuesta y medidor de tokens de la sesión.
+- **Grafo con controles**: buscar, filtrar, zoom, centrar y recargar.
+- **Atajos**: `Ctrl+K` buscar, `Alt+N` chat nuevo, `Alt+G` grafo.
+  En pantallas pequeñas la barra lateral se vuelve cajón con ☰.
+
+Todo va incrustado en el binario (sin CDN ni fuentes externas):
+funciona sin internet, solo en `127.0.0.1`, con token de sesión.
+
 ## Paralelo de verdad
 
 No son pestañas decorativas: cada chat responde con su propio clon
