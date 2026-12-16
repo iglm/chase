@@ -1,12 +1,11 @@
-# Chase 0.21.7 — /update sin contar de más
+# Chase 0.21.7 — /update sin contar de más, informe intacto
 
 [English](version-0.21.7.en.md)
 
 Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
-`/update` confirma corto y nada más: si ya estás al día, una sola
-línea con tu versión; si actualiza, confirmación y reinicio. Ya no
-pega el informe de mejoras ni narra checksum, respaldo o tokens en
-cada chequeo. El informe completo sigue a demanda: di «informe de
-mejoras» o «qué cambió». Guía:
+`/update` deja de narrar lo innecesario: nada de tokens, checksum,
+respaldo ni versión duplicada entre paréntesis. El **informe de
+mejoras se queda**, como pidió Lucas, y también sale a demanda
+diciendo «informe de mejoras» o «qué cambió». Guía:
 [ruta-interna-silenciosa.md](ruta-interna-silenciosa.md).

@@ -13,9 +13,9 @@ import (
 
 // Lucas 2026-12-15: «simplemente si le digo /update se actualiza
 // y ya». Corrección 2026-12-16: «sigue contándome cosas que no
-// necesito saber» — /update confirma corto, sin informe pegado;
-// el informe de mejoras solo sale si lo pide.
-func TestUpdateSoloActualizaSinInforme(t *testing.T) {
+// necesito saber», pero «informe mejoras dejarlo»: fuera tokens/
+// checksum/respaldo, el informe de mejoras se queda en /update.
+func TestUpdateSoloActualizaConInformeSinNarracion(t *testing.T) {
 	var srv *httptest.Server
 	tag := "v99.0.0"
 	mux := http.NewServeMux()
@@ -43,7 +43,12 @@ func TestUpdateSoloActualizaSinInforme(t *testing.T) {
 	if !strings.Contains(rep.Text, "No se aplicó la actualización") {
 		t.Fatalf("/update no intentó actualizar:\n%s", rep.Text)
 	}
-	for _, ban := range []string{"Informe de mejoras", "Carita Shih Tzu", "0 tokens", "SHA-256", ".prev"} {
+	for _, want := range []string{"Informe de mejoras de v99.0.0", "Carita Shih Tzu"} {
+		if !strings.Contains(rep.Text, want) {
+			t.Errorf("informe de mejoras debe quedarse, falta %q:\n%s", want, rep.Text)
+		}
+	}
+	for _, ban := range []string{"0 tokens", "SHA-256", ".prev"} {
 		if strings.Contains(rep.Text, ban) {
 			t.Errorf("/update contó de más %q:\n%s", ban, rep.Text)
 		}
@@ -52,18 +57,21 @@ func TestUpdateSoloActualizaSinInforme(t *testing.T) {
 		t.Errorf("/update gastó tokens: %+v", rep)
 	}
 
-	// Al día: una sola línea, sin informe ni tag duplicado.
+	// Al día: confirmación corta sin tag duplicado + informe.
 	tag = "v" + buildinfo.Version
 	rep, err = a.Answer("/update", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "Ya estás al día 🐶: Chase " + buildinfo.Version + "."
-	if rep.Text != want {
-		t.Fatalf("al día debe ser solo %q, salió:\n%s", want, rep.Text)
+	if !strings.HasPrefix(rep.Text, want) || !strings.Contains(rep.Text, "Informe de mejoras") {
+		t.Fatalf("al día debe empezar %q y traer informe, salió:\n%s", want, rep.Text)
+	}
+	if strings.Contains(rep.Text, "("+tag+")") || strings.Contains(rep.Text, "Nada que actualizar") {
+		t.Fatalf("al día con narración innecesaria:\n%s", rep.Text)
 	}
 
-	// El informe sigue disponible a demanda explícita.
+	// El informe también sale a demanda explícita.
 	rep, err = a.Answer("informe de mejoras", false)
 	if err != nil {
 		t.Fatal(err)

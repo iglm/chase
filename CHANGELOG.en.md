@@ -6,12 +6,12 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
-## [0.21.7] — /update without oversharing
+## [0.21.7] — /update without oversharing, report kept
 
 Full note: [docs/version-0.21.7.en.md](docs/version-0.21.7.en.md)
 
 ### Fixed
-- `/update` up to date replies with one line and on update confirms briefly; the improvements report only appears on request ("informe de mejoras", "qué cambió"), with no checksum/backup/token narration.
+- `/update` without unnecessary narration (tokens, checksum, backup, duplicated tag); the improvements report stays and is also available on request ("informe de mejoras", "qué cambió").
 
 ## [0.21.6] — Greeting without token narration
 

@@ -106,10 +106,11 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 	// --- /update y lenguaje natural ---
 	// Lucas 2026-12-15: «simplemente si le digo /update se actualiza
 	// y ya», sin «/update aplicar» (ese alias viejo sigue valiendo).
-	// Corrección 2026-12-16: /update confirma corto y nada más; el
-	// informe de mejoras solo sale si lo pide («informe de mejoras»,
-	// «qué cambió»), no pegado a cada chequeo. Solo las preguntas
-	// («hay actualización») consultan sin aplicar.
+	// Corrección 2026-12-16: fuera la narración innecesaria
+	// (tokens, checksum, respaldo, tag duplicado), pero el informe
+	// de mejoras SE QUEDA en /update (Lucas: «informe mejoras
+	// dejarlo»). Solo las preguntas («hay actualización»)
+	// consultan sin aplicar y sin informe.
 	if low == "busca actualizaciones" || low == "hay actualizacion" || low == "hay actualización" {
 		rel, newer, err := updater.Check(context.Background())
 		_ = updater.RecordCheck(a.updateStatePath(), rel.Version)
@@ -121,7 +122,7 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		}
 		return det("Hay versión nueva 🐶: " + rel.Tag + " (tienes " + buildinfo.Version + "). Dime «/update» y se actualiza solo.")
 	}
-	// Informe de mejoras SOLO a demanda explícita.
+	// Informe de mejoras también a demanda explícita.
 	if low == "/update informe" || low == "informe de mejoras" || low == "que cambio" || low == "qué cambió" ||
 		low == "que cambio en esta version" || low == "qué cambió en esta versión" ||
 		low == "notas de la version" || low == "notas de la versión" || low == "que trae la version" || low == "qué trae la versión" {
@@ -144,16 +145,23 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		if err != nil {
 			return det("No pude buscar actualización 🐶: " + err.Error() + "\nSigues en Chase " + buildinfo.Version + ", sin cambios.")
 		}
+		// Informe de mejoras: se queda (orden Lucas 2026-12-16).
+		informe := updater.FetchImprovements(context.Background(), rel)
+		if informe != "" {
+			informe = "\n\n" + informe
+		} else if rel.URL != "" {
+			informe = "\n\nNotas de la versión: " + rel.URL
+		}
 		if !newer {
-			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + ".")
+			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + "." + informe)
 		}
 		if err := updater.Apply(context.Background(), rel); err != nil {
 			if errors.Is(err, updater.ErrStagedUpdate) {
-				return det("Actualización a " + rel.Tag + " lista ✅. Sal de Chase (escribe salir), espera unos segundos y vuelve a abrirlo: se aplica sola al salir.")
+				return det("Actualización a " + rel.Tag + " lista ✅. Sal de Chase (escribe salir), espera unos segundos y vuelve a abrirlo: se aplica sola al salir." + informe)
 			}
-			return det("No se aplicó la actualización 🐶 (nada quedó a medias): " + err.Error())
+			return det("No se aplicó la actualización 🐶 (nada quedó a medias): " + err.Error() + informe)
 		}
-		return det("Actualizado a " + rel.Tag + " ✅. Reinicia Chase para usar la versión nueva.")
+		return det("Actualizado a " + rel.Tag + " ✅. Reinicia Chase para usar la versión nueva." + informe)
 	}
 
 	// --- Ejecutar la meta: «sí» tras un /goal EJECUTA, no saluda ---
