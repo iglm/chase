@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.12] — Licencias monetizables: fuera Qwen2.5 3B
+
+Nota completa: [docs/version-0.21.12.md](docs/version-0.21.12.md)
+
+### Fixed
+- Qwen2.5 3B salió del catálogo local: sus pesos son Qwen Research (no comercial), no Apache-2.0. En 8 GB+ se recomienda 1.5B Apache-2.0. Puerta de licencia y avisos de terceros: [docs/licencias-monetizacion.md](docs/licencias-monetizacion.md).
+
 ## [0.21.11] — Hugging Face y motores locales sin sesgo llama
 
 Nota completa: [docs/version-0.21.11.md](docs/version-0.21.11.md)

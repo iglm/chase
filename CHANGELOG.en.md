@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.21.12] — Monetizable licenses: Qwen2.5 3B removed
+
+Full note: [docs/version-0.21.12.en.md](docs/version-0.21.12.en.md)
+
+### Fixed
+- Qwen2.5 3B left the local catalog: its weights are Qwen Research (non-commercial), not Apache-2.0. At 8 GB+ the Apache-2.0 1.5B is recommended. License gate and third-party notices: [docs/licensing-monetization.en.md](docs/licensing-monetization.en.md).
+
 ## [0.21.11] — Hugging Face and local engines, no llama bias
 
 Full note: [docs/version-0.21.11.en.md](docs/version-0.21.11.en.md)

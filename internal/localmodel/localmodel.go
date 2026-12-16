@@ -36,8 +36,10 @@ type Model struct {
 }
 
 // Catalog is ordered smallest to largest. Only models that passed
-// the bench in Spanish are recommended; bigger untested models are
-// deliberately absent so the recommendation stays honest.
+// the bench in Spanish AND allow commercial use are recommended.
+// Qwen2.5-3B was benched (5/5) but is deliberately EXCLUDED: its
+// weights are Qwen Research License (non-commercial only), unlike
+// 0.5B/1.5B (Apache-2.0). Monetizable by default, no exceptions.
 var Catalog = []Model{
 	{
 		ID: "qwen2.5-0.5b-instruct", Name: "Qwen2.5 0.5B (el mínimo)",
@@ -54,14 +56,6 @@ var Catalog = []Model{
 		SizeBytes: 1117320736, MinRAMGB: 4, PeakRAMMB: 1888, Score: "4/5",
 		VerdictES: "el equilibrio recomendado para la mayoría",
 		VerdictEN: "the recommended balance for most people",
-	},
-	{
-		ID: "qwen2.5-3b-instruct", Name: "Qwen2.5 3B (la mejor calidad)",
-		File:      "qwen2.5-3b-instruct-q4_k_m.gguf",
-		URL:       "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
-		SizeBytes: 2104932768, MinRAMGB: 8, PeakRAMMB: 3596, Score: "5/5",
-		VerdictES: "la mejor calidad si tu equipo da",
-		VerdictEN: "best quality if your machine can take it",
 	},
 }
 

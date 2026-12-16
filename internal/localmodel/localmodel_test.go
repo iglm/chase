@@ -17,7 +17,7 @@ func TestRecommendByRAM(t *testing.T) {
 	}{
 		{1, "", false}, {2, "qwen2.5-0.5b-instruct", true},
 		{3.7, "qwen2.5-1.5b-instruct", true}, {4, "qwen2.5-1.5b-instruct", true},
-		{8, "qwen2.5-3b-instruct", true}, {16, "qwen2.5-3b-instruct", true},
+		{8, "qwen2.5-1.5b-instruct", true}, {16, "qwen2.5-1.5b-instruct", true},
 		{0, "", false},
 	}
 	for _, c := range cases {

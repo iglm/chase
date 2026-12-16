@@ -13,8 +13,9 @@ chase modelo-local
 
 It detects your RAM, recommends the best local model actually
 tested in Spanish for that machine (2 GB → Qwen2.5 0.5B, 4 GB →
-Qwen2.5 1.5B, 8 GB+ → Qwen2.5 3B; Apache-2.0, official Hugging
-Face GGUF), and asks one simple question: download it once and
+Qwen2.5 1.5B, 8 GB+ → Qwen2.5 1.5B; Apache-2.0, official Hugging
+Face GGUF. Qwen2.5 3B is excluded: Qwen Research License,
+non-commercial only (see licensing-monetization.en.md)), and asks one simple question: download it once and
 work offline with no key and no per-use cost, paste an API key
 instead (`chase setup`), or not now. The download is size-verified
 and `chase.env` is written for you. Below 2 GB no local model is

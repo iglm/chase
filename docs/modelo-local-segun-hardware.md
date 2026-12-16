@@ -31,11 +31,15 @@ chase modelo-local
 |---|---|---|---|
 | 2 GB | Qwen2.5 0.5B | 491 MB | 4/5, el mínimo para PCs viejos |
 | 4 GB | Qwen2.5 1.5B | 1.117 MB | 4/5, el equilibrio recomendado |
-| 8 GB o más | Qwen2.5 3B | ~2.105 MB | 5/5, la mejor calidad |
+| 8 GB o más | Qwen2.5 1.5B | 1.117 MB | 4/5, el mayor probado con uso comercial libre |
 | menos de 2 GB | ninguno honesto | — | usa clave API (`chase setup`) o modo determinista |
 
-Licencia de los modelos Qwen2.5: Apache-2.0, descarga oficial desde
-Hugging Face (`Qwen/Qwen2.5-*-Instruct-GGUF`).
+Licencia verificada por modelo (2026-12-16): Qwen2.5 0.5B y 1.5B son
+Apache-2.0 (uso comercial permitido), descarga oficial desde Hugging
+Face. **Qwen2.5 3B NO se recomienda ni se descarga**: aunque sacó
+5/5 en la prueba, sus pesos son Qwen Research License, solo
+investigación/evaluación, sin uso comercial. Ver
+[licencias-monetizacion.md](licencias-monetizacion.md).
 
 ## El motor local
 
