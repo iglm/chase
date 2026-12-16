@@ -29,6 +29,7 @@ import (
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
+	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/swapadv"
 	"github.com/iglm/chase/internal/telegram"
@@ -68,13 +69,114 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
 		return append(args[:1], args[2:]...)
 	}
 	return args
+}
+
+// runLocalModel is the intuitive no-API path: detect the machine,
+// recommend the tested local model for its RAM, download it once
+// and point chase.env at it. Option 2 hands over to `chase setup`
+// for people who do have an API key. Plain language, one question.
+func runLocalModel(args []string) error {
+	lang := os.Getenv("CHASE_LANG")
+	en := strings.HasPrefix(strings.ToLower(lang), "en")
+	h := localmodel.Detect()
+	onlyRecommend, yes := false, false
+	for _, a := range args {
+		switch a {
+		case "--solo-recomendar", "--recommend-only":
+			onlyRecommend = true
+		case "--si", "--yes", "-y":
+			yes = true
+		}
+	}
+	fmt.Println(localmodel.Describe(h, lang))
+	if onlyRecommend {
+		return nil
+	}
+	m, ok := localmodel.Recommend(h)
+	if !ok {
+		if en {
+			fmt.Println("Run: chase setup  (paste an API key) — or keep deterministic mode.")
+		} else {
+			fmt.Println("Ejecuta: chase setup  (pega una clave API) — o sigue en modo determinista.")
+		}
+		return nil
+	}
+	if !yes {
+		if en {
+			fmt.Printf("\n1) Download %s now (recommended, works offline)\n2) I have an API key instead\n3) Not now\nChoose [1]: ", m.Name)
+		} else {
+			fmt.Printf("\n1) Descargar %s ahora (recomendado, trabaja sin internet)\n2) Mejor pego mi clave API\n3) Ahora no\nElige [1]: ", m.Name)
+		}
+		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		switch strings.TrimSpace(line) {
+		case "", "1":
+		case "2":
+			_, err := setup.Run(setup.Config{ReadSecret: readSecret})
+			return err
+		default:
+			return nil
+		}
+	}
+	dir := os.Getenv("CHASE_LOCAL_MODEL_DIR")
+	if dir == "" {
+		if pd := envfile.PortableConfigPath(); pd != "" {
+			dir = filepath.Join(filepath.Dir(filepath.Dir(pd)), "modelos")
+		} else if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, ".chase", "modelos")
+		} else {
+			dir = "modelos"
+		}
+	}
+	last := int64(-1)
+	dst, err := localmodel.Download(m, dir, func(done, total int64) {
+		pct := done * 100 / total
+		if pct/10 != last/10 {
+			last = pct
+			fmt.Printf("\r  %d%%", pct)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Println()
+	// Merge env lines into chase.env (0600, backup kept), preserving
+	// everything else the owner configured.
+	envPath := envfile.DefaultSetupPath()
+	existing, _ := os.ReadFile(envPath)
+	keep := []string{}
+	for _, line := range strings.Split(string(existing), "\n") {
+		k := strings.SplitN(line, "=", 2)[0]
+		switch k {
+		case "CHASE_PROVIDER", "CHASE_MODEL_CHEAP", "CHASE_MODEL_CONTEXT_TOKENS", "CHASE_LOCAL_MODEL_FILE":
+			continue
+		}
+		if strings.TrimSpace(line) != "" {
+			keep = append(keep, line)
+		}
+	}
+	keep = append(keep, m.EnvLines(dst)...)
+	if err := os.MkdirAll(filepath.Dir(envPath), 0o755); err != nil && filepath.Dir(envPath) != "." {
+		return err
+	}
+	if len(existing) > 0 {
+		_ = os.WriteFile(envPath+".bak", existing, 0o600)
+	}
+	if err := os.WriteFile(envPath, []byte(strings.Join(keep, "\n")+"\n"), 0o600); err != nil {
+		return err
+	}
+	if en {
+		fmt.Printf("Done. Model saved at %s and Chase configured in %s.\nStart the local engine once: llama-server -m %s --host 127.0.0.1 --port 8080 -c 2048\nThen just run: chase\n", dst, envPath, dst)
+	} else {
+		fmt.Printf("Listo. Modelo guardado en %s y Chase configurado en %s.\nArranca el motor local una vez: llama-server -m %s --host 127.0.0.1 --port 8080 -c 2048\nY luego simplemente: chase\n", dst, envPath, dst)
+	}
+	return nil
 }
 
 func main() {
@@ -99,10 +201,17 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "modelo-local" || mode == "local-model" {
+		if err := runLocalModel(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "modelo-local:", err)
+			os.Exit(1)
+		}
+		return
 	}
 	if mode == "where" || mode == "instancia" || mode == "universal" {
 		lang := os.Getenv("CHASE_LANG")

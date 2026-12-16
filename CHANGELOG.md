@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.21.10] — Modelo local según tu hardware
+
+Nota completa: [docs/version-0.21.10.md](docs/version-0.21.10.md)
+
+### Added
+- `chase modelo-local`: detecta RAM, recomienda el modelo local probado según hardware, lo descarga verificado o deriva a pegar una clave API. Guía: [docs/modelo-local-segun-hardware.md](docs/modelo-local-segun-hardware.md).
+
 ## [0.21.9] — USB mini sistema operativo agente
 
 Nota completa: [docs/version-0.21.9.md](docs/version-0.21.9.md)
