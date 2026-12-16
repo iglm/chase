@@ -109,6 +109,9 @@ servidor o tu teléfono. GemBridge es una mano externa
 **opcional** para encargos grandes; si no está, Chase sigue
 igual y el encargo espera.
 
+
+El mapa canónico de cómo se conectan Chase, ChaseOS, GemBridge y los demás repos hermanitos —contratos, instalación tipo netinstall sin precargar y degradación elegante— vive en [chase-os/docs/interconexiones-ecosistema.md](https://github.com/iglm/chase-os/blob/main/docs/interconexiones-ecosistema.md).
+
 Versión actual del código: **0.21.6**
 > Hablar con Chase no requiere Telegram ni WhatsApp: `chase` abre el chat en terminal y `chase desktop` el de escritorio local.
 
