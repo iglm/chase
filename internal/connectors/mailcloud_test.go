@@ -141,10 +141,10 @@ func TestTailscaleCLIYAPI(t *testing.T) {
 		if name != "tailscale" || strings.Join(args, " ") != "status --json" {
 			return nil, fmt.Errorf("comando inesperado: %s %v", name, args)
 		}
-		return []byte(`{"BackendState":"Running","Self":{"HostName":"pc-lucas","TailscaleIPs":["100.101.1.2"],"Online":true},"Peer":{"k1":{"HostName":"servidor","TailscaleIPs":["100.115.218.51"],"Online":true,"OS":"linux"}}}`), nil
+		return []byte(`{"BackendState":"Running","Self":{"HostName":"pc-lucas","TailscaleIPs":["100.64.0.10"],"Online":true},"Peer":{"k1":{"HostName":"servidor","TailscaleIPs":["100.64.0.11"],"Online":true,"OS":"linux"}}}`), nil
 	}}
 	s, err := c.Status(context.Background())
-	if err != nil || !strings.Contains(s, "conectado") || !strings.Contains(s, "servidor") || !strings.Contains(s, "100.115.218.51") {
+	if err != nil || !strings.Contains(s, "conectado") || !strings.Contains(s, "servidor") || !strings.Contains(s, "100.64.0.11") {
 		t.Fatalf("status CLI: %q %v", s, err)
 	}
 
@@ -153,7 +153,7 @@ func TestTailscaleCLIYAPI(t *testing.T) {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		fmt.Fprint(w, `{"devices":[{"name":"celular.ejemplo.com","hostname":"celular","addresses":["100.90.1.3"],"os":"android","lastSeen":"2026-12-15T23:00:00Z"}]}`)
+		fmt.Fprint(w, `{"devices":[{"name":"celular.ejemplo.com","hostname":"celular","addresses":["100.64.0.12"],"os":"android","lastSeen":"2026-12-15T23:00:00Z"}]}`)
 	}))
 	defer srv.Close()
 	api := TailscaleConfig{APIKey: "tskey-secreta", Tailnet: "ejemplo.com", APIBase: srv.URL, PreferAPI: true}

@@ -15,10 +15,13 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.18.0** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.9.1.en.md](version-0.9.1.en.md) (consolidation: [version-0.9.0.en.md](version-0.9.0.en.md)).
-- **A single Go binary, standard library only**, no Python and no
-  dependencies. On Android the same binary is embedded in the APK as
+- **Code version 0.20.0** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.20.0.en.md](version-0.20.0.en.md). The version
+  lives in `internal/buildinfo` (`Version = "0.20.0"`); this page must
+  match that value.
+- **A single Go binary, standard library plus one versioned
+  dependency of the author's own** (`github.com/iglm/lectura-web-universal`
+  in `go.mod`), no Python. On Android the same binary is embedded in the APK as
   `libchase.so` (arm64-v8a); there is no second implementation.
 - **Recommended provider OpenRouter** (`https://openrouter.ai/api/v1`, OpenAI-compatible),
   daily model `openrouter/auto`, with an automatic fallback chain
@@ -62,6 +65,10 @@ except where declared otherwise.
 | Backup and portability | "Back up my data" → readable zip (memory, notes, reminders; **never secrets**); `.ics`/`.csv`/`.md` exports | daily use, see [uso-diario.en.md](uso-diario.en.md) |
 | Security and state | Atomic state with locks and 0600 permissions, anti-injection (external data fenced as untrusted), anti-SSRF, fail-closed allowlist, expiring pairing, circuit-breaker fallback | `internal/statefile`, `internal/agent`, `internal/model` |
 | Optional delegation | Large tasks to Gemini via GemBridge with lease and evidence-based verification; optional, never required | `internal/delegate`, `internal/gembridge` |
+| Graph and semantic memory | Cerebro interconnection graph ("grafo", "vecinos de…") and local semantic search with turbovec-companion and BM25 fallback, 0 tokens | `internal/graph`, `internal/semsearch` |
+| Safe Binance and trading | Read-only Binance Spot + `binance_order_test` (never executes real money, withdrawals never); trading/TA engine with risk and safe MT4/MT5 bridge | `internal/binance`, `internal/trading` |
+| Local casework | "expediente/cronología/plazos/evidencias/contradicciones … en /path" over an authorized folder, file:line sources, no link escapes, 0 tokens | `internal/casework`, `internal/agent` |
+| Queue, research, continuity, evidence | Invocable S/M/L queue ("cola de misiones", "agrega misión S…"), "verifica doi…" never citing from memory, "estado de continuidad" without dumping content, "hash de /path" SHA-256 | `internal/missionqueue`, `internal/research`, `internal/recovery`, `internal/opsverify` |
 
 ## Citations: how Chase answers when the data comes from outside
 

@@ -317,7 +317,11 @@ func New(path string) *Store { return &Store{Path: path} }
 func FromEnv(statePath string) *Store {
 	p := os.Getenv("CHASE_NOTES_PATH")
 	if p == "" {
-		p = filepath.Join(filepath.Dir(statePath), "notes.json")
+			dir := filepath.Dir(statePath)
+		if statePath == "" || dir == "." {
+			dir = filepath.Join(os.TempDir(), "chase-state") // never pollute cwd/repo in tests
+		}
+		p = filepath.Join(dir, "notes.json")
 	}
 	return New(p)
 }

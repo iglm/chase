@@ -609,6 +609,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.binanceAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.tradingAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.ola1Answer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.localHandsAnswer(msg); ok {
 		return rep, nil
 	}

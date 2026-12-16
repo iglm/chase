@@ -467,7 +467,8 @@ func searchQueryIn(msg string) string {
 func (a *Agent) backupZip() (string, error) {
 	dir := filepath.Dir(a.LedgerPath)
 	if dir == "" || dir == "." {
-		dir = "."
+		dir = filepath.Join(os.TempDir(), "chase-state") // never pollute cwd/repo
+		_ = os.MkdirAll(dir, 0700)
 	}
 	out := filepath.Join(dir, "chase-copia-"+time.Now().Format("20060102-150405")+".zip")
 	f, err := os.Create(out)

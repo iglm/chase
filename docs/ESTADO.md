@@ -15,10 +15,13 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.18.1** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.9.1.md](version-0.9.1.md) (consolidación: [version-0.9.0.md](version-0.9.0.md)).
-- **Un solo binario en Go, solo biblioteca estándar**, sin Python ni
-  dependencias. En Android el mismo binario va embebido en el APK
+- **Versión del código 0.20.0** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.20.0.md](version-0.20.0.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.20.0"`); esta página debe
+  coincidir con ese valor.
+- **Un solo binario en Go, biblioteca estándar más una única
+  dependencia propia versionada** (`github.com/iglm/lectura-web-universal`
+  en `go.mod`), sin Python. En Android el mismo binario va embebido en el APK
   como `libchase.so` (arm64-v8a); no hay segunda implementación.
 - **Proveedor recomendado OpenRouter** (`https://openrouter.ai/api/v1`, compatible
   con OpenAI), modelo diario `openrouter/auto`, con cadena de
@@ -62,6 +65,10 @@ fuentes ya citadas por la herramienta. Todo lo de esta tabla cuesta
 | Copia y portabilidad | «Haz copia de mis datos» → zip legible (memoria, notas, recordatorios; **nunca secretos**); exportaciones `.ics`/`.csv`/`.md` | uso diario, ver [uso-diario.md](uso-diario.md) |
 | Seguridad y estado | Estado atómico con locks y permisos 600, anti-inyección (datos externos cercados como no confiables), anti-SSRF, allowlist que falla cerrado, pairing con expiración, fallback con circuit breaker | `internal/statefile`, `internal/agent`, `internal/model` |
 | Delegación opcional | Encargos grandes a Gemini vía GemBridge con lease y verificación por evidencia; opcional, nunca requisito | `internal/delegate`, `internal/gembridge` |
+| Grafo y memoria semántica | Grafo de interconexiones del cerebro («grafo», «vecinos de…») y búsqueda semántica local con turbovec-companion y respaldo BM25, 0 tokens | `internal/graph`, `internal/semsearch` |
+| Binance y trading seguros | Binance Spot solo lectura + `binance_order_test` (nunca ejecuta dinero real, retiros nunca); motor de trading/TA con riesgo y puente MT4/MT5 seguro | `internal/binance`, `internal/trading` |
+| Expediente local | «expediente/cronología/plazos/evidencias/contradicciones … en /ruta» sobre carpeta autorizada, fuente archivo:línea, sin escapar por enlaces, 0 tokens | `internal/casework`, `internal/agent` |
+| Cola, investigación, continuidad, evidencia | Cola S/M/L invocable («cola de misiones», «agrega misión S…»), «verifica doi…» sin citar de memoria, «estado de continuidad» sin volcar contenido, «hash de /ruta» SHA-256 | `internal/missionqueue`, `internal/research`, `internal/recovery`, `internal/opsverify` |
 
 ## Citas: cómo responde Chase cuando el dato viene de fuera
 

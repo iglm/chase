@@ -144,7 +144,11 @@ func New(path string) *Store { return &Store{Path: path} }
 func FromEnv(statePath string) *Store {
 	p := os.Getenv("CHASE_AGENDA_PATH")
 	if p == "" {
-		p = filepath.Join(filepath.Dir(statePath), "agenda.json")
+			dir := filepath.Dir(statePath)
+		if statePath == "" || dir == "." {
+			dir = filepath.Join(os.TempDir(), "chase-state") // never pollute cwd/repo in tests
+		}
+		p = filepath.Join(dir, "agenda.json")
 	}
 	return New(p)
 }

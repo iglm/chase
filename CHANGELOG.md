@@ -6,15 +6,18 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
-## [Sin publicar]
+## [0.20.0] — Chase 0.20.0 — grafo, memoria semántica, offline, Binance, trading, expediente y cola de misiones
+
+Nota completa / Full note: [docs/version-0.20.0.md](docs/version-0.20.0.md)
 
 ### Added
 - Documentación integral bilingüe: mapa de capacidades en README, guías `docs/ARCHITECTURE.md`, `docs/OFFLINE_AND_MODELS.md`, `docs/GRAPH_ENGINEERING.md` y `docs/TRADING.md` (ES/EN) y este changelog.
-- Grafo de interconexiones local (desktop/Android/terminal, 0 tokens) y memoria semántica con turbovec-companion del autor, rumbo a la próxima estable por `/update`.
+- Grafo de interconexiones local (desktop/Android/terminal, 0 tokens) y memoria semántica con turbovec-companion del autor, ahora en estable por `/update`.
+- Binance Spot seguro solo lectura + `binance_order_test`, motor de trading/TA con puente MT4/MT5 seguro, modelos pequeños offline y créditos/donaciones activados (Binance y cripto).
+- Expediente local, cola de misiones S/M/L, verifica DOI, estado de continuidad y hash de evidencia invocables desde el chat a 0 tokens (`internal/casework`, `internal/missionqueue`, `internal/research`, `internal/recovery`, `internal/opsverify` cableados en `internal/agent`).
 
-### In progress
-- Motor universal de trading y análisis técnico (`internal/trading`, puente MT4/MT5): en progreso, no disponible aún; Binance Spot seguro ya disponible en solo lectura.
-- Canales de donación (PayPal/Binance/cripto): estructura lista, pendiente de activar con datos confirmados del autor.
+### Fixed
+- Fixture de Tailscale con IP de ejemplo (nunca la real) y estado de pruebas fuera del repo: notas/agenda/copia sin ruta de estado van a carpeta temporal.
 
 ## [0.19.6] — Chase 0.19.6 — maratón de pruebas, 20 idiomas y sin filtros propios
 

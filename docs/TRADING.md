@@ -15,11 +15,11 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 |---|---|
 | Cliente Binance Spot nativo (`internal/binance`) | **Implementado y probado en el árbol local, entra en la próxima estable**: firma HMAC-SHA256 en Go stdlib, testnet por defecto, solo lectura por defecto, retiros bloqueados en código |
 | Herramientas Binance en chat (ping, precio, saldo, órdenes, orden de prueba) | **Implementadas** a 0 tokens, entran con la misma estable |
-| Motor universal (`BrokerAdapter`, adaptador genérico REST) | **En progreso** en `internal/trading`: no anunciar como disponible hasta que cierre con pruebas y entre en versión estable por `/update` |
-| Análisis técnico local (indicadores, estructura, escáner) | **En progreso**, diseño 0 tokens en Go puro |
-| Estrategias JSON propias, backtesting y paper trading | **En progreso**; el papel será el modo por defecto antes de dinero real |
-| Puente MetaTrader 4/5 (`bridges/mt4`, `bridges/mt5`) | **En progreso**; puente local solo en `127.0.0.1` con token local |
-| Capa de decisión IA (copiloto/auto) y snapshot técnico | **En progreso**; copiloto por defecto, automático apagado por defecto |
+| Motor universal (`BrokerAdapter`, Binance + genérico REST) | **Implementado y probado en el árbol local, entra en la próxima estable** (`internal/trading/broker`) |
+| Análisis técnico local (indicadores, estructura, escáner) | **Implementado y probado**, 0 tokens en Go puro (`internal/trading/ta`) |
+| Estrategias JSON propias, backtesting y paper trading | **Implementados y probados** (`strategies/*.json`, ejemplo incluido); papel es el modo por defecto |
+| Puente MetaTrader 4/5 (`bridges/mt4`, `bridges/mt5`) | **Implementado y probado** en Go; EA sin compilar en MetaEditor aún; puente solo en `127.0.0.1` con token local |
+| Capa de decisión IA (copiloto/auto) y snapshot técnico | **Implementada y probada** (snapshot ~119 tokens en prueba, JSON estricto, veto); copiloto por defecto, automático apagado |
 
 Esta tabla se actualiza cuando cada pieza compile, pase
 `go test ./...` y entre en una versión estable. Nada se
@@ -60,12 +60,23 @@ documenta como disponible antes de tiempo.
 3. Prueba en chat: «precio binance BTCUSDT», «saldo binance»,
    orden de prueba. La guía paso a paso detallada entra con la pieza en la próxima estable.
 
-## Cómo conectar otra plataforma (diseño en progreso)
+## Cómo conectar otra plataforma
 
 La interfaz `BrokerAdapter` (`Ping`, velas, ticker, saldos,
 órdenes abiertas, colocar/cancelar orden, orden de prueba)
-permitirá conectar cualquier exchange o bróker con API REST
-—Bybit, Kraken, Coinbase, Alpaca, OANDA, etc.— sin reescribir
-el motor, y MT4/MT5 detrás de la misma interfaz mediante un
-puente local autenticado. Hasta que cierre con pruebas, esto
-es diseño en progreso, no una función disponible.
+conecta cualquier exchange o bróker con API REST —Bybit,
+Kraken, Coinbase, Alpaca, OANDA, etc.— mediante el adaptador
+genérico (`GET /ping`, `GET /candles?symbol&tf&limit`,
+`GET /ticker?symbol`, `GET /balances`, `GET /orders/open`,
+`POST /orders`, `DELETE /orders/{id}`, `POST /orders/test`),
+sin reescribir el motor. MT4/MT5 van detrás de la misma
+interfaz con el puente local autenticado (`MT_BRIDGE_TOKEN`,
+solo `127.0.0.1:8765`; en MetaTrader habilita WebRequest para
+esa URL). En el chat, a 0 tokens: «estado trading»,
+«analiza BTCUSDT 1h», «snapshot trading BTCUSDT 1h» y
+«backtest ejemplo». Indicadores: SMA/EMA/WMA, RSI, MACD,
+Bollinger, ATR, VWAP, estocástico, ADX, volumen relativo,
+soportes/resistencias por pivotes, tendencia, divergencias y
+patrones de vela, 1m–1w. Estrategia propia: copia
+`strategies/ema-rsi-ejemplo.json` y ajusta reglas, SL/TP y
+riesgo; el stop-loss es obligatorio.

@@ -15,11 +15,11 @@ Author: Lucas Mateo Tabares Franco · MIT license
 |---|---|
 | Native Binance Spot client (`internal/binance`) | **Implemented and tested in the local tree, ships in the next stable**: HMAC-SHA256 signing in Go stdlib, testnet by default, read-only by default, withdrawals blocked in code |
 | Binance chat tools (ping, price, balance, orders, test order) | **Implemented** at 0 tokens, ship with the same stable |
-| Universal engine (`BrokerAdapter`, generic REST adapter) | **In progress** in `internal/trading`: not announced as available until it closes with tests and ships in a stable release via `/update` |
-| Local technical analysis (indicators, structure, scanner) | **In progress**, 0-token pure Go design |
-| Own JSON strategies, backtesting and paper trading | **In progress**; paper will be the default mode before real money |
-| MetaTrader 4/5 bridge (`bridges/mt4`, `bridges/mt5`) | **In progress**; local bridge on `127.0.0.1` only, with a local token |
-| AI decision layer (copilot/auto) and technical snapshot | **In progress**; copilot by default, automatic off by default |
+| Universal engine (`BrokerAdapter`, Binance + generic REST) | **Implemented and tested in the local tree, ships in the next stable** (`internal/trading/broker`) |
+| Local technical analysis (indicators, structure, scanner) | **Implemented and tested**, 0-token pure Go (`internal/trading/ta`) |
+| Own JSON strategies, backtesting and paper trading | **Implemented and tested** (`strategies/*.json`, example included); paper is the default mode |
+| MetaTrader 4/5 bridge (`bridges/mt4`, `bridges/mt5`) | **Implemented and tested** in Go; EAs not yet compiled in MetaEditor; bridge on `127.0.0.1` only, local token |
+| AI decision layer (copilot/auto) and technical snapshot | **Implemented and tested** (snapshot ~119 tokens in tests, strict JSON, veto); copilot by default, automatic off |
 
 This table is updated when each piece compiles, passes
 `go test ./...` and ships in a stable release. Nothing is
@@ -61,12 +61,23 @@ documented as available ahead of time.
 3. Try in chat: "precio binance BTCUSDT", "saldo binance", test
    order. The detailed step-by-step guide ships with the piece in the next stable.
 
-## Connecting another platform (design in progress)
+## Connecting another platform
 
 The `BrokerAdapter` interface (`Ping`, candles, ticker,
-balances, open orders, place/cancel order, test order) will
-allow connecting any exchange or broker with a REST API
-—Bybit, Kraken, Coinbase, Alpaca, OANDA, etc.— without
-rewriting the engine, and MT4/MT5 behind the same interface
-through an authenticated local bridge. Until it closes with
-tests, this is design in progress, not an available feature.
+balances, open orders, place/cancel order, test order)
+connects any exchange or broker with a REST API —Bybit,
+Kraken, Coinbase, Alpaca, OANDA, etc.— through the generic
+adapter (`GET /ping`, `GET /candles?symbol&tf&limit`,
+`GET /ticker?symbol`, `GET /balances`, `GET /orders/open`,
+`POST /orders`, `DELETE /orders/{id}`, `POST /orders/test`),
+without rewriting the engine. MT4/MT5 sit behind the same
+interface via the authenticated local bridge
+(`MT_BRIDGE_TOKEN`, `127.0.0.1:8765` only; allow WebRequest
+for that URL in MetaTrader). In chat, at 0 tokens:
+"estado trading", "analiza BTCUSDT 1h",
+"snapshot trading BTCUSDT 1h" and "backtest ejemplo".
+Indicators: SMA/EMA/WMA, RSI, MACD, Bollinger, ATR, VWAP,
+stochastic, ADX, relative volume, pivot support/resistance,
+trend, divergences and candle patterns, 1m–1w. Your own
+strategy: copy `strategies/ema-rsi-ejemplo.json` and adjust
+rules, SL/TP and risk; stop-loss is mandatory.
