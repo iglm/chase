@@ -375,6 +375,7 @@ perfiles `tiny`/`frontier` y límites honestos:
 | **lectura-web-universal** | Única dependencia Go: leer enlaces públicos sin cuenta ni cookies | [iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal) |
 | **GemBridge** (opcional) | Mano externa para encargos grandes con Gemini; Chase completo sin él | [docs/gembridge.md](docs/gembridge.md) |
 | **Videos tutoriales** | 30 videos en orden de aprendizaje con práctica | [docs/videos-tutoriales.md](docs/videos-tutoriales.md) |
+| **Blockchain con criterio** | Cadena de hashes firmada, identidad did:key, anclaje Bitcoin gratis, ERC-8004 y x402; sin token ni datos personales en cadena | [docs/blockchain.md](docs/blockchain.md) |
 
 ## Modelo local sin depender de nadie
 

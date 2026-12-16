@@ -373,6 +373,7 @@ profiles and honest limits:
 | **lectura-web-universal** | Sole Go dependency: read public links with no account or cookies | [iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal) |
 | **GemBridge** (optional) | External hand for large Gemini tasks; Chase is complete without it | [docs/gembridge.en.md](docs/gembridge.en.md) |
 | **Tutorial videos** | 30 videos in learning order with practice | [docs/videos-tutoriales.en.md](docs/videos-tutoriales.en.md) |
+| **Blockchain with judgment** | Signed hash chain, did:key identity, free Bitcoin anchoring, ERC-8004 and x402; no token, no personal data on-chain | [docs/blockchain.en.md](docs/blockchain.en.md) |
 
 ## Local model without depending on anyone
 
