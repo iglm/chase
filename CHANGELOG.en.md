@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.41.0] — Local model for your PC and easy model/provider switching (M-346)
+
+Note: [docs/version-0.41.0.en.md](docs/version-0.41.0.en.md)
+
 ## [0.40.0] — Updated deliverable
 
 Note: [docs/version-0.40.0.en.md](docs/version-0.40.0.en.md)
