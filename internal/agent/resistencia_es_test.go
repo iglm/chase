@@ -28,7 +28,9 @@ import (
 	"github.com/iglm/chase/internal/localhands"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/model"
+	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/router"
+	"github.com/iglm/chase/internal/session"
 )
 
 // resistenciaFake es el modelo falso: captura prompts y responde
@@ -80,10 +82,23 @@ func resistenciaAgent(t *testing.T) (*Agent, *resistenciaFake) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
+	// Aislamiento total: sin esto, «anota…» cae en la bóveda
+	// compartida /tmp/chase-state/notes.json (FromEnv con
+	// LedgerPath vacío), que otros paquetes escriben en paralelo
+	// durante `go test ./...` en CI: la memoria citada del prompt
+	// dependía de notas ajenas y el caso era flaky solo ahí
+	// (race corre menos paquetes y local ya traía la nota).
+	t.Setenv("HOME", dir)
+	t.Setenv("CHASE_NOTES_PATH", dir+"/notes.json")
+	t.Setenv("CHASE_ENV_FILE", dir+"/chase.env")
+	t.Setenv("CHASE_WEB_DEFAULT_SEARCH", "off")
 	a := &Agent{
 		Store: store, Ledger: budget.NewLedger(dir + "/l.jsonl"),
 		Limits: budget.Default(), Router: &router.Router{Store: store},
-		Client: &model.Client{BaseURL: srv.URL, APIKey: "test", Cheap: "modelo-falso"},
+		Client:     &model.Client{BaseURL: srv.URL, APIKey: "test", Cheap: "modelo-falso"},
+		Notes:      &notes.Store{Path: dir + "/notes.json"},
+		Sessions:   session.New(dir + "/sessions.json"),
+		LedgerPath: dir + "/l.jsonl",
 	}
 	return a, f
 }

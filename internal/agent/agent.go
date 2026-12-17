@@ -1254,7 +1254,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	evidenceAll += toolObs
 	inTok += extraIn
 	outTok += extraOut
+	// El hilo es evidencia: una cifra corregida por el dueño en un
+	// turno anterior («era 41 gramos») respalda la respuesta. Sin
+	// esto, el verificador bloqueante la rechazaba salvo que los
+	// dígitos aparecieran por azar en un id de nota (flaky en CI).
 	evText := msg + "\n" + evidenceAll
+	if sess != nil {
+		evText += "\n" + sess.Context()
+	}
 	for _, s := range snips {
 		evText += "\n" + s.Path + " " + s.Text
 	}
