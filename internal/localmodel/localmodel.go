@@ -68,9 +68,11 @@ type Hardware struct {
 	Arch       string
 }
 
-// Detect reads RAM from /proc/meminfo on Linux (ChaseOS/Alpine and
-// any Linux), honours CHASE_RAM_GB as a manual override, and leaves
-// RAM unknown elsewhere instead of guessing.
+// Detect reads total RAM natively on each PC OS — Linux
+// /proc/meminfo, Windows GlobalMemoryStatusEx, macOS sysctl
+// hw.memsize (see ram_*.go, stdlib only) — honours CHASE_RAM_GB as a
+// manual override, and leaves RAM unknown only where detection truly
+// fails, instead of guessing.
 func Detect() Hardware {
 	h := Hardware{CPUs: runtime.NumCPU(), OS: runtime.GOOS, Arch: runtime.GOARCH}
 	if v := os.Getenv("CHASE_RAM_GB"); v != "" {
@@ -79,18 +81,7 @@ func Detect() Hardware {
 		}
 	}
 	if h.RAMGB == 0 {
-		if b, err := os.ReadFile("/proc/meminfo"); err == nil {
-			for _, line := range strings.Split(string(b), "\n") {
-				if strings.HasPrefix(line, "MemTotal:") {
-					fields := strings.Fields(line)
-					if len(fields) >= 2 {
-						if kb, err := strconv.ParseFloat(fields[1], 64); err == nil {
-							h.RAMGB = kb / 1024 / 1024
-						}
-					}
-				}
-			}
-		}
+		h.RAMGB = detectRAMGB()
 	}
 	return h
 }
@@ -212,12 +203,16 @@ func Describe(h Hardware, lang string) string {
 		}
 		return fmt.Sprintf("Tu equipo tiene %.1f GB de RAM: muy poco para un modelo local honesto. Usa una clave API (chase setup) o el modo determinista.", h.RAMGB)
 	}
-	if en {
-		return fmt.Sprintf("Your machine: %.1f GB RAM, %d CPUs. Recommended local model: %s — %s. Download %.0f MB once, then it works offline, no API key, no cost per use. Bench: %s in Spanish.",
-			h.RAMGB, h.CPUs, m.Name, m.VerdictEN, float64(m.SizeBytes)/1e6, m.Score)
+	platform := h.OS
+	if h.Arch != "" {
+		platform += "/" + h.Arch
 	}
-	return fmt.Sprintf("Tu equipo: %.1f GB de RAM, %d núcleos. Modelo local recomendado: %s — %s. Descarga de %.0f MB una sola vez y luego trabaja sin internet, sin clave API y sin costo por uso. Prueba real en español: %s.",
-		h.RAMGB, h.CPUs, m.Name, m.VerdictES, float64(m.SizeBytes)/1e6, m.Score)
+	if en {
+		return fmt.Sprintf("Your machine (%s): %.1f GB RAM, %d CPUs. Recommended local model for this PC: %s — %s. Download %.0f MB once, then it works offline, no API key, no cost per use. Bench: %s in Spanish.",
+			platform, h.RAMGB, h.CPUs, m.Name, m.VerdictEN, float64(m.SizeBytes)/1e6, m.Score)
+	}
+	return fmt.Sprintf("Tu equipo (%s): %.1f GB de RAM, %d núcleos. Modelo local recomendado para este PC: %s — %s. Descarga de %.0f MB una sola vez y luego trabaja sin internet, sin clave API y sin costo por uso. Prueba real en español: %s.",
+		platform, h.RAMGB, h.CPUs, m.Name, m.VerdictES, float64(m.SizeBytes)/1e6, m.Score)
 }
 
 var _ = time.Now
