@@ -286,6 +286,8 @@ func (r *Router) help(lang string) string {
 	if lang == "en" {
 		return "I'm Chase 🐶. I answer the frequent stuff myself, at 0 tokens:\n" +
 			"• /status — real status: model, today's tokens, memory\n" +
+		"• /api — I generate the token, start my API and hand you the copy-ready block for your platform\n" +
+		"• /cli — the chase agent command, ready to connect over CLI\n" +
 			"• \"what model are you?\" — identity and configured model\n" +
 			"• \"what time is it?\" / \"what day is it?\"\n" +
 			"• \"search who is…\" / \"search coffee price\" — web, cited, no commands to learn\n" +
@@ -303,6 +305,8 @@ func (r *Router) help(lang string) string {
 	}
 	return "Soy Chase 🐶. Lo frecuente lo respondo yo mismo, con 0 tokens:\n" +
 		"• /status — estado real: modelo, tokens de hoy, memoria\n" +
+		"• /api — te genero el token, arranco mi API y te doy el bloque listo para pegar en tu plataforma\n" +
+		"• /cli — el comando chase agent listo para conectar por CLI\n" +
 		"• «¿qué modelo eres?» — identidad y modelo configurado\n" +
 		"• «¿qué hora es?» / «¿qué día es hoy?»\n" +
 		"• «busca quién es…» / «busca precio del café» — web citada, sin comandos que aprender\n" +

@@ -1,5 +1,7 @@
 # Conectar Chase a tu plataforma (API o CLI)
 
+
+> **Lo fácil:** dile **`/api`** a Chase (Telegram o terminal, solo el dueño) y él genera el token, arranca la API y te responde el bloque listo para pegar en el formulario. Dile **`/cli`** y te da el comando listo. Lo de abajo es el camino manual.
 [Español](conectar-plataforma.md) · [English](conectar-plataforma.en.md)
 
 Chase se conecta a plataformas multi-agente por las dos vías que esas

@@ -107,6 +107,10 @@ type Agent struct {
 	auditMu           *sync.Mutex  // puntero: CloneForParallelChat comparte la cadena
 	auditChain        *audit.Chain // cadena SHA-256 perezosa junto al ledger
 	pendingThoughts   []string     // líneas para el bloque Pensamientos de este turno
+	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
+	// corre; lo cablea cmd/chase (desktop importa agent, no al
+	// revés). already=true si ya respondía en esa dirección.
+	StartAgentAPI func(token, addr string) (already bool, err error)
 }
 
 // fieldAnswerFunc es el modo campo offline (Fase 3): sin cliente
@@ -643,7 +647,13 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 	sess := a.Sessions.Get(sessionID)
 	rep, err := a.answerChat(msg, strong, sess, sessionID)
 	if err == nil && rep.Text != "" {
-		a.Sessions.Record(sessionID, msg, stripReasoning(rep.Text), rep.Route)
+		recorded := stripReasoning(rep.Text)
+		if rep.Route == "api-connect" {
+			// El bloque /api lleva el token: al historial va solo
+			// el resumen, nunca la clave (ni a sesiones ni a logs).
+			recorded = "(bloque de conexión API entregado al dueño; token no guardado en el hilo)"
+		}
+		a.Sessions.Record(sessionID, msg, recorded, rep.Route)
 	} else if err != nil {
 		// Audit B4: a failed turn still enters the thread (short
 		// cause only), so "¿y entonces?" knows an attempt failed
@@ -702,6 +712,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			break
 		}
 		msg = stripped
+	}
+	if rep, ok := a.connectAnswer(msg); ok {
+		return rep, nil
 	}
 	if rep, ok := a.hiloRecallAnswer(msg, sess); ok {
 		return rep, nil

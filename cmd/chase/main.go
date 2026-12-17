@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -433,6 +434,33 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	// /api del dueño: Chase arranca su API sin que nadie busque
+	// el token en el servidor (desktop importa agent, no al revés).
+	a.StartAgentAPI = func(token, addr string) (bool, error) {
+		if desktop.ProbeAgentAPI(addr, token) {
+			return true, nil
+		}
+		// Proceso desprendido `chase api`: sobrevive a este turno
+		// (one-shot, reinicio de Telegram) y el sondeo evita duplicados.
+		exe, err := os.Executable()
+		if err != nil {
+			return desktop.StartAgentAPI(a, token, addr)
+		}
+		cmd := exec.Command(exe, "api", "-cerebro", *cerebro, "-ledger", *ledgerPath)
+		cmd.Env = append(os.Environ(),
+			"CHASE_AGENT_API_TOKEN="+token, "CHASE_API_ADDR="+addr)
+		detachProcess(cmd)
+		if err := cmd.Start(); err != nil {
+			return desktop.StartAgentAPI(a, token, addr)
+		}
+		for i := 0; i < 50; i++ {
+			if desktop.ProbeAgentAPI(addr, token) {
+				return false, nil
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return false, fmt.Errorf("la API no respondió tras arrancar en %s", addr)
 	}
 	if *usageDays > 0 {
 		rep, err := a.Ledger.Report(*usageDays, time.Now(), budget.BaselineFromEnv())

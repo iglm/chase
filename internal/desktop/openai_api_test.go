@@ -103,3 +103,19 @@ func TestOpenAIAPIStreamingSSE(t *testing.T) {
 		t.Fatalf("SSE incompleto: %s", out)
 	}
 }
+
+// /api del dueño: arranca si no corre, detecta si ya corre.
+func TestStartAgentAPIArrancaYDetecta(t *testing.T) {
+	s := newTestServer(t)
+	already, err := StartAgentAPI(s.Agent, "token-arranque", "127.0.0.1:18799")
+	if err != nil || already {
+		t.Fatalf("primer arranque: already=%v err=%v", already, err)
+	}
+	already, err = StartAgentAPI(s.Agent, "token-arranque", "127.0.0.1:18799")
+	if err != nil || !already {
+		t.Fatalf("segundo debe detectar corriendo: already=%v err=%v", already, err)
+	}
+	if ProbeAgentAPI("127.0.0.1:18799", "token-malo") {
+		t.Fatal("sondeo con token malo no debe dar por buena la API")
+	}
+}

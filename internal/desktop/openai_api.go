@@ -18,6 +18,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/agent"
 )
 
 // AgentAPITokenEnv names the env var holding the Bearer token for
@@ -285,4 +287,57 @@ func (s *Server) RunAPI(addr string) error {
 	}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	return srv.Serve(ln)
+}
+
+// StartAgentAPI arranca la API en addr si no responde ya ahí
+// (comando /api del dueño). Si otro proceso Chase ya la sirve
+// (p. ej. el servicio chase-api), el sondeo con el token lo
+// detecta y no se duplica. El token nunca se imprime.
+func StartAgentAPI(a *agent.Agent, token, addr string) (bool, error) {
+	if ProbeAgentAPI(addr, token) {
+		return true, nil
+	}
+	s := New(a.CloneForParallelChat())
+	s.AgentAPIToken = token
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		// Carrera o servicio ajeno: si responde con el token, vale.
+		if ProbeAgentAPI(addr, token) {
+			return true, nil
+		}
+		return false, err
+	}
+	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	for i := 0; i < 30; i++ {
+		if ProbeAgentAPI(addr, token) {
+			return false, nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false, fmt.Errorf("la API no respondió tras arrancar en %s", addr)
+}
+
+// ProbeAgentAPI: GET /v1/models con el token; 200 = corriendo.
+func ProbeAgentAPI(addr, token string) bool {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	req, err := http.NewRequest(http.MethodGet,
+		"http://"+net.JoinHostPort(host, port)+"/v1/models", nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
 }

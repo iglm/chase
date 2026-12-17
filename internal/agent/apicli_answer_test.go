@@ -1,0 +1,102 @@
+package agent
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestConnectCommandGate(t *testing.T) {
+	for _, m := range []string{"/api", "/cli", "/api@chaseasisteliviano_bot", " /API "} {
+		if !IsConnectCommand(m) {
+			t.Fatalf("%q debe ser comando de conexión", m)
+		}
+	}
+	for _, m := range []string{"api", "quiero la api", "/apis", "/cli ahora", "hola"} {
+		if IsConnectCommand(m) {
+			t.Fatalf("%q no debe ser comando de conexión", m)
+		}
+	}
+}
+
+func TestAPICommandGeneraTokenPersistenteYArranca(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, "chase.env")
+	t.Setenv("CHASE_ENV_FILE", envPath)
+	t.Setenv("CHASE_AGENT_API_TOKEN", "")
+	t.Setenv("CHASE_API_ADDR", "")
+	oldIP := detectReachableIP
+	detectReachableIP = func() string { return "100.115.218.51" }
+	defer func() { detectReachableIP = oldIP }()
+
+	started := 0
+	a := &Agent{StartAgentAPI: func(token, addr string) (bool, error) {
+		started++
+		if token == "" || addr != "100.115.218.51:18787" {
+			t.Fatalf("starter token/addr: %q %q", token, addr)
+		}
+		return started > 1, nil
+	}}
+	rep, err := a.AnswerInSession("telegram:1", "/api", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Display name: Chase",
+		"Base URL: http://100.115.218.51:18787/v1", "API key: ",
+		"Model name: chase", "Fetch Models", "Save agent",
+		"la acabo de arrancar"} {
+		if !strings.Contains(rep.Text, want) {
+			t.Fatalf("bloque /api sin %q:\n%s", want, rep.Text)
+		}
+	}
+	// Token persistido 0600 y estable entre llamadas (no rota).
+	fi, err := os.Stat(envPath)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("chase.env permisos: %v %v", fi, err)
+	}
+	token1 := readEnvValue(envPath, "CHASE_AGENT_API_TOKEN")
+	if len(token1) != 48 || !strings.Contains(rep.Text, token1) {
+		t.Fatalf("token persistido no coincide con el bloque")
+	}
+	// El token NO queda en el historial de la sesión.
+	sess := a.Sessions.Get("telegram:1")
+	for _, turn := range sess.Turns {
+		if strings.Contains(turn.User+turn.Assistant, token1) {
+			t.Fatal("token filtrado al historial de sesión")
+		}
+	}
+	rep2, _ := a.Answer("/api", false)
+	if !strings.Contains(rep2.Text, token1) || !strings.Contains(rep2.Text, "ya estaba corriendo") {
+		t.Fatalf("segunda llamada debe reusar token y declarar corriendo:\n%s", rep2.Text)
+	}
+	if readEnvValue(envPath, "CHASE_AGENT_API_TOKEN") != token1 {
+		t.Fatal("/api rotó el token existente")
+	}
+}
+
+func TestCLICommandBloqueListo(t *testing.T) {
+	a := &Agent{}
+	rep, err := a.Answer("/cli", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Display name: Chase", "Comando: chase agent",
+		`chase "tu mensaje"`, "Local CLI"} {
+		if !strings.Contains(rep.Text, want) {
+			t.Fatalf("bloque /cli sin %q:\n%s", want, rep.Text)
+		}
+	}
+}
+
+func TestBaseURLWildcard(t *testing.T) {
+	oldIP := detectReachableIP
+	detectReachableIP = func() string { return "192.168.1.50" }
+	defer func() { detectReachableIP = oldIP }()
+	if got := baseURLFor("0.0.0.0:18787"); got != "http://192.168.1.50:18787/v1" {
+		t.Fatalf("wildcard: %s", got)
+	}
+	if got := baseURLFor("127.0.0.1:8765"); got != "http://127.0.0.1:8765/v1" {
+		t.Fatalf("loopback explícito se respeta: %s", got)
+	}
+}

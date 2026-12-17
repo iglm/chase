@@ -415,6 +415,9 @@ func (b *Bot) handle(u update) {
 		if agent.IsLocalModelInstallCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
 			return
 		}
+		if agent.IsConnectCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
+			return // /api revela el token: jamás en grupo ni a no-dueños
+		}
 		b.filita.Submit(fmt.Sprintf("telegram:%d", u.Message.Chat.ID),
 			voice.MemoryScope(voice.ChatGroup,
 				strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
@@ -452,6 +455,10 @@ func (b *Bot) handle(u update) {
 	// Descargar el modelo local y cambiar el proveedor es del
 	// dueño: un aprobado puede preguntar cuál le sirve, pero no
 	// bajar 1 GB ni cambiar la configuración de Chase.
+	if agent.IsConnectCommand(text) && !b.isOwner(st, uid) {
+		b.send(chatID, "Eso lo hace solo el dueño 🐶.")
+		return
+	}
 	if agent.IsLocalModelInstallCommand(text) && !b.isOwner(st, uid) {
 		b.send(chatID, "Eso lo hace solo el dueño 🐶. Sí puedo decirte qué modelo local le sirve a este equipo: pregúntame «¿cuál modelo local me sirve?».")
 		return
