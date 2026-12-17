@@ -87,7 +87,20 @@ type Result struct {
 }
 
 // OK reports whether the job finished without error.
-func (r Result) OK() bool { return r.Err == nil }
+func (r Result) OK() bool {
+	if r.Err != nil {
+		return false
+	}
+	out := strings.TrimSpace(r.Output)
+	if out == "" {
+		return false
+	}
+	low := strings.ToLower(out)
+	if strings.Contains(low, "no despliego otro enjambre") || strings.Contains(low, "objetivo está vacío") || strings.Contains(low, "objetivo esta vacio") || strings.Contains(low, "falta la entrada") {
+		return false
+	}
+	return true
+}
 
 // Options bounds the swarm. Zero values get safe defaults.
 type Options struct {

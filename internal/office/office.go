@@ -8,7 +8,12 @@
 //     paragraphs in reading order, tables as sheets.
 //   - XLSX and ODS as ZIP + XML: every sheet with its rows/columns,
 //     shared strings, inline strings, cached formula results and
-//     Excel date-formatted cells rendered as dates.
+//     Excel date-formatted cells rendered as dates. Numeric totals
+//     and group leaders (sum by category) aggregate in streaming
+//     over EVERY row, not only the kept sample.
+//   - GPX (haversine distance, elevation gain/loss) and KML
+//     (spherical polygon area in hectares, perimeter, line length),
+//     also streamed point by point.
 //
 // Two stages mirror pdfread: Inspect returns a cheap Info whose
 // Ficha() is a deterministic Spanish summary (sheets, columns, rows,
@@ -198,6 +203,26 @@ type Info struct {
 	Characters int // runes of extracted text kept
 	Truncated  bool
 	Notes      []string
+	// Leaders are the streaming group-by winners: for each text
+	// column and numeric column, the category with the highest
+	// sum over all rows read (never just the kept sample).
+	Leaders []GroupLeader
+	// Geo carries GPX/KML measurements when Format is gpx or kml.
+	Geo *GeoInfo
+}
+
+// GroupLeader is one verified group-by winner.
+type GroupLeader struct {
+	Sheet       string
+	GroupColumn int // 1-based
+	GroupHeader string
+	ValueColumn int // 1-based
+	ValueHeader string
+	Leader      string
+	LeaderSum   float64
+	LeaderCount int
+	Groups      int
+	Tied        int // other groups with the same winning sum
 }
 
 // Sheet is one extracted table. Rows are kept up to Limits.MaxRows;
@@ -333,7 +358,7 @@ func (r *Reader) extractSource(src source) (Document, error) {
 	lim := r.limits()
 	format := formatOf(src.name)
 	if format == "" {
-		return Document{}, fmt.Errorf("%w: %q (soportados: csv, tsv, txt, md, json, html, docx, odt, xlsx, ods)", ErrUnsupported, src.name)
+		return Document{}, fmt.Errorf("%w: %q (soportados: csv, tsv, txt, md, json, html, docx, odt, xlsx, ods, gpx, kml)", ErrUnsupported, src.name)
 	}
 	b := &builder{lim: lim, deadline: time.Now().Add(lim.MaxDuration)}
 	b.info.Name = src.name
@@ -377,6 +402,12 @@ func (r *Reader) extractSource(src source) (Document, error) {
 		err = b.parseXLSX(src)
 	case "ods":
 		err = b.parseODS(src)
+	case "gpx", "kml":
+		var rc io.ReadCloser
+		if rc, err = src.open(); err == nil {
+			err = b.parseGeo(rc, format)
+			rc.Close()
+		}
 	}
 	if err != nil {
 		return Document{}, err
@@ -406,6 +437,10 @@ func formatOf(name string) string {
 		return "xlsx"
 	case "ods":
 		return "ods"
+	case "gpx":
+		return "gpx"
+	case "kml":
+		return "kml"
 	default:
 		return ""
 	}
@@ -431,6 +466,13 @@ type builder struct {
 	seenRows []int
 	seenCols []int
 	aggs     []*sheetAgg
+	// groups[sheet][col][key] aggregates numeric sums per category
+	// in streaming; groupOverflow marks columns whose distinct keys
+	// exceeded the cap, so no leader is claimed for them (blocking
+	// verification: an unverifiable leader is never reported).
+	groups        []map[int]map[string]*groupAgg
+	groupOverflow []map[int]bool
+	groupEntries  int
 
 	queryTerms []string
 	hits       []Hit
@@ -493,6 +535,8 @@ func (b *builder) addSheet(name string) int {
 	b.seenRows = append(b.seenRows, 0)
 	b.seenCols = append(b.seenCols, 0)
 	b.aggs = append(b.aggs, &sheetAgg{stats: map[int]*ColumnStats{}})
+	b.groups = append(b.groups, map[int]map[string]*groupAgg{})
+	b.groupOverflow = append(b.groupOverflow, map[int]bool{})
 	return len(b.sheets) - 1
 }
 
@@ -537,11 +581,14 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 		if cols > b.lim.MaxColumns {
 			cols = b.lim.MaxColumns
 		}
+		vals := make([]float64, cols)
+		isNum := make([]bool, cols)
 		for col := 0; col < cols; col++ {
 			v, ok := ParseNumber(row[col])
 			if !ok {
 				continue
 			}
+			vals[col], isNum[col] = v, true
 			st := agg.stats[col]
 			if st == nil {
 				st = &ColumnStats{Sheet: b.sheets[sheetIdx].Name, Column: col + 1, Min: v, Max: v}
@@ -559,6 +606,7 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 			st.Count++
 			st.Sum += v
 		}
+		b.addGroups(sheetIdx, row, vals, isNum)
 	}
 	if len(b.queryTerms) > 0 && len(b.hits) < b.lim.MaxSearchHits {
 		for col, cell := range row {
@@ -644,6 +692,7 @@ func (b *builder) finish() Document {
 		b.note("leí %s filas completas en streaming para conteos, totales y búsqueda; en memoria guardé una muestra de %s filas (el resto no se cargó en RAM)",
 			formatES(float64(b.info.Rows), 0), formatES(float64(b.info.RowsKept), 0))
 	}
+	b.info.Leaders = b.computeLeaders()
 	if b.timedOut {
 		b.note("se acabó el tiempo de lectura (%s) y paré ahí: lo de arriba es lo que alcancé a leer; súbelo con CHASE_OFFICE_TIMEOUT_SECONDS si quieres que siga más", b.lim.MaxDuration)
 	}
@@ -793,6 +842,17 @@ func (i Info) Ficha() string {
 			}
 		}
 	}
+	for _, l := range i.Leaders {
+		fmt.Fprintf(&b, "\nLíder en %s por %s: %s con %s (%d filas, %d grupos)",
+			leaderLabel(l.ValueHeader, l.ValueColumn), leaderLabel(l.GroupHeader, l.GroupColumn),
+			l.Leader, formatES(l.LeaderSum, -1), l.LeaderCount, l.Groups)
+		if l.Tied > 0 {
+			fmt.Fprintf(&b, " — empate con %d grupo(s) más", l.Tied)
+		}
+	}
+	if i.Geo != nil {
+		b.WriteString("\n" + i.Geo.FichaLines())
+	}
 	if i.Words > 0 || len(i.Sheets) == 0 {
 		fmt.Fprintf(&b, "\nTexto extraído: %s palabras, %s líneas, %s caracteres",
 			formatES(float64(i.Words), 0), formatES(float64(i.Lines), 0), formatES(float64(i.Characters), 0))
@@ -915,6 +975,18 @@ func (i Info) FichaCompact() string {
 			}
 		}
 	}
+	if i.Geo != nil {
+		b.WriteString("\n" + i.Geo.FichaLines())
+	}
+	for idx, l := range i.Leaders {
+		if idx >= 6 {
+			fmt.Fprintf(&b, "\n- … y %d líderes más por grupo", len(i.Leaders)-6)
+			break
+		}
+		fmt.Fprintf(&b, "\n- Líder en %s por %s: %s con %s",
+			leaderLabel(l.ValueHeader, l.ValueColumn), leaderLabel(l.GroupHeader, l.GroupColumn),
+			l.Leader, formatES(l.LeaderSum, -1))
+	}
 	if i.Words > 0 {
 		fmt.Fprintf(&b, "\nContenido: %s palabras de texto extraído.", formatES(float64(i.Words), 0))
 	}
@@ -922,3 +994,163 @@ func (i Info) FichaCompact() string {
 }
 
 func (d Document) FichaCompact() string { return d.Info.FichaCompact() }
+
+func leaderLabel(header string, col int) string {
+	if strings.TrimSpace(header) != "" {
+		return header
+	}
+	return fmt.Sprintf("columna %d", col)
+}
+
+// groupAgg accumulates one category's numeric sums in streaming.
+type groupAgg struct {
+	count int
+	sums  map[int]float64
+}
+
+const (
+	maxGroupColumns  = 16   // text columns considered for group-by
+	maxGroupKeys     = 1000 // distinct categories per column
+	maxGroupEntries  = 20000
+	maxGroupKeyRunes = 120
+)
+
+// addGroups folds one data row into the per-category sums. Only
+// bounded state is kept: past the caps the column is marked
+// overflow and computeLeaders claims nothing for it.
+func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []bool) {
+	cols := len(vals)
+	if cols > maxGroupColumns {
+		cols = maxGroupColumns
+	}
+	for col := 0; col < cols; col++ {
+		if isNum[col] || b.groupOverflow[sheetIdx][col] {
+			continue
+		}
+		key := strings.TrimSpace(row[col])
+		if key == "" || utf8.RuneCountInString(key) > maxGroupKeyRunes {
+			continue
+		}
+		byKey := b.groups[sheetIdx][col]
+		if byKey == nil {
+			byKey = map[string]*groupAgg{}
+			b.groups[sheetIdx][col] = byKey
+		}
+		ga := byKey[key]
+		if ga == nil {
+			if len(byKey) >= maxGroupKeys || b.groupEntries >= maxGroupEntries {
+				// Too many categories: leader would be a guess.
+				b.groupOverflow[sheetIdx][col] = true
+				delete(b.groups[sheetIdx], col)
+				continue
+			}
+			ga = &groupAgg{sums: map[int]float64{}}
+			byKey[key] = ga
+			b.groupEntries++
+		}
+		ga.count++
+		for j := 0; j < len(vals); j++ {
+			if isNum[j] && j != col {
+				ga.sums[j] += vals[j]
+			}
+		}
+	}
+}
+
+// computeLeaders picks, per sheet, the winning category for every
+// (text column, numeric column) pair. Verification is blocking:
+// the winner is recomputed in a second independent pass over the
+// aggregates and cross-checked against the column total; any
+// mismatch drops that leader instead of reporting a wrong figure.
+func (b *builder) computeLeaders() []GroupLeader {
+	var out []GroupLeader
+	for i, sheet := range b.sheets {
+		agg := b.aggs[i]
+		dataRows := b.seenRows[i]
+		if agg.isHeader && dataRows > 0 {
+			dataRows--
+		}
+		if dataRows < 2 {
+			continue
+		}
+		// Numeric value columns: majority-numeric, so IDs/dates
+		// rendered as text and stray numbers do not pose as totals.
+		var valueCols []int
+		for col, st := range agg.stats {
+			if st.Count*2 >= dataRows {
+				valueCols = append(valueCols, col)
+			}
+		}
+		sort.Ints(valueCols)
+		var groupCols []int
+		for col := range b.groups[i] {
+			groupCols = append(groupCols, col)
+		}
+		sort.Ints(groupCols)
+		for _, gc := range groupCols {
+			byKey := b.groups[i][gc]
+			if len(byKey) < 2 || b.groupOverflow[i][gc] {
+				continue
+			}
+			for _, vc := range valueCols {
+				if vc == gc {
+					continue
+				}
+				// Pass 1: winner by sum, ties broken by key for
+				// determinism.
+				keys := make([]string, 0, len(byKey))
+				for k := range byKey {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				bestKey, bestSum, tied := "", 0.0, 0
+				first := true
+				for _, k := range keys {
+					sum := byKey[k].sums[vc]
+					if first || sum > bestSum {
+						bestKey, bestSum, tied, first = k, sum, 0, false
+					} else if sum == bestSum {
+						tied++
+					}
+				}
+				// Pass 2 (blocking verification): recompute the
+				// maximum and the grouped total from scratch.
+				maxSum, groupedTotal, allNonNeg := 0.0, 0.0, true
+				first = true
+				for _, ga := range byKey {
+					sum := ga.sums[vc]
+					groupedTotal += sum
+					if sum < 0 {
+						allNonNeg = false
+					}
+					if first || sum > maxSum {
+						maxSum, first = sum, false
+					}
+				}
+				if maxSum != bestSum || byKey[bestKey].sums[vc] != bestSum {
+					continue // unverified leader: blocked, not reported
+				}
+				if allNonNeg {
+					if st := agg.stats[vc]; st != nil && groupedTotal > st.Sum+1e-6*max(1, st.Sum) {
+						continue // grouped sums exceed the column total
+					}
+				}
+				l := GroupLeader{
+					Sheet: sheet.Name, GroupColumn: gc + 1, ValueColumn: vc + 1,
+					Leader: bestKey, LeaderSum: bestSum,
+					LeaderCount: byKey[bestKey].count, Groups: len(byKey), Tied: tied,
+				}
+				if agg.isHeader {
+					if gc < len(agg.header) {
+						l.GroupHeader = strings.TrimSpace(agg.header[gc])
+					}
+					if vc < len(agg.header) {
+						l.ValueHeader = strings.TrimSpace(agg.header[vc])
+					}
+				}
+				out = append(out, l)
+			}
+		}
+	}
+	return out
+}

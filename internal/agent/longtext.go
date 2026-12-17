@@ -60,6 +60,15 @@ func (a *Agent) longTextAnswer(msg string, strong bool) (Reply, bool) {
 		}
 		return Reply{}, false
 	}
+	// One-sentence summary and/or final-key recovery over a long
+	// paste is deterministic extractive, 0 tokens: every chunk is
+	// scanned locally, so no chunk can fail, truncate or lose the
+	// key sitting at the very end (a small model in map/reduce
+	// dropped exactly that). The model path below stays for
+	// execution/synthesis asks.
+	if rep, ok := deterministicLongAnswer(trimmed); ok {
+		return rep, true
+	}
 	// Question over long notes (real small-model test 2026-12-15):
 	// map/reduce over every chunk made tiny models truncate and
 	// lost the one relevant line in the middle. Chase extracts
@@ -302,6 +311,160 @@ func chunkLongTextSize(body string, chunkRunes int) []string {
 	return chunks
 }
 
+var (
+	// "la clave final es MORRO-AZUL-42", "clave: X-1", "código = abc123"
+	finalKeyRe = regexp.MustCompile(`(?i)(?:clave|código|codigo|contraseña|contrasena|final key)\b[^\nA-Za-z0-9]{0,20}(?:final\s*)?(?:es|:|=)?\s*["«']?([A-Za-z0-9][A-Za-z0-9\-_]{2,})`)
+	// Bare key-shaped token: MORRO-AZUL-42, ABC-123-XYZ-9.
+	keyTokenRe     = regexp.MustCompile(`\b[A-Z]{2,}(?:-[A-Z0-9]{2,})+-\d+\b`)
+	oneSentenceRe  = regexp.MustCompile(`(?i)(resume|resumen|resúmelo|resumelo|summarize|summary).{0,40}(una (sola )?(frase|oración|oracion)|one sentence|single sentence)`)
+	keyAskRe       = regexp.MustCompile(`(?i)(dime|di|cu[aá]l es|qu[eé]|recupera|extrae|busca|dame|tell me|what is).{0,30}(clave|código|codigo|final key)`)
+	keyAskHeadOnly = regexp.MustCompile(`(?i)(clave|código|codigo) final`)
+)
+
+// finalKeyIn recovers the LAST key stated in the text (the final
+// one wins when several appear), scanning the whole body —
+// including the last chunk, whose short closing sentence the
+// extractive pass used to skip for being under 40 runes.
+func finalKeyIn(body string) (string, bool) {
+	key := ""
+	for _, m := range finalKeyRe.FindAllStringSubmatch(body, -1) {
+		v := strings.Trim(m[1], "-_")
+		low := strings.ToLower(v)
+		if low == "final" || low == "es" || low == "del" || low == "de" {
+			continue
+		}
+		key = v
+	}
+	if key != "" {
+		return key, true
+	}
+	if all := keyTokenRe.FindAllString(body, -1); len(all) > 0 {
+		return all[len(all)-1], true
+	}
+	return "", false
+}
+
+// appendFinalKey guarantees the stated final key survives any
+// long-text path (model synthesis included) verbatim.
+func appendFinalKey(text, body string) string {
+	if key, ok := finalKeyIn(body); ok && !strings.Contains(text, key) {
+		return text + "\n\nClave final del texto: " + key
+	}
+	return text
+}
+
+var summaryStopwords = map[string]bool{
+	"para": true, "con": true, "una": true, "los": true, "las": true,
+	"del": true, "que": true, "por": true, "como": true, "más": true,
+	"mas": true, "pero": true, "sus": true, "este": true, "esta": true,
+	"esto": true, "ese": true, "esa": true, "son": true, "fue": true,
+	"han": true, "hay": true, "sobre": true, "entre": true, "desde": true,
+	"hasta": true, "cuando": true, "donde": true, "también": true,
+	"tiene": true, "tienen": true, "puede": true, "cada": true,
+}
+
+// extractiveOneSentence picks the single most representative
+// sentence of the whole body, deterministically: content-word
+// frequency over every chunk, length-normalised, earliest wins
+// ties. Instruction/key sentences never become the summary.
+func extractiveOneSentence(body string) string {
+	flat := strings.Join(strings.Fields(body), " ")
+	sents := splitSentences(flat)
+	freq := map[string]int{}
+	wordsOf := func(s string) []string {
+		return strings.FieldsFunc(foldQA(s), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+		})
+	}
+	for _, s := range sents {
+		for _, w := range wordsOf(s) {
+			if len([]rune(w)) >= 4 && !summaryStopwords[w] {
+				freq[w]++
+			}
+		}
+	}
+	best, bestScore := "", -1.0
+	for _, s := range sents {
+		n := len([]rune(s))
+		if n < 40 || n > 320 || strings.HasPrefix(s, "#") ||
+			strings.Contains(s, "?") || strings.Contains(s[:len(s)-1], ". ") {
+			continue
+		}
+		low := foldQA(s)
+		if strings.Contains(low, "clave final") || strings.Contains(low, "una frase") ||
+			strings.Contains(low, "resume") || keyTokenRe.MatchString(s) {
+			continue
+		}
+		words := wordsOf(s)
+		score := 0.0
+		seen := map[string]bool{}
+		for _, w := range words {
+			if len([]rune(w)) >= 4 && !summaryStopwords[w] && !seen[w] {
+				seen[w] = true
+				score += float64(freq[w])
+			}
+		}
+		if len(words) > 0 {
+			score /= float64(len(words))
+		}
+		if score > bestScore {
+			best, bestScore = s, score
+		}
+	}
+	if best == "" && len(sents) > 0 {
+		// Degenerate body (all sentences short/huge): first
+		// non-empty sentence, bounded, still exactly one.
+		for _, s := range sents {
+			if strings.TrimSpace(s) != "" {
+				best = strings.TrimSpace(s)
+				break
+			}
+		}
+		if r := []rune(best); len(r) > 320 {
+			best = strings.TrimSpace(string(r[:320])) + "."
+		}
+	}
+	if best != "" && !strings.HasSuffix(best, ".") &&
+		!strings.HasSuffix(best, "!") && !strings.HasSuffix(best, "?") {
+		best += "."
+	}
+	return best
+}
+
+// deterministicLongAnswer handles "resume en una frase" and/or
+// "dime la clave final" over a long paste without any model
+// call: no chunk can fail and the closing key is never lost.
+func deterministicLongAnswer(msg string) (Reply, bool) {
+	_, body, _ := splitInstruction(msg)
+	runes := []rune(msg)
+	head := msg
+	if len(runes) > 400 {
+		head = string(runes[:400])
+	}
+	tail := msg
+	if len(runes) > 400 {
+		tail = string(runes[len(runes)-400:])
+	}
+	oneSentence := oneSentenceRe.MatchString(head) || oneSentenceRe.MatchString(tail)
+	keyAsk := keyAskRe.MatchString(head) || keyAskRe.MatchString(tail) ||
+		keyAskHeadOnly.MatchString(head)
+	if !oneSentence && !keyAsk {
+		return Reply{}, false
+	}
+	var lines []string
+	if oneSentence {
+		lines = append(lines, "Resumen en una frase: "+extractiveOneSentence(body))
+	}
+	if keyAsk {
+		if key, ok := finalKeyIn(body); ok {
+			lines = append(lines, "Clave final: "+key)
+		} else {
+			lines = append(lines, "Clave final: no aparece ninguna clave en el texto.")
+		}
+	}
+	return Reply{Text: strings.Join(lines, "\n"), Route: "longtext-extractive"}, true
+}
+
 func splitSentences(s string) []string {
 	var out []string
 	start := 0
@@ -353,7 +516,9 @@ func extractiveSummary(chunks []string) string {
 			b.WriteString("\n• " + strings.Join(strings.Fields(string(r)), " ") + "…")
 		}
 	}
-	return b.String()
+	// The closing key sentence is short and sits at the very end:
+	// first-sentences-per-chunk used to drop it. It always rides.
+	return appendFinalKey(b.String(), strings.Join(chunks, "\n"))
 }
 
 func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
@@ -423,10 +588,20 @@ func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 		return true
 	}
 
-	// Map: one bounded call per chunk.
+	// Map: one bounded call per chunk. A chunk whose call fails
+	// enters extractively and the rest still runs: one bad chunk
+	// never sinks the whole paste. Two failures in a row mean
+	// the provider is down, so remaining chunks go extractive
+	// without burning a timeout each.
 	var notes []string
 	inTok, outTok := 0, 0
+	failedChunks, consecFail := 0, 0
 	for i, ch := range chunks {
+		if consecFail >= 2 {
+			failedChunks++
+			notes = append(notes, fmt.Sprintf("Trozo %d (extractivo, proveedor caído):%s", i+1, extractiveSummary([]string{ch})))
+			continue
+		}
 		systemPrompt := "Eres Chase ejecutando un prompt largo del dueño por partes. Procesa ESTA parte cumpliendo la instrucción: conserva requisitos, decisiones, datos, cifras y entregables exactos; no omitas ni resumas perdiendo órdenes. Si la parte pide algo que solo se cierra con el resto, déjalo anotado para la síntesis."
 		var userPrompt string
 		if explicit {
@@ -456,14 +631,13 @@ func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 				outTok += out
 				spent += in + out
 			}
-			done := ""
-			if len(notes) > 0 {
-				done = "\n\nPartes ya ejecutadas antes del fallo:\n\n" + strings.Join(notes, "\n\n")
-			}
-			return Reply{Text: header + "El modelo/proveedor falló en el trozo " + fmt.Sprint(i+1) +
-				" (" + shortErr(err) + "); no invento el resto. Resumen extractivo completo de respaldo:" +
-				extractiveSummary(chunks) + done, Route: "longtext-extractive", Input: inTok, Output: outTok}
+			failedChunks++
+			consecFail++
+			notes = append(notes, fmt.Sprintf("Trozo %d (extractivo, el modelo falló en este trozo: %s):%s",
+				i+1, shortErr(err), extractiveSummary([]string{ch})))
+			continue
 		}
+		consecFail = 0
 		in, out = a.recordModel("longtext", est, ans, in, out)
 		inTok += in
 		outTok += out
@@ -497,8 +671,8 @@ func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 				route = "longtext+strong"
 			}
 			if !ensureRoom(est + longReduceMaxOut) {
-				return Reply{Text: header + "El presupuesto diario se agotó antes de la síntesis final, así que te entrego todas las partes ejecutadas, completas:\n\n" +
-					strings.Join(level, "\n\n"), Route: route, Input: inTok, Output: outTok}
+				return Reply{Text: appendFinalKey(header+"El presupuesto diario se agotó antes de la síntesis final, así que te entrego todas las partes ejecutadas, completas:\n\n"+
+					strings.Join(level, "\n\n"), body), Route: route, Input: inTok, Output: outTok}
 			}
 			ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, longReduceMaxOut)
 			if err != nil || strings.TrimSpace(ans) == "" {
@@ -508,8 +682,8 @@ func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 					outTok += out
 					spent += in + out
 				}
-				return Reply{Text: header + fmt.Sprintf("La síntesis final falló en el proveedor, así que te entrego todas las partes ejecutadas, completas:\n\n%s",
-					strings.Join(level, "\n\n")), Route: route, Input: inTok, Output: outTok}
+				return Reply{Text: appendFinalKey(header+fmt.Sprintf("La síntesis final falló en el proveedor, así que te entrego todas las partes ejecutadas, completas:\n\n%s",
+					strings.Join(level, "\n\n")), body), Route: route, Input: inTok, Output: outTok}
 			}
 			in, out = a.recordModel("longtext", est, ans, in, out)
 			inTok += in
@@ -527,7 +701,10 @@ func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 	if strong {
 		route = "longtext+strong"
 	}
-	return Reply{Text: header + answer,
+	if failedChunks > 0 {
+		answer += fmt.Sprintf("\n\n⚠️ El modelo falló en %d de %d trozos; esos trozos entraron extractivos y el resto se ejecutó completo, sin perder partes.", failedChunks, len(chunks))
+	}
+	return Reply{Text: appendFinalKey(header+answer, body),
 		Route: route, Input: inTok, Output: outTok}
 }
 

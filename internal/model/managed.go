@@ -92,8 +92,11 @@ var thinkRe = regexp.MustCompile(`(?is)<think>.*?(</think>|\z)|<thinking>.*?(</t
 
 // CleanManagedAnswer strips reasoning blocks and tool-call leakage
 // a non-agentic model may emit. It never edits substance.
+var toolSyntaxRe = regexp.MustCompile(`(?i)\b(buscar_memoria|buscar_notas|buscar_web|leer_url|calcular|herramienta)\s*\{[^}]*\}`)
+
 func CleanManagedAnswer(s string) string {
 	s = thinkRe.ReplaceAllString(s, "")
+	s = toolSyntaxRe.ReplaceAllString(s, "")
 	lines := strings.Split(strings.TrimSpace(s), "\n")
 	var out []string
 	for _, ln := range lines {

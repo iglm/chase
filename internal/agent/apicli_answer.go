@@ -159,6 +159,30 @@ func baseURLFor(addr string) string {
 	return "http://" + net.JoinHostPort(host, port) + "/v1"
 }
 
+// loopbackAPIWarning warns, in the /api answer itself, when the
+// API ended up on loopback: only this same computer can reach
+// it, and loopback without auth means any local process could
+// call it — the API key is what keeps it the owner's. Empty
+// when a public URL or a reachable (Tailscale/LAN) address is
+// what the platform will actually use.
+func loopbackAPIWarning(addr string) string {
+	if publicAPIURL() != "" {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	ip := net.ParseIP(host)
+	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		return ""
+	}
+	return "\n\n⚠️ Ojo: esa dirección es loopback (" + host + "), así que solo responde desde este mismo equipo; una plataforma en otro equipo o el celular no la alcanza. " +
+		"Y nunca la expongas fuera de loopback sin auth: sin la API key, cualquiera que la alcance podría hablar conmigo como tú. " +
+		"Si la plataforma corre en otro equipo, conéctalos por Tailscale o define CHASE_PUBLIC_API_URL y dime /api otra vez."
+}
+
 func (a *Agent) connectAnswer(msg string) (Reply, bool) {
 	switch connectCommand(msg) {
 	case "cli":
@@ -195,7 +219,8 @@ func (a *Agent) connectAnswer(msg string) (Reply, bool) {
 			"Model name: chase\n"+
 			"Supports Vision: sin marcar\n\n"+
 			"Luego toca Fetch Models, elige chase, Save agent y Done. Yo escalo solo al nivel fuerte cuando la tarea lo exige.\n"+
-			"Esa API key es solo tuya: no la compartas ni la subas a GitHub.", "api-connect")
+			"Esa API key es solo tuya: no la compartas ni la subas a GitHub."+
+			loopbackAPIWarning(addr), "api-connect")
 	}
 	return Reply{}, false
 }

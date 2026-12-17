@@ -71,7 +71,6 @@ func TestNaturalBuscaQuienEsUsesWeb(t *testing.T) {
 	for _, msg := range []string{
 		"busca quien es Lucas Mateo tabares",
 		"busca quién es Lucas Mateo Tabares Franco",
-		"¿quién es Lucas Mateo Tabares Franco?",
 		"investiga sobre Lucas Mateo Tabares Franco",
 		// Exact phrasing Lucas used 2026-12-15 (topic first, verb
 		// last, "laweb" typo): fell to the model, which claimed
@@ -91,6 +90,12 @@ func TestNaturalBuscaQuienEsUsesWeb(t *testing.T) {
 			t.Fatalf("%q must cite web source:\n%s", msg, rep.Text)
 		}
 	}
+	// Identidad pelada del dueño: local, sin buscador (frente 8);
+	// la búsqueda explícita de arriba sí fue al buscador real.
+	repLocal, _ := a.Answer("¿quién es Lucas Mateo Tabares Franco?", false)
+	if repLocal.Route != "deterministic" || !strings.Contains(repLocal.Text, "localmente") {
+		t.Fatalf("identidad local: %+v", repLocal)
+	}
 	// Plain search: cited results, 0 model tokens.
 	rep, _ := a.Answer("busca precio del café pergamino", false)
 	if rep.Route != "web" || rep.Input+rep.Output != 0 ||
@@ -108,7 +113,7 @@ func TestNaturalBuscaQuienEsUsesWeb(t *testing.T) {
 	}
 }
 
-// Search explicitly off by owner: honest note + memory fallback.
+// Search explicitly off by owner: honest note, no local-file detour.
 func TestNaturalSearchNoProviderFallsBack(t *testing.T) {
 	a, _ := naturalAgent(t)
 	a.Web = &web.Client{NoDefaultSearch: true}

@@ -276,14 +276,15 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 	}
 
 	// Factual sin herramienta que lo resuelva: ruta web research;
-	// con la búsqueda apagada por el dueño, fallback honesto a
-	// memoria, 0 tokens y sin fingir que buscó.
+	// con la búsqueda apagada por el dueño, hueco honesto sin
+	// fingir que buscó y sin desvío a archivos locales (frente 8).
 	rep, err := a.Answer("¿cuál es la capital del Valle del Cauca?", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "memory" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "búsqueda web está apagada") {
+	if rep.Route != "web" || rep.Input+rep.Output != 0 ||
+		!strings.Contains(rep.Text, "búsqueda web está apagada") ||
+		strings.Contains(rep.Text, "Esto sí lo tengo en la memoria") {
 		t.Fatalf("factual con web apagada: %+v", rep)
 	}
 

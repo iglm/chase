@@ -43,10 +43,19 @@ func taskLike(s string) bool {
 
 // autoSwarmTasks returns subtasks when the message itself is
 // multi-part or deep, nil when it is ordinary single work.
+var autoFollowupRe = regexp.MustCompile(`(?i)^\s*(y si|y ahora|ahora|entonces|con eso|con ese|con esa|mismo|misma|arriba|anterior|ese lote|esa finca|presupuesto|seguimiento)\b|\b(lote de arriba|total anterior|precio anterior|mismo total|misma dosis)\b`)
+
 func autoSwarmTasks(msg string) ([]string, string) {
 	trimmed := strings.TrimSpace(msg)
-	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) || isDebugCode(trimmed) || planStepRe.MatchString(trimmed) {
+	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) || isDebugCode(trimmed) || planStepRe.MatchString(trimmed) || autoFollowupRe.MatchString(trimmed) {
 		return nil, ""
+	}
+	// One compound question (single ?, calculation/conversion chain) is ONE task.
+	if strings.Count(trimmed, "?") <= 1 && !strings.Contains(trimmed, "\n") && !strings.Contains(trimmed, ";") {
+		low := normLow(trimmed)
+		if regexp.MustCompile(`\b(convierte|calcula|hectarea|hectárea|fertilizante|urea|sacos|arrobas|cargas)\b`).MatchString(low) && !strings.Contains(low, "memoria") {
+			return nil, ""
+		}
 	}
 	// 1) List / lines / semicolons: avalanche in a little queue.
 	if parts := swarm.SplitTasks(trimmed); len(parts) >= 2 {

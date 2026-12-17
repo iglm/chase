@@ -29,8 +29,10 @@ func TestVerifyFlagsInvented(t *testing.T) {
 			t.Fatalf("falta %s en %+v", want, res.Defects)
 		}
 	}
-	if !strings.Contains(res.Marked, "Verificación local") || !strings.HasPrefix(res.Marked, "Son 99 kg") {
-		t.Fatalf("marcada=%q", res.Marked)
+	// Verificación bloqueante: la cifra inventada no se entrega,
+	// ni siquiera citada dentro del aviso.
+	if !res.Blocked || !strings.Contains(res.Marked, "bloqueante") || strings.Contains(res.Marked, "99 kg") {
+		t.Fatalf("marcada=%q bloqueada=%v", res.Marked, res.Blocked)
 	}
 }
 

@@ -184,6 +184,9 @@ func (a *Agent) answerFromDocument(name, ficha, text, question string, strong bo
 		}
 		return Reply{Text: ficha + "\n\nFragmentos relevantes de " + name + " (0 tokens):\n\n" + fragText, Route: "document", Input: in, Output: out}
 	}
+	if vr := Verify(ans, VerifyEvidence{Text: fragText + " " + question}); vr.Blocked {
+		return Reply{Text: ficha + "\n\n⚠️ Bloqueé la síntesis porque traía una cifra no verificada contra el documento; fragmentos relevantes de " + name + " (0 tokens):\n\n" + fragText, Route: "document", Input: in, Output: out}
+	}
 	lowAns := normLow(ans)
 	if strings.Contains(lowAns, "no tengo contexto") || strings.Contains(lowAns, "no tengo herramientas") || strings.Contains(lowAns, "en esta llamada no tengo") {
 		ans = "Según el documento que me pasaste, esto es lo que aparece:\n\n" + fragText

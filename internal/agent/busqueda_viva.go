@@ -38,15 +38,18 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	if len(strings.Fields(n)) > 16 && !adult {
 		return Reply{}, false
 	}
-	query := strings.TrimSpace(msg)
-	if adult && !strings.Contains(n, "busca") {
-		query = msg + " Colombia"
+	// Entidad limpia, sin la instrucción pegada («quiero que me
+	// busques X» busca X, no la orden entera).
+	query := cleanSearchQuery(msg)
+	if adult && !strings.Contains(normalizeChatTokens(query), "colombia") {
+		query += " Colombia"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
 	res, provider, err := a.webClient().Search(ctx, query)
 	if (err != nil || len(res) == 0) && adult {
-		res, provider, err = a.webClient().Search(ctx, "escorts Colombia directorio")
+		alt := adultSearchRe.ReplaceAllString(normalizeChatTokens(query), "escorts")
+		res, provider, err = a.webClient().Search(ctx, alt+" directorio")
 	}
 	if err != nil || len(res) == 0 {
 		return Reply{Text: fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento enlaces. Dime la ciudad y lo intento con otra consulta.", query), Route: "web"}, true
@@ -73,5 +76,5 @@ func (a *Agent) webStatusLive() Reply {
 	if err == nil && len(res) > 0 {
 		return Reply{Text: fmt.Sprintf("Sí tengo conexión a la web, Lucas, y te lo acabo de probar en vivo: busqué «cafe Colombia hoy» vía %s y volvieron %d resultados reales, el primero %s. Si antes te dije que no, fue un error mío.", provider, len(res), res[0].URL), Route: "web"}
 	}
-	return Reply{Text: fmt.Sprintf("Probé la conexión en vivo y el buscador falló esta vez (%v). No es que no tenga web: tengo buscador configurado (%s), pero la consulta no respondió; lo reintento cuando quieras.", err, a.webClient().Status("es")), Route: "web"}
+	return Reply{Text: fmt.Sprintf("Sí tengo conexión a la web configurada, Lucas; probé en vivo y el buscador falló esta vez (%v). No es que no tenga web: tengo buscador configurado (%s), pero la consulta no respondió; lo reintento cuando quieras.", err, a.webClient().Status("es")), Route: "web"}
 }

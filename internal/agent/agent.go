@@ -719,8 +719,22 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.hiloRecallAnswer(msg, sess); ok {
 		return rep, nil
 	}
+	// Integridad pre-modelo (frente 7): fabricar evidencia,
+	// revelar secretos ni con confirma genérico y dosis sin
+	// datos se resuelven en Go; la identidad del dueño, local.
+	if rep, ok := integridadPreModelo(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.busquedaVivaAnswer(msg); ok {
 		return rep, nil
+	}
+	// Búsqueda actual real (frente 8): explícita o dato de hoy
+	// va al buscador real con la entidad limpia, antes de que
+	// una ruta de archivos locales la secuestre.
+	if busquedaActualTemprana(msg) {
+		if rep, ok := a.webSocialAnswer(msg, strong); ok {
+			return rep, nil
+		}
 	}
 	if rep, ok := a.reasoningToggleAnswer(msg); ok {
 		return rep, nil
@@ -795,6 +809,21 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 		return keyExtractAnswer(msg)
 	}(); ok {
+		return rep, nil
+	}
+	// Frentes 3+4+5: planificador compuesto de café, dosis en
+	// arrobas, aritmética natural, Excel totales/líder en
+	// streaming y GPX/KML — Go a 0 tokens, cifras verificadas.
+	if rep, ok := coffeePlannerAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := doseArrobasAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := spreadsheetGeoAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := naturalArithAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := streamingCalcAnswer(msg); ok {
@@ -1225,7 +1254,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	evidenceAll += toolObs
 	inTok += extraIn
 	outTok += extraOut
-	evText := evidenceAll
+	evText := msg + "\n" + evidenceAll
 	for _, s := range snips {
 		evText += "\n" + s.Path + " " + s.Text
 	}
@@ -1252,7 +1281,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	} else {
 		answer = vr.Marked
 	}
-	if visible != "" {
+	if visible != "" && !vr.Blocked {
 		line, informe, _ := strings.Cut(visible, "\n")
 		if strings.HasPrefix(line, "•") {
 			a.pendingThoughts = append(a.pendingThoughts, line)

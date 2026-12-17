@@ -28,6 +28,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -298,14 +299,59 @@ type RunningEngine struct {
 	log     *bytes.Buffer
 }
 
-// Stop kills the engine. Safe to call twice.
+// Every live engine is registered so shutdown paths (API,
+// Telegram, desktop, one-shot errors, signals) can kill ALL
+// local-model children, including one started mid-chat by the
+// installer flow whose stop func lives inside the agent.
+var (
+	enginesMu sync.Mutex
+	engines   = map[*RunningEngine]bool{}
+)
+
+func registerEngine(e *RunningEngine) {
+	enginesMu.Lock()
+	engines[e] = true
+	enginesMu.Unlock()
+}
+
+func unregisterEngine(e *RunningEngine) {
+	enginesMu.Lock()
+	delete(engines, e)
+	enginesMu.Unlock()
+}
+
+// StopAllEngines kills the process group of every running
+// local-model engine. Safe to call when none run, and twice.
+func StopAllEngines() {
+	enginesMu.Lock()
+	live := make([]*RunningEngine, 0, len(engines))
+	for e := range engines {
+		live = append(live, e)
+	}
+	enginesMu.Unlock()
+	for _, e := range live {
+		e.Stop()
+	}
+}
+
+// Stop kills the engine's whole process group (engine plus any
+// child it spawned), never just the direct process: a surviving
+// grandchild kept the port/RAM and held the stdout pipe open,
+// which also hung Wait. Safe to call twice.
 func (e *RunningEngine) Stop() {
-	if e == nil || e.cmd == nil || e.cmd.Process == nil {
+	if e == nil {
 		return
 	}
-	_ = e.cmd.Process.Kill()
+	unregisterEngine(e)
+	if e.cmd == nil || e.cmd.Process == nil {
+		return
+	}
+	killEngineTree(e.cmd)
 	if e.exited != nil {
-		<-e.exited
+		select {
+		case <-e.exited:
+		case <-time.After(5 * time.Second):
+		}
 	}
 	e.cmd = nil
 }
@@ -341,6 +387,7 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 	cmd.Env = append(os.Environ(),
 		"LD_LIBRARY_PATH="+filepath.Dir(engineBin),
 		"DYLD_LIBRARY_PATH="+filepath.Dir(engineBin))
+	prepareEngineCmd(cmd) // own process group: shutdown kills the tree
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("arrancar el motor local: %w", err)
 	}
@@ -348,6 +395,7 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 	exited := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(exited) }()
 	eng.exited = exited
+	registerEngine(eng)
 	deadline := time.Now().Add(3 * time.Minute) // old PCs load slowly
 	client := &http.Client{Timeout: 2 * time.Second}
 	for time.Now().Before(deadline) {
@@ -360,6 +408,7 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 		}
 		select {
 		case <-exited:
+			unregisterEngine(eng)
 			eng.cmd = nil
 			tail := logBuf.String()
 			if len(tail) > 600 {

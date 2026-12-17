@@ -96,6 +96,34 @@ func TestCLICommandBloqueListo(t *testing.T) {
 	}
 }
 
+// /api en loopback avisa en la misma respuesta: solo este
+// equipo la alcanza y fuera de loopback sin auth cualquiera
+// podría hablar como el dueño. Con dirección alcanzable, no.
+func TestAPICommandAvisaLoopbackSinAuth(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CHASE_ENV_FILE", filepath.Join(dir, "chase.env"))
+	t.Setenv("CHASE_AGENT_API_TOKEN", "token-loopback")
+	t.Setenv("CHASE_API_ADDR", "127.0.0.1:18787")
+	t.Setenv("CHASE_PUBLIC_API_URL", "")
+	a := &Agent{StartAgentAPI: func(token, addr string) (bool, error) { return true, nil }}
+	rep, err := a.Answer("/api", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"loopback", "solo responde desde este mismo equipo",
+		"sin auth", "Base URL: http://127.0.0.1:18787/v1"} {
+		if !strings.Contains(rep.Text, want) {
+			t.Fatalf("/api loopback sin aviso %q:\n%s", want, rep.Text)
+		}
+	}
+	if w := loopbackAPIWarning("100.115.218.51:18787"); w != "" {
+		t.Fatalf("Tailscale no debe avisar loopback: %q", w)
+	}
+	if w := loopbackAPIWarning("localhost:8765"); !strings.Contains(w, "loopback") {
+		t.Fatalf("localhost debe avisar: %q", w)
+	}
+}
+
 func TestBaseURLWildcard(t *testing.T) {
 	oldIP := detectReachableIP
 	detectReachableIP = func() string { return "192.168.1.50" }

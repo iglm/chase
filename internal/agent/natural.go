@@ -74,7 +74,7 @@ func marketWebIntent(msg string) (string, bool) {
 		return "", false
 	}
 	asset := marketAssetRe.FindString(low)
-	return asset + " precio actual tendencia semanal y mensual alza o baja " + strings.TrimSpace(msg), true
+	return asset + " precio actual tendencia semanal y mensual alza o baja", true
 }
 
 func naturalWebIntent(msg string) (string, bool, bool) {
@@ -148,19 +148,19 @@ func factualQuestion(msg string) bool {
 // Chase says so and still answers from cerebro memory instead of
 // the old dead end ("no encontré nada en la memoria").
 func (a *Agent) naturalSearchAnswer(ctx context.Context, query string, research, strong bool) Reply {
+	// Entidad limpia, sin la instrucción pegada; buscador real;
+	// si falla, hueco declarado — nunca desvío a archivos
+	// locales como si fueran el dato actual.
+	query = cleanSearchQuery(query)
 	if !a.webClient().SearchEnabled() {
-		return a.memoryFallback(query, "La búsqueda web está apagada por configuración (CHASE_WEB_DEFAULT_SEARCH=off), así que no pude buscar en internet. ")
+		return webFailureReply(query, "La búsqueda web está apagada por configuración (CHASE_WEB_DEFAULT_SEARCH=off), así que no pude buscar en internet. ")
 	}
 	if research {
-		rep := a.researchAnswer(ctx, query, strong)
-		if rep.Route == "web" && strings.Contains(rep.Text, "búsqueda falló") {
-			return a.memoryFallback(query, "La búsqueda web falló esta vez. ")
-		}
-		return rep
+		return a.researchAnswer(ctx, query, strong)
 	}
 	results, provider, err := a.webClient().Search(ctx, query)
-	if err != nil {
-		return a.memoryFallback(query, "La búsqueda web falló esta vez ("+shortErr(err)+"). ")
+	if err != nil || len(results) == 0 {
+		return webFailureReply(query, "La búsqueda web falló esta vez. ")
 	}
 	return Reply{Text: formatResults(results, provider), Route: "web"}
 }

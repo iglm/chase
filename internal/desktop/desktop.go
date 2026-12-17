@@ -80,10 +80,12 @@ func loopbackHost(authority string) bool {
 // the whole mux: page, API and health alike.
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The /v1 agent API with a Bearer token configured is meant
-		// for other platforms/machines: its own auth decides, the
-		// loopback Host guard would only break legitimate callers.
-		if strings.HasPrefix(r.URL.Path, "/v1/") && s.AgentAPIToken != "" {
+		// The /v1 agent API is meant for other platforms/machines:
+		// its own auth decides (Bearer token, or loopback-only
+		// without one), the desktop Host guard would only break
+		// legitimate callers and turn strict API errors (404 JSON
+		// on unknown routes) into plain-text 403s.
+		if r.URL.Path == "/v1" || strings.HasPrefix(r.URL.Path, "/v1/") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -140,6 +142,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/export", s.exportChat)
 	mux.HandleFunc("/v1/chat/completions", s.openAIChat)
 	mux.HandleFunc("/v1/models", s.openAIModels)
+	// Strict API: every other /v1/* route is 404 JSON (OpenAI
+	// shape), never the desktop index or plain-text NotFound.
+	mux.HandleFunc("/v1", s.openAIUnknown)
+	mux.HandleFunc("/v1/", s.openAIUnknown)
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)
@@ -578,7 +584,7 @@ func (s *Server) Run(openBrowser bool) error {
 		OpenBrowser(url)
 	}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
-	return srv.Serve(ln)
+	return serveGraceful(srv, ln)
 }
 
 func OpenBrowser(url string) {

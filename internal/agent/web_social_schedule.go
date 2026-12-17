@@ -210,11 +210,7 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 		return a.researchAnswer(ctx, q, strong), true
 	}
 	if q, ok := cutAny(trimmed, "web:", "busca web:", "buscar web:", "internet:", "/web "); ok {
-		results, provider, err := a.webClient().Search(ctx, q)
-		if err != nil {
-			return Reply{Text: "🌐 " + err.Error(), Route: "web"}, true
-		}
-		return Reply{Text: formatResults(results, provider), Route: "web"}, true
+		return a.naturalSearchAnswer(ctx, q, false, strong), true
 	}
 	if u, ok := cutAny(trimmed, "lee:", "leer:", "fetch:", "abre:"); ok {
 		if rep, ok := a.socialLinkAnswer(ctx, u); ok {
@@ -313,9 +309,10 @@ func (a *Agent) fetchAnswer(ctx context.Context, rawurl string) Reply {
 // the same hard budget/ledger as chat. Without a model it returns the
 // cited snippets instead of inventing.
 func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply {
+	q = cleanSearchQuery(q)
 	results, provider, err := a.webClient().Search(ctx, q)
-	if err != nil {
-		return Reply{Text: "🌐 " + err.Error(), Route: "web"}
+	if err != nil || len(results) == 0 {
+		return webFailureReply(q, "La búsqueda web falló esta vez. ")
 	}
 	if a.Client == nil || !a.Client.Available() {
 		return Reply{Text: formatResults(results, provider) +

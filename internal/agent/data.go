@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var dataPathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:csv|tsv|json|epub|pdf|docx|odt|md|txt|html|xlsx|ods)|(?:[\w~-]+/)+[\w~-]+\.(?:csv|tsv|json|epub|pdf|docx|odt|md|txt|html|xlsx|ods)|[\w~-]+\.(?:csv|tsv|json|epub|docx|odt|md|txt|html|xlsx|ods))\b`)
+var dataPathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:csv|tsv|json|epub|pdf|docx|odt|md|txt|html|xlsx|ods|gpx|kml)|(?:[\w~-]+/)+[\w~-]+\.(?:csv|tsv|json|epub|pdf|docx|odt|md|txt|html|xlsx|ods|gpx|kml)|[\w~-]+\.(?:csv|tsv|json|epub|docx|odt|md|txt|html|xlsx|ods|gpx|kml))\b`)
 
 func (a *Agent) dataAnswer(msg string) (Reply, bool) {
 	// Primera carpeta / carpeta recordada / búsqueda híbrida:

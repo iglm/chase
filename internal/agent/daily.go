@@ -99,7 +99,7 @@ var (
 	rateRe       = regexp.MustCompile(`(?i)\b(dolar|dólar|trm)\b`)
 	morningRe    = regexp.MustCompile(`(?i)^(resumen de la manana|resumen de la mañana|resumen del dia|resumen del día|mi agenda|agenda de hoy|que tengo hoy|qué tengo hoy)`)
 	backupRe     = regexp.MustCompile(`(?i)^(haz|hace|crea|crear)\s+(una\s+)?copia de (mis )?datos|^respalda(r)? (mis )?datos|^backup$`)
-	officePathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:xlsx|ods|docx|odt|csv|tsv|json|md|txt|html)|[\w~-]+\.(?:xlsx|ods|docx|odt|csv|tsv|json|md|txt|html))\b`)
+	officePathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:xlsx|ods|gpx|kml|docx|odt|csv|tsv|json|md|txt|html)|[\w~-]+\.(?:xlsx|ods|gpx|kml|docx|odt|csv|tsv|json|md|txt|html))\b`)
 )
 
 func det(text, route string) (Reply, bool) { return Reply{Text: text, Route: route}, true }

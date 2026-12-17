@@ -8,15 +8,19 @@ package desktop
 // token and loopback guard untouched.
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
@@ -60,11 +64,42 @@ func (s *Server) agentAuthed(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func writeAPIError(w http.ResponseWriter, code int, msg, typ string) {
+	writeAPIErrorFull(w, code, msg, typ, "", code)
+}
+
+// writeAPIErrorFull emits the OpenAI error shape, param/code
+// included, so strict OpenAI clients surface the real cause
+// instead of a generic failure.
+func writeAPIErrorFull(w http.ResponseWriter, status int, msg, typ, param string, code any) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"error": map[string]any{"message": msg, "type": typ, "code": code},
-	})
+	w.WriteHeader(status)
+	errObj := map[string]any{"message": msg, "type": typ, "code": code}
+	if param != "" {
+		errObj["param"] = param
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": errObj})
+}
+
+// validAgentModel: the API is strict about model ids. "chase" is
+// the listed model (it escalates internally); "chase-strong" is
+// accepted as the explicit strong tier. Anything else is a
+// client typo and must fail loudly with 400, never silently
+// answer under a model name Chase does not have.
+func validAgentModel(model string) bool {
+	switch strings.TrimSpace(model) {
+	case "", "chase", "chase-strong":
+		return true
+	}
+	return false
+}
+
+// openAIUnknown: any other /v1/* route is a strict 404 in OpenAI
+// JSON shape, never the desktop page or a plain-text NotFound.
+func (s *Server) openAIUnknown(w http.ResponseWriter, r *http.Request) {
+	writeAPIErrorFull(w, http.StatusNotFound,
+		"ruta no encontrada: "+r.Method+" "+r.URL.Path+
+			" (rutas válidas: POST /v1/chat/completions, GET /v1/models)",
+		"invalid_request_error", "", "not_found")
 }
 
 func (s *Server) openAIModels(w http.ResponseWriter, r *http.Request) {
@@ -150,6 +185,12 @@ func (s *Server) openAIChat(w http.ResponseWriter, r *http.Request) {
 	var req oaRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<20)).Decode(&req); err != nil {
 		writeAPIError(w, http.StatusBadRequest, "JSON inválido", "invalid_request_error")
+		return
+	}
+	if !validAgentModel(req.Model) {
+		writeAPIErrorFull(w, http.StatusBadRequest,
+			fmt.Sprintf("modelo inválido %q: el modelo de esta API es «chase» (GET /v1/models)", strings.TrimSpace(req.Model)),
+			"invalid_request_error", "model", "model_not_found")
 		return
 	}
 	// Last user message is the turn; system + earlier history only
@@ -285,7 +326,31 @@ func (s *Server) RunAPI(addr string) error {
 		fmt.Println("   Auth: Bearer " + AgentAPITokenEnv + " (el token no se imprime).")
 	}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
-	return srv.Serve(ln)
+	return serveGraceful(srv, ln)
+}
+
+// serveGraceful serves until SIGINT/SIGTERM, then shuts down and
+// returns nil so main's defers run and the local-model engine
+// process group is killed instead of orphaned. A signal used to
+// kill the process mid-Serve, skipping every deferred cleanup.
+func serveGraceful(srv *http.Server, ln net.Listener) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Serve(ln) }()
+	select {
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutCtx)
+		<-errCh
+		return nil
+	}
 }
 
 // StartAgentAPI arranca la API en addr si no responde ya ahí

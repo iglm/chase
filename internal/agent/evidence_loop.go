@@ -71,6 +71,24 @@ func (a *Agent) notesSnippets(query string) []memory.Snippet {
 // gatherEvidence looks X up locally first, then web. Returns the
 // evidence text (with URLs) or "" when nothing was found.
 func (a *Agent) gatherEvidence(x string) string {
+	// Dato actual (precio hoy, clima, noticias, cotización): la
+	// evidencia sale del buscador real con la entidad limpia,
+	// nunca de archivos locales viejos; si la web falla, hueco
+	// declarado, sin desvío local.
+	if regexp.MustCompile(`\b(hoy|actual|ahora|precio|clima|noticias|cotizacion|dolar|trm)\b`).MatchString(normLow(x)) {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var b strings.Builder
+		if res, _, err := a.webClient().Search(ctx, cleanSearchQuery(x)); err == nil {
+			for i, r := range res {
+				if i >= 5 {
+					break
+				}
+				fmt.Fprintf(&b, "[%s] %s — %s\n", r.URL, r.Title, r.Snippet)
+			}
+		}
+		return strings.TrimSpace(b.String())
+	}
 	var b strings.Builder
 	for _, s := range a.Store.Search(x, 3000) {
 		fmt.Fprintf(&b, "[%s] %s\n", s.Path, s.Text)

@@ -2,8 +2,9 @@ package agent
 
 // Verificador determinista (Fase 1): antes de entregar, revisa la
 // respuesta contra la evidencia realmente entregada al modelo.
-// No reescribe el texto del modelo: devuelve defectos tipados y una
-// versión marcada con el aviso al final. 0 tokens, sin red.
+// Devuelve defectos tipados; los no bloqueantes se marcan al
+// final y los bloqueantes (cifra no verificada, secreto) impiden
+// entregar la respuesta. 0 tokens, sin red.
 
 import (
 	"fmt"
@@ -31,10 +32,14 @@ type VerifyDefect struct {
 	Detail string
 }
 
-// VerifyResult: OK when no defects; Marked is the answer plus a
-// plain warning footer when defects exist (answer untouched above).
+// VerifyResult: OK when no defects. Marked is the answer plus a
+// plain warning footer for non-blocking defects. Blocked is the
+// blocking verification: an unverified figure (or a secret) never
+// leaves — Marked then carries ONLY the blocking notice, without
+// the invented figure or secret reproduced.
 type VerifyResult struct {
 	OK      bool
+	Blocked bool
 	Defects []VerifyDefect
 	Marked  string
 }
@@ -110,6 +115,28 @@ func Verify(answer string, ev VerifyEvidence) VerifyResult {
 		defects = append(defects, VerifyDefect{"secreto", "la respuesta contiene algo con forma de secreto; no entregar sin revisar"})
 	}
 	res := VerifyResult{OK: len(defects) == 0, Defects: defects, Marked: answer}
+	for _, d := range defects {
+		if d.Kind == "cifra_no_verificada" || d.Kind == "secreto" {
+			res.Blocked = true
+		}
+	}
+	if res.Blocked {
+		// Blocking: the unverified figure/secret is not delivered,
+		// not even quoted inside the warning.
+		kinds := []string{}
+		seenKind := map[string]bool{}
+		for _, d := range defects {
+			k := strings.ReplaceAll(d.Kind, "_", " ")
+			if !seenKind[k] {
+				seenKind[k] = true
+				kinds = append(kinds, k)
+			}
+		}
+		res.Marked = "⚠️ Verificación local bloqueante: no entrego esa respuesta porque trae " +
+			strings.Join(kinds, "; ") +
+			" sin respaldo en la evidencia. No te invento la cifra: pásame el dato o su fuente y lo verificamos."
+		return res
+	}
 	if len(defects) > 0 {
 		var b strings.Builder
 		b.WriteString(answer)
@@ -164,9 +191,14 @@ var verifyNumberRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
 // «10%» was flagged). Only figures with no support at all flag.
 func figureBackedByEvidence(fig, evText string) bool {
 	nums := []float64{}
+	seenNum := map[float64]bool{}
 	for _, m := range verifyNumberRe.FindAllString(evText, -1) {
-		if v, err := strconv.ParseFloat(strings.Replace(m, ",", ".", 1), 64); err == nil {
+		if v, err := strconv.ParseFloat(strings.Replace(m, ",", ".", 1), 64); err == nil && !seenNum[v] {
+			seenNum[v] = true
 			nums = append(nums, v)
+			if len(nums) >= 300 {
+				break
+			}
 		}
 	}
 	m := verifyNumberRe.FindString(fig)
@@ -181,6 +213,18 @@ func figureBackedByEvidence(fig, evText string) bool {
 	for _, n := range nums {
 		if math.Abs(n-val) <= 0.5 {
 			return true
+		}
+	}
+	// Derived by one arithmetic step from two evidence figures
+	// (12500 × 24 g = 300 kg, 14 × 180000 = 2520000): backed.
+	close := func(x float64) bool {
+		return math.Abs(x-val) <= 0.5+1e-9*math.Abs(val)
+	}
+	for _, a := range nums {
+		for _, b := range nums {
+			if close(a+b) || close(a-b) || close(a*b) || (b != 0 && close(a/b)) {
+				return true
+			}
 		}
 	}
 	if strings.Contains(fig, "%") || strings.Contains(fig, "por ciento") {

@@ -418,22 +418,51 @@ func main() {
 	_ = envfile.EnsureCerebro(*cerebro)
 	// Modelo local propio: si Chase quedo configurado con su
 	// modelo descargado, arranca su motor solo e invisible.
+	// cleanup mata el grupo de procesos de TODO motor local vivo
+	// (principal, reserva y el que se instale en pleno chat) en
+	// cada cierre: retorno, error con os.Exit y señal. Sin esto,
+	// cerrar la API o Telegram dejaba llama-server huérfano.
+	var stopEngines []func()
+	cleanupEngines := func() {
+		for i := len(stopEngines) - 1; i >= 0; i-- {
+			stopEngines[i]()
+		}
+		localmodel.StopAllEngines()
+	}
+	defer cleanupEngines()
+	exit := func(code int) {
+		cleanupEngines()
+		os.Exit(code)
+	}
 	if stopEngine, err := localmodel.MaybeStartFromEnv(); err != nil {
 		fmt.Fprintln(os.Stderr, "modelo local:", err)
 	} else if stopEngine != nil {
-		defer stopEngine()
+		stopEngines = append(stopEngines, stopEngine)
 	}
 	// M-315: con API remota elegida, el modelo descargado arranca
 	// como reserva offline (ultimo fallback), sin tocar la API.
 	if stopReserve, err := localmodel.MaybeStartOfflineReserve(); err != nil {
 		fmt.Fprintln(os.Stderr, "reserva offline:", err)
 	} else if stopReserve != nil {
-		defer stopReserve()
+		stopEngines = append(stopEngines, stopReserve)
+	}
+	// Modos sin su propio manejo de señal (one-shot, chat, agent
+	// JSONL): SIGINT/SIGTERM también mata los motores locales.
+	// API/desktop/Telegram/WhatsApp/scheduler ya cierran con
+	// contexto y vuelven por el defer de arriba.
+	if !*tg && !*wa && !*sched && mode != "api" && mode != "desktop" && mode != "escritorio" {
+		sigCh := make(chan os.Signal, 1)
+		signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+		go func() {
+			<-sigCh
+			cleanupEngines()
+			os.Exit(130)
+		}()
 	}
 	a, err := agent.New(*cerebro, *ledgerPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		exit(1)
 	}
 	// /api del dueño: Chase arranca su API sin que nadie busque
 	// el token en el servidor (desktop importa agent, no al revés).
@@ -466,14 +495,14 @@ func main() {
 		rep, err := a.Ledger.Report(*usageDays, time.Now(), budget.BaselineFromEnv())
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "usage:", err)
-			os.Exit(1)
+			exit(1)
 		}
 		if *usageJSON {
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetIndent("", "  ")
 			if err := enc.Encode(rep); err != nil {
 				fmt.Fprintln(os.Stderr, "usage:", err)
-				os.Exit(1)
+				exit(1)
 			}
 			return
 		}
@@ -510,7 +539,7 @@ func main() {
 		defer stop()
 		if err := ch.Run(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "whatsapp:", err)
-			os.Exit(2)
+			exit(2)
 		}
 		return
 	}
@@ -521,7 +550,7 @@ func main() {
 		defer stop()
 		if err := bot.Run(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "telegram:", err)
-			os.Exit(2)
+			exit(2)
 		}
 		return
 	}
@@ -530,7 +559,7 @@ func main() {
 		out := bufio.NewWriter(os.Stdout)
 		if err := runAgentJSONL(a, *strong, os.Stdin, out); err != nil {
 			fmt.Fprintln(os.Stderr, "agent:", err)
-			os.Exit(1)
+			exit(1)
 		}
 		return
 	}
@@ -539,14 +568,14 @@ func main() {
 		// CHASE_AGENT_API_TOKEN). No browser, no desktop UI open.
 		if err := desktop.New(a).RunAPI(""); err != nil {
 			fmt.Fprintln(os.Stderr, "api:", err)
-			os.Exit(1)
+			exit(1)
 		}
 		return
 	}
 	if mode == "desktop" || mode == "escritorio" {
 		if err := desktop.New(a).Run(os.Getenv("CHASE_DESKTOP_NO_OPEN") == ""); err != nil {
 			fmt.Fprintln(os.Stderr, "desktop:", err)
-			os.Exit(1)
+			exit(1)
 		}
 		return
 	}
@@ -575,7 +604,7 @@ func main() {
 	rep, err := a.AnswerInSession("terminal:local", msg, *strong)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		exit(1)
 	}
 	fmt.Println(rep.Text)
 	fmt.Fprintf(os.Stderr, "[ruta %s · %d+%d tokens]\n", rep.Route, rep.Input, rep.Output)

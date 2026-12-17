@@ -117,7 +117,11 @@ func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
 		route = "strong"
 	}
 	inTok, outTok = a.recordModel(route, len(user)/4, answer, inTok, outTok)
-	if vr := Verify(answer, VerifyEvidence{Text: evidence + " " + msg}); !vr.OK {
+	if vr := Verify(answer, VerifyEvidence{Text: evidence + " " + msg}); vr.Blocked {
+		// Verificación bloqueante: la cifra no verificada no sale;
+		// se entrega solo la evidencia determinista de Go.
+		answer = "⚠️ Bloqueé la respuesta del modelo porque traía una cifra no verificada contra la evidencia; te entrego solo los datos agregados en Go."
+	} else if !vr.OK {
 		answer = vr.Marked
 	}
 	return Reply{Text: strings.TrimSpace(answer) + annex, Route: route, Input: inTok, Output: outTok}, true

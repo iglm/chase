@@ -104,6 +104,65 @@ func TestOpenAIAPIStreamingSSE(t *testing.T) {
 	}
 }
 
+// API estricta: modelo inválido 400 y ruta inválida 404, ambos
+// JSON forma OpenAI (error.message/type/param/code), nunca texto
+// plano ni la página del desktop.
+func TestOpenAIAPIEstrictaModeloYRuta(t *testing.T) {
+	s := newTestServer(t)
+	s.AgentAPIToken = "token-de-prueba"
+	rec := oaCall(t, s, "POST", "/v1/chat/completions",
+		`{"model":"gpt-inexistente","messages":[{"role":"user","content":"hola"}]}`,
+		"token-de-prueba", "203.0.113.9:40000")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("modelo inválido: %d %s", rec.Code, rec.Body.String())
+	}
+	var errResp struct {
+		Error struct {
+			Message string `json:"message"`
+			Type    string `json:"type"`
+			Param   string `json:"param"`
+			Code    string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil ||
+		errResp.Error.Type != "invalid_request_error" ||
+		errResp.Error.Param != "model" || errResp.Error.Code != "model_not_found" ||
+		!strings.Contains(errResp.Error.Message, "gpt-inexistente") {
+		t.Fatalf("error 400 no OpenAI: %s", rec.Body.String())
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		t.Fatalf("400 content-type: %s", ct)
+	}
+	// chase-strong sigue válido; chase también.
+	for _, m := range []string{"chase", "chase-strong", ""} {
+		rec = oaCall(t, s, "POST", "/v1/chat/completions",
+			`{"model":"`+m+`","messages":[{"role":"user","content":"convierte 2 cargas a kilos"}]}`,
+			"token-de-prueba", "203.0.113.9:40000")
+		if rec.Code != 200 {
+			t.Fatalf("modelo válido %q: %d %s", m, rec.Code, rec.Body.String())
+		}
+	}
+	// Ruta inválida: 404 JSON con token y también sin token en
+	// loopback; jamás HTML del desktop.
+	for _, tc := range []struct{ path, bearer, remote string }{
+		{"/v1/embeddings", "token-de-prueba", "203.0.113.9:40000"},
+		{"/v1/chat", "token-de-prueba", "203.0.113.9:40000"},
+		{"/v1", "token-de-prueba", "203.0.113.9:40000"},
+		{"/v1/no-existe", "", "127.0.0.1:40000"},
+	} {
+		rec = oaCall(t, s, "GET", tc.path, "", tc.bearer, tc.remote)
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("ruta %s: %d %s", tc.path, rec.Code, rec.Body.String())
+		}
+		errResp.Error.Code = ""
+		if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil ||
+			errResp.Error.Code != "not_found" ||
+			strings.Contains(rec.Body.String(), "<html") {
+			t.Fatalf("404 no JSON OpenAI en %s: %s", tc.path, rec.Body.String())
+		}
+	}
+}
+
 // /api del dueño: arranca si no corre, detecta si ya corre.
 func TestStartAgentAPIArrancaYDetecta(t *testing.T) {
 	s := newTestServer(t)
