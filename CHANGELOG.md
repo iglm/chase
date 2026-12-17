@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.26.0] — Fase 3: campo, criterio y calidad
+
+Nota completa: [docs/version-0.26.0.md](docs/version-0.26.0.md)
+
+### Added
+- Campo offline sin Ollama, autocrítica 6 roles, cadena de auditoría SHA-256 y Golden Evals 32/32.
+
 ## [0.25.0] — Fase 2: confiabilidad y control
 
 Nota completa: [docs/version-0.25.0.md](docs/version-0.25.0.md)

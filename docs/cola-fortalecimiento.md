@@ -35,14 +35,21 @@ Falta o está a medias, por fase:
 - [x] Pasos de plan tipados DAG durable.
 - [x] Escalación de modelos por dificultad con presupuesto duro.
 
-### Fase 3 — Campo, criterio y calidad (activa)
-- [ ] Gestor de modelos locales sin Ollama y offline de campo probado.
-- [ ] Autocrítica/6 roles internos sin ruido; visibles Pensamientos e
+### Fase 3 — Campo, criterio y calidad (cerrada en 0.26.0: vet limpio, race 76/76, Golden 32/32)
+- [x] Gestor de modelos locales sin Ollama y offline de campo probado.
+- [x] Autocrítica/6 roles internos sin ruido; visibles Pensamientos e
       Informe de Mejoras.
-- [ ] Cadena de auditoría SHA-256 y Golden Evals en español 30+.
+- [x] Cadena de auditoría SHA-256 y Golden Evals en español 30+.
 
 ## Compuerta por fase
 go vet limpio, go test -race ./... en verde, y pruebas extremo a extremo:
 dato en vivo sin devolver la tarea, documento real adjunto, avalancha de 3
 pedidos con filita y reinicio sin pérdida. Una release de Linux por fase
 completa, sin inflación de versiones.
+
+## Estado final 2026-12-16
+
+Tres fases cerradas y publicadas como releases de Linux 0.24.0, 0.25.0 y 0.26.0.
+Siguiente compuerta: prueba de Lucas en Linux + Telegram. Hasta su confirmación
+siguen prohibidos ChaseOS, ISO, Secure Boot, kernel Rust, APK, .exe, macOS,
+Termux, videos y premium.

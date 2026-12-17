@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/iglm/chase/internal/memory"
+	"github.com/iglm/chase/internal/workstyle"
 )
 
 // VerifyEvidence is everything the model was actually given:
@@ -120,4 +121,35 @@ func Verify(answer string, ev VerifyEvidence) VerifyResult {
 		res.Marked = b.String()
 	}
 	return res
+}
+
+// VerifyWithCritique is the Fase 3 delivery gate for complex
+// requests: deterministic verification first, then the internal
+// six-role self-critique (budget-bounded). Only the marked answer,
+// one Pensamientos line and the Informe de Mejoras are visible;
+// role notes never leave the process. Simple requests return the
+// plain Verify result untouched, with no extra noise or cost.
+func VerifyWithCritique(request, answer string, ev VerifyEvidence,
+	budgetRemainingUSD, costPerRoundUSD float64,
+	improve workstyle.Improver) (VerifyResult, string) {
+	res := Verify(answer, ev)
+	if !workstyle.IsComplexRequest(request) {
+		return res, ""
+	}
+	defects := make([]string, len(res.Defects))
+	for i, d := range res.Defects {
+		defects[i] = d.Kind + ": " + d.Detail
+	}
+	c := workstyle.SelfCritique(workstyle.CritiqueInput{
+		Request: request, Draft: answer, Defects: defects,
+		BudgetRemainingUSD: budgetRemainingUSD,
+		CostPerRoundUSD:    costPerRoundUSD, Improve: improve,
+	})
+	if c.Final != answer {
+		// Improved draft re-verified before delivery: an improvement
+		// round never smuggles an unverified citation or figure.
+		res = Verify(c.Final, ev)
+	}
+	visible := c.PensamientosLine() + c.InformeMejoras()
+	return res, visible
 }

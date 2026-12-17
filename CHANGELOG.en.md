@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.26.0] — Phase 3: field, judgment and quality
+
+Full note: [docs/version-0.26.0.en.md](docs/version-0.26.0.en.md)
+
+### Added
+- Offline field mode without Ollama, 6-role self-critique, SHA-256 audit chain and Golden Evals 32/32.
+
 ## [0.25.0] — Phase 2: reliability and control
 
 Full note: [docs/version-0.25.0.en.md](docs/version-0.25.0.en.md)

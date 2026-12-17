@@ -17,10 +17,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	_ "time/tzdata" // owner timezone must work on any server
 
 	"github.com/iglm/chase/internal/agenda"
+	"github.com/iglm/chase/internal/audit"
 	"github.com/iglm/chase/internal/automations"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/daily"
@@ -29,6 +31,7 @@ import (
 	"github.com/iglm/chase/internal/gembridge"
 	"github.com/iglm/chase/internal/goal"
 	"github.com/iglm/chase/internal/localhands"
+	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/mailbox"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/microbe"
@@ -98,9 +101,47 @@ type Agent struct {
 	pendingOffline    bool   // oferta de reserva offline esperando sí/no (M-315)
 	localEngineStop   func() // motor local propio arrancado desde el chat
 	turnDepth         int
-	swarmDepth        int   // >0 inside a subagent: no nested swarm
-	reasoningPref     *bool // visible-thoughts toggle, nil = persisted/default
-	lastVerifyFailed  bool  // señal de escalación: el verificador rechazó el turno previo
+	swarmDepth        int          // >0 inside a subagent: no nested swarm
+	reasoningPref     *bool        // visible-thoughts toggle, nil = persisted/default
+	lastVerifyFailed  bool         // señal de escalación: el verificador rechazó el turno previo
+	auditMu           *sync.Mutex  // puntero: CloneForParallelChat comparte la cadena
+	auditChain        *audit.Chain // cadena SHA-256 perezosa junto al ledger
+	pendingThoughts   []string     // líneas para el bloque Pensamientos de este turno
+}
+
+// fieldAnswerFunc es el modo campo offline (Fase 3): sin cliente
+// API, Chase intenta un modelo local en loopback antes de degradar.
+// Variable para que los tests no sondeen puertos reales. Nunca
+// descarga nada: eso sigue necesitando la orden «descárgalo».
+var fieldAnswerFunc = func(msg string) localmodel.FieldReply {
+	return localmodel.FieldManager{}.Answer(context.Background(), msg)
+}
+
+// appendAudit encadena un cierre de turno o herramienta. Un fallo
+// de auditoría nunca tumba la respuesta: se declara en el bloque
+// Pensamientos de este turno y la cadena rota no se extiende.
+func (a *Agent) appendAudit(kind, name, summary string) {
+	if a.LedgerPath == "" {
+		return // sin dir de datos no hay dónde encadenar
+	}
+	if a.auditMu == nil {
+		a.auditMu = &sync.Mutex{}
+	}
+	a.auditMu.Lock()
+	defer a.auditMu.Unlock()
+	if a.auditChain == nil {
+		chain, err := audit.Open(filepath.Join(filepath.Dir(a.LedgerPath), "auditoria.jsonl"))
+		if err != nil {
+			a.pendingThoughts = append(a.pendingThoughts,
+				"• Auditoría: no pude abrir la cadena ("+shortErr(err)+"); la respuesta sigue y queda declarado.")
+			return
+		}
+		a.auditChain = chain
+	}
+	if _, err := a.auditChain.Append(kind, name, summary); err != nil {
+		a.pendingThoughts = append(a.pendingThoughts,
+			"• Auditoría: no pude escribir la cadena ("+shortErr(err)+"); la respuesta sigue y queda declarado.")
+	}
 }
 
 // sessionPath places sessions.json next to the token ledger.
@@ -569,6 +610,7 @@ func (a *Agent) CloneForParallelChat() *Agent {
 	cp := *a
 	cp.turnDepth = 0
 	cp.confirmedOnce = false
+	cp.pendingThoughts = nil // cada chat declara lo suyo; la cadena se comparte
 	if a.Router != nil {
 		r := *a.Router
 		cp.Router = &r
@@ -627,6 +669,12 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 	a.turnDepth++
 	rep, err := a.answerInner(msg, strong, sess)
 	a.turnDepth--
+	auditRoute := rep.Route
+	if auditRoute == "" && err != nil {
+		auditRoute = "error"
+	}
+	a.appendAudit(audit.Turno, auditRoute,
+		fmt.Sprintf("ruta %s, tokens entrada %d salida %d", auditRoute, rep.Input, rep.Output))
 	if err == nil {
 		rep = seamlessReply(msg, rep)
 		rep = a.withReasoning(rep)
@@ -828,6 +876,11 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
 	}
 	if a.Client == nil || !a.Client.Available() {
+		// Modo campo (Fase 3): sin API, primero un modelo local
+		// offline en loopback; sin descargar nada nunca.
+		if fr := fieldAnswerFunc(msg); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
+			return Reply{Text: fr.Text, Route: "modelo-local", Input: fr.Input, Output: fr.Output}, nil
+		}
 		// Friendly, honest, no raw memory dump: relevant snippets
 		// only, briefly, and how to connect a model.
 		var b strings.Builder
@@ -926,11 +979,29 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	for _, s := range snips {
 		evText += "\n" + s.Path + " " + s.Text
 	}
-	// Deterministic verifier before delivery: citations, figures,
-	// format and secret leakage against the evidence actually sent.
-	if vr := Verify(answer, VerifyEvidence{Text: evText}); !vr.OK {
+	// Verificador determinista + autocrítica de 6 roles (Fase 3):
+	// solo los pedidos complejos pagan la autocrítica, en rondas
+	// deterministas a 0 tokens (sin improver con modelo en esta
+	// integración: el presupuesto en USD no se inventa). Visible:
+	// una línea en Pensamientos y el Informe de Mejoras; las notas
+	// de los roles nunca salen del proceso.
+	vr, visible := VerifyWithCritique(msg, answer, VerifyEvidence{Text: evText}, 0, 0, nil)
+	if !vr.OK {
 		answer = vr.Marked
 		a.lastVerifyFailed = true // el próximo turno escala si hace falta
+	} else {
+		answer = vr.Marked
+	}
+	if visible != "" {
+		line, informe, _ := strings.Cut(visible, "\n")
+		if strings.HasPrefix(line, "•") {
+			a.pendingThoughts = append(a.pendingThoughts, line)
+			if strings.TrimSpace(informe) != "" {
+				answer += "\n" + informe
+			}
+		} else {
+			answer += "\n\n" + visible
+		}
 	}
 	if a.Client.LastFallback != "" {
 		answer += "\n\n" + a.Client.LastFallback

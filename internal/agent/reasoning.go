@@ -104,6 +104,8 @@ func reasoningRouteName(route string) string {
 		return "la mano externa no respondió y resolví local"
 	case "memory":
 		return "busqué en tu memoria local"
+	case "modelo-local":
+		return "respondí con un modelo local offline, sin API ni internet"
 	case "web":
 		return "busqué en la web y cité fuentes"
 	case "tool", "localtools":
@@ -146,12 +148,17 @@ func capReasoning(s string) string {
 // and stripped again before the turn is recorded in the thread,
 // so thoughts never pollute the conversation context.
 func (a *Agent) withReasoning(rep Reply) Reply {
+	extra := a.pendingThoughts
+	a.pendingThoughts = nil
 	if rep.Text == "" || !a.showReasoning() {
 		return rep
 	}
 	var b strings.Builder
 	b.WriteString(reasoningMarker)
 	b.WriteString("• Así lo pensé: " + reasoningRouteName(rep.Route) + ".")
+	for _, line := range extra {
+		b.WriteString("\n" + line)
+	}
 	if a.Client != nil && a.Client.LastUsed != "" &&
 		(rep.Route == "cheap" || rep.Route == "strong" || rep.Route == "model" || rep.Input+rep.Output > 0) {
 		b.WriteString("\n• Modelo: " + a.Client.LastUsed + ".")

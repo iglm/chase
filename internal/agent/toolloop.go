@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/audit"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/packer"
@@ -218,6 +219,13 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 			} else {
 				seen[hash] = true
 				out, classErr := a.execTool(tc)
+				// Cierre de herramienta en la cadena de auditoría:
+				// nombre y resultado clasificado, nunca argumentos.
+				auditSummary := "ok"
+				if classErr != "" {
+					auditSummary = classErr
+				}
+				a.appendAudit(audit.Herramienta, tc.Tool, auditSummary)
 				if classErr != "" {
 					obs = classErr
 				} else {
