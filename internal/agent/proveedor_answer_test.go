@@ -94,6 +94,9 @@ func TestProveedorAnswerNatural(t *testing.T) {
 	if !groqBtn || mistralBtn {
 		t.Fatalf("botones lista: groq=%v mistral=%v botones=%+v", groqBtn, mistralBtn, rep.Buttons)
 	}
+	// Sin lista pendiente viva: si no, el «2» de abajo aplicaría
+	// el segundo proveedor y contaminaría el entorno de otros tests.
+	a.clearPendingChoice()
 	// Conversación común no secuestrada; número sin lista tampoco.
 	if _, ok := a.proveedorAnswer("cuéntame un chiste", normLow("cuéntame un chiste")); ok {
 		t.Fatal("conversación secuestrada")
