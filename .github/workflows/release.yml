@@ -178,7 +178,10 @@ jobs:
             android/dist/Chase.apk
             android/dist/Chase.apk.sha256
   publish:
-    needs: [build, android]
+    # APK bloqueado por keystore no bloquea instaladores: android
+    # falla ruidoso aparte y publish incluye el APK solo si existe.
+    needs: [build]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -224,7 +227,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cd dist && sha256sum chase-* chaseusb.apkovl.tar.gz Chase.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
+          cd dist && sha256sum chase-* chaseusb.apkovl.tar.gz Chase.apk 2>/dev/null > SHA256SUMS.txt; cat SHA256SUMS.txt
           # Notas reales de la versión (informe de mejoras de /update):
           # docs/version-X.Y.Z.md del tag; genérico solo de respaldo.
           NOTES="../docs/version-${TAG#v}.md"
@@ -236,6 +239,7 @@ jobs:
           # Sin --clobber: si la release ya existe se falla ruidoso.
           # Reponer assets de un tag publicado es decisión humana,
           # no un fallback que mezcla binarios de dos commits.
-          gh release create "$TAG" chase-* chaseusb.apkovl.tar.gz Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
+          ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt"; [ -f Chase.apk ] && ASSETS="$ASSETS Chase.apk Chase.apk.sha256"
+          gh release create "$TAG" $ASSETS \
             --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
             $NOTES_ARG
