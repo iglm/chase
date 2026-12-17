@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -125,7 +126,7 @@ func (a *Agent) dataAnswer(msg string) (Reply, bool) {
 			if strings.HasPrefix(verb, "cuent") || verb == "conteo" {
 				return det(fmt.Sprintf("📊 %s: %d valores numéricos en %s (%d filas, 0 tokens).", filepath.Base(path), st.Count, col, table.NumRows()), "data")
 			}
-			return det(fmt.Sprintf("📊 %s: %s de %s = %g (%d valores, %d filas, 0 tokens).", filepath.Base(path), label, col, val, st.Count, table.NumRows()), "data")
+			return det(fmt.Sprintf("📊 %s: %s de %s = %s (%d valores, %d filas, 0 tokens).", filepath.Base(path), label, col, strconv.FormatFloat(val, 'f', -1, 64), st.Count, table.NumRows()), "data")
 		}
 		if !(strings.Contains(low, "suma") || strings.Contains(low, "promedio") || strings.Contains(low, "analiza") || strings.Contains(low, "agrupa")) {
 			return Reply{}, false
