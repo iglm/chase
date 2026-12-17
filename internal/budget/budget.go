@@ -78,7 +78,7 @@ func envLimit(name string) (int, bool) {
 		if c < '0' || c > '9' {
 			return 0, false
 		}
-		if n > (1<<62)/10 {
+		if n > (int(^uint(0)>>1)-9)/10 {
 			return 0, false
 		}
 		n = n*10 + int(c-'0')
