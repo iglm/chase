@@ -8,9 +8,12 @@ Chase se conecta a plataformas multi-agente por las dos vías que esas
 plataformas suelen ofrecer: **API compatible con OpenAI** y **CLI
 local**. Esta guía describe el formulario típico de esas plataformas
 —una pantalla «External API / Local CLI Agents» con pestañas
-«OpenAI API» y «Local CLI», campos *Display name*, *Base URL*,
-*API key* y *Model name*, botón *Fetch Models* y botón
-*Save agent*— y qué escribir en cada campo, paso a paso.
+«OpenAI API» y «Local CLI». En API los campos son *Display name*,
+*Base URL*, *API key*, *Model name* y *Supports Vision*, con
+botones *Fetch Models*, *Save agent* y *Done*. En CLI los campos
+van separados: *Display name*, *Command*, *Arguments* y
+*Working directory*, con botón *Save agent*. Abajo va qué escribir
+en cada campo, paso a paso.
 
 ## Vía 1: OpenAI API (recomendada si Chase corre en un servidor)
 
@@ -127,9 +130,21 @@ una línea JSON sale, y recuerda el hilo entre turnos.
 ← {"reply":"...","route":"cheap","input":20,"output":40,"session":"cli:mi-plataforma"}
 ```
 
-En el formulario: Display name `Chase`, comando `chase agent`
-(con la ruta completa al binario si la plataforma no lo encuentra
-en el `PATH`, por ejemplo `/opt/chase/chase agent`).
+En el formulario, pestaña **Local CLI**, copia cada campo por
+separado:
+
+| Campo del formulario | Qué escribir |
+|---|---|
+| Display name | `Chase` |
+| Command | `chase` |
+| Arguments | `agent` |
+| Working directory | vacío |
+
+Ojo: no escribas `chase agent` junto en *Command*; el comando y
+el argumento van en campos separados. Si la plataforma no
+encuentra `chase` en el `PATH`, en *Command* pon la ruta completa
+al binario, por ejemplo `/opt/chase/chase`, y deja *Arguments*
+igual en `agent`. Luego pulsa **Save agent**.
 
 Y para integraciones simples de una sola pregunta, el one-shot de
 siempre:

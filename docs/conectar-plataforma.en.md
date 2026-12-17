@@ -8,9 +8,12 @@ Chase plugs into multi-agent platforms through the two doors those
 platforms usually offer: an **OpenAI-compatible API** and a
 **local CLI**. This guide walks through the typical platform form
 —an "External API / Local CLI Agents" screen with "OpenAI API" and
-"Local CLI" tabs, *Display name*, *Base URL*, *API key* and
-*Model name* fields, a *Fetch Models* button and a *Save agent*
-button— and what to type in each field, step by step.
+"Local CLI" tabs. The API fields are *Display name*, *Base URL*,
+*API key*, *Model name* and *Supports Vision*, with *Fetch
+Models*, *Save agent* and *Done* buttons. The CLI fields are
+separate: *Display name*, *Command*, *Arguments* and *Working
+directory*, with a *Save agent* button. Below is what to type in
+each field, step by step.
 
 ## Door 1: OpenAI API (recommended when Chase runs on a server)
 
@@ -127,9 +130,20 @@ in, one JSON line out, remembering the thread across turns.
 ← {"reply":"...","route":"cheap","input":20,"output":40,"session":"cli:my-platform"}
 ```
 
-In the form: Display name `Chase`, command `chase agent`
-(full path to the binary if the platform cannot find it on
-`PATH`, e.g. `/opt/chase/chase agent`).
+In the form, **Local CLI** tab, copy each field separately:
+
+| Form field | What to type |
+|---|---|
+| Display name | `Chase` |
+| Command | `chase` |
+| Arguments | `agent` |
+| Working directory | empty |
+
+Careful: do not type `chase agent` together in *Command*; the
+command and its argument go in separate fields. If the platform
+cannot find `chase` on `PATH`, put the full binary path in
+*Command*, e.g. `/opt/chase/chase`, and keep *Arguments* as
+`agent`. Then tap **Save agent**.
 
 And for simple one-question integrations, the classic one-shot:
 

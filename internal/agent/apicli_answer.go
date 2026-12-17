@@ -141,12 +141,15 @@ func baseURLFor(addr string) string {
 func (a *Agent) connectAnswer(msg string) (Reply, bool) {
 	switch connectCommand(msg) {
 	case "cli":
-		return det("Listo 🐶, por CLI me conectas así, sin configurar nada:\n\n"+
+		return det("Listo 🐶, por CLI me conectas así, sin configurar nada. En la plataforma elige «Local CLI» y copia cada campo por separado:\n\n"+
 			"Display name: Chase\n"+
-			"Comando: chase agent\n\n"+
-			"Ese comando queda vivo hablando JSON por línea: entra {\"message\":\"hola\"} y sale {\"reply\":\"...\"}, con hilo entre turnos.\n"+
+			"Command: chase\n"+
+			"Arguments: agent\n"+
+			"Working directory: (vacío)\n\n"+
+			"Ojo: no escribas «chase agent» junto en Command; el comando y el argumento van en campos separados. Luego toca Save agent.\n\n"+
+			"Ese proceso queda vivo hablando JSON por línea: entra {\"message\":\"hola\"} y sale {\"reply\":\"...\"}, con hilo entre turnos.\n"+
 			"One-shot, una pregunta y sale: chase \"tu mensaje\"\n\n"+
-			"En la plataforma elige «Local CLI», pega el comando chase agent y guarda. Si la plataforma corre en otro equipo, usa /api.", "cli-connect")
+			"Si la plataforma corre en otro equipo, usa /api.", "cli-connect")
 	case "api":
 		token, addr, err := ensureAgentAPIToken()
 		if err != nil {
@@ -168,8 +171,9 @@ func (a *Agent) connectAnswer(msg string) (Reply, bool) {
 			"Display name: Chase\n"+
 			"Base URL: "+baseURLFor(addr)+"\n"+
 			"API key: "+token+"\n"+
-			"Model name: chase\n\n"+
-			"Luego toca Fetch Models, elige chase y Save agent. (chase-strong es el modelo fuerte.)\n"+
+			"Model name: chase\n"+
+			"Supports Vision: sin marcar\n\n"+
+			"Luego toca Fetch Models, elige chase, Save agent y Done. (chase-strong es el modelo fuerte.)\n"+
 			"Esa API key es solo tuya: no la compartas ni la subas a GitHub.", "api-connect")
 	}
 	return Reply{}, false

@@ -44,7 +44,8 @@ func TestAPICommandGeneraTokenPersistenteYArranca(t *testing.T) {
 	}
 	for _, want := range []string{"Display name: Chase",
 		"Base URL: http://100.115.218.51:18787/v1", "API key: ",
-		"Model name: chase", "Fetch Models", "Save agent",
+		"Model name: chase", "Supports Vision: sin marcar",
+		"Fetch Models", "Save agent", "Done",
 		"la acabo de arrancar"} {
 		if !strings.Contains(rep.Text, want) {
 			t.Fatalf("bloque /api sin %q:\n%s", want, rep.Text)
@@ -81,11 +82,16 @@ func TestCLICommandBloqueListo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Display name: Chase", "Comando: chase agent",
+	for _, want := range []string{"Display name: Chase", "Command: chase\n",
+		"Arguments: agent", "Working directory: (vacío)",
+		"no escribas «chase agent» junto en Command", "Save agent",
 		`chase "tu mensaje"`, "Local CLI"} {
 		if !strings.Contains(rep.Text, want) {
 			t.Fatalf("bloque /cli sin %q:\n%s", want, rep.Text)
 		}
+	}
+	if strings.Contains(rep.Text, "Comando: chase agent") {
+		t.Fatalf("bloque /cli no debe juntar comando y argumento:\n%s", rep.Text)
 	}
 }
 
