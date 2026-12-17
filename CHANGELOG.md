@@ -6,10 +6,6 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
-## [0.33.0] — Cosecha completa forks y ATAK/Meshtastic (solo Linux)
-
-Nota: [docs/version-0.33.0.md](docs/version-0.33.0.md)
-
 ## [0.32.0] — /api y /cli
 
 Nota: [docs/version-0.32.0.md](docs/version-0.32.0.md)

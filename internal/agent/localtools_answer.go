@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/localtools"
+	"github.com/iglm/chase/internal/tools"
 )
 
 func localToolsArg(msg, prefix string) string {
@@ -45,7 +46,7 @@ func (a *Agent) resolveLocalPath(p string) (string, error) {
 // public unless the owner opted into private targets with
 // CHASE_WEB_ALLOW_PRIVATE=1 (same switch as internal/web).
 func validateWatchURL(raw string) error {
-	u, err := url.Parse(strings.TrimSpace(raw))
+	u, err := url.Parse(tools.TrimURLPunctuation(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("solo vigilo URLs http/https completas")
 	}

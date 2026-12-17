@@ -15,7 +15,7 @@ import (
 
 // IsPublicHostAllowed resuelve el host y bloquea cualquier IP privada, loopback, link-local o multicast (anti-SSRF).
 func IsPublicHostAllowed(ctx context.Context, host string) error {
-	h := host
+	h := TrimURLPunctuation(host)
 	if parsedHost, _, err := net.SplitHostPort(host); err == nil {
 		h = parsedHost
 	}
@@ -58,7 +58,7 @@ func isPublicAddr(ip netip.Addr) bool {
 }
 
 func CheckEndpointSafe(ctx context.Context, rawURL string) (string, error) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
+	u, err := url.Parse(TrimURLPunctuation(rawURL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", errors.New("URL inválida: debe iniciar con http:// o https://")
 	}
@@ -111,7 +111,7 @@ func RunNetCheck(input string) (string, bool) {
 		!strings.Contains(low, "http") {
 		return "", false
 	}
-	u := reURL.FindString(input)
+	u := TrimURLPunctuation(reURL.FindString(input))
 	if u == "" {
 		return "Indica una URL pública http:// o https://.", true
 	}

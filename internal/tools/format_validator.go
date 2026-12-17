@@ -258,6 +258,7 @@ func RunFormatValidator(input string) (string, bool) {
 
 	if strings.Contains(low, "url") {
 		urls := reURL.FindAllString(input, -1)
+		for i := range urls { urls[i] = TrimURLPunctuation(urls[i]) }
 		if len(urls) == 0 {
 			return "No encontré una URL con esquema http/https para validar.", true
 		}

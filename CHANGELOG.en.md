@@ -6,10 +6,6 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
-## [0.33.0] — Full harvest from forks and ATAK/Meshtastic (Linux only)
-
-Note: [docs/version-0.33.0.en.md](docs/version-0.33.0.en.md)
-
 ## [0.32.0] — /api and /cli
 
 Note: [docs/version-0.32.0.en.md](docs/version-0.32.0.en.md)

@@ -27,6 +27,7 @@ import (
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/schedule"
 	"github.com/iglm/chase/internal/social"
+	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/web"
 )
 
@@ -191,7 +192,7 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 	// URL embedded in a sentence ("mira esto https://…", "qué dice
 	// este enlace https://…"): read that one shared link, social
 	// first, then the universal reader. No prefix needed.
-	if u := urlInMsgRe.FindString(trimmed); u != "" && len(strings.Fields(trimmed)) > 1 {
+	if u := tools.TrimURLPunctuation(urlInMsgRe.FindString(trimmed)); u != "" && len(strings.Fields(trimmed)) > 1 {
 		if rep, ok := a.socialLinkAnswer(ctx, u); ok {
 			return rep, true
 		}
@@ -536,7 +537,7 @@ func classifyAction(payload string) (action, rest string) {
 		q = strings.TrimPrefix(q, "el ")
 		return schedule.ActionWeb, q
 	case strings.HasPrefix(low, "lee ") || strings.HasPrefix(low, "abre "):
-		if u := urlInMsgRe.FindString(payload); u != "" {
+		if u := tools.TrimURLPunctuation(urlInMsgRe.FindString(payload)); u != "" {
 			return schedule.ActionFetch, u
 		}
 		return schedule.ActionMessage, payload

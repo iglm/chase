@@ -52,7 +52,7 @@ func ExtractPatterns(text string, stripUTM bool) (emails, urls, ips, dates, valu
 
 	rawURLs := reURL.FindAllString(text, -1)
 	for i, u := range rawURLs {
-		u = strings.TrimRight(u, ".,;:!?)")
+		u = TrimURLPunctuation(u)
 		if stripUTM {
 			u = CleanTrackingParams(u)
 		}
