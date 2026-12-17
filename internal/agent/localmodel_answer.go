@@ -187,6 +187,12 @@ func localModelDir() string {
 func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 
+	// Frente 6: manifiesto/autoprueba offline, cola idempotente
+	// y sensor con mediana/rechazo, todo local a 0 tokens.
+	if rep, ok := a.offlinePrepAnswer(trim, low); ok {
+		return rep, true
+	}
+
 	// M-315 reserva offline: oferta con sí/no; el no se recuerda.
 	if a.pendingOffline {
 		if localModelYesRe.MatchString(low) {
@@ -202,7 +208,7 @@ func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 	}
 	if offlineReserveRe.MatchString(low) {
 		if os.Getenv("CHASE_OFFLINE_BASE_URL") != "" {
-			return det("Ya estás preparado para offline 🐶: con internet uso tu API y sin señal caigo a tu modelo local de reserva, sin gastar tokens.")
+			return det("Ya estás preparado para offline 🐶: con internet uso tu API y sin señal caigo a tu modelo local de reserva, sin gastar tokens.\n" + a.offlineManifestText(""))
 		}
 		h := localModelDetect()
 		m, ok := localmodel.Recommend(h)
@@ -210,7 +216,7 @@ func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 			return det("🐶 " + localmodel.Describe(h, os.Getenv("CHASE_LANG")) + "\nSin RAM suficiente no te ofrezco una reserva que no cabe; tus herramientas locales sí trabajan sin internet.")
 		}
 		a.pendingOffline = true
-		return det(fmt.Sprintf("Te preparo para campo sin señal 🐶: descargo %s y mi propio motor una sola vez y quedan como reserva. Con internet sigo usando tu API tal cual, sin cambiar proveedor ni clave; sin internet respondo con el modelo local, sin costo por uso. ¿Lo descargo ahora? Si dices que no, no insisto.", m.Name))
+		return det(fmt.Sprintf("Te preparo para campo sin señal 🐶: descargo %s y mi propio motor una sola vez y quedan como reserva. Con internet sigo usando tu API tal cual, sin cambiar proveedor ni clave; sin internet respondo con el modelo local, sin costo por uso.\n%s\n¿Lo descargo ahora? Si dices que no, no insisto.", m.Name, a.offlineManifestPreview(m)))
 	}
 
 	// Progreso consultable desde cualquier canal.
@@ -345,5 +351,5 @@ func (a *Agent) doInstallOfflineReserve() string {
 	if a.Client != nil {
 		a.Client.Fallbacks = append(a.Client.Fallbacks, model.Endpoint{BaseURL: baseURL, Model: m.ID, Offline: true})
 	}
-	return fmt.Sprintf("Listo y probado 🐶: %s quedó como reserva offline. Con internet uso tu API de siempre; en campo sin señal sigo respondiendo con el modelo local, sin instalar nada tú y sin costo por uso.", m.Name)
+	return fmt.Sprintf("Listo y probado 🐶: %s quedó como reserva offline. Con internet uso tu API de siempre; en campo sin señal sigo respondiendo con el modelo local, sin instalar nada tú y sin costo por uso.\n%s", m.Name, a.offlineManifestText(dst))
 }

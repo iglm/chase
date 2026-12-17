@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.35.0] — 12 priorities
+
+Note: [docs/version-0.35.0.en.md](docs/version-0.35.0.en.md)
+
 ## [0.34.0] — API report repair
 
 Note: [docs/version-0.34.0.en.md](docs/version-0.34.0.en.md)

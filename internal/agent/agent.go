@@ -409,7 +409,7 @@ func (a *Agent) localFallback(topic, note string) Reply {
 			" / No local memory hits for: " + topic)
 	}
 	for _, s := range snips {
-		fmt.Fprintf(&b, "\n\n[%s] %s", s.Path, s.Text)
+		fmt.Fprintf(&b, "\n\n%s %s", s.Citation(), s.Text)
 	}
 	return Reply{Text: b.String(), Route: "gembridge-fallback"}
 }
@@ -723,6 +723,13 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// revelar secretos ni con confirma genérico y dosis sin
 	// datos se resuelven en Go; la identidad del dueño, local.
 	if rep, ok := integridadPreModelo(msg); ok {
+		return rep, nil
+	}
+	// «No sé» correcto (frente 4) antes que la web y que el
+	// resumen de privacidad: un dato personal se responde desde
+	// la memoria de primera mano o se declara el hueco; buscarlo
+	// en internet o inventarlo es el fallo a matar.
+	if rep, ok := a.memoriaNoSeAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := a.busquedaVivaAnswer(msg); ok {
@@ -1056,7 +1063,8 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		// Progressive disclosure: semantic index at 0 tokens, only
 		// the relevant skill bodies load, capped, inside the budget.
 		if bodies := skills.BodiesOnDemand(hits, 1500, 3000); bodies != "" {
-			snips = append([]memory.Snippet{{Path: "skill:" + hits[0].Skill.Name, Text: bodies}}, snips...)
+			snips = append([]memory.Snippet{{Path: "skill:" + hits[0].Skill.Name, Text: bodies,
+				Provenance: memory.ProvSkill}}, snips...)
 		}
 	}
 	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLineShort(), sess.Context())
@@ -1080,7 +1088,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 				if i >= 2 {
 					break
 				}
-				fmt.Fprintf(&b, "\n\n[%s] %s", s.Path, s.Text)
+				fmt.Fprintf(&b, "\n\n%s %s", s.Citation(), s.Text)
 			}
 		}
 		b.WriteString("\n\nCon `chase setup` me conectas la API (OpenRouter recomendado, u otra plataforma oficial/local) y respondo abierto con presupuesto cerrado. " +

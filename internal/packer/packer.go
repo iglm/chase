@@ -158,7 +158,7 @@ func PackMessagesAsContext(question string, snippets []memory.Snippet, maxInputT
 			}
 			continue
 		}
-		line := fmt.Sprintf("[%s] %s\n", s.Path, s.Text)
+		line := fmt.Sprintf("%s %s\n", s.Citation(), s.Text)
 		cost := budget.EstimateTokens(line)
 		if used+cost > maxInputTokens {
 			continue

@@ -63,6 +63,7 @@ func (a *Agent) notesSnippets(query string) []memory.Snippet {
 		}
 		out = append(out, memory.Snippet{
 			Path: "nota:" + h.Note.ID, Text: h.Note.Text, Score: h.Score,
+			Provenance: memory.ProvNota,
 		})
 	}
 	return out
@@ -91,10 +92,10 @@ func (a *Agent) gatherEvidence(x string) string {
 	}
 	var b strings.Builder
 	for _, s := range a.Store.Search(x, 3000) {
-		fmt.Fprintf(&b, "[%s] %s\n", s.Path, s.Text)
+		fmt.Fprintf(&b, "%s %s\n", s.Citation(), s.Text)
 	}
 	for _, s := range a.notesSnippets(x) {
-		fmt.Fprintf(&b, "[%s] %s\n", s.Path, s.Text)
+		fmt.Fprintf(&b, "%s %s\n", s.Citation(), s.Text)
 	}
 	if b.Len() == 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -195,7 +196,7 @@ func degradationReply(err error, snips []memory.Snippet) Reply {
 		if shown == 0 {
 			b.WriteString("\n\nEsto sí lo tengo en la memoria sobre tu pregunta:")
 		}
-		fmt.Fprintf(&b, "\n\n[%s] %s", s.Path, s.Text)
+		fmt.Fprintf(&b, "\n\n%s %s", s.Citation(), s.Text)
 		shown++
 	}
 	return Reply{Text: b.String(), Route: "model"}

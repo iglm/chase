@@ -127,7 +127,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 	case "buscar_memoria":
 		var b strings.Builder
 		for _, s := range a.Store.Search(val, 3000) {
-			fmt.Fprintf(&b, "[%s] %s\n", s.Path, s.Text)
+			fmt.Fprintf(&b, "%s %s\n", s.Citation(), s.Text)
 		}
 		if b.Len() == 0 {
 			return "", "NOT_FOUND: sin resultados en memoria para esa consulta"
@@ -136,7 +136,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 	case "buscar_notas":
 		var b strings.Builder
 		for _, s := range a.notesSnippets(val) {
-			fmt.Fprintf(&b, "[%s] %s\n", s.Path, s.Text)
+			fmt.Fprintf(&b, "%s %s\n", s.Citation(), s.Text)
 		}
 		if b.Len() == 0 {
 			return "", "NOT_FOUND: sin notas para esa consulta"

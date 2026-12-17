@@ -237,7 +237,7 @@ func (r *Router) Route(msg string) Result {
 			var b strings.Builder
 			b.WriteString(pickMain(lang, "memoryHead", "Esto encontré en la memoria:\n", "From memory:\n"))
 			for _, s := range snips {
-				fmt.Fprintf(&b, "\n[%s] %s\n", s.Path, s.Text)
+				fmt.Fprintf(&b, "\n%s %s\n", s.Citation(), s.Text)
 			}
 			return Result{true, strings.TrimSpace(b.String()), "memory"}
 		}
@@ -286,8 +286,8 @@ func (r *Router) help(lang string) string {
 	if lang == "en" {
 		return "I'm Chase 🐶. I answer the frequent stuff myself, at 0 tokens:\n" +
 			"• /status — real status: model, today's tokens, memory\n" +
-		"• /api — I generate the token, start my API and hand you the copy-ready block for your platform\n" +
-		"• /cli — the chase agent command, ready to connect over CLI\n" +
+			"• /api — I generate the token, start my API and hand you the copy-ready block for your platform\n" +
+			"• /cli — the chase agent command, ready to connect over CLI\n" +
 			"• \"what model are you?\" — identity and configured model\n" +
 			"• \"what time is it?\" / \"what day is it?\"\n" +
 			"• \"search who is…\" / \"search coffee price\" — web, cited, no commands to learn\n" +

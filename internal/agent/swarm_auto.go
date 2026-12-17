@@ -43,11 +43,42 @@ func taskLike(s string) bool {
 
 // autoSwarmTasks returns subtasks when the message itself is
 // multi-part or deep, nil when it is ordinary single work.
-var autoFollowupRe = regexp.MustCompile(`(?i)^\s*(y si|y ahora|ahora|entonces|con eso|con ese|con esa|mismo|misma|arriba|anterior|ese lote|esa finca|presupuesto|seguimiento)\b|\b(lote de arriba|total anterior|precio anterior|mismo total|misma dosis)\b`)
+var autoFollowupRe = regexp.MustCompile(`(?i)^\s*(y si|y ahora|y eso|y en|y con|y cuanto|y cuánto|ahora|entonces|con eso|con ese|con esa|lo mismo|sumale|súmale|restale|réstale|agregale|agrégale|quitale|quítale|pasalo|pásalo|mismo|misma|arriba|anterior|ese lote|esa finca|presupuesto|seguimiento)\b|\b(lote de arriba|total anterior|precio anterior|mismo total|misma dosis|con ese total|ese mismo lote)\b`)
+
+// Compuerta del enjambre (frente 5): pedido incompleto o
+// seguimiento despliega CERO subagentes. Incompleto = falta un
+// slot (sin ningún dato numérico para un cálculo/conversión, el
+// dueño declara que aún no tiene el dato, o la frase quedó
+// cortada en un conector). El trabajo sigue en el hilo normal,
+// que pide solo el slot que falta conservando los demás.
+var (
+	autoMissingDataRe = regexp.MustCompile(`\b(todavia no tengo|todavía no tengo|no tengo el dato|no tengo ese dato|falta el dato|falta ese dato|sin el dato|cuando tenga el dato|no se cuanto|no sé cuánto|aun no se|aún no sé)\b`)
+	autoSlotVerbRe    = regexp.MustCompile(`\b(calcula|calculame|convierte|cuanto es|cuánto es|cuanto cuesta|cuánto cuesta|cuanto sale|cuánto sale|dosis de|cuantos sacos|cuántos sacos|cuantos bultos|cuántos bultos)\b`)
+	autoDigitRe       = regexp.MustCompile(`\d`)
+	autoCutOffRe      = regexp.MustCompile(`(?i)\b(y|con|de|para|en|a|o)\s*$`)
+)
+
+func swarmGateBlocked(msg string) bool {
+	low := normLow(strings.TrimSpace(msg))
+	if autoFollowupRe.MatchString(msg) || autoMissingDataRe.MatchString(low) {
+		return true
+	}
+	if autoCutOffRe.MatchString(strings.TrimSpace(msg)) {
+		return true
+	}
+	// Cálculo/conversión en varias partes pero sin un solo dato:
+	// los slots están vacíos; desplegar subagentes solo
+	// multiplicaría la repregunta.
+	if autoSlotVerbRe.MatchString(low) && !autoDigitRe.MatchString(low) &&
+		!autoDeepRe.MatchString(low) {
+		return true
+	}
+	return false
+}
 
 func autoSwarmTasks(msg string) ([]string, string) {
 	trimmed := strings.TrimSpace(msg)
-	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) || isDebugCode(trimmed) || planStepRe.MatchString(trimmed) || autoFollowupRe.MatchString(trimmed) {
+	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) || isDebugCode(trimmed) || planStepRe.MatchString(trimmed) || swarmGateBlocked(trimmed) {
 		return nil, ""
 	}
 	// One compound question (single ?, calculation/conversion chain) is ONE task.

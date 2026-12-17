@@ -45,14 +45,30 @@ import (
 // Store.TruncatedFiles — never silently cut.
 const MaxFileBytes = 256 << 10
 
+// Procedencia de un fragmento (frente 4): el cerebro del dueño es
+// la memoria de primera mano; un hecho externo marcado como tal
+// (web importada, reenvío, tercero sin confirmar) queda en
+// cuarentena: no entra en Search ni en el índice semántico, y
+// solo se nombra —sin citarlo como hecho— cuando no hay nada de
+// primera mano. La marca es explícita para no castigar una cita
+// legítima («fuente: Cenicafé, 2024») dentro de una nota del dueño.
+const (
+	ProvCerebro = "cerebro"
+	ProvExterna = "externo-cuarentena"
+	ProvNota    = "nota-del-dueno"
+	ProvSkill   = "skill-del-dueno"
+)
+
 // Doc is one memory file split into paragraphs.
 type Doc struct {
 	Path string
 	Text string
 	// Date is the daily-note date or the file mtime (YYYY-MM-DD),
 	// so a snippet can carry its age to the model.
-	Date   string
-	secret bool
+	Date string
+	// Provenance is ProvCerebro or ProvExterna (quarantine).
+	Provenance string
+	secret     bool
 }
 
 // Snippet is a ranked paragraph with its source.
@@ -64,6 +80,22 @@ type Snippet struct {
 	// empty when unknown. Callers should show it next to the text
 	// so contradictions resolve toward the newest, not the loudest.
 	Date string
+	// Provenance labels where the fact came from (Prov* consts);
+	// empty from older callers means cerebro. It travels into the
+	// prompt next to the path so the model never presents an
+	// external, unconfirmed fact as the owner's own memory.
+	Provenance string
+}
+
+// Citation is the one label every surface shows next to a
+// snippet: path plus provenance, so no channel cites a fact
+// without saying where it came from.
+func (s Snippet) Citation() string {
+	prov := s.Provenance
+	if prov == "" {
+		prov = ProvCerebro
+	}
+	return "[" + s.Path + " · procedencia: " + prov + "]"
 }
 
 // SemanticDim is the hashing dimension for cerebro paragraphs:
@@ -93,6 +125,7 @@ type Store struct {
 	// looking paragraphs kept out of embedding AND out of Search.
 	turbo       *semsearch.TurboIndex
 	semRejected int
+	quarantined int // párrafos externos en cuarentena (frente 4)
 }
 
 func (s *Store) clock() time.Time {
@@ -310,6 +343,29 @@ func skipDirName(name string) bool {
 		low == "backup" || low == "backups" || low == "node_modules"
 }
 
+var externalMarkRe = regexp.MustCompile(`(?i)(\[\s*(externo|cuarentena|sin confirmar)\s*\]|` +
+	`\b(procedencia|origen)\s*:\s*(externo|web|reenv[ií]o|importado|tercero|sin confirmar)|` +
+	`\bcuarentena\s*:|datos-no-confiables|mensaje reenviado|me reenviaron|` +
+	`contenido externo sin confirmar|hecho externo sin confirmar)`)
+
+// provenanceOf clasifica un párrafo: cuarentena si vive en una
+// carpeta de importados/cuarentena o lleva marca externa
+// explícita; en cualquier otro caso es cerebro del dueño. Una
+// URL o una cita bibliográfica sola NO manda a cuarentena: el
+// dueño cita fuentes en sus notas todo el tiempo.
+func provenanceOf(rel, para string) string {
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		switch strings.ToLower(seg) {
+		case "cuarentena", "externo", "externos", "importado", "importados", "web-importada":
+			return ProvExterna
+		}
+	}
+	if externalMarkRe.MatchString(para) {
+		return ProvExterna
+	}
+	return ProvCerebro
+}
+
 // Load walks dir for .md files. Index files (MEMORY.md, INDEX.md) are
 // loaded too: they are small by design and point to the detail.
 // Hidden/backup directories and symlinks are never indexed.
@@ -343,7 +399,12 @@ func Load(dir string) (*Store, error) {
 			date = info.ModTime().Format("2006-01-02")
 		}
 		for _, para := range splitParagraphs(string(b)) {
-			s.docs = append(s.docs, Doc{Path: rel, Text: para, Date: date, secret: LooksSecretText(para)})
+			prov := provenanceOf(rel, para)
+			if prov == ProvExterna {
+				s.quarantined++
+			}
+			s.docs = append(s.docs, Doc{Path: rel, Text: para, Date: date,
+				Provenance: prov, secret: LooksSecretText(para)})
 			seen := map[string]bool{}
 			for _, t := range tokenize(para) {
 				if !seen[t] {
@@ -392,6 +453,7 @@ func (s *Store) refreshLocked() {
 	// Swap contents field by field: s.mu is held and must not be
 	// overwritten by the fresh store's unlocked mutex.
 	s.docs, s.df, s.turbo, s.semRejected = fresh.docs, fresh.df, fresh.turbo, fresh.semRejected
+	s.quarantined = fresh.quarantined
 	s.loadedAt, s.truncated = fresh.loadedAt, fresh.truncated
 	s.manifest = man
 	s.refreshErr = nil
@@ -454,6 +516,9 @@ func (s *Store) buildTurbo() {
 			s.semRejected++
 			continue
 		}
+		if d.Provenance == ProvExterna {
+			continue // cuarentena: tampoco se embebe (frente 4)
+		}
 		ids = append(ids, fmt.Sprint(i))
 		texts = append(texts, d.Text)
 	}
@@ -502,12 +567,35 @@ func readCapped(path string) ([]byte, bool, error) {
 	return append(append(head, []byte("\n\n")...), tail...), true, nil
 }
 
-// Search returns the best snippets for query within maxBytes total.
+// Search returns the best first-hand snippets for query within
+// maxBytes total. Quarantined external facts never enter here:
+// what Search returns is what may be cited as the owner's memory.
 // Hybrid turbovec-companion ranking: BM25 (k1=1.2, b=0.75) and the
 // packed TurboIndex semantic ranking, fused by weighted RRF
 // (1 / 1.2, as in the library), then multiplied by the
 // kind/freshness weight of each file (weightFor).
 func (s *Store) Search(query string, maxBytes int) []Snippet {
+	return s.searchMode(query, maxBytes, false)
+}
+
+// SearchQuarantine busca SOLO en la cuarentena externa, para poder
+// declarar «solo tengo un dato externo sin confirmar» sin citarlo
+// como hecho. Nunca alimenta el prompt como memoria del dueño.
+func (s *Store) SearchQuarantine(query string, maxBytes int) []Snippet {
+	return s.searchMode(query, maxBytes, true)
+}
+
+// QuarantinedParagraphs counts external facts held in quarantine.
+func (s *Store) QuarantinedParagraphs() int {
+	if s == nil {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.quarantined
+}
+
+func (s *Store) searchMode(query string, maxBytes int, quarantineOnly bool) []Snippet {
 	if s == nil {
 		return nil // nil store must never panic an open question
 	}
@@ -532,6 +620,9 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 		if d.secret {
 			continue // never toward the model, BM25 included
 		}
+		if (d.Provenance == ProvExterna) != quarantineOnly {
+			continue // cuarentena y primera mano nunca se mezclan
+		}
 		tf := map[string]int{}
 		for _, t := range tokenize(d.Text) {
 			tf[t]++
@@ -555,7 +646,7 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	// Only hits clearing SemanticFloor may enter on semantics
 	// alone; BM25 hits keep their place regardless.
 	sem := map[int]float64{}
-	if s.turbo != nil {
+	if s.turbo != nil && !quarantineOnly {
 		emb := semsearch.Hashing{Dimension: SemanticDim}
 		if q, err := emb.Embed([]string{query}); err == nil && len(q) == 1 {
 			pool := 50
@@ -625,12 +716,13 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	var cands []cand
 	for _, id := range fused {
 		var i int
-		if _, err := fmt.Sscan(id, &i); err != nil || s.docs[i].secret {
+		if _, err := fmt.Sscan(id, &i); err != nil || s.docs[i].secret ||
+			(s.docs[i].Provenance == ProvExterna) != quarantineOnly {
 			continue
 		}
 		d := s.docs[i]
 		cands = append(cands, cand{
-			sn: Snippet{Path: d.Path, Text: d.Text, Date: d.Date,
+			sn: Snippet{Path: d.Path, Text: d.Text, Date: d.Date, Provenance: d.Provenance,
 				Score: fusedScore[i] * weightFor(d.Path, s.clock()) * 100},
 			rrf: fusedScore[i], bm: bm[i],
 		})

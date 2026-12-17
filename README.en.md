@@ -463,7 +463,7 @@ Chase plugs into multi-agent platforms through both doors.
 Intuitive step-by-step guide for the typical platform form
 (Display name, Base URL, API key, Model name, Fetch Models,
 Save agent; plus the Local CLI tab):
-[docs/conectar-plataforma.en.md](docs/conectar-plataforma.en.md).
+[docs/conectar-plataforma.en.md](docs/conectar-plataforma.en.md). What each channel promises and how parity between API, CLI and the simulated channel is tested: [docs/matriz-canales.en.md](docs/matriz-canales.en.md).
 
 **OpenAI-compatible API** (`POST /v1/chat/completions`,
 `GET /v1/models`, single model `chase` with automatic internal escalation, SSE streaming

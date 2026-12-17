@@ -228,6 +228,14 @@ func TryIn(text, allowedRoot string) (string, bool) {
 	}
 	folded := fold(trimmed)
 
+	// Mención conversacional sin slots (frente 5, corpus dorado
+	// negativo): «qué opinas de X», «háblame de X» es conversación
+	// para el modelo, no un comando; ninguna herramienta la
+	// secuestra por el solo nombre.
+	if opinionMentionRe.MatchString(folded) {
+		return "", false
+	}
+
 	// Multi-step chains first: a complete serious problem (loan,
 	// regression, dose→bags→cost…) must be chained whole, never
 	// partially claimed by a single-step tool below. tryChain only
@@ -269,6 +277,11 @@ func TryIn(text, allowedRoot string) (string, bool) {
 	}
 	return "", false
 }
+
+// opinionMentionRe: pregunta de opinión o charla sobre un tema,
+// sin comando ni slots. El registro único lo declara negativo
+// dorado para toda herramienta.
+var opinionMentionRe = regexp.MustCompile(`^(que opinas|que piensas|hablame de|cuentame de|que sabes de|opinion sobre)\b`)
 
 // stripSentenceEnd removes trailing sentence punctuation. With
 // stripPeriod it also removes final periods (the matching view);
