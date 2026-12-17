@@ -80,12 +80,59 @@ var (
 	bareChoiceRe     = regexp.MustCompile(`(?i)^(usa\s+el|pon\s+el|quiero\s+el|el|opci[oó]n|numero|número)?\s*([0-9]{1,2})\s*[.!]?$`)
 )
 
+// providerActionButtons: las tres acciones de siempre, para
+// tocar en Telegram o decir en cualquier canal.
+func providerActionButtons() []ReplyButton {
+	return []ReplyButton{
+		{Label: "🔀 Cambiar proveedor", Say: "cambia de proveedor"},
+		{Label: "🧠 Cambiar modelo", Say: "cambia de modelo"},
+		{Label: "✅ Probar conexión", Say: "prueba la api"},
+	}
+}
+
+// providerListButtons: un botón por proveedor que ya se puede
+// usar (clave configurada o local). Los que faltan por clave no
+// llevan botón: tocarlos solo daría un error; en el texto sí
+// salen con la variable que falta.
+func (a *Agent) providerListButtons() []ReplyButton {
+	if a.Client == nil {
+		a.Client = model.FromEnv()
+	}
+	var out []ReplyButton
+	for _, o := range a.Client.ProviderOptions() {
+		if !o.Configured && !o.Local && !o.Current {
+			continue
+		}
+		name := o.Preset.Name
+		if i := strings.Index(name, " ("); i >= 0 {
+			name = name[:i]
+		}
+		label, say := name, "usa el proveedor "+o.Preset.ID
+		switch {
+		case o.Current:
+			label, say = "● "+name+" (activo)", "que proveedor usas"
+		case o.Preset.Local:
+			label = "🏠 " + name
+		}
+		out = append(out, ReplyButton{Label: label, Say: say})
+		if len(out) >= 14 {
+			break
+		}
+	}
+	return append(out, ReplyButton{Label: "🧠 Cambiar modelo", Say: "cambia de modelo"})
+}
+
 // proveedorAnswer handles provider/model switching in plain
 // words. It runs before modelAnswer so the natural phrases win;
 // /model keeps working exactly as before.
 func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
+	detB := func(s string, b []ReplyButton) (Reply, bool) {
+		return Reply{Text: s, Route: "tool", Buttons: b}, true
+	}
 	plain := strings.Trim(low, "¿?¡!., ")
+	// «cambia de proveedor por favor» es la misma orden.
+	plain = strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(plain, " por favor"), " porfa"))
 
 	// Respuesta simple a una lista reciente: «2», «el 2».
 	if m := bareChoiceRe.FindStringSubmatch(plain); m != nil {
@@ -94,13 +141,13 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 			if n >= 1 && n <= len(p.Options) {
 				a.clearPendingChoice()
 				if p.Kind == "proveedor" {
-					return det(a.applyProviderByID(p.Options[n-1]))
+					return detB(a.applyProviderByID(p.Options[n-1]), providerActionButtons())
 				}
 				provider := ""
 				if a.Client != nil {
 					provider = model.ProviderName(a.Client.BaseURL)
 				}
-				return det(a.applyModel(p.Options[n-1], false, provider))
+				return detB(a.applyModel(p.Options[n-1], false, provider), providerActionButtons())
 			}
 			return det(fmt.Sprintf("Esa opción no está en la lista que te di (1 a %d). Dime el número otra vez o «cambia de proveedor».", len(p.Options)))
 		}
@@ -118,21 +165,24 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 				id = "llamacpp"
 			}
 			if _, known := model.ProviderByID(id); known {
-				return det(a.applyProviderByID(id))
+				return detB(a.applyProviderByID(id), providerActionButtons())
 			}
 		}
-		return det(a.providerHelpText())
+		return detB(a.providerHelpText(), a.providerListButtons())
 	}
 
 	switch plain {
-	case "que modelo estas usando", "qué modelo estás usando", "que modelo usas",
-		"cual modelo usas", "cuál modelo usas", "que proveedor usas",
-		"qué proveedor usas", "que api usas", "qué api usas",
+	case "que modelo estas usando", "que modelo usas", "cual modelo usas",
+		"que proveedor usas", "que api usas", "que api estas usando",
 		"proveedor actual", "api actual", "con que modelo trabajas",
-		"con qué modelo trabajas":
-		return det(a.providerStatusText())
+		"cual es tu modelo", "cual es tu proveedor", "que modelo tienes puesto",
+		"que proveedor tienes puesto", "modelo y proveedor", "proveedor y modelo":
+		return detB(a.providerStatusText(), providerActionButtons())
 	case "cambia de modelo", "cambiar de modelo", "quiero cambiar de modelo",
-		"usa otro modelo", "otro modelo", "cambia el modelo", "cambiar modelo":
+		"usa otro modelo", "otro modelo", "cambia el modelo", "cambiar modelo",
+		"cambiame el modelo", "cambiame de modelo", "ponme otro modelo",
+		"quiero otro modelo", "muestrame los modelos", "que otros modelos hay",
+		"como cambio de modelo", "como te cambio de modelo", "cambia modelo":
 		rep, ok := a.modelAnswer("/model", "/model")
 		if !ok {
 			return det(a.providerStatusText())
@@ -141,19 +191,27 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 			a.savePendingChoice("modelo", ids)
 			rep.Text += "\n\nResponde solo el número (ej.: «2») y lo cambio en vivo, sin reiniciar."
 		}
+		if len(rep.Buttons) == 0 {
+			rep.Buttons = providerActionButtons()
+		}
 		return rep, true
 	case "cambia de proveedor", "cambiar de proveedor", "quiero cambiar de proveedor",
 		"usa otro proveedor", "otro proveedor", "cambia la api", "cambiar de api",
-		"usa otra api", "otra api", "la api fallo", "la api falló",
-		"la api fallo, cambia", "la api falló, cambia", "no funciona la api",
-		"la api no funciona", "fallo la api", "falló la api",
-		"proveedores", "que proveedores hay", "qué proveedores hay",
-		"lista los proveedores", "cambia de api":
-		return det(a.providerListText())
-	case "prueba la api", "prueba la conexión", "prueba la conexion",
-		"probar conexion", "probar conexión", "la api funciona",
-		"funciona la api":
-		return det(a.testProviderText())
+		"usa otra api", "otra api", "la api fallo", "la api fallo, cambia",
+		"no funciona la api", "la api no funciona", "fallo la api",
+		"proveedores", "que proveedores hay", "lista los proveedores",
+		"cambia de api", "cambiame de proveedor", "cambiame la api",
+		"ponme otro proveedor", "quiero otra api", "quiero otro proveedor",
+		"muestrame los proveedores", "que otros proveedores hay",
+		"se cayo la api", "la api esta caida", "no responde la api",
+		"la api no responde", "esta fallando la api", "como cambio de proveedor",
+		"como te cambio de proveedor", "cambia proveedor", "cambia api":
+		return detB(a.providerListText(), a.providerListButtons())
+	case "prueba la api", "prueba la conexion", "probar conexion",
+		"la api funciona", "funciona la api", "prueba el proveedor",
+		"prueba tu api", "revisa la api", "revisa la conexion",
+		"prueba la conexion de la api":
+		return detB(a.testProviderText(), providerActionButtons())
 	}
 
 	// «usa el proveedor groq», «cambia a openrouter», «pon groq».
@@ -161,7 +219,7 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 		target := strings.TrimSpace(m[5])
 		if target != "" {
 			if _, ok := model.ProviderByID(target); ok {
-				return det(a.applyProviderByID(target))
+				return detB(a.applyProviderByID(target), providerActionButtons())
 			}
 		}
 	}
@@ -169,7 +227,7 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 		strings.HasPrefix(plain, "pásate a ") {
 		target := strings.TrimSpace(plain[strings.LastIndex(plain, " a ")+3:])
 		if _, ok := model.ProviderByID(target); ok {
-			return det(a.applyProviderByID(target))
+			return detB(a.applyProviderByID(target), providerActionButtons())
 		}
 	}
 	return Reply{}, false
@@ -186,12 +244,12 @@ func (a *Agent) providerStatusText() string {
 		fmt.Fprintf(&b, "\nModelo fuerte: %s", a.Client.Strong)
 	}
 	if chain := a.Client.ChainNames(); len(chain) > 1 {
-		fmt.Fprintf(&b, "\nRespaldo automático si falla: %s", strings.Join(chain[1:], " → "))
+		fmt.Fprintf(&b, "\nSi el principal falla, respondo con el respaldo en este orden: %s. Es automático y temporal: no cambia tu configuración y te aviso en la respuesta cuando pase.", strings.Join(chain[1:], " → "))
 	}
 	if a.Client.LastUsed != "" {
 		fmt.Fprintf(&b, "\nÚltimo que respondió: %s", a.Client.LastUsed)
 	}
-	b.WriteString("\n\nPara cambiar sin comandos: dime «cambia de modelo» o «cambia de proveedor» y responde el número. «Prueba la api» verifica la conexión a 0 tokens.")
+	b.WriteString("\n\nPara cambiar sin comandos: dime «cambia de modelo» o «cambia de proveedor» y responde el número (en Telegram también puedes tocar los botones). «Prueba la api» verifica la conexión a 0 tokens.")
 	return b.String()
 }
 
@@ -217,7 +275,7 @@ func (a *Agent) providerListText() string {
 		fmt.Fprintf(&b, "%d) %s — %s\n", i+1, o.Preset.Name, state)
 	}
 	a.savePendingChoice("proveedor", ids)
-	b.WriteString("\nEjemplo: responde «1» y quedo en ese proveedor con su modelo por defecto; luego «cambia de modelo» si quieres otro. Las claves nunca se pegan en el chat: viven en tu chase.env.")
+	b.WriteString("\nEjemplo: responde «1» (o toca el botón del proveedor en Telegram) y quedo en ese proveedor con su modelo por defecto; luego «cambia de modelo» si quieres otro. Las claves nunca se pegan en el chat: viven en tu chase.env.")
 	return b.String()
 }
 

@@ -112,6 +112,89 @@ func TestHandleStrangerAndOwner(t *testing.T) {
 	}
 }
 
+// M-346: botones inline de proveedor/modelo y callback seguro.
+func TestBotonesProveedorModelo(t *testing.T) {
+	kb := keyboardFromButtons([]agent.ReplyButton{
+		{Label: "Groq", Say: "usa el proveedor groq"},
+		{Label: "🧠 Cambiar modelo", Say: "cambia de modelo"},
+		{Label: "largo", Say: strings.Repeat("x", 80)},
+	})
+	flat := 0
+	for _, row := range kb {
+		for _, btn := range row {
+			flat++
+			if len(btn.CallbackData) > 64 {
+				t.Fatalf("callback_data >64: %q", btn.CallbackData)
+			}
+		}
+	}
+	if flat != 2 {
+		t.Fatalf("botones en teclado = %d, quiero 2 (el largo se omite)", flat)
+	}
+	for say, want := range map[string]bool{
+		"cambia de proveedor": true, "usa el proveedor groq": true,
+		"/model 3": true, "/model 0": false, "borra todo": false,
+		"usa el proveedor groq; rm": false,
+	} {
+		if got := validButtonSay(say); got != want {
+			t.Fatalf("validButtonSay(%q)=%v quiero %v", say, got, want)
+		}
+	}
+
+	var sent []string
+	var markups []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		if strings.HasSuffix(r.URL.Path, "/sendMessage") {
+			sent = append(sent, payload["text"].(string))
+			if mk, ok := payload["reply_markup"]; ok {
+				b, _ := json.Marshal(mk)
+				markups = append(markups, string(b))
+			}
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+	}))
+	defer srv.Close()
+	a, err := agent.New("../../examples/cerebro", t.TempDir()+"/ledger.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot := New(Config{
+		Token: "test-token", OwnerIDs: map[int64]bool{42: true},
+		StorePath: t.TempDir() + "/telegram-access.json",
+		APIBase:   srv.URL, HTTP: srv.Client(),
+	}, a)
+	// /start del dueño trae botones de proveedor/modelo.
+	var u update
+	raw := []byte(`{"update_id":1,"message":{"text":"/start","chat":{"id":42,"type":"private"},"from":{"id":42}}}`)
+	_ = json.Unmarshal(raw, &u)
+	bot.handle(u)
+	if len(markups) != 1 || !strings.Contains(markups[0], "say:cambia de proveedor") ||
+		!strings.Contains(markups[0], "inline_keyboard") {
+		t.Fatalf("start sin botones: sent=%v markups=%v", sent, markups)
+	}
+	// Callback del dueño: equivale a escribir la frase.
+	sent, markups = nil, nil
+	raw = []byte(`{"update_id":2,"callback_query":{"id":"cb1","data":"say:que proveedor usas","from":{"id":42},"message":{"chat":{"id":42,"type":"private"}}}}`)
+	_ = json.Unmarshal(raw, &u)
+	bot.handle(u)
+	bot.filita.WaitIdle("telegram:42", 5*time.Second)
+	joined := strings.Join(sent, "\n")
+	if !strings.Contains(joined, "Proveedor") && !strings.Contains(joined, "API activa") {
+		t.Fatalf("callback dueño sin respuesta de estado: %v", sent)
+	}
+	// Callback de no-dueño: no cambia nada ni responde estado.
+	sent = nil
+	raw = []byte(`{"update_id":3,"callback_query":{"id":"cb2","data":"say:cambia de proveedor","from":{"id":7},"message":{"chat":{"id":7,"type":"private"}}}}`)
+	_ = json.Unmarshal(raw, &u)
+	bot.handle(u)
+	bot.filita.WaitIdle("telegram:7", 5*time.Second)
+	if len(sent) != 0 {
+		t.Fatalf("callback no-dueño respondió: %v", sent)
+	}
+}
+
 func quote(s string) string { b, _ := json.Marshal(s); return string(b) }
 func itoa(n int64) string {
 	if n == 0 {

@@ -61,6 +61,37 @@ func TestProveedorAnswerNatural(t *testing.T) {
 		a.Client.Provider != "groq" {
 		t.Fatalf("sin clave = %q ok=%v", rep.Text, ok)
 	}
+	// M-346 frases abiertas + botones: estado, lista y caída de
+	// la API en palabras normales, con opciones tocables.
+	for _, msg := range []string{
+		"¿cuál es tu modelo?", "cámbiame de proveedor por favor",
+		"se cayó la api", "muéstrame los proveedores",
+		"quiero otra api", "prueba el proveedor",
+	} {
+		rep, ok = a.proveedorAnswer(msg, normLow(msg))
+		if !ok || len(rep.Buttons) == 0 {
+			t.Fatalf("%q = ok=%v botones=%d texto=%q", msg, ok, len(rep.Buttons), rep.Text)
+		}
+		for _, btn := range rep.Buttons {
+			if btn.Label == "" || btn.Say == "" {
+				t.Fatalf("%q botón vacío: %+v", msg, btn)
+			}
+		}
+	}
+	// La lista trae botón del proveedor listo (groq) y no de uno
+	// sin clave (mistral, sin MISTRAL_API_KEY en este test).
+	rep, ok = a.proveedorAnswer("cambia de proveedor", normLow("cambia de proveedor"))
+	if !ok {
+		t.Fatal("lista de proveedores no respondió")
+	}
+	var groqBtn, mistralBtn bool
+	for _, btn := range rep.Buttons {
+		groqBtn = groqBtn || btn.Say == "usa el proveedor groq"
+		mistralBtn = mistralBtn || btn.Say == "usa el proveedor mistral"
+	}
+	if !groqBtn || mistralBtn {
+		t.Fatalf("botones lista: groq=%v mistral=%v botones=%+v", groqBtn, mistralBtn, rep.Buttons)
+	}
 	// Conversación común no secuestrada; número sin lista tampoco.
 	if _, ok := a.proveedorAnswer("cuéntame un chiste", normLow("cuéntame un chiste")); ok {
 		t.Fatal("conversación secuestrada")

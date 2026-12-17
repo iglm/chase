@@ -89,6 +89,20 @@ func TestModelCommandListFilterSwitchPersist(t *testing.T) {
 	if a.Client.Cheap != "openrouter/auto" {
 		t.Fatalf("natural switch: %s cheap=%s", rep.Text, a.Client.Cheap)
 	}
+	// M-346: frases abiertas de lista/cambio + botones de modelo.
+	rep, _ = a.Answer("muéstrame los modelos por favor", false)
+	if !strings.Contains(rep.Text, "disponibles") || len(rep.Buttons) == 0 ||
+		rep.Buttons[0].Say != "/model 1" {
+		t.Fatalf("lista abierta: %s botones=%+v", rep.Text, rep.Buttons)
+	}
+	rep, _ = a.Answer("cámbiame el modelo a deepseek/deepseek-v4.1-flash por favor", false)
+	if a.Client.Cheap != "deepseek/deepseek-v4.1-flash" {
+		t.Fatalf("cambiame: %s cheap=%s", rep.Text, a.Client.Cheap)
+	}
+	rep, _ = a.Answer("ponme el modelo openrouter/auto", false)
+	if a.Client.Cheap != "openrouter/auto" {
+		t.Fatalf("ponme: %s cheap=%s", rep.Text, a.Client.Cheap)
+	}
 }
 
 func TestModelCommandNoAPI(t *testing.T) {

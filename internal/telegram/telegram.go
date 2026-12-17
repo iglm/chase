@@ -92,7 +92,21 @@ func ParseAllowedIDs(s string) map[int64]bool {
 func (c Config) Allowed(userID int64) bool { return c.AllowedIDs[userID] }
 
 type update struct {
-	UpdateID int64 `json:"update_id"`
+	UpdateID      int64 `json:"update_id"`
+	CallbackQuery *struct {
+		ID   string `json:"id"`
+		Data string `json:"data"`
+		From *struct {
+			ID    int64 `json:"id"`
+			IsBot bool  `json:"is_bot"`
+		} `json:"from"`
+		Message *struct {
+			Chat struct {
+				ID   int64  `json:"id"`
+				Type string `json:"type"`
+			} `json:"chat"`
+		} `json:"message"`
+	} `json:"callback_query"`
 	Message  *struct {
 		Text    string `json:"text"`
 		Caption string `json:"caption"`
@@ -157,6 +171,7 @@ func New(cfg Config, a *agent.Agent) *Bot {
 			b.log.Printf("chat=%d ruta=%s tokens=%d+%d", id, rep.Route, rep.Input, rep.Output)
 		}
 		b.send(id, rep.Text)
+		b.sendButtons(id, rep.Buttons)
 	})
 	return b
 }
@@ -250,6 +265,108 @@ func (b *Bot) send(chatID int64, text string) {
 			return
 		}
 	}
+}
+
+// --- Botones inline (cambio fácil de proveedor/modelo) --------
+// El texto siempre va completo y durable por send(); los botones
+// van en un mensaje corto aparte, best-effort: si ese envío
+// falla, responder el número o la frase sigue funcionando igual.
+
+type inlineButton struct {
+	Text         string `json:"text"`
+	CallbackData string `json:"callback_data"`
+}
+
+// keyboardFromButtons arma el teclado inline: callback_data es
+// "say:<frase>", la misma frase que el dueño escribiría. Frases
+// que no caben en los 64 bytes de Telegram se omiten.
+func keyboardFromButtons(buttons []agent.ReplyButton) [][]inlineButton {
+	var rows [][]inlineButton
+	var row []inlineButton
+	flush := func() {
+		if len(row) > 0 {
+			rows = append(rows, row)
+			row = nil
+		}
+	}
+	for _, btn := range buttons {
+		data := "say:" + btn.Say
+		if btn.Label == "" || btn.Say == "" || len(data) > 64 {
+			continue
+		}
+		label := btn.Label
+		if r := []rune(label); len(r) > 48 {
+			label = string(r[:47]) + "…"
+		}
+		row = append(row, inlineButton{Text: label, CallbackData: data})
+		if len(row) == 2 || len([]rune(label)) > 22 {
+			flush()
+		}
+	}
+	flush()
+	return rows
+}
+
+func (b *Bot) sendButtons(chatID int64, buttons []agent.ReplyButton) {
+	kb := keyboardFromButtons(buttons)
+	if len(kb) == 0 {
+		return
+	}
+	if _, err := b.api("sendMessage", map[string]any{
+		"chat_id":      chatID,
+		"text":         "Toca una opción 👇 (o escríbelo normal, igual funciona)",
+		"reply_markup": map[string]any{"inline_keyboard": kb},
+	}); err != nil {
+		b.log.Printf("botones chat=%d: %v", chatID, err)
+	}
+}
+
+// validButtonSay: solo frases de cambio de proveedor/modelo que
+// Chase mismo pone en botones. Un callback con otra cosa se
+// ignora: tocar un botón nunca ejecuta texto arbitrario.
+func validButtonSay(say string) bool {
+	switch say {
+	case "cambia de proveedor", "cambia de modelo", "prueba la api",
+		"que proveedor usas":
+		return true
+	}
+	if strings.HasPrefix(say, "usa el proveedor ") {
+		id := strings.TrimPrefix(say, "usa el proveedor ")
+		return id != "" && !strings.ContainsAny(id, " /")
+	}
+	if strings.HasPrefix(say, "/model ") {
+		n, err := strconv.Atoi(strings.TrimPrefix(say, "/model "))
+		return err == nil && n >= 1 && n <= 99
+	}
+	return false
+}
+
+// handleCallback: tocar un botón equivale a escribir su frase.
+// Solo dueño, solo chat privado: cambiar proveedor/modelo es
+// configuración de Chase, no de un aprobado ni de un grupo.
+func (b *Bot) handleCallback(u update) {
+	cb := u.CallbackQuery
+	if cb == nil || cb.From == nil || cb.Message == nil {
+		return
+	}
+	chatID := cb.Message.Chat.ID
+	answer := func(text string) {
+		_, _ = b.api("answerCallbackQuery", map[string]any{
+			"callback_query_id": cb.ID, "text": text,
+		})
+	}
+	if cb.Message.Chat.Type != "private" || !b.isOwner(b.state(), cb.From.ID) {
+		answer("Eso lo hace solo el dueño 🐶.")
+		return
+	}
+	say, ok := strings.CutPrefix(cb.Data, "say:")
+	if !ok || !validButtonSay(say) {
+		answer("Ese botón ya no vale; dime «cambia de proveedor».")
+		return
+	}
+	answer("Va 🐶")
+	b.filita.Submit(fmt.Sprintf("telegram:%d", chatID),
+		fmt.Sprintf("telegram:%d", chatID), say, false)
 }
 
 // chunkText splits a reply under Telegram's 4096-char message limit.
@@ -403,6 +520,10 @@ func (b *Bot) requestPairing(chatID, uid int64) {
 // only get the pairing flow on /start; everything else from them is
 // ignored silently. Group chats are ignored: private only.
 func (b *Bot) handle(u update) {
+	if u.CallbackQuery != nil {
+		b.handleCallback(u)
+		return
+	}
 	if u.Message == nil || u.Message.From == nil {
 		return
 	}
@@ -450,6 +571,13 @@ func (b *Bot) handle(u update) {
 			msg += "\nComo dueño puedes: /pending, /approve <código o ID>, /deny <código o ID>, /revoke <ID>, /users."
 		}
 		b.send(chatID, msg)
+		if b.isOwner(st, uid) {
+			b.sendButtons(chatID, []agent.ReplyButton{
+				{Label: "🔀 Cambiar proveedor", Say: "cambia de proveedor"},
+				{Label: "🧠 Cambiar modelo", Say: "cambia de modelo"},
+				{Label: "❓ Qué modelo usas", Say: "que proveedor usas"},
+			})
+		}
 		return
 	}
 	// Descargar el modelo local y cambiar el proveedor es del
@@ -572,7 +700,7 @@ func (b *Bot) Run(ctx context.Context) error {
 		default:
 		}
 		raw, err := b.api("getUpdates", map[string]any{
-			"offset": offset, "timeout": 50, "allowed_updates": []string{"message"},
+			"offset": offset, "timeout": 50, "allowed_updates": []string{"message", "callback_query"},
 		})
 		if err != nil {
 			b.log.Printf("getUpdates: %v (reintento en %s)", err, backoff)

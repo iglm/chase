@@ -18,6 +18,11 @@ func TestProviderIntentFuzzyLucas(t *testing.T) {
 		{"quiero cambiar de provedor", "", true},
 		{"pasame al local", "local", true},
 		{"usa 7api porfa", "7api", true},
+		{"ponme mistral por favor", "mistral", true},
+		{"conectame a openai", "openai", true},
+		{"quiero usar grok", "grok", true},
+		{"cambiame a ollama-cloud", "ollama-cloud", true},
+		{"dejame en deepseek", "deepseek", true},
 		{"cambia a openrouter", "openrouter", true},
 		{"cambair de appi", "", true},
 		{"precio del proveedor de fertilizante en Sevilla", "", false},
@@ -45,6 +50,13 @@ func TestProviderHelpAnswerLucas(t *testing.T) {
 	}
 	if strings.Contains(rep.Text, "Comprobar que el resultado") {
 		t.Fatalf("frase de protocolo entregada:\n%s", rep.Text)
+	}
+	// La ayuda nunca nombra el proveedor silencioso (M-346).
+	if strings.Contains(strings.ToLower(rep.Text), "7api") {
+		t.Fatalf("ayuda nombra proveedor silencioso:\n%s", rep.Text)
+	}
+	if len(rep.Buttons) == 0 {
+		t.Fatalf("ayuda sin botones para Telegram:\n%s", rep.Text)
 	}
 }
 
