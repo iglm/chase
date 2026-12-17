@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.5] — "descárgalo" really downloads the local model
+
+Full note: [docs/version-0.22.5.en.md](docs/version-0.22.5.en.md)
+
+### Fixed
+- M-328 local-model offer persisted to a file (survives restarts/clones); bare "descárgalo" recommends by RAM and downloads model+engine, tests, switches live and persists; immediate ack, progress via "cómo va la descarga" and clear retry on failure.
+
 ## [0.22.4] — Switch API/model in one tap + local algorithms
 
 Full note: [docs/version-0.22.4.en.md](docs/version-0.22.4.en.md)

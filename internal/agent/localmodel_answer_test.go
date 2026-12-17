@@ -89,3 +89,39 @@ func TestIsLocalModelInstallCommand(t *testing.T) {
 		t.Fatal("pregunta no es orden")
 	}
 }
+
+// Regresión fallo en vivo 2026-12-16: recomendación -> reinicio/
+// clon nuevo (pendiente solo en memoria se perdía) -> «descárgalo»
+// no descargaba nada. La oferta persistida + la orden a secas
+// deben ejecutar igual.
+func TestDescargaloTrasReinicioYsinRecomendacion(t *testing.T) {
+	a := fakeLocalModel(t, 15)
+	dir := t.TempDir()
+	a.LedgerPath = filepath.Join(dir, "ledger.jsonl")
+	a.Cerebro = dir
+	rep, err := a.Answer("¿cuál es el modelo local más adecuado para este equipo?", false)
+	if err != nil || !strings.Contains(rep.Text, "descárgalo") {
+		t.Fatalf("recomendación: %v %s", err, rep.Text)
+	}
+	// Agente nuevo, como tras reiniciar el servicio: sin memoria.
+	b := fakeLocalModel(t, 15)
+	b.LedgerPath = a.LedgerPath
+	b.Cerebro = dir
+	rep, err = b.Answer("descárgalo", false)
+	if err != nil || !strings.Contains(rep.Text, "Listo y probado") ||
+		b.Client.Cheap != "qwen2.5-1.5b-instruct" {
+		t.Fatalf("descárgalo tras reinicio debe descargar: %v %s / %+v", err, rep.Text, b.Client)
+	}
+	// Sin recomendación previa, la frase exacta también descarga
+	// el recomendado por RAM.
+	c := fakeLocalModel(t, 15)
+	c.LedgerPath = filepath.Join(t.TempDir(), "ledger.jsonl")
+	rep, err = c.Answer("descárgalo", false)
+	if err != nil || !strings.Contains(rep.Text, "Listo y probado") ||
+		c.Client.Cheap != "qwen2.5-1.5b-instruct" {
+		t.Fatalf("descárgalo sin recomendación: %v %s", err, rep.Text)
+	}
+	if !IsLocalModelInstallCommand("descárgalo") {
+		t.Fatal("la frase exacta es orden de instalación (puerta dueño)")
+	}
+}

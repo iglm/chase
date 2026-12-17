@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.5] — «descárgalo» descarga de verdad el modelo local
+
+Nota completa: [docs/version-0.22.5.md](docs/version-0.22.5.md)
+
+### Fixed
+- M-328 oferta de modelo local persistida en archivo (sobrevive reinicio/clones); «descárgalo» sin recomendación previa recomienda por RAM y descarga modelo+motor, prueba, cambia en vivo y guarda; acuse inmediato, progreso con «cómo va la descarga» y reintento claro si falla.
+
 ## [0.22.4] — Cambiar de API/modelo en un toque + algoritmos locales
 
 Nota completa: [docs/version-0.22.4.md](docs/version-0.22.4.md)

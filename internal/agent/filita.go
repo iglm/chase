@@ -130,6 +130,13 @@ func (f *Filita) Submit(chat, session, msg string, strong bool) {
 		f.deliver(chat, Reply{Text: text, Route: "filita"})
 		return
 	}
+	if IsLocalModelInstallCommand(msg) {
+		// Acuse inmediato: descargar ~1 GB no puede parecer
+		// silencio (fallo en vivo 2026-12-16). El resultado
+		// final llega al terminar; «cómo va la descarga» da
+		// el progreso en cualquier momento.
+		f.deliver(chat, Reply{Text: "Descargando el modelo local recomendado para tu RAM y mi motor propio 🐶. Puede tardar según tu internet; te aviso al quedar probado y trabajando. Pregúntame «cómo va la descarga» cuando quieras.", Route: "tool"})
+	}
 	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix()}, true)
 }
 

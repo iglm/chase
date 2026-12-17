@@ -12,11 +12,13 @@ package agent
 // exactamente la fricción que Chase existe para quitar.
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/localmodel"
@@ -58,19 +60,115 @@ var (
 // prove it answers before claiming anything.
 func installLocalModel(m localmodel.Model) (modelPath, baseURL string, stop func(), err error) {
 	dir := localModelDir()
-	dst, err := localmodel.Download(m, dir, nil)
+	writeDownloadState(dir, "descargando modelo "+m.Name, 0, m.SizeBytes, "")
+	dst, err := localmodel.Download(m, dir, func(done, total int64) {
+		writeDownloadState(dir, "descargando modelo "+m.Name, done, total, "")
+	})
 	if err != nil {
+		writeDownloadState(dir, "error", 0, m.SizeBytes, err.Error())
 		return "", "", nil, err
 	}
-	bin, err := localmodel.EnsureEngine(dir, nil)
+	writeDownloadState(dir, "descargando motor propio", 0, 0, "")
+	bin, err := localmodel.EnsureEngine(dir, func(done, total int64) {
+		writeDownloadState(dir, "descargando motor propio", done, total, "")
+	})
 	if err != nil {
+		writeDownloadState(dir, "error", 0, 0, err.Error())
 		return "", "", nil, err
 	}
+	writeDownloadState(dir, "probando el modelo local", m.SizeBytes, m.SizeBytes, "")
 	eng, err := localmodel.StartEngine(bin, dst)
 	if err != nil {
+		writeDownloadState(dir, "error", 0, 0, err.Error())
 		return "", "", nil, err
 	}
+	writeDownloadState(dir, "listo y probado", m.SizeBytes, m.SizeBytes, "")
 	return dst, eng.BaseURL, eng.Stop, nil
+}
+
+// Estado de descarga en archivo: «cómo va la descarga» lo lee
+// desde cualquier canal/clon, y el acuse de la filita no es la
+// única señal durante una descarga de ~1 GB.
+type downloadState struct {
+	Stage string `json:"stage"`
+	Done  int64  `json:"done"`
+	Total int64  `json:"total"`
+	Error string `json:"error,omitempty"`
+	Unix  int64  `json:"unix"`
+}
+
+func downloadStatePath(dir string) string {
+	return filepath.Join(dir, "descarga-estado.json")
+}
+
+func writeDownloadState(dir, stage string, done, total int64, errText string) {
+	_ = os.MkdirAll(dir, 0o755)
+	b, err := json.Marshal(downloadState{Stage: stage, Done: done, Total: total,
+		Error: errText, Unix: time.Now().Unix()})
+	if err == nil {
+		_ = os.WriteFile(downloadStatePath(dir), b, 0o600)
+	}
+}
+
+func readDownloadState(dir string) (downloadState, bool) {
+	b, err := os.ReadFile(downloadStatePath(dir))
+	if err != nil {
+		return downloadState{}, false
+	}
+	var st downloadState
+	if json.Unmarshal(b, &st) != nil {
+		return downloadState{}, false
+	}
+	return st, true
+}
+
+// Oferta pendiente persistida (causa raíz M-328, fallo en vivo
+// 2026-12-16): antes vivía solo en memoria del Agent, así que
+// un reinicio del servicio, otro chat/clon del desktop o una
+// recomendación de otra superficie dejaban «descárgalo» sin
+// ruta determinista y no descargaba nada. Ahora la oferta se
+// guarda en archivo junto al ledger y sobrevive a todo eso.
+type localModelOffer struct {
+	ModelID string `json:"model_id"`
+	Unix    int64  `json:"unix"`
+}
+
+func (a *Agent) localModelOfferPath() string {
+	dir := filepath.Dir(a.LedgerPath)
+	if dir == "" || dir == "." {
+		dir = a.Cerebro
+	}
+	if dir == "" {
+		dir = "."
+	}
+	return filepath.Join(dir, "modelo-local-pendiente.json")
+}
+
+func (a *Agent) saveLocalModelOffer(modelID string) {
+	b, err := json.Marshal(localModelOffer{ModelID: modelID, Unix: time.Now().Unix()})
+	if err == nil {
+		_ = os.WriteFile(a.localModelOfferPath(), b, 0o600)
+	}
+}
+
+func (a *Agent) hasLocalModelOffer() bool {
+	if a.pendingLocalModel {
+		return true
+	}
+	b, err := os.ReadFile(a.localModelOfferPath())
+	if err != nil {
+		return false
+	}
+	var o localModelOffer
+	if json.Unmarshal(b, &o) != nil {
+		return false
+	}
+	return time.Since(time.Unix(o.Unix, 0)) <= 7*24*time.Hour
+}
+
+func (a *Agent) clearLocalModelOffer() {
+	a.pendingLocalModel = false
+	_ = os.Remove(a.localModelOfferPath())
 }
 
 func localModelDir() string {
@@ -115,9 +213,33 @@ func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 		return det(fmt.Sprintf("Te preparo para campo sin señal 🐶: descargo %s y mi propio motor una sola vez y quedan como reserva. Con internet sigo usando tu API tal cual, sin cambiar proveedor ni clave; sin internet respondo con el modelo local, sin costo por uso. ¿Lo descargo ahora? Si dices que no, no insisto.", m.Name))
 	}
 
-	// «sí / descárgalo» tras la oferta: ejecuta, no saluda.
-	if a.pendingLocalModel && localModelYesRe.MatchString(low) {
-		a.pendingLocalModel = false
+	// Progreso consultable desde cualquier canal.
+	if regexp.MustCompile(`^(como va la descarga|como va|estado de la descarga|ya descargo|ya descargaste|cuanto falta)[?.! ]*$`).MatchString(low) {
+		if st, ok := readDownloadState(localModelDir()); ok {
+			if st.Error != "" {
+				return det("La descarga del modelo local falló 🐶: " + st.Error +
+					"\nDime «descárgalo» otra vez y reintento desde donde quedó; sigues con tu configuración actual.")
+			}
+			if st.Total > 0 {
+				return det(fmt.Sprintf("Descarga del modelo local: %s, %d%% (%d de %d MB) 🐶. Te aviso al terminar y quedar probado.",
+					st.Stage, st.Done*100/st.Total, st.Done>>20, st.Total>>20))
+			}
+			return det("Descarga del modelo local: " + st.Stage + " 🐶. Te aviso al terminar y quedar probado.")
+		}
+		return det("No hay descarga de modelo local en curso 🐶. Dime «descárgalo» y descargo el recomendado para tu RAM con mi motor propio.")
+	}
+	// «sí / descárgalo» tras la oferta: ejecuta, no saluda. La
+	// oferta vale en memoria o persistida (reinicio/otro clon).
+	if a.hasLocalModelOffer() && localModelYesRe.MatchString(low) {
+		a.clearLocalModelOffer()
+		return det(a.doInstallLocalModel())
+	}
+	// «descárgalo» a secas, sin recomendación previa en este
+	// hilo: es una orden clara del dueño (Telegram ya la limita
+	// al dueño); se recomienda por RAM y se descarga, nunca se
+	// devuelve la tarea ni se pierde en conversación.
+	if regexp.MustCompile(`^(descargalo|descargala|instalalo|bajalo)[.! ]*$`).MatchString(low) {
+		a.clearLocalModelOffer()
 		return det(a.doInstallLocalModel())
 	}
 	if !localModelIntentRe.MatchString(low) {
@@ -134,11 +256,13 @@ func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 	// la RAM real de ESTE equipo y ofrece hacerlo él mismo.
 	h := localModelDetect()
 	desc := localmodel.Describe(h, os.Getenv("CHASE_LANG"))
-	if _, ok := localmodel.Recommend(h); !ok {
-		a.pendingLocalModel = false
+	m, ok := localmodel.Recommend(h)
+	if !ok {
+		a.clearLocalModelOffer()
 		return det("🐶 " + desc)
 	}
 	a.pendingLocalModel = true
+	a.saveLocalModelOffer(m.ID)
 	return det("🐶 " + desc + "\n\nNo tienes que instalar nada: yo descargo el modelo y mi propio motor, lo pruebo y quedo trabajando con él aquí mismo, igual que en terminal. Dime «descárgalo» y lo hago ya; si prefieres seguir con tu API, no toco nada.")
 }
 
@@ -150,8 +274,11 @@ func (a *Agent) doInstallLocalModel() string {
 	}
 	dst, baseURL, stop, err := localModelInstall(m)
 	if err != nil {
-		return fmt.Sprintf("No pude dejar el modelo local listo 🐶 (sigues con tu configuración actual, sin cambios): %v", err)
+		a.pendingLocalModel = true
+		a.saveLocalModelOffer(m.ID)
+		return fmt.Sprintf("No pude dejar el modelo local listo 🐶 (sigues con tu configuración actual, sin cambios). Causa: %v\nDestino: %s. Dime «descárgalo» otra vez y reintento; lo ya descargado se reutiliza.", err, localModelDir())
 	}
+	a.clearLocalModelOffer()
 	// Persistir igual que terminal: al reiniciar, el motor propio
 	// arranca solo (MaybeStartFromEnv). CHASE_API_BASE queda vacío
 	// para no apuntar a un puerto muerto de esta sesión.
@@ -196,7 +323,7 @@ func (a *Agent) doInstallOfflineReserve() string {
 	}
 	dst, baseURL, stop, err := localModelInstall(m)
 	if err != nil {
-		return fmt.Sprintf("No pude dejar la reserva offline lista 🐶 (tu API sigue igual, sin cambios): %v", err)
+		return fmt.Sprintf("No pude dejar la reserva offline lista 🐶 (tu API sigue igual, sin cambios). Causa: %v\nDime «descárgalo» y reintento como modelo local.", err)
 	}
 	if a.localEngineStop != nil {
 		a.localEngineStop()
