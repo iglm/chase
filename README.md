@@ -468,7 +468,7 @@ Fetch Models, Save agent; y la pestaña Local CLI):
 [docs/conectar-plataforma.md](docs/conectar-plataforma.md).
 
 **API compatible con OpenAI** (`POST /v1/chat/completions`,
-`GET /v1/models`, modelos `chase` y `chase-strong`, streaming SSE
+`GET /v1/models`, modelo único `chase` con escalación automática interna, streaming SSE
 con `"stream": true`). Sesión por header `X-Chase-Session` o campo
 `user` del body. Sin token solo responde en loopback; para otra
 máquina o plataforma define el token y la dirección:

@@ -67,16 +67,24 @@ In the platform, open **API / CLI agents**, keep the
 | Display name | `Chase` |
 | Base URL | `http://YOUR-SERVER-IP:18787/v1` |
 | API key | the `CHASE_AGENT_API_TOKEN` you generated |
-| Model name | `chase` (or `chase-strong` for the strong tier) |
+| Model name | `chase` (only model; Chase escalates internally by difficulty) |
 | Supports Vision | unchecked (Chase does not declare vision here) |
 
 The **Base URL** is your server's address as seen from the device
 running the platform. Examples:
 
 - Same machine: `http://127.0.0.1:18787/v1`
-- Tailscale private network: `http://100.x.x.x:18787/v1` (your
-  server's Tailscale IP; phone and server see each other without
-  exposing anything to the internet).
+- **On mobile, use the public HTTPS URL**:
+  `https://chase.yourdomain.com/v1`. A private IP (Tailscale
+  `100.x.x.x` or LAN `192.168.x.x`) **never arrives** from
+  mobile data when the phone is not inside that private network:
+  the platform reports "error sending request". Set
+  `CHASE_PUBLIC_API_URL=https://chase.yourdomain.com/v1` in your
+  `chase.env` and the `/api` command hands you that address from
+  the start, before any private IP.
+- Tailscale private network: `http://100.x.x.x:18787/v1` (only
+  when the device running the platform is inside your
+  Tailscale).
 - Home LAN: `http://192.168.1.50:18787/v1`
 - Domain with HTTPS (reverse proxy): `https://chase.yourdomain.com/v1`
 
@@ -86,10 +94,10 @@ Note the Base URL ends in `/v1`: the platform appends
 ### 3. Fetch Models and Save
 
 1. Tap **Fetch Models**: the platform calls `GET /v1/models`
-   with your token and should list `chase` and `chase-strong`.
-   If they appear, the connection and token are right.
-2. Pick `chase` as the model (or `chase-strong` if you want that
-   agent to always answer with the strong tier).
+   with your token and should list `chase`.
+   If it appears, the connection and token are right.
+2. Pick `chase`, the only model: escalation to the strong
+   tier is automatic by task difficulty.
 3. Tap **Save agent**, then **Done**. Chase shows up as one more
    agent and you can add it to group chats with the others.
 

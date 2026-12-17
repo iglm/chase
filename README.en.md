@@ -466,7 +466,7 @@ Save agent; plus the Local CLI tab):
 [docs/conectar-plataforma.en.md](docs/conectar-plataforma.en.md).
 
 **OpenAI-compatible API** (`POST /v1/chat/completions`,
-`GET /v1/models`, models `chase` and `chase-strong`, SSE streaming
+`GET /v1/models`, single model `chase` with automatic internal escalation, SSE streaming
 with `"stream": true`). Session via the `X-Chase-Session` header
 or the body's `user` field. With no token it answers loopback
 only; for another machine or platform set the token and address:

@@ -63,7 +63,7 @@ func TestOpenAIAPIChatModelsYUsage(t *testing.T) {
 	}
 	// Models.
 	rec = oaCall(t, s, "GET", "/v1/models", "", "token-de-prueba", "203.0.113.9:40000")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"chase-strong"`) {
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), `"chase-strong"`) {
 		t.Fatalf("models: %d %s", rec.Code, rec.Body.String())
 	}
 }

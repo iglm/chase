@@ -26,6 +26,7 @@ func TestAPICommandGeneraTokenPersistenteYArranca(t *testing.T) {
 	t.Setenv("CHASE_ENV_FILE", envPath)
 	t.Setenv("CHASE_AGENT_API_TOKEN", "")
 	t.Setenv("CHASE_API_ADDR", "")
+	t.Setenv("CHASE_PUBLIC_API_URL", "")
 	oldIP := detectReachableIP
 	detectReachableIP = func() string { return "100.115.218.51" }
 	defer func() { detectReachableIP = oldIP }()
@@ -104,5 +105,16 @@ func TestBaseURLWildcard(t *testing.T) {
 	}
 	if got := baseURLFor("127.0.0.1:8765"); got != "http://127.0.0.1:8765/v1" {
 		t.Fatalf("loopback explícito se respeta: %s", got)
+	}
+}
+
+func TestAPIPrefiereURLPublica(t *testing.T) {
+	t.Setenv("CHASE_PUBLIC_API_URL", "https://chase.example.cloud/v1")
+	if got := baseURLFor("100.115.218.51:18787"); got != "https://chase.example.cloud/v1" {
+		t.Fatalf("URL pública debe ganar a Tailscale: %s", got)
+	}
+	t.Setenv("CHASE_PUBLIC_API_URL", "https://chase.example.cloud/")
+	if got := baseURLFor("192.168.1.50:18787"); got != "https://chase.example.cloud/v1" {
+		t.Fatalf("URL pública sin /v1 se completa: %s", got)
 	}
 }

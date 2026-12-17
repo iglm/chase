@@ -67,16 +67,24 @@ En la plataforma, abre **API / CLI agents**, deja la pestaña
 | Display name | `Chase` |
 | Base URL | `http://IP-DE-TU-SERVIDOR:18787/v1` |
 | API key | el token `CHASE_AGENT_API_TOKEN` que generaste |
-| Model name | `chase` (o `chase-strong` para el nivel fuerte) |
+| Model name | `chase` (único modelo; Chase escala solo según dificultad) |
 | Supports Vision | sin marcar (Chase no declara visión por esta vía) |
 
 La **Base URL** es la dirección de tu servidor tal como la ve el
 dispositivo donde corre la plataforma. Ejemplos:
 
 - Misma máquina: `http://127.0.0.1:18787/v1`
-- Red privada Tailscale: `http://100.x.x.x:18787/v1` (la IP
-  Tailscale de tu servidor; así el teléfono y el servidor se ven
-  sin exponer nada a internet).
+- **En el móvil, usa la URL pública HTTPS**:
+  `https://chase.tudominio.com/v1`. Una IP privada (Tailscale
+  `100.x.x.x` o LAN `192.168.x.x`) **no llega** desde datos
+  móviles si el teléfono no está dentro de esa red privada: la
+  plataforma da «error sending request». Si defines
+  `CHASE_PUBLIC_API_URL=https://chase.tudominio.com/v1` en tu
+  `chase.env`, el comando `/api` te da esa dirección desde el
+  principio, antes que cualquier IP privada.
+- Red privada Tailscale: `http://100.x.x.x:18787/v1` (solo si
+  el dispositivo donde corre la plataforma está dentro de tu
+  Tailscale).
 - Red local de casa: `http://192.168.1.50:18787/v1`
 - Con dominio y HTTPS (proxy inverso): `https://chase.tudominio.com/v1`
 
@@ -86,10 +94,10 @@ Fíjate en que la Base URL termina en `/v1`: la plataforma añade
 ### 3. Fetch Models y Save
 
 1. Pulsa **Fetch Models**: la plataforma llama a
-   `GET /v1/models` con tu token y debe listar `chase` y
-   `chase-strong`. Si aparecen, la conexión y el token están bien.
-2. Elige `chase` como modelo (o `chase-strong` si quieres que ese
-   agente responda siempre con el nivel fuerte).
+   `GET /v1/models` con tu token y debe listar solo
+   `chase`. Si aparece, la conexión y el token están bien.
+2. Elige `chase`, el único modelo: la escalación al nivel
+   fuerte es automática según la dificultad de cada tarea.
 3. Pulsa **Save agent** y luego **Done**. Chase aparece como un
    agente más y puedes meterlo en chats de grupo con los demás.
 

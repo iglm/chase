@@ -80,7 +80,6 @@ func (s *Server) openAIModels(w http.ResponseWriter, r *http.Request) {
 		"object": "list",
 		"data": []map[string]any{
 			{"id": "chase", "object": "model", "created": now, "owned_by": "chase"},
-			{"id": "chase-strong", "object": "model", "created": now, "owned_by": "chase"},
 		},
 	})
 }

@@ -125,9 +125,30 @@ func ensureAgentAPIToken() (token, addr string, err error) {
 	return token, addr, nil
 }
 
+// publicAPIURL returns CHASE_PUBLIC_API_URL (env or chase.env):
+// the public HTTPS address a phone outside the private network
+// can actually reach. When set it wins over any Tailscale/LAN IP
+// from the start — a private 100.x address never arrives from
+// mobile data.
+func publicAPIURL() string {
+	u := strings.TrimSpace(os.Getenv("CHASE_PUBLIC_API_URL"))
+	if u == "" {
+		u = readEnvValue(envfile.LoadedPath(), "CHASE_PUBLIC_API_URL")
+	}
+	u = strings.TrimRight(u, "/")
+	if u != "" && !strings.HasSuffix(u, "/v1") {
+		u += "/v1"
+	}
+	return u
+}
+
 // baseURLFor turns a listen addr into the copy-ready Base URL:
-// wildcard hosts become the reachable IP.
+// CHASE_PUBLIC_API_URL first, else wildcard hosts become the
+// reachable IP.
 func baseURLFor(addr string) string {
+	if u := publicAPIURL(); u != "" {
+		return u
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return "http://" + addr + "/v1"
@@ -173,7 +194,7 @@ func (a *Agent) connectAnswer(msg string) (Reply, bool) {
 			"API key: "+token+"\n"+
 			"Model name: chase\n"+
 			"Supports Vision: sin marcar\n\n"+
-			"Luego toca Fetch Models, elige chase, Save agent y Done. (chase-strong es el modelo fuerte.)\n"+
+			"Luego toca Fetch Models, elige chase, Save agent y Done. Yo escalo solo al nivel fuerte cuando la tarea lo exige.\n"+
 			"Esa API key es solo tuya: no la compartas ni la subas a GitHub.", "api-connect")
 	}
 	return Reply{}, false
