@@ -648,6 +648,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.chartAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := a.algoritmosAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.localToolsAnswer(msg); ok {
 		return rep, nil
 	}

@@ -10,12 +10,12 @@ import (
 	"strings"
 )
 
-// PhotoJPEG es la foto grande y colorida de Chase (Shih Tzu con
-// moño rojo y turquesa sobre fondo verde y dorado), incrustada en
-// el binario: se ve en el desktop y, renderizada en color
-// verdadero, al arrancar en terminal. Orden de Lucas 2026-12-15:
-// nada de carita ASCII fea; algo genial, grande y colorido, que
-// parezca una foto de un perro. 0 tokens, sin red.
+// PhotoJPEG es la foto oficial real de Chase, el Shih Tzu de
+// Lucas Mateo Tabares Franco (foto de 2025-06-15, la misma de
+// docs/assets/chase-oficial.jpg), incrustada en el binario: se
+// ve en el desktop y, renderizada en color verdadero, al
+// arrancar en terminal. Nada de carita ASCII ni imagen
+// generada: el perro verdadero. 0 tokens, sin red.
 //
 //go:embed chase-foto.jpg
 var PhotoJPEG []byte

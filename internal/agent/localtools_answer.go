@@ -41,6 +41,9 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 			"• foto gps <archivo.jpg> — fecha y coordenadas del encabezado EXIF\n" +
 			"• vigila url <https://...> — estado y vencimiento del certificado\n" +
 			"• doctor completo <carpeta> — salud local sin escribir nada\n" +
+			"• busca estos términos: broca, roya en mi memoria — muchos términos en una pasada (Aho-Corasick)\n" +
+			"• ruta más corta de casa a lote con tramos: casa-cruce 5, cruce-lote 2 — Dijkstra\n" +
+			"• corrige el tecleo: herramietnas — Levenshtein, y el tecleo cercano se ejecuta\n" +
 			"Guía completa: docs/fase-a-b-blindaje-herramientas.md")
 	case strings.HasPrefix(low, "duplicados en "):
 		dir := localToolsArg(trimmed, trimmed[:len("duplicados en ")])

@@ -232,7 +232,7 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 </header>
 <div id="wrap">
 <aside id="side">
-<img id="hero" src="/chase-foto.jpg" alt="Chase, el Shih Tzu de la casa, con su moño rojo y turquesa">
+<img id="hero" src="/chase-foto.jpg" alt="Chase, el Shih Tzu verdadero de Lucas Mateo Tabares Franco, foto oficial">
 <p class="sub">Habla normal, sin comandos. Los chats paralelos responden al tiempo, cada uno en lo suyo.</p>
 <input id="buscar" type="search" placeholder="🔎 Buscar chats y mensajes…" aria-label="Buscar chats">
 <div><h2>Chat principal</h2><div id="principal"></div></div>

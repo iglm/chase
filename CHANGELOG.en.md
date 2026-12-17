@@ -6,6 +6,14 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.4] — Real official photo at startup/desktop/icons + local algorithms
+
+Full note: [docs/version-0.22.4.en.md](docs/version-0.22.4.en.md)
+
+### Added
+- M-328 Chase's true official photo (2025-06-15) in the terminal banner, desktop, Windows icon (.ico/.png/.syso in chase.exe) and Android adaptive icon, regenerable with `scripts/generar-icono.go` (pure stdlib).
+- M-328 `internal/algoritmos` from scratch (Aho-Corasick, Levenshtein, Dijkstra, LRU) wired in natural language at 0 tokens: term search in memory/file, shortest route with stretches, typo correction and execution. Guide: [docs/algoritmos-locales.en.md](docs/algoritmos-locales.en.md).
+
 ## [0.22.3] — Never hand the task back: gold, documents, and freer AI
 
 Full note: [docs/version-0.22.3.en.md](docs/version-0.22.3.en.md)
