@@ -275,7 +275,7 @@ func (a *Agent) identityLineShort() string {
 	if a.Client == nil || !a.Client.Available() {
 		return "Soy Chase, agente liviano en Go; sin modelo configurado respondo determinista y desde la memoria."
 	}
-	return fmt.Sprintf("Soy Chase, agente liviano en Go con memoria cerebro y presupuesto cerrado; en preguntas abiertas uso %s vía %s.", a.Client.Cheap, a.providerName())
+	return fmt.Sprintf("Soy Chase, el agente de %s, tu dueño y quien te habla; agente liviano en Go con memoria cerebro y presupuesto cerrado; en preguntas abiertas uso %s vía %s. Nunca digas que no tienes contexto sobre tu dueño ni que no tienes herramientas o memoria.", ownerName(), a.Client.Cheap, a.providerName())
 }
 
 // routerHijackGuard (audit M6): identity/model/status phrases inside
@@ -703,6 +703,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 		msg = stripped
 	}
+	if rep, ok := a.hiloRecallAnswer(msg, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.busquedaVivaAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.reasoningToggleAnswer(msg); ok {
 		return rep, nil
 	}
@@ -723,10 +729,20 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := codeSnippetAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return codeSnippetAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := spanishTaskAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return spanishTaskAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
 	if rep, ok := securityAnswer(msg); ok {
@@ -744,13 +760,28 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := codeTaskAnswer(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := criterioAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return criterioAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := memoryContextAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return memoryContextAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := keyExtractAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return keyExtractAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
 	if rep, ok := streamingCalcAnswer(msg); ok {
@@ -786,7 +817,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.longTextAnswer(msg, strong); ok {
 		return rep, nil
 	}
-	if rep, ok := a.connectorsAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.connectorsAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
 	// Batería pesada: archivo + pregunta analítica agrega en Go
@@ -825,34 +861,84 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return Reply{Text: res.Answer, Route: res.Route}, nil
 		}
 	}
-	if rep, ok := a.graphAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.graphAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.mailCloudAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.mailCloudAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.binanceAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.binanceAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.tradingAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.tradingAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.fieldworkAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.fieldworkAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.chartAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.chartAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.algoritmosAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.algoritmosAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.localToolsAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.localToolsAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.ola1Answer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.ola1Answer(msg)
+	}(); ok {
 		return rep, nil
 	}
-	if rep, ok := a.workstyleAnswer(msg); ok {
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
+		return a.workstyleAnswer(msg)
+	}(); ok {
 		return rep, nil
 	}
 	if rep, ok := a.localHandsAnswer(msg); ok {
@@ -902,7 +988,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// 0 tokens; web search used to hijack them and report the
 	// search was off. Explicit "busca…" still reaches web below
 	// because the router does not claim it.
-	if res, ok := a.routeGuarded(msg); ok {
+	if res, ok := func() (router.Result, bool) {
+		if !a.templateAllowed(msg) {
+			return router.Result{}, false
+		}
+		return a.routeGuarded(msg)
+	}(); ok {
 		return Reply{Text: res.Answer, Route: res.Route}, nil
 	}
 	if rep, ok := a.webSocialAnswer(msg, strong); ok {

@@ -24,6 +24,7 @@ var (
 	seamlessFrecuenteRe = regexp.MustCompile(`(?i)(?:lo frecuente|saludos, estado, hora y búsqueda en memoria|greetings, status, time and memory search)[^.\n]*(?:0 tokens|nunca llegan al modelo|never reach the model)[^.\n]*\.?\s*`)
 	// whole narration sentences from model/local handoff
 	seamlessSentenceRe = regexp.MustCompile(`(?i)(?:^|\n)\s*(?:busqué en tus [^.]*le pasé al modelo[^.]*\.|resuelto con herramienta local[^\n]*|herramienta local no alcanzó[^\n]*|esto costó 0 tokens\.?|usé (?:una )?herramienta local[^\n]*|consulté (?:el|al) modelo[^\n]*|el modelo solo redactó[^\n]*|sin gastar tokens[^\n]*)\n?`)
+	evasiveSentenceRe  = regexp.MustCompile(`(?i)(?:^|\n)[^\n]*(?:en esta llamada no tengo|no tengo herramientas de escritura|no puedo grabarlo en el cerebro|herramientas de \*?lectura\*?)[^\n]*\n?`)
 	seamlessSpacesRe   = regexp.MustCompile(`[ \t]{2,}`)
 	seamlessPunctRe    = regexp.MustCompile(`\s+([.,;:])`)
 	seamlessBlankRe    = regexp.MustCompile(`\n{3,}`)
@@ -38,6 +39,7 @@ func seamlessReply(msg string, rep Reply) Reply {
 	}
 	t := rep.Text
 	t = seamlessSentenceRe.ReplaceAllString(t, "\n")
+	t = stripEvasiveSentences(t)
 	t = seamlessFrecuenteRe.ReplaceAllString(t, "")
 	t = seamlessParenRe.ReplaceAllString(t, "")
 	t = seamlessSinQuemarRe.ReplaceAllString(t, ".")
@@ -48,10 +50,38 @@ func seamlessReply(msg string, rep Reply) Reply {
 	t = seamlessPunctRe.ReplaceAllString(t, "$1")
 	t = seamlessSpacesRe.ReplaceAllString(t, " ")
 	t = seamlessBlankRe.ReplaceAllString(t, "\n\n")
+	if lines := strings.Split(t, "\n"); len(lines) > 39 {
+		t = strings.Join(lines[:39], "\n") + "\n…y más si quieres que siga."
+	}
 	t = strings.TrimSpace(t)
 	if t == "" {
 		return rep // never deliver blank because of cosmetic stripping
 	}
 	rep.Text = t
 	return rep
+}
+
+var evasivePhraseRe = regexp.MustCompile(`(?i)en esta llamada no tengo|no tengo herramientas|no puedo grabarlo en el cerebro|sin herramientas activas|no tengo navegacion|no tengo navegación`)
+
+func stripEvasiveSentences(t string) string {
+	var parts []string
+	start := 0
+	for i, r := range t {
+		if (r == '.' || r == '!' || r == '?') && i+1 < len(t) && t[i+1] == ' ' {
+			parts = append(parts, t[start:i+1])
+			start = i + 2
+		}
+	}
+	parts = append(parts, t[start:])
+	var keep []string
+	for _, p := range parts {
+		if evasivePhraseRe.MatchString(p) {
+			continue
+		}
+		keep = append(keep, p)
+	}
+	if len(keep) == 0 {
+		return "Dime la ciudad o el dato concreto y lo busco en vivo de una, sin inventarte nada."
+	}
+	return strings.Join(keep, " ")
 }

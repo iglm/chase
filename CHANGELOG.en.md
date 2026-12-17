@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.30.0] — Root fix: model first
+
+Note: [docs/version-0.30.0.en.md](docs/version-0.30.0.en.md)
+
 ## [0.29.0] — Natural conversation
 
 Note: [docs/version-0.29.0.en.md](docs/version-0.29.0.en.md)

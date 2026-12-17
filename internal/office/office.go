@@ -890,3 +890,35 @@ func trimBOM(data []byte) []byte {
 }
 
 func isSpaceRune(r rune) bool { return unicode.IsSpace(r) }
+
+// FichaCompact is the human summary shown in chat when a document
+// arrives: at most ~15 lines, sheets/rows/named columns and what it
+// contains. Per-column statistics are never dumped unless asked.
+func (i Info) FichaCompact() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Archivo: %s (%s, %s)", i.Name, strings.ToUpper(i.Format), humanBytes(i.SizeBytes))
+	if len(i.Sheets) > 0 {
+		fmt.Fprintf(&b, "\nHojas: %d · filas totales: %s · columnas (máx.): %d", len(i.Sheets), formatES(float64(i.Rows), 0), i.Columns)
+		for idx, s := range i.Sheets {
+			if idx >= 6 {
+				fmt.Fprintf(&b, "\n- … y %d hojas más", len(i.Sheets)-6)
+				break
+			}
+			fmt.Fprintf(&b, "\n- %s: %s filas × %d columnas", s.Name, formatES(float64(s.Rows), 0), s.Columns)
+			if len(s.Header) > 0 && anyNonEmpty(s.Header) {
+				cols := trimmed(s.Header)
+				shown := cols
+				if len(shown) > 8 {
+					shown = append(append([]string{}, shown[:8]...), fmt.Sprintf("… +%d columnas", len(cols)-8))
+				}
+				fmt.Fprintf(&b, "\n  Columnas: %s", strings.Join(shown, " | "))
+			}
+		}
+	}
+	if i.Words > 0 {
+		fmt.Fprintf(&b, "\nContenido: %s palabras de texto extraído.", formatES(float64(i.Words), 0))
+	}
+	return b.String()
+}
+
+func (d Document) FichaCompact() string { return d.Info.FichaCompact() }

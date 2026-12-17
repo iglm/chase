@@ -526,7 +526,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "[dry · ~%d tokens de entrada · %d fragmentos]\n", est, n)
 		return
 	}
-	rep, err := a.Answer(msg, *strong)
+	rep, err := a.AnswerInSession("terminal:local", msg, *strong)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -604,7 +604,10 @@ func (s *Store) SetDocument(id, name, text string) {
 		return
 	}
 	if r := []rune(text); len(r) > MaxDocumentChars {
-		text = string(r[:MaxDocumentChars])
+		// Head + tail: names/totals often live at both ends; a
+		// plain head cut lost the owner rows of big sheets.
+		half := MaxDocumentChars / 2
+		text = string(r[:half]) + "\n[…documento largo, parte media omitida en el hilo…]\n" + string(r[len(r)-half:])
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -406,13 +406,23 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 			if err != nil {
 				return det("📄 "+err.Error(), "office")
 			}
-			text := doc.Ficha()
-			if q := searchQueryIn(trimmed); q != "" {
-				hits := doc.Search(q, 5)
-				if len(hits) > 0 {
-					text += "\n🔎 Coincidencias:"
-					for _, h := range hits {
-						text += "\n• " + h.Text
+			text := doc.FichaCompact()
+			q := searchQueryIn(trimmed)
+			if q == "" && mentionsOwner(normLow(trimmed)) {
+				q = "Lucas Mateo"
+			}
+			if q != "" {
+				// Row-level evidence, not isolated cells.
+				frags := relevantFragments(doc.Text, q, 5)
+				if len(frags) == 0 {
+					for _, h := range doc.Search(q, 5) {
+						frags = append(frags, h.Text)
+					}
+				}
+				if len(frags) > 0 {
+					text += "\n🔎 Según el archivo:"
+					for _, f := range frags {
+						text += "\n• " + f
 					}
 				}
 			}
