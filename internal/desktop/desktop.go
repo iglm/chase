@@ -32,6 +32,7 @@ import (
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/session"
+	"github.com/iglm/chase/internal/ui"
 )
 
 // MainChatID is the desktop main chat's session id. It predates

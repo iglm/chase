@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestProveedorAnswerNatural(t *testing.T) {
 			groqNum = i + 1
 		}
 	}
-	rep, ok = a.proveedorAnswer(strings.TrimSpace(strings.Repeat("", 0))+itoa(groqNum), itoa(groqNum))
+	rep, ok = a.proveedorAnswer(strings.TrimSpace(strings.Repeat("", 0))+strconv.Itoa(groqNum), strconv.Itoa(groqNum))
 	if !ok || a.Client.Provider != "groq" || !strings.Contains(rep.Text, "Listo") {
 		t.Fatalf("cambio por número = %q ok=%v provider=%s", rep.Text, ok, a.Client.Provider)
 	}
@@ -78,11 +79,4 @@ func (rt rewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	u.Scheme, u.Host = base.URL.Scheme, base.URL.Host
 	clone.URL = &u
 	return http.DefaultTransport.RoundTrip(clone)
-}
-
-func itoa(n int) string {
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return string(rune('0'+n/10)) + string(rune('0'+n%10))
 }
