@@ -599,7 +599,18 @@ func (b *builder) finish() Document {
 	if text != "" {
 		b.info.Lines = strings.Count(text, "\n") + 1
 	}
-	b.info.Words = len(strings.Fields(text))
+	b.info.Words = 0
+	{
+		inWord := false
+		for _, r := range text {
+			if unicode.IsSpace(r) {
+				inWord = false
+			} else if !inWord {
+				inWord = true
+				b.info.Words++
+			}
+		}
+	}
 	b.info.Characters = utf8.RuneCountInString(text)
 
 	for i, sheet := range b.sheets {

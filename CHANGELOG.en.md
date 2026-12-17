@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.7] — 500,000 rows without loading the table into RAM
+
+Full note: [docs/version-0.22.7.en.md](docs/version-0.22.7.en.md)
+
+### Fixed
+- M-328 the data route no longer loads the whole CSV/TSV/JSON into an in-memory table before checking intent: reading/auditing goes through the streaming office parser (500,000 rows: ~35 MB RSS, ~0.4 s measured); the in-memory table loads only when you ask for sum/average/group-by. Ficha word count without large allocations.
+
 ## [0.22.6] — No artificial limits: 777-entry Excel and 500,000 rows
 
 Full note: [docs/version-0.22.6.en.md](docs/version-0.22.6.en.md)

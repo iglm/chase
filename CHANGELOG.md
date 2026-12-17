@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.7] — 500.000 filas sin cargar la tabla en RAM
+
+Nota completa: [docs/version-0.22.7.md](docs/version-0.22.7.md)
+
+### Fixed
+- M-328 la ruta de datos ya no carga el CSV/TSV/JSON completo en una tabla en memoria antes de mirar la intención: leer/auditar va por el parser office en streaming (500.000 filas: ~35 MB RSS, ~0,4 s medidos); la tabla en memoria solo se carga si pides suma/promedio/agrupar. Conteo de palabras de la ficha sin asignaciones grandes.
+
 ## [0.22.6] — Sin límites artificiales: Excel de 777 entradas y 500.000 filas
 
 Nota completa: [docs/version-0.22.6.md](docs/version-0.22.6.md)

@@ -68,6 +68,14 @@ func (a *Agent) dataAnswer(msg string) (Reply, bool) {
 		return det(text, "book")
 	}
 	if ext == ".csv" || ext == ".tsv" || ext == ".json" {
+		// Intent gate BEFORE loading the table (M-328): plain
+		// reading/auditing a 500000-row file goes through the
+		// streaming office parser, never into an in-memory table.
+		// datatable loads only when the owner actually asks for
+		// an aggregate/grouping over it.
+		if !(strings.Contains(low, "suma") || strings.Contains(low, "promedio") || strings.Contains(low, "cuenta") || strings.Contains(low, "conteo") || strings.Contains(low, "analiza") || strings.Contains(low, "agrupa")) {
+			return Reply{}, false
+		}
 		f, err := os.Open(path)
 		if err != nil {
 			return det("📊 "+err.Error(), "data")
