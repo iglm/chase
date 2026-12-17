@@ -106,6 +106,7 @@ type Agent struct {
 	lastVerifyFailed  bool         // señal de escalación: el verificador rechazó el turno previo
 	auditMu           *sync.Mutex  // puntero: CloneForParallelChat comparte la cadena
 	auditChain        *audit.Chain // cadena SHA-256 perezosa junto al ledger
+	reserva *budget.ReservaLedger
 	pendingThoughts   []string     // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
@@ -677,7 +678,7 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 		return a.answerInner(msg, strong, sess)
 	}
 	a.turnDepth++
-	rep, err := a.answerInner(msg, strong, sess)
+	rep, err := a.reservaTurno(msg, func() (Reply, error) { return a.answerInner(msg, strong, sess) })
 	a.turnDepth--
 	auditRoute := rep.Route
 	if auditRoute == "" && err != nil {
@@ -723,6 +724,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// revelar secretos ni con confirma genérico y dosis sin
 	// datos se resuelven en Go; la identidad del dueño, local.
 	if rep, ok := integridadPreModelo(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.paquetesNuevosAnswer(msg, sess); ok {
 		return rep, nil
 	}
 	// «No sé» correcto (frente 4) antes que la web y que el
