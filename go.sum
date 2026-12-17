@@ -1,2 +1,4 @@
 github.com/iglm/lectura-web-universal v0.1.1 h1:Eb5T/qg2vBi8CpYIVgU7G80Q3I7lt0PBU5xHP8TOl48=
 github.com/iglm/lectura-web-universal v0.1.1/go.mod h1:Jo8QUalL59rXPNR8XKcOwcPx0l48x3khm77H+P83+70=
+github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e h1:MRM5ITcdelLK2j1vwZ3Je0FKVCfqOLp5zO6trqMLYs0=
+github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e/go.mod h1:XV66xRDqSt+GTGFMVlhk3ULuV0y9ZmzeVGR4mloJI3M=
