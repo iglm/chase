@@ -61,8 +61,27 @@ var (
 // naturalWebIntent returns (query, research, ok). research=true
 // means synthesise with citations (factual who/what questions);
 // plain search returns cited results at 0 model tokens.
+var marketAssetRe = regexp.MustCompile(`(?i)\b(oro|gold|xau|plata|silver|petroleo|petróleo|oil|bitcoin|btc|ethereum|eth|ada|trx|bnb|eur\s*/\s*usd|eurusd|usd\s*/\s*cop|usdcop|dolar|dólar)\b`)
+var marketAskRe = regexp.MustCompile(`(?i)\b(analiza|analizar|revisa|revisar|mira|mirar|como va|cómo va|como esta|cómo está|tendencia|al alza|a la baja|ala baja|sube|baja|precio|cotiza|cotizacion|cotización)\b`)
+
+// marketWebIntent: "puedes analizar el oro, está en tendencia al
+// alza o ala baja?" (Lucas, exact words) goes straight to cited
+// web research. Chase executes; it never answers by asking the
+// owner to rephrase as "busca precio del oro hoy" (M-317).
+func marketWebIntent(msg string) (string, bool) {
+	low := normLow(msg)
+	if !marketAssetRe.MatchString(low) || !marketAskRe.MatchString(low) {
+		return "", false
+	}
+	asset := marketAssetRe.FindString(low)
+	return asset + " precio actual tendencia semanal y mensual alza o baja " + strings.TrimSpace(msg), true
+}
+
 func naturalWebIntent(msg string) (string, bool, bool) {
 	trimmed := strings.TrimSpace(msg)
+	if q, ok := marketWebIntent(trimmed); ok {
+		return q, true, true
+	}
 	if m := suffixSearchRe.FindStringSubmatch(trimmed); m != nil {
 		if topic := strings.TrimSpace(m[1]); topic != "" {
 			return topic, true, true

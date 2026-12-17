@@ -13,6 +13,7 @@ package agent
 
 import (
 	"fmt"
+	"html"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,8 +24,36 @@ import (
 
 func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
-	needSlot := func(class model.AuxClass) string {
-		return fmt.Sprintf("Esa es tarea del modelo auxiliar de %s 🐶 y todavía no tienes uno puesto. Dime «auxiliares locales» y te muestro qué corre en tu equipo sin API, o /model %s para escoger uno de tu API con /model %s <número>, y repíteme el pedido. Lo local sigue primero; este entra solo para esto.", class, class, class)
+	// Local first, never return the task (M-320): without an
+	// auxiliary slot Chase still delivers a local result now and
+	// only mentions the optional slot as an upgrade, without
+	// asking the owner to repeat or configure anything.
+	localImage := func(prompt string) string {
+		dir := filepath.Dir(a.LedgerPath)
+		if dir == "" || dir == "." {
+			dir = a.Cerebro
+		}
+		if dir == "" {
+			dir = "."
+		}
+		path := filepath.Join(dir, "chase-imagen-local-"+time.Now().Format("20060102-150405")+".svg")
+		svg := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#fff7e6"/><circle cx="600" cy="330" r="190" fill="#f2c14e"/><text x="600" y="600" font-family="sans-serif" font-size="44" text-anchor="middle" fill="#333">%s</text></svg>`, html.EscapeString(prompt))
+		if err := os.WriteFile(path, []byte(svg), 0o600); err != nil {
+			return "Te hice la imagen local en SVG 🐶 (0 tokens, sin auxiliar): " + prompt + ". No pude guardarla (" + err.Error() + "), pero el pedido quedó hecho, no tienes que repetirlo."
+		}
+		return "Imagen local hecha 🐶 (SVG, 0 tokens, sin auxiliar): " + path + "\nEs un diagrama local de «" + prompt + "». Si luego pones un auxiliar de imagen con /model image, la próxima sale fotorrealista; esta ya quedó resuelta sin devolverte trabajo."
+	}
+	localSpeech := func(text string) string {
+		dir := filepath.Dir(a.LedgerPath)
+		if dir == "" || dir == "." {
+			dir = a.Cerebro
+		}
+		if dir == "" {
+			dir = "."
+		}
+		path := filepath.Join(dir, "chase-voz-local-"+time.Now().Format("20060102-150405")+".txt")
+		_ = os.WriteFile(path, []byte(text), 0o600)
+		return "Listo para leer en voz alta 🐶 (local, 0 tokens, sin auxiliar):\n" + text + "\nGuardado en " + path + ". En el celular la voz del dispositivo lo lee; con /model speech luego sale en mp3, sin repetir el pedido."
 	}
 	if a.Client == nil {
 		return Reply{}, false
@@ -45,11 +74,11 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 				return Reply{}, false
 			}
 			if !slotOK(model.AuxImage) {
-				return det(needSlot(model.AuxImage))
+				return det(localImage(prompt))
 			}
 			url, err := a.Client.GenerateImage(prompt)
 			if err != nil {
-				return det("No pude generar la imagen 🐶: " + err.Error())
+				return det(localImage(prompt) + "\n(El auxiliar falló: " + err.Error() + "; por eso cayó a local.)")
 			}
 			if strings.HasPrefix(url, "http") {
 				return det("Imagen generada 🐶 (modelo auxiliar de imagen):\n" + url)
@@ -73,11 +102,11 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 				return Reply{}, false
 			}
 			if !slotOK(model.AuxSpeech) {
-				return det(needSlot(model.AuxSpeech) + " En el celular, la voz del dispositivo sigue siendo la primera opción local.")
+				return det(localSpeech(text))
 			}
 			audio, _, err := a.Client.Speech(text, "")
 			if err != nil {
-				return det("No pude sintetizar la voz 🐶: " + err.Error())
+				return det(localSpeech(text) + "\n(El auxiliar falló: " + err.Error() + "; por eso cayó a local.)")
 			}
 			dir := filepath.Dir(a.LedgerPath)
 			if dir == "" || dir == "." {

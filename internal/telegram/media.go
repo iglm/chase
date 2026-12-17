@@ -94,22 +94,10 @@ func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
 		b.send(chatID, "📄 No pude bajar el archivo: "+err.Error())
 		return
 	}
-	tmp, err := os.MkdirTemp("", "chase-doc-")
-	if err != nil {
-		b.send(chatID, "📄 No pude guardar el archivo para leerlo.")
-		return
-	}
-	defer os.RemoveAll(tmp)
-	path := filepath.Join(tmp, name)
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		b.send(chatID, "📄 No pude guardar el archivo para leerlo.")
-		return
-	}
-	msg := path
-	if caption != "" {
-		msg = caption + " " + path
-	}
-	rep, err := b.agent.AnswerInSession(fmt.Sprintf("telegram:%d", chatID), msg, false)
+	// Bytes go straight to the agent (M-318): a temp path in the
+	// chat text was read as a slash command and the content was
+	// lost before the follow-up question.
+	rep, err := b.agent.AnswerDocumentInSession(fmt.Sprintf("telegram:%d", chatID), name, data, caption)
 	if err != nil {
 		b.send(chatID, "📄 No pude leerlo: "+err.Error())
 		return

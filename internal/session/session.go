@@ -56,10 +56,15 @@ type Artifacts struct {
 	PDF  string `json:"pdf,omitempty"`  // path or URL ending in .pdf
 	Task string `json:"task,omitempty"` // ENC-... delegate id
 	Cron string `json:"cron,omitempty"` // CRON-... schedule id
+	// Last document sent in this thread (M-318): name + bounded
+	// extracted text, so "según este documento" answers from the
+	// content without re-uploading. Same 0600 file + TTL as turns.
+	DocumentName string `json:"document_name,omitempty"`
+	DocumentText string `json:"document_text,omitempty"`
 }
 
 func (a Artifacts) empty() bool {
-	return a.URL == "" && a.PDF == "" && a.Task == "" && a.Cron == ""
+	return a.URL == "" && a.PDF == "" && a.Task == "" && a.Cron == "" && a.DocumentName == ""
 }
 
 // Session is one chat's thread.
@@ -469,6 +474,9 @@ func (sess *Session) Context() string {
 		if a.Cron != "" {
 			parts = append(parts, "cron="+a.Cron)
 		}
+		if a.DocumentName != "" {
+			parts = append(parts, "documento="+a.DocumentName)
+		}
 		b.WriteString("Últimos artefactos del hilo: " + strings.Join(parts, " · ") + "\n")
 	}
 	out := b.String()
@@ -504,6 +512,9 @@ func (sess *Session) Describe() string {
 	}
 	if a.Cron != "" {
 		b.WriteString("Último cron: " + a.Cron + "\n")
+	}
+	if a.DocumentName != "" {
+		b.WriteString("Último documento: " + a.DocumentName + "\n")
 	}
 	b.WriteString("Di «nuevo hilo» si quieres que lo olvide y empecemos de cero.")
 	return b.String()
@@ -545,4 +556,31 @@ func (sess *Session) Expand(msg string) string {
 		return msg
 	}
 	return msg + " (sobre: " + extra + ")"
+}
+
+// MaxDocumentChars bounds the last-document text kept per thread.
+const MaxDocumentChars = 24000
+
+// SetDocument stores the last document of a thread (bounded).
+func (s *Store) SetDocument(id, name, text string) {
+	if id == "" || name == "" {
+		return
+	}
+	if r := []rune(text); len(r) > MaxDocumentChars {
+		text = string(r[:MaxDocumentChars])
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.mutateLocked(func() {
+		now := s.Now()
+		sess := s.sessions[id]
+		if sess == nil {
+			sess = &Session{ID: id}
+			s.sessions[id] = sess
+		}
+		sess.LastArtifacts.DocumentName = name
+		sess.LastArtifacts.DocumentText = text
+		sess.Updated = now
+		s.pruneLocked(now)
+	})
 }

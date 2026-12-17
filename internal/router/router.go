@@ -121,7 +121,13 @@ func (r *Router) Route(msg string) Result {
 
 	// Slash commands are deterministic, always. An unknown command
 	// gets a friendly pointer, never a model call with memory dump.
-	if strings.HasPrefix(strings.TrimSpace(msg), "/") {
+	// Strict command grammar: a second "/" means a path
+	// (/tmp/chase-doc-.../seguimiento.xlsx), never a command (M-318).
+	firstTok := ""
+	if f := strings.Fields(strings.TrimSpace(msg)); len(f) > 0 {
+		firstTok = f[0]
+	}
+	if strings.HasPrefix(firstTok, "/") && !strings.Contains(firstTok[1:], "/") {
 		cmd := strings.Fields(q)
 		name := ""
 		if len(cmd) > 0 {

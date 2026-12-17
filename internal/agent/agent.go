@@ -595,6 +595,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.budgetPrivacyAnswer(msg, sess); ok {
 		return rep, nil
 	}
+	if rep, ok := a.documentAnswer(msg, strong, sess); ok {
+		return rep, nil
+	}
 	if rep, ok := a.pdfAnswer(msg, strong, sess); ok {
 		return rep, nil
 	}
@@ -619,7 +622,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			}
 		}
 	}
-	if strings.HasPrefix(lowMsg, "busca:") || strings.HasPrefix(lowMsg, "search:") || strings.HasPrefix(lowMsg, "/") {
+	// A path (/tmp/chase-doc-.../seguimiento.xlsx) is not a slash
+	// command: second "/" disqualifies it, dailyAnswer reads it.
+	isSlashCmd := strings.HasPrefix(lowMsg, "/") && !strings.Contains(strings.Fields(lowMsg)[0][1:], "/")
+	if strings.HasPrefix(lowMsg, "busca:") || strings.HasPrefix(lowMsg, "search:") || isSlashCmd {
 		if res := a.Router.Route(msg); res.Handled {
 			return Reply{Text: res.Answer, Route: res.Route}, nil
 		}
@@ -764,7 +770,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return Reply{Route: "model", Input: inTok, Output: outTok}, fmt.Errorf("modelo: %w", err)
 	}
 	if strings.TrimSpace(answer) == "" {
-		answer = "El modelo no devolvió respuesta esta vez 🐶 y no te invento una. Repítemelo o dime «busca…» y lo traigo con fuentes."
+		answer = "El modelo no devolvió respuesta esta vez 🐶 y no te invento una; lo frecuente y «busca: <tema>» siguen a 0 tokens mientras tanto."
 	}
 	route := "cheap"
 	if strong {

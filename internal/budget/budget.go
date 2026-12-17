@@ -34,10 +34,22 @@ type Limits struct {
 	MaxPerDay        int `json:"max_per_day"`
 }
 
-// Default is deliberately small: a normal turn should fit in ~2.5k tokens,
-// versus the tens of thousands a history-stuffing agent sends.
+// Default is the open profile (M-320, Lucas: más libertad de IA,
+// Chase estaba demasiado tonto con 500 de salida): frequent work
+// still costs 0 tokens locally; a model turn may breathe
+// 4000/1500 under the same hard daily cap. Deep/long work raises
+// output further via the agent profile, never silently.
 func Default() Limits {
-	return Limits{MaxInputPerTurn: 2000, MaxOutputPerTurn: 500, MaxPerDay: 50000}
+	return Limits{MaxInputPerTurn: 4000, MaxOutputPerTurn: 1500, MaxPerDay: 50000}
+}
+
+// Profiles are the named budget shapes Chase can run under.
+func Profiles() map[string]Limits {
+	return map[string]Limits{
+		"frecuente": {MaxInputPerTurn: 2000, MaxOutputPerTurn: 500, MaxPerDay: 50000},
+		"abierto":   Default(),
+		"profundo":  {MaxInputPerTurn: 8000, MaxOutputPerTurn: 3000, MaxPerDay: 50000},
+	}
 }
 
 // Entry kinds. A "model" entry (the default, and every legacy line
