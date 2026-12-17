@@ -100,7 +100,7 @@ func (a *Agent) providerListButtons() []ReplyButton {
 	}
 	var out []ReplyButton
 	for _, o := range a.Client.ProviderOptions() {
-		if !o.Configured && !o.Local && !o.Current {
+		if !o.Configured && !o.Preset.Local && !o.Current {
 			continue
 		}
 		name := o.Preset.Name
