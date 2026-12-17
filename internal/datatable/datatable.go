@@ -63,13 +63,15 @@ type Limits struct {
 
 // DefaultLimits returns the limits used when none are given.
 func DefaultLimits() Limits {
+	// Sized for 500000-row field files (M-328); the table lives in
+	// memory here, so these remain memory bounds, just honest ones.
 	return Limits{
-		MaxBytes:     10 << 20, // 10 MiB
-		MaxRows:      50000,
-		MaxColumns:   256,
-		MaxCellBytes: 8192,
-		MaxGroups:    10000,
-		MaxPivotCols: 256,
+		MaxBytes:     256 << 20, // 256 MiB
+		MaxRows:      1000000,
+		MaxColumns:   4096,
+		MaxCellBytes: 1 << 20,
+		MaxGroups:    100000,
+		MaxPivotCols: 4096,
 	}
 }
 

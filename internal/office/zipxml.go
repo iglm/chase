@@ -12,20 +12,28 @@ import (
 	"time"
 )
 
-// zipSource is a bounded in-memory view of a ZIP-based office file.
+// zipSource is a streaming view of a ZIP-based office file. Only
+// the entries a parser actually needs are decompressed (workbook,
+// shared strings, the sheets themselves); images, embeddings and
+// the other hundreds of entries a real field workbook carries are
+// never touched. Safety is real, not artificial: entry count is
+// generous (8192 default), and what stops a zip bomb is the total
+// decompressed budget plus the per-entry compression ratio.
 type zipSource struct {
 	files     map[string]*zip.File
 	lim       Limits
 	readBytes int64 // decompressed bytes read so far
+	err       error // sticky budget/ratio error surfaced to parsers
 }
 
-func (b *builder) openZip(data []byte) (*zipSource, error) {
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+func (b *builder) openZip(src source) (*zipSource, error) {
+	zr, err := zip.NewReader(src.ra, src.size)
 	if err != nil {
 		return nil, fmt.Errorf("%w: no es un ZIP válido (%v)", ErrCorrupt, err)
 	}
+	b.info.ZipEntries = len(zr.File)
 	if len(zr.File) > b.lim.MaxZipEntries {
-		return nil, fmt.Errorf("%w: el ZIP trae %d entradas y el límite es %d", ErrTooLarge, len(zr.File), b.lim.MaxZipEntries)
+		return nil, fmt.Errorf("%w: el ZIP trae %d entradas y el límite es %d (súbelo con CHASE_OFFICE_ZIP_ENTRIES)", ErrTooLarge, len(zr.File), b.lim.MaxZipEntries)
 	}
 	z := &zipSource{files: map[string]*zip.File{}, lim: b.lim}
 	for _, f := range zr.File {
@@ -34,10 +42,31 @@ func (b *builder) openZip(data []byte) (*zipSource, error) {
 	return z, nil
 }
 
-// read returns one entry's decompressed bytes within the total
-// uncompressed budget (zip-bomb guard). Missing entries are not an
-// error: ok=false.
-func (z *zipSource) read(name string) (data []byte, ok bool, err error) {
+// countingReader charges decompressed bytes against the total
+// budget as they stream past; crossing it is a sticky ErrTooLarge.
+type countingReader struct {
+	z  *zipSource
+	rc io.ReadCloser
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	if c.z.err != nil {
+		return 0, c.z.err
+	}
+	n, err := c.rc.Read(p)
+	c.z.readBytes += int64(n)
+	if c.z.readBytes > c.z.lim.MaxUncompressedBytes {
+		c.z.err = fmt.Errorf("%w: el contenido descomprimido supera el límite de %d bytes (posible zip bomb; súbelo con CHASE_OFFICE_UNCOMPRESSED_MB si es un archivo tuyo legítimo)", ErrTooLarge, c.z.lim.MaxUncompressedBytes)
+		return n, c.z.err
+	}
+	return n, err
+}
+
+func (c *countingReader) Close() error { return c.rc.Close() }
+
+// open streams one entry within the budgets. Missing entries are
+// not an error: ok=false.
+func (z *zipSource) open(name string) (rc io.ReadCloser, ok bool, err error) {
 	f, present := z.files[name]
 	if !present {
 		return nil, false, nil
@@ -45,23 +74,39 @@ func (z *zipSource) read(name string) (data []byte, ok bool, err error) {
 	if f.Flags&0x1 != 0 {
 		return nil, false, fmt.Errorf("%w: %s está cifrado con contraseña", ErrCorrupt, name)
 	}
-	remaining := z.lim.MaxUncompressedBytes - z.readBytes
-	if remaining <= 0 || f.UncompressedSize64 > uint64(remaining) {
-		return nil, false, fmt.Errorf("%w: el contenido descomprimido supera el límite de %d bytes", ErrTooLarge, z.lim.MaxUncompressedBytes)
+	// Zip-bomb ratio guard for large entries: real sheet XML
+	// compresses ~10-30:1; a bomb of zeros is 1000:1.
+	if f.CompressedSize64 > 0 && f.UncompressedSize64 > 10<<20 {
+		ratio := float64(f.UncompressedSize64) / float64(f.CompressedSize64)
+		if ratio > z.lim.MaxCompressionRatio {
+			return nil, false, fmt.Errorf("%w: la entrada %q comprime %.0f:1, sobre el límite %.0f:1 (posible zip bomb)", ErrTooLarge, name, ratio, z.lim.MaxCompressionRatio)
+		}
 	}
-	rc, err := f.Open()
+	if f.UncompressedSize64 > uint64(z.lim.MaxUncompressedBytes) {
+		return nil, false, fmt.Errorf("%w: la entrada %q descomprime a %d bytes y el límite total es %d (posible zip bomb; súbelo con CHASE_OFFICE_UNCOMPRESSED_MB si es legítimo)", ErrTooLarge, name, f.UncompressedSize64, z.lim.MaxUncompressedBytes)
+	}
+	raw, err := f.Open()
 	if err != nil {
 		return nil, false, fmt.Errorf("%w: no pude abrir %s (%v)", ErrCorrupt, name, err)
 	}
+	return &countingReader{z: z, rc: raw}, true, nil
+}
+
+// read returns one (small) entry's decompressed bytes within the
+// total budget. Big parts stream through open instead.
+func (z *zipSource) read(name string) (data []byte, ok bool, err error) {
+	rc, ok, err := z.open(name)
+	if !ok || err != nil {
+		return nil, ok, err
+	}
 	defer rc.Close()
-	data, err = io.ReadAll(io.LimitReader(rc, remaining+1))
+	data, err = io.ReadAll(rc)
 	if err != nil {
+		if z.err != nil {
+			return nil, false, z.err
+		}
 		return nil, false, fmt.Errorf("%w: no pude leer %s (%v)", ErrCorrupt, name, err)
 	}
-	if int64(len(data)) > remaining {
-		return nil, false, fmt.Errorf("%w: el contenido descomprimido supera el límite de %d bytes", ErrTooLarge, z.lim.MaxUncompressedBytes)
-	}
-	z.readBytes += int64(len(data))
 	return data, true, nil
 }
 
@@ -75,7 +120,11 @@ func (z *zipSource) hasPrefix(prefix string) bool {
 }
 
 func xmlDecoder(data []byte) *xml.Decoder {
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	return xmlDecoderReader(bytes.NewReader(data))
+}
+
+func xmlDecoderReader(r io.Reader) *xml.Decoder {
+	dec := xml.NewDecoder(r)
 	dec.Strict = false
 	dec.CharsetReader = charsetReader
 	return dec
@@ -127,7 +176,7 @@ func (b *builder) closeRow(ctx *tableCtx) {
 	b.closeCell(ctx)
 	if len(ctx.row) > 0 {
 		b.addRow(ctx.idx, ctx.row)
-		if anyNonEmpty(ctx.row) {
+		if anyNonEmpty(ctx.row) && !b.textFull() {
 			b.addText(strings.Join(ctx.row, "\t"))
 		}
 	}
@@ -135,23 +184,24 @@ func (b *builder) closeRow(ctx *tableCtx) {
 }
 
 // parseDOCX extracts word/document.xml paragraphs and tables.
-func (b *builder) parseDOCX(data []byte) error {
-	z, err := b.openZip(data)
+func (b *builder) parseDOCX(src source) error {
+	z, err := b.openZip(src)
 	if err != nil {
 		return err
 	}
-	docXML, ok, err := z.read("word/document.xml")
+	docXML, ok, err := z.open("word/document.xml")
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return fmt.Errorf("%w: falta word/document.xml, no parece un DOCX", ErrCorrupt)
 	}
+	defer docXML.Close()
 	if z.hasPrefix("word/header") || z.hasPrefix("word/footer") {
 		b.note("encabezados y pies de página no incluidos en la extracción")
 	}
 
-	dec := xmlDecoder(docXML)
+	dec := xmlDecoderReader(docXML)
 	var (
 		tables  []*tableCtx
 		para    *strings.Builder
@@ -175,6 +225,9 @@ func (b *builder) parseDOCX(data []byte) error {
 		}
 	}
 	for {
+		if b.timedOut {
+			break
+		}
 		tok, err := dec.Token()
 		if err == io.EOF {
 			break
@@ -241,20 +294,21 @@ func (b *builder) parseDOCX(data []byte) error {
 
 // parseODT extracts content.xml paragraphs and tables from an
 // OpenDocument text file.
-func (b *builder) parseODT(data []byte) error {
-	z, err := b.openZip(data)
+func (b *builder) parseODT(src source) error {
+	z, err := b.openZip(src)
 	if err != nil {
 		return err
 	}
-	content, ok, err := z.read("content.xml")
+	content, ok, err := z.open("content.xml")
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return fmt.Errorf("%w: falta content.xml, no parece un ODT", ErrCorrupt)
 	}
+	defer content.Close()
 
-	dec := xmlDecoder(content)
+	dec := xmlDecoderReader(content)
 	var (
 		tables   []*tableCtx
 		para     *strings.Builder
@@ -280,6 +334,9 @@ func (b *builder) parseODT(data []byte) error {
 		}
 	}
 	for {
+		if b.timedOut {
+			break
+		}
 		tok, err := dec.Token()
 		if err == io.EOF {
 			break
@@ -368,8 +425,8 @@ type xlsxSheetRef struct {
 	target string // zip path of the sheet XML
 }
 
-func (b *builder) parseXLSX(data []byte) error {
-	z, err := b.openZip(data)
+func (b *builder) parseXLSX(src source) error {
+	z, err := b.openZip(src)
 	if err != nil {
 		return err
 	}
@@ -387,10 +444,14 @@ func (b *builder) parseXLSX(data []byte) error {
 		rels = parseRels(relsXML)
 	}
 	var shared []string
-	if ssXML, ok, err := z.read("xl/sharedStrings.xml"); err != nil {
+	if ssXML, ok, err := z.open("xl/sharedStrings.xml"); err != nil {
 		return err
 	} else if ok {
 		shared = parseSharedStrings(ssXML)
+		ssXML.Close()
+		if z.err != nil {
+			return z.err
+		}
 	}
 	var dateStyles []bool
 	if stylesXML, ok, err := z.read("xl/styles.xml"); err != nil {
@@ -405,7 +466,11 @@ func (b *builder) parseXLSX(data []byte) error {
 	}
 	sawFormula := false
 	for _, ref := range sheets {
-		sheetXML, ok, err := z.read(ref.target)
+		if b.timedOut {
+			b.note("hoja %q y siguientes no leídas: se acabó el tiempo de lectura", ref.name)
+			break
+		}
+		sheetXML, ok, err := z.open(ref.target)
 		if err != nil {
 			return err
 		}
@@ -415,7 +480,11 @@ func (b *builder) parseXLSX(data []byte) error {
 			continue
 		}
 		formula, err := b.parseXLSXSheet(idx, sheetXML, shared, dateStyles)
+		sheetXML.Close()
 		if err != nil {
+			if z.err != nil {
+				return z.err
+			}
 			return err
 		}
 		sawFormula = sawFormula || formula
@@ -471,8 +540,8 @@ func parseRels(data []byte) map[string]string {
 	return rels
 }
 
-func parseSharedStrings(data []byte) []string {
-	dec := xmlDecoder(data)
+func parseSharedStrings(r io.Reader) []string {
+	dec := xmlDecoderReader(r)
 	var (
 		out     []string
 		cur     *strings.Builder
@@ -592,8 +661,8 @@ func isDateFormatCode(code string) bool {
 
 // parseXLSXSheet streams one worksheet. It reports whether any cell
 // carried a formula.
-func (b *builder) parseXLSXSheet(idx int, data []byte, shared []string, dateStyles []bool) (bool, error) {
-	dec := xmlDecoder(data)
+func (b *builder) parseXLSXSheet(idx int, r io.Reader, shared []string, dateStyles []bool) (bool, error) {
+	dec := xmlDecoderReader(r)
 	var (
 		sawFormula bool
 		cells      map[int]string
@@ -622,13 +691,16 @@ func (b *builder) parseXLSXSheet(idx int, data []byte, shared []string, dateStyl
 			row = row[:len(row)-1]
 		}
 		b.addRow(idx, row)
-		if anyNonEmpty(row) {
+		if anyNonEmpty(row) && !b.textFull() {
 			b.addText(strings.Join(row, "\t"))
 		}
 		cells = nil
 		maxCol = 0
 	}
 	for {
+		if b.timedOut {
+			break
+		}
 		tok, err := dec.Token()
 		if err == io.EOF {
 			break
@@ -799,20 +871,21 @@ func excelSerialToDate(serial float64) string {
 
 // --- ODS ---
 
-func (b *builder) parseODS(data []byte) error {
-	z, err := b.openZip(data)
+func (b *builder) parseODS(src source) error {
+	z, err := b.openZip(src)
 	if err != nil {
 		return err
 	}
-	content, ok, err := z.read("content.xml")
+	content, ok, err := z.open("content.xml")
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return fmt.Errorf("%w: falta content.xml, no parece un ODS", ErrCorrupt)
 	}
+	defer content.Close()
 
-	dec := xmlDecoder(content)
+	dec := xmlDecoderReader(content)
 	var (
 		sheetIdx    = -1
 		sheetDepth  int // nested tables inside cells are flattened into the outer sheet
@@ -899,12 +972,17 @@ func (b *builder) parseODS(data []byte) error {
 		for i := 0; i < repeat; i++ {
 			b.addRow(sheetIdx, trimmed)
 		}
-		b.addText(strings.Join(trimmed, "\t"))
+		if !b.textFull() {
+			b.addText(strings.Join(trimmed, "\t"))
+		}
 		row = nil
 		rowRepeat = 1
 	}
 
 	for {
+		if b.timedOut {
+			break
+		}
 		tok, err := dec.Token()
 		if err == io.EOF {
 			break

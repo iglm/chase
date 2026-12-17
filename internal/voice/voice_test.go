@@ -39,18 +39,18 @@ func TestValidateLimits(t *testing.T) {
 	if err := Validate(long); !errors.Is(err, ErrTooLong) {
 		t.Fatalf("larga declarada: %v", err)
 	}
-	// Unknown duration: 2 MiB at the assumed 64 kbps estimates
-	// ~4.4 minutes, so it must be rejected without a declared value.
-	unknown := Note{Audio: make([]byte, 2<<20)}
+	// Unknown duration: 10 MiB at the assumed 64 kbps estimates
+	// ~22 minutes, so it must be rejected without a declared value.
+	unknown := Note{Audio: make([]byte, 10<<20)}
 	if err := Validate(unknown); !errors.Is(err, ErrTooLong) {
 		t.Fatalf("larga estimada: %v", err)
 	}
 	// Same bytes with a known high bitrate estimate under the cap.
-	known := Note{Audio: make([]byte, 2<<20), BitrateBps: 128_000}
+	known := Note{Audio: make([]byte, 10<<20), BitrateBps: 256_000}
 	if err := Validate(known); err != nil {
 		t.Fatalf("estimada con bitrate conocido rechazada: %v", err)
 	}
-	// Boundaries pass: exactly 5 MiB with exactly 3 declared minutes.
+	// Boundaries pass: exactly MaxBytes with exactly MaxDuration declared.
 	edge := Note{Audio: make([]byte, MaxBytes), DeclaredDuration: MaxDuration}
 	if err := Validate(edge); err != nil {
 		t.Fatalf("borde exacto rechazado: %v", err)
@@ -96,7 +96,7 @@ func TestTranscribeValidatesBeforeHTTP(t *testing.T) {
 		t.Fatalf("pesada: %v", err)
 	}
 	long := okNote()
-	long.DeclaredDuration = 10 * time.Minute
+	long.DeclaredDuration = MaxDuration + time.Minute
 	if _, err := c.Transcribe(context.Background(), long); !errors.Is(err, ErrTooLong) {
 		t.Fatalf("larga: %v", err)
 	}

@@ -24,12 +24,16 @@
 package office
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -45,25 +49,80 @@ var (
 // partial Limits{MaxRows: 100} is fine.
 type Limits struct {
 	MaxFileBytes         int64 // whole file size; exceeding it is ErrTooLarge
-	MaxRows              int   // rows kept per sheet (extra rows are counted, not kept)
-	MaxColumns           int   // columns kept per row
+	MaxRows              int   // rows KEPT in memory per sheet (sample); every row is still counted, aggregated and searched in streaming
+	MaxColumns           int   // columns kept/aggregated per row
 	MaxSheets            int   // sheets/tables kept
 	MaxTextBytes         int   // extracted text kept in memory
 	MaxZipEntries        int   // entries allowed in a ZIP-based file
-	MaxUncompressedBytes int64 // total decompressed bytes read from a ZIP
+	MaxUncompressedBytes int64 // total decompressed bytes read from a ZIP (only relevant entries are decompressed)
+	// MaxCompressionRatio is the zip-bomb guard for large entries
+	// (>10 MiB decompressed): uncompressed/compressed above this is
+	// rejected. Varied sheet XML compresses ~10-30:1, repetitive
+	// real sheets up to ~400:1, a zeros bomb ~1027:1. The main
+	// guard is the total decompressed budget + streaming + time.
+	MaxCompressionRatio float64
+	// MaxDuration bounds one extraction. On expiry the partial
+	// result is returned with a note saying what was read, never
+	// an error that hands the task back.
+	MaxDuration time.Duration
+	// SearchQuery, when set, collects matching rows in streaming
+	// (space-separated terms, any term matches, accent-insensitive)
+	// into Document.Hits, up to MaxSearchHits (default 200). This
+	// searches ALL rows, not only the kept sample.
+	SearchQuery   string
+	MaxSearchHits int
+	// OnProgress, when set, is called every 50000 rows read.
+	OnProgress func(rows int)
 }
 
 // DefaultLimits returns the limits used by the package-level helpers.
+// Owner-first (M-328): no artificial row/entry caps that bounce real
+// field files back at the owner. A 777-entry workbook and a
+// 500000-row sheet are normal work: parsing streams, aggregates and
+// search cover every row, and only a bounded sample is kept in RAM.
+// What remains is real safety: total decompressed bytes, per-entry
+// compression ratio (zip bomb), a time bound with partial results,
+// and the kept-sample size (memory). The owner can raise/lower the
+// main bounds by environment: CHASE_OFFICE_MAX_FILE_MB,
+// CHASE_OFFICE_ZIP_ENTRIES, CHASE_OFFICE_UNCOMPRESSED_MB,
+// CHASE_OFFICE_TIMEOUT_SECONDS, CHASE_OFFICE_ROWS_KEPT.
 func DefaultLimits() Limits {
-	return Limits{
-		MaxFileBytes:         10 << 20, // 10 MiB
-		MaxRows:              10000,
-		MaxColumns:           256,
-		MaxSheets:            32,
-		MaxTextBytes:         2 << 20, // 2 MiB
-		MaxZipEntries:        512,
-		MaxUncompressedBytes: 50 << 20, // 50 MiB
+	l := Limits{
+		MaxFileBytes:         512 << 20, // 512 MiB on disk (streamed, not loaded)
+		MaxRows:              10000,     // sample kept per sheet; all rows counted/aggregated
+		MaxColumns:           16384,     // Excel's own column maximum
+		MaxSheets:            1024,
+		MaxTextBytes:         8 << 20, // 8 MiB of text kept
+		MaxZipEntries:        8192,
+		MaxUncompressedBytes: 2 << 30, // 2 GiB decompressed, streamed
+		MaxCompressionRatio:  500,     // zeros-bomb is ~1027:1; repetitive real sheets reach ~400:1
+		MaxDuration:          5 * time.Minute,
+		MaxSearchHits:        200,
 	}
+	if v := envInt64("CHASE_OFFICE_MAX_FILE_MB"); v > 0 {
+		l.MaxFileBytes = v << 20
+	}
+	if v := envInt64("CHASE_OFFICE_ZIP_ENTRIES"); v > 0 {
+		l.MaxZipEntries = int(v)
+	}
+	if v := envInt64("CHASE_OFFICE_UNCOMPRESSED_MB"); v > 0 {
+		l.MaxUncompressedBytes = v << 20
+	}
+	if v := envInt64("CHASE_OFFICE_TIMEOUT_SECONDS"); v > 0 {
+		l.MaxDuration = time.Duration(v) * time.Second
+	}
+	if v := envInt64("CHASE_OFFICE_ROWS_KEPT"); v > 0 {
+		l.MaxRows = int(v)
+	}
+	return l
+}
+
+func envInt64(name string) int64 {
+	v, err := strconv.ParseInt(strings.TrimSpace(os.Getenv(name)), 10, 64)
+	if err != nil || v <= 0 {
+		return 0
+	}
+	return v
 }
 
 func (l Limits) withDefaults() Limits {
@@ -88,6 +147,15 @@ func (l Limits) withDefaults() Limits {
 	}
 	if l.MaxUncompressedBytes <= 0 {
 		l.MaxUncompressedBytes = d.MaxUncompressedBytes
+	}
+	if l.MaxCompressionRatio <= 0 {
+		l.MaxCompressionRatio = d.MaxCompressionRatio
+	}
+	if l.MaxDuration <= 0 {
+		l.MaxDuration = d.MaxDuration
+	}
+	if l.MaxSearchHits <= 0 {
+		l.MaxSearchHits = d.MaxSearchHits
 	}
 	return l
 }
@@ -121,7 +189,9 @@ type Info struct {
 	Format     string // csv, tsv, txt, md, json, html, docx, odt, xlsx, ods
 	SizeBytes  int64
 	Sheets     []SheetInfo
-	Rows       int // total rows across sheets
+	Rows       int // total rows read across sheets (all of them, streaming)
+	RowsKept   int // rows kept in memory as sample
+	ZipEntries int // entries in the ZIP container (xlsx/docx/ods/odt), 0 otherwise
 	Columns    int // widest sheet
 	Lines      int // lines of extracted text kept
 	Words      int // words of extracted text kept
@@ -142,6 +212,9 @@ type Document struct {
 	Info   Info
 	Text   string // paragraphs / flattened content, capped by MaxTextBytes
 	Sheets []Sheet
+	// Hits are the streaming search matches over ALL rows when
+	// Limits.SearchQuery was set (not only the kept sample).
+	Hits []Hit
 }
 
 // Hit is one Search match. Row/Column are 1-based cell coordinates
@@ -200,7 +273,19 @@ func (r *Reader) InspectBytes(name string, data []byte) (Info, error) {
 	return doc.Info, err
 }
 
-// Extract implements Extract with this Reader's limits.
+// source is one input: random access for ZIP containers, a fresh
+// stream for delimited/text, and readAll only for the formats that
+// genuinely need the whole input (JSON/HTML, still size-bounded).
+type source struct {
+	name    string
+	size    int64
+	ra      io.ReaderAt
+	open    func() (io.ReadCloser, error)
+	readAll func() ([]byte, error)
+}
+
+// Extract implements Extract with this Reader's limits. The file is
+// streamed from disk: a 500000-row workbook never lands whole in RAM.
 func (r *Reader) Extract(path string) (Document, error) {
 	lim := r.limits()
 	fi, err := os.Stat(path)
@@ -208,48 +293,90 @@ func (r *Reader) Extract(path string) (Document, error) {
 		return Document{}, err
 	}
 	if fi.Size() > lim.MaxFileBytes {
-		return Document{}, fmt.Errorf("%w: %s pesa %d bytes y el límite es %d", ErrTooLarge, filepath.Base(path), fi.Size(), lim.MaxFileBytes)
+		return Document{}, fmt.Errorf("%w: %s pesa %d bytes y el límite es %d (súbelo con CHASE_OFFICE_MAX_FILE_MB)", ErrTooLarge, filepath.Base(path), fi.Size(), lim.MaxFileBytes)
 	}
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return Document{}, err
 	}
-	return r.ExtractBytes(filepath.Base(path), data)
+	defer f.Close()
+	src := source{
+		name: filepath.Base(path), size: fi.Size(), ra: f,
+		open: func() (io.ReadCloser, error) { return os.Open(path) },
+		readAll: func() ([]byte, error) {
+			rc, err := os.Open(path)
+			if err != nil {
+				return nil, err
+			}
+			defer rc.Close()
+			return io.ReadAll(io.LimitReader(rc, lim.MaxFileBytes+1))
+		},
+	}
+	return r.extractSource(src)
 }
 
 // ExtractBytes implements ExtractBytes with this Reader's limits.
 func (r *Reader) ExtractBytes(name string, data []byte) (Document, error) {
 	lim := r.limits()
 	if int64(len(data)) > lim.MaxFileBytes {
-		return Document{}, fmt.Errorf("%w: %s pesa %d bytes y el límite es %d", ErrTooLarge, name, len(data), lim.MaxFileBytes)
+		return Document{}, fmt.Errorf("%w: %s pesa %d bytes y el límite es %d (súbelo con CHASE_OFFICE_MAX_FILE_MB)", ErrTooLarge, name, len(data), lim.MaxFileBytes)
 	}
-	format := formatOf(name)
+	src := source{
+		name: name, size: int64(len(data)), ra: bytes.NewReader(data),
+		open:    func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil },
+		readAll: func() ([]byte, error) { return data, nil },
+	}
+	return r.extractSource(src)
+}
+
+func (r *Reader) extractSource(src source) (Document, error) {
+	lim := r.limits()
+	format := formatOf(src.name)
 	if format == "" {
-		return Document{}, fmt.Errorf("%w: %q (soportados: csv, tsv, txt, md, json, html, docx, odt, xlsx, ods)", ErrUnsupported, name)
+		return Document{}, fmt.Errorf("%w: %q (soportados: csv, tsv, txt, md, json, html, docx, odt, xlsx, ods)", ErrUnsupported, src.name)
 	}
-	b := &builder{lim: lim}
-	b.info.Name = name
+	b := &builder{lim: lim, deadline: time.Now().Add(lim.MaxDuration)}
+	b.info.Name = src.name
 	b.info.Format = format
-	b.info.SizeBytes = int64(len(data))
+	b.info.SizeBytes = src.size
+	for _, term := range strings.Fields(fold(lim.SearchQuery)) {
+		if len(term) >= 3 {
+			b.queryTerms = append(b.queryTerms, term)
+		}
+	}
 
 	var err error
 	switch format {
 	case "csv", "tsv":
-		err = b.parseDelimited(data, format)
+		var rc io.ReadCloser
+		if rc, err = src.open(); err == nil {
+			err = b.parseDelimited(rc, format)
+			rc.Close()
+		}
 	case "txt", "md":
-		b.parsePlainText(data)
+		var rc io.ReadCloser
+		if rc, err = src.open(); err == nil {
+			b.parsePlainText(rc)
+			rc.Close()
+		}
 	case "json":
-		err = b.parseJSON(data)
+		var data []byte
+		if data, err = src.readAll(); err == nil {
+			err = b.parseJSON(data)
+		}
 	case "html":
-		b.parseHTML(data)
+		var data []byte
+		if data, err = src.readAll(); err == nil {
+			b.parseHTML(data)
+		}
 	case "docx":
-		err = b.parseDOCX(data)
+		err = b.parseDOCX(src)
 	case "odt":
-		err = b.parseODT(data)
+		err = b.parseODT(src)
 	case "xlsx":
-		err = b.parseXLSX(data)
+		err = b.parseXLSX(src)
 	case "ods":
-		err = b.parseODS(data)
+		err = b.parseODS(src)
 	}
 	if err != nil {
 		return Document{}, err
@@ -284,6 +411,15 @@ func formatOf(name string) string {
 	}
 }
 
+// sheetAgg aggregates one sheet in streaming: header detection on
+// the first row, then numeric totals over EVERY row, kept or not.
+type sheetAgg struct {
+	header   []string
+	checked  bool // first row seen
+	isHeader bool
+	stats    map[int]*ColumnStats
+}
+
 // builder accumulates a Document under the limits.
 type builder struct {
 	lim    Limits
@@ -291,10 +427,21 @@ type builder struct {
 	text   strings.Builder
 	sheets []Sheet
 	// seenRows/seenCols track true sizes per sheet index even when
-	// rows beyond the cap are not kept.
+	// rows beyond the kept sample are not stored.
 	seenRows []int
 	seenCols []int
+	aggs     []*sheetAgg
+
+	queryTerms []string
+	hits       []Hit
+	totalRows  int
+	deadline   time.Time
+	timedOut   bool
 }
+
+// textFull reports whether the kept-text budget is spent, so parsers
+// skip joining rows nobody will store.
+func (b *builder) textFull() bool { return b.text.Len() >= b.lim.MaxTextBytes }
 
 func (b *builder) note(format string, args ...any) {
 	b.info.Notes = append(b.info.Notes, fmt.Sprintf(format, args...))
@@ -345,20 +492,93 @@ func (b *builder) addSheet(name string) int {
 	b.sheets = append(b.sheets, Sheet{Name: name})
 	b.seenRows = append(b.seenRows, 0)
 	b.seenCols = append(b.seenCols, 0)
+	b.aggs = append(b.aggs, &sheetAgg{stats: map[int]*ColumnStats{}})
 	return len(b.sheets) - 1
 }
 
-// addRow records one row: always counted, kept only within caps.
-// Fully empty trailing cells are trimmed for storage; the true width
-// still counts toward Columns.
+// addRow records one row in streaming: always counted, aggregated
+// and searched; kept in memory only within the sample cap. There is
+// no row-count limit on reading — 500000 rows aggregate exactly like
+// 50, in bounded memory.
 func (b *builder) addRow(sheetIdx int, row []string) {
 	if sheetIdx < 0 {
 		b.info.Truncated = true
 		return
 	}
 	b.seenRows[sheetIdx]++
+	b.totalRows++
+	if b.totalRows%50000 == 0 && b.lim.OnProgress != nil {
+		b.lim.OnProgress(b.totalRows)
+	}
+	if b.totalRows%4096 == 0 && !b.timedOut && time.Now().After(b.deadline) {
+		b.timedOut = true
+		b.info.Truncated = true
+	}
 	if len(row) > b.seenCols[sheetIdx] {
 		b.seenCols[sheetIdx] = len(row)
+	}
+	agg := b.aggs[sheetIdx]
+	if !agg.checked {
+		agg.checked = true
+		for _, cell := range row {
+			if strings.TrimSpace(cell) != "" {
+				if _, ok := ParseNumber(cell); !ok {
+					agg.isHeader = true
+				}
+				break
+			}
+		}
+		if agg.isHeader {
+			agg.header = append([]string(nil), row...)
+		}
+	}
+	if !(agg.isHeader && b.seenRows[sheetIdx] == 1) {
+		cols := len(row)
+		if cols > b.lim.MaxColumns {
+			cols = b.lim.MaxColumns
+		}
+		for col := 0; col < cols; col++ {
+			v, ok := ParseNumber(row[col])
+			if !ok {
+				continue
+			}
+			st := agg.stats[col]
+			if st == nil {
+				st = &ColumnStats{Sheet: b.sheets[sheetIdx].Name, Column: col + 1, Min: v, Max: v}
+				if agg.isHeader && col < len(agg.header) {
+					st.Header = strings.TrimSpace(agg.header[col])
+				}
+				agg.stats[col] = st
+			}
+			if v < st.Min {
+				st.Min = v
+			}
+			if v > st.Max {
+				st.Max = v
+			}
+			st.Count++
+			st.Sum += v
+		}
+	}
+	if len(b.queryTerms) > 0 && len(b.hits) < b.lim.MaxSearchHits {
+		for col, cell := range row {
+			folded := fold(cell)
+			matched := false
+			for _, term := range b.queryTerms {
+				if strings.Contains(folded, term) {
+					matched = true
+					break
+				}
+			}
+			if matched {
+				text := strings.Join(row, " | ")
+				if len(text) > 400 {
+					text = truncateUTF8(text, 400) + "…"
+				}
+				b.hits = append(b.hits, Hit{Sheet: b.sheets[sheetIdx].Name, Row: b.seenRows[sheetIdx], Column: col + 1, Text: text})
+				break
+			}
+		}
 	}
 	if len(row) > b.lim.MaxColumns {
 		row = row[:b.lim.MaxColumns]
@@ -384,76 +604,39 @@ func (b *builder) finish() Document {
 
 	for i, sheet := range b.sheets {
 		si := SheetInfo{Name: sheet.Name, Rows: b.seenRows[i], Columns: b.seenCols[i]}
-		if len(sheet.Rows) > 0 {
+		agg := b.aggs[i]
+		if agg.isHeader {
+			si.Header = append([]string(nil), agg.header...)
+		} else if len(sheet.Rows) > 0 {
 			si.Header = append([]string(nil), sheet.Rows[0]...)
 		}
-		si.Numeric = numericStats(sheet)
+		cols := make([]int, 0, len(agg.stats))
+		for col := range agg.stats {
+			cols = append(cols, col)
+		}
+		sort.Ints(cols)
+		for _, col := range cols {
+			st := *agg.stats[col]
+			if st.Count > 0 {
+				st.Average = st.Sum / float64(st.Count)
+				si.Numeric = append(si.Numeric, st)
+			}
+		}
 		b.info.Sheets = append(b.info.Sheets, si)
 		b.info.Rows += si.Rows
+		b.info.RowsKept += len(sheet.Rows)
 		if si.Columns > b.info.Columns {
 			b.info.Columns = si.Columns
 		}
 	}
-	if b.info.Truncated {
-		b.note("extracción truncada por límites (filas/columnas/texto); los conteos de filas y columnas sí son los reales")
+	if b.info.Rows > b.info.RowsKept {
+		b.note("leí %s filas completas en streaming para conteos, totales y búsqueda; en memoria guardé una muestra de %s filas (el resto no se cargó en RAM)",
+			formatES(float64(b.info.Rows), 0), formatES(float64(b.info.RowsKept), 0))
 	}
-	return Document{Info: b.info, Text: text, Sheets: b.sheets}
-}
-
-// numericStats aggregates each column's numeric cells. When the
-// first row looks like a header (any non-empty non-numeric cell) it
-// is excluded from the sums and used as the column label.
-func numericStats(sheet Sheet) []ColumnStats {
-	if len(sheet.Rows) == 0 {
-		return nil
+	if b.timedOut {
+		b.note("se acabó el tiempo de lectura (%s) y paré ahí: lo de arriba es lo que alcancé a leer; súbelo con CHASE_OFFICE_TIMEOUT_SECONDS si quieres que siga más", b.lim.MaxDuration)
 	}
-	header := sheet.Rows[0]
-	start := 0
-	for _, cell := range header {
-		if strings.TrimSpace(cell) != "" {
-			if _, ok := ParseNumber(cell); !ok {
-				start = 1
-				break
-			}
-		}
-	}
-	width := 0
-	for _, row := range sheet.Rows {
-		if len(row) > width {
-			width = len(row)
-		}
-	}
-	var out []ColumnStats
-	for col := 0; col < width; col++ {
-		var st ColumnStats
-		st.Sheet = sheet.Name
-		st.Column = col + 1
-		if start == 1 && col < len(header) {
-			st.Header = strings.TrimSpace(header[col])
-		}
-		for _, row := range sheet.Rows[start:] {
-			if col >= len(row) {
-				continue
-			}
-			v, ok := ParseNumber(row[col])
-			if !ok {
-				continue
-			}
-			if st.Count == 0 || v < st.Min {
-				st.Min = v
-			}
-			if st.Count == 0 || v > st.Max {
-				st.Max = v
-			}
-			st.Count++
-			st.Sum += v
-		}
-		if st.Count > 0 {
-			st.Average = st.Sum / float64(st.Count)
-			out = append(out, st)
-		}
-	}
-	return out
+	return Document{Info: b.info, Text: text, Sheets: b.sheets, Hits: b.hits}
 }
 
 // ParseNumber parses a cell as a number, accepting Colombian and
@@ -508,9 +691,11 @@ func ParseNumber(s string) (float64, bool) {
 	return v, true
 }
 
-// Search finds query (case- and accent-insensitive) in sheet cells
-// when the document has sheets, otherwise in text lines. limit <= 0
-// means 20; the hard cap is 100. Zero model tokens.
+// Search finds query (case- and accent-insensitive) in the kept
+// sample when the document has sheets, otherwise in text lines.
+// For searching every row of a huge file, set Limits.SearchQuery at
+// extraction time (streaming, Document.Hits). limit <= 0 means 20;
+// the hard cap is 1000. Zero model tokens.
 func (d Document) Search(query string, limit int) []Hit {
 	query = fold(strings.TrimSpace(query))
 	if query == "" {
@@ -519,8 +704,8 @@ func (d Document) Search(query string, limit int) []Hit {
 	if limit <= 0 {
 		limit = 20
 	}
-	if limit > 100 {
-		limit = 100
+	if limit > 1000 {
+		limit = 1000
 	}
 	var hits []Hit
 	if len(d.Sheets) > 0 {
@@ -601,7 +786,7 @@ func (i Info) Ficha() string {
 		fmt.Fprintf(&b, "\nTexto extraído: %s palabras, %s líneas, %s caracteres",
 			formatES(float64(i.Words), 0), formatES(float64(i.Lines), 0), formatES(float64(i.Characters), 0))
 	}
-	if i.Truncated {
+	if i.Truncated && i.Rows <= i.RowsKept {
 		b.WriteString("\nOjo: la extracción quedó truncada por límites; no está todo el contenido.")
 	}
 	for _, n := range i.Notes {

@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.6] — Sin límites artificiales: Excel de 777 entradas y 500.000 filas
+
+Nota completa: [docs/version-0.22.6.md](docs/version-0.22.6.md)
+
+### Fixed
+- M-328 el Excel de seguimiento con 777 entradas ZIP ya se lee (el tope artificial era 512; ahora 8192) descomprimiendo solo las hojas relevantes. CSV/XLSX de 500.000 filas en streaming: conteos, totales/promedios y búsqueda sobre todas las filas a 0 tokens, muestra acotada en RAM, progreso y tiempo con resultado parcial declarado. Quedan solo seguridades reales: zip-bomb (2 GiB descomprimido + ratio 500:1), presupuesto API diario duro y visible (subido y configurable por entorno), confirmación en lo consecuente y secretos. Tabla completa de límites en la nota de versión.
+
 ## [0.22.5] — «descárgalo» descarga de verdad el modelo local
 
 Nota completa: [docs/version-0.22.5.md](docs/version-0.22.5.md)

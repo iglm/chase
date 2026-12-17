@@ -25,7 +25,7 @@ import (
 // AnswerDocumentInSession reads an attached document in-thread.
 func (a *Agent) AnswerDocumentInSession(sessionID, name string, data []byte, caption string) (Reply, error) {
 	name = filepath.Base(strings.TrimSpace(name))
-	ficha, text, err := extractDocumentBytes(name, data)
+	ficha, text, err := extractDocumentBytes(name, data, caption)
 	if err != nil {
 		return Reply{Text: "📄 No pude leer " + name + ": " + shortErr(err) + " 🐶", Route: "document"}, nil
 	}
@@ -49,7 +49,7 @@ func (a *Agent) AnswerDocumentInSession(sessionID, name string, data []byte, cap
 	return rep, nil
 }
 
-func extractDocumentBytes(name string, data []byte) (ficha, text string, err error) {
+func extractDocumentBytes(name string, data []byte, caption string) (ficha, text string, err error) {
 	if strings.EqualFold(filepath.Ext(name), ".pdf") {
 		doc, perr := pdfread.OpenBytes(data)
 		if perr != nil {
@@ -65,12 +65,22 @@ func extractDocumentBytes(name string, data []byte) (ficha, text string, err err
 		}
 		return ficha, text, nil
 	}
-	doc, oerr := office.ExtractBytes(name, data)
+	// The caption question searches ALL rows in streaming (a
+	// 500000-row sheet included), not only the kept sample; the
+	// ficha totals also cover every row. Never bounce the task
+	// back for size: summarize what was read.
+	doc, oerr := office.NewReader(office.Limits{SearchQuery: caption}).ExtractBytes(name, data)
 	if oerr != nil {
 		return "", "", oerr
 	}
 	var b strings.Builder
 	b.WriteString(doc.Text)
+	if len(doc.Hits) > 0 {
+		b.WriteString("\n[filas que coinciden con tu pregunta, buscadas en todo el archivo]\n")
+		for _, h := range doc.Hits {
+			fmt.Fprintf(&b, "%s fila %d: %s\n", h.Sheet, h.Row, h.Text)
+		}
+	}
 	for _, sh := range doc.Sheets {
 		fmt.Fprintf(&b, "\n[hoja %s]\n", sh.Name)
 		for _, row := range sh.Rows {

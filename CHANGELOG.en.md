@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.6] — No artificial limits: 777-entry Excel and 500,000 rows
+
+Full note: [docs/version-0.22.6.en.md](docs/version-0.22.6.en.md)
+
+### Fixed
+- M-328 the 777-ZIP-entry tracking workbook now reads (the artificial cap was 512; now 8192), decompressing only the relevant sheets. 500,000-row CSV/XLSX in streaming: counts, totals/averages and search over every row at 0 tokens, bounded sample in RAM, progress and a time bound with declared partial results. Only real safety remains: zip-bomb guards (2 GiB decompressed + 500:1 ratio), a hard visible daily API budget (raised, environment-configurable), confirmation for consequential actions, and secrets. Full limits table in the version note.
+
 ## [0.22.5] — "descárgalo" really downloads the local model
 
 Full note: [docs/version-0.22.5.en.md](docs/version-0.22.5.en.md)

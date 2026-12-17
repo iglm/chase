@@ -1,6 +1,7 @@
 package office
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
@@ -10,27 +11,54 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-// parseDelimited handles CSV/TSV. For CSV the delimiter is sniffed
-// from the first non-empty line (Colombian Excel exports use ';'
-// because ',' is the decimal separator there).
-func (b *builder) parseDelimited(data []byte, format string) error {
-	text := decodeText(data)
-	delim := '\t'
-	if format == "csv" {
-		delim = sniffDelimiter(text)
+// parseDelimited handles CSV/TSV in streaming: one record at a
+// time, aggregates/search over every row, bounded sample kept.
+// 500000 rows never land whole in RAM. For CSV the delimiter is
+// sniffed from the first non-empty line (Colombian Excel exports
+// use ';' because ',' is the decimal separator there).
+func (b *builder) parseDelimited(r io.Reader, format string) error {
+	br := bufio.NewReaderSize(r, 64<<10)
+	// Latin-1 fallback (old Spanish Windows files): peek a chunk;
+	// if it is not valid UTF-8, transcode byte-wise on the fly.
+	var src io.Reader = br
+	if peek, _ := br.Peek(4096); len(peek) > 0 && !utf8.Valid(peek) {
+		src = &latin1Reader{r: br}
+		br = bufio.NewReaderSize(src, 64<<10)
 	}
-	r := csv.NewReader(strings.NewReader(text))
-	r.Comma = delim
-	r.FieldsPerRecord = -1
-	r.LazyQuotes = true
-	r.TrimLeadingSpace = true
-	r.ReuseRecord = false
+	delim := '\t'
+	var input io.Reader = br
+	if format == "csv" {
+		// Sniff from the first non-empty line, then replay it.
+		var head []byte
+		for {
+			line, err := br.ReadBytes('\n')
+			head = append(head, line...)
+			if strings.TrimSpace(string(line)) != "" || err != nil {
+				delim = sniffDelimiter(string(line))
+				break
+			}
+			if len(head) > 1<<20 {
+				break
+			}
+		}
+		input = io.MultiReader(bytes.NewReader(head), br)
+	}
+	cr := csv.NewReader(input)
+	cr.Comma = delim
+	cr.FieldsPerRecord = -1
+	cr.LazyQuotes = true
+	cr.TrimLeadingSpace = true
+	cr.ReuseRecord = false
 
 	idx := b.addSheet(sheetNameFor(b.info.Name))
 	for {
-		record, err := r.Read()
+		if b.timedOut {
+			break
+		}
+		record, err := cr.Read()
 		if err == io.EOF {
 			break
 		}
@@ -41,9 +69,38 @@ func (b *builder) parseDelimited(data []byte, format string) error {
 			continue // blank line
 		}
 		b.addRow(idx, record)
-		b.addText(strings.Join(record, "\t"))
+		if !b.textFull() {
+			b.addText(strings.Join(record, "\t"))
+		}
 	}
 	return nil
+}
+
+// latin1Reader transcodes Latin-1 bytes to UTF-8 on the fly.
+type latin1Reader struct {
+	r   io.Reader
+	buf []byte
+}
+
+func (l *latin1Reader) Read(p []byte) (int, error) {
+	if len(l.buf) == 0 {
+		raw := make([]byte, 8192)
+		n, err := l.r.Read(raw)
+		if n == 0 {
+			return 0, err
+		}
+		var out bytes.Buffer
+		for _, byt := range raw[:n] {
+			out.WriteRune(rune(byt))
+		}
+		l.buf = out.Bytes()
+		if err != nil && err != io.EOF {
+			return 0, err
+		}
+	}
+	n := copy(p, l.buf)
+	l.buf = l.buf[n:]
+	return n, nil
 }
 
 func sniffDelimiter(text string) rune {
@@ -73,9 +130,20 @@ func sheetNameFor(name string) string {
 	return base
 }
 
-func (b *builder) parsePlainText(data []byte) {
-	for _, line := range strings.Split(decodeText(data), "\n") {
-		b.addText(strings.TrimRight(line, "\r"))
+func (b *builder) parsePlainText(r io.Reader) {
+	br := bufio.NewReaderSize(r, 64<<10)
+	var src io.Reader = br
+	if peek, _ := br.Peek(4096); len(peek) > 0 && !utf8.Valid(peek) {
+		src = &latin1Reader{r: br}
+	}
+	sc := bufio.NewScanner(src)
+	sc.Buffer(make([]byte, 64<<10), 16<<20)
+	for sc.Scan() {
+		if b.timedOut || b.textFull() {
+			b.info.Truncated = true
+			break
+		}
+		b.addText(strings.TrimRight(sc.Text(), "\r"))
 	}
 }
 

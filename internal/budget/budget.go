@@ -34,21 +34,44 @@ type Limits struct {
 	MaxPerDay        int `json:"max_per_day"`
 }
 
-// Default is the open profile (M-320, Lucas: más libertad de IA,
-// Chase estaba demasiado tonto con 500 de salida): frequent work
-// still costs 0 tokens locally; a model turn may breathe
-// 4000/1500 under the same hard daily cap. Deep/long work raises
-// output further via the agent profile, never silently.
+// Default is the open profile (M-320/M-328, Lucas: no artificial
+// caps that make Chase dumb or cut answers short). The daily cap
+// stays HARD and visible — it is the owner's money — but it is
+// higher and the owner can set every bound by environment:
+// CHASE_BUDGET_INPUT, CHASE_BUDGET_OUTPUT, CHASE_BUDGET_DAY.
+// Frequent work still costs 0 tokens locally.
 func Default() Limits {
-	return Limits{MaxInputPerTurn: 4000, MaxOutputPerTurn: 1500, MaxPerDay: 50000}
+	l := Limits{MaxInputPerTurn: 16000, MaxOutputPerTurn: 4000, MaxPerDay: 200000}
+	if v := envPositive("CHASE_BUDGET_INPUT"); v > 0 {
+		l.MaxInputPerTurn = v
+	}
+	if v := envPositive("CHASE_BUDGET_OUTPUT"); v > 0 {
+		l.MaxOutputPerTurn = v
+	}
+	if v := envPositive("CHASE_BUDGET_DAY"); v > 0 {
+		l.MaxPerDay = v
+	}
+	return l
+}
+
+func envPositive(name string) int {
+	n := 0
+	for _, c := range strings.TrimSpace(os.Getenv(name)) {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
 
 // Profiles are the named budget shapes Chase can run under.
 func Profiles() map[string]Limits {
+	day := Default().MaxPerDay
 	return map[string]Limits{
-		"frecuente": {MaxInputPerTurn: 2000, MaxOutputPerTurn: 500, MaxPerDay: 50000},
+		"frecuente": {MaxInputPerTurn: 4000, MaxOutputPerTurn: 1500, MaxPerDay: day},
 		"abierto":   Default(),
-		"profundo":  {MaxInputPerTurn: 8000, MaxOutputPerTurn: 3000, MaxPerDay: 50000},
+		"profundo":  {MaxInputPerTurn: 32000, MaxOutputPerTurn: 8000, MaxPerDay: day},
 	}
 }
 

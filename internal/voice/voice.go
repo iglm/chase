@@ -58,12 +58,13 @@ import (
 // cost and latency: a voice note longer or heavier than this is a
 // file, not a message, and the owner can split it or type instead.
 const (
-	// MaxBytes is the largest voice note accepted: 5 MiB.
-	MaxBytes = 5 << 20
-	// MaxDuration is the longest voice note accepted: 3 minutes,
+	// MaxBytes is the largest voice note accepted: 20 MiB (the
+	// Telegram Bot API download ceiling; M-328 owner-first).
+	MaxBytes = 20 << 20
+	// MaxDuration is the longest voice note accepted: 15 minutes,
 	// by declared duration when the platform reports one, else by
 	// the size-based estimate in EstimateDuration.
-	MaxDuration = 3 * time.Minute
+	MaxDuration = 15 * time.Minute
 	// AssumedBitrateBps is the bitrate assumed when neither a
 	// declared duration nor a known bitrate is available. 64 kbps
 	// is above typical Opus voice-note rates (16–32 kbps), so a
@@ -76,8 +77,8 @@ const (
 // user; wrapped detail, when present, is equally plain.
 var (
 	ErrEmpty          = errors.New("la nota de voz llegó vacía")
-	ErrTooLarge       = errors.New("la nota de voz es demasiado pesada: el máximo es 5 MB, grábala más corta o mándala en partes")
-	ErrTooLong        = errors.New("la nota de voz es demasiado larga: el máximo es 3 minutos, mándala en partes más cortas")
+	ErrTooLarge       = errors.New("la nota de voz es demasiado pesada: el máximo es 20 MB, grábala más corta o mándala en partes")
+	ErrTooLong        = errors.New("la nota de voz es demasiado larga: el máximo es 15 minutos, mándala en partes más cortas")
 	ErrNotConfigured  = errors.New("la transcripción de notas de voz no está configurada todavía")
 	ErrUnauthorized   = errors.New("el servicio de transcripción no aceptó la clave configurada; hay que revisar la configuración")
 	ErrRateLimited    = errors.New("el servicio de transcripción está ocupado o llegó a su límite; espera un momento y reinténtalo")

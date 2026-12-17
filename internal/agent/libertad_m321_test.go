@@ -58,10 +58,10 @@ func TestAuxImageLocalFallbackNeverReturnsTask(t *testing.T) {
 // M-320: open budget profile breathes; daily cap stays hard.
 func TestBudgetOpenProfile(t *testing.T) {
 	d := budget.Default()
-	if d.MaxInputPerTurn < 4000 || d.MaxOutputPerTurn < 1500 || d.MaxPerDay != 50000 {
+	if d.MaxInputPerTurn < 4000 || d.MaxOutputPerTurn < 1500 || d.MaxPerDay < 50000 {
 		t.Fatalf("open profile: %+v", d)
 	}
-	if budget.Profiles()["profundo"].MaxOutputPerTurn != 3000 {
+	if budget.Profiles()["profundo"].MaxOutputPerTurn < 3000 {
 		t.Fatalf("deep profile missing")
 	}
 }

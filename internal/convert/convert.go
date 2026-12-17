@@ -172,19 +172,24 @@ type Limits struct {
 
 // DefaultLimits returns the limits used when Options.Limits is zero.
 func DefaultLimits() Limits {
+	// Owner-first (M-328): conversion holds the table in memory, so
+	// these are memory bounds, not artificial caps — but they are
+	// sized for real field files (500000 rows, 777-entry workbooks),
+	// not for toy documents. Zip-bomb safety stays: total
+	// decompressed bytes + per-entry ratio.
 	return Limits{
-		MaxInputBytes:        10 << 20, // 10 MiB
-		MaxOutputBytes:       20 << 20, // 20 MiB
-		MaxRows:              100000,
-		MaxColumns:           1024,
-		MaxCells:             2000000,
-		MaxCellBytes:         1 << 20,
-		MaxSheets:            128,
-		MaxZipEntries:        512,
-		MaxUncompressedBytes: 50 << 20, // 50 MiB
-		MaxEntryBytes:        25 << 20, // 25 MiB
-		MaxCompressionRatio:  100,
-		MaxJSONDepth:         64,
+		MaxInputBytes:        256 << 20, // 256 MiB
+		MaxOutputBytes:       256 << 20, // 256 MiB
+		MaxRows:              1000000,
+		MaxColumns:           16384,
+		MaxCells:             10000000,
+		MaxCellBytes:         4 << 20,
+		MaxSheets:            1024,
+		MaxZipEntries:        8192,
+		MaxUncompressedBytes: 2 << 30, // 2 GiB
+		MaxEntryBytes:        1 << 30, // 1 GiB
+		MaxCompressionRatio:  500,     // zeros-bomb is ~1027:1; repetitive real sheets reach ~400:1
+		MaxJSONDepth:         64, // stack safety, not an owner cap
 	}
 }
 

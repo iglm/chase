@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -53,7 +54,16 @@ func (b *Bot) download(fileID string, declaredSize, max int64) ([]byte, error) {
 	if resp.StatusCode/100 != 2 {
 		return nil, fmt.Errorf("descarga falló (%d)", resp.StatusCode)
 	}
-	return voice.ReadLimited(resp.Body)
+	// Enforce the cap on the actual stream, not only the declared
+	// size (and not the voice-note cap: documents may be larger).
+	data, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	if err != nil {
+		return nil, fmt.Errorf("descarga falló")
+	}
+	if int64(len(data)) > max {
+		return nil, fmt.Errorf("archivo demasiado grande (%d bytes, máximo %d)", len(data), max)
+	}
+	return data, nil
 }
 
 // handleVoice: validate duration/size first, transcribe cheap, echo
@@ -89,7 +99,10 @@ func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
 		b.send(chatID, "📄 Ese tipo de archivo aún no lo leo. Puedo con PDF, Excel, Word, CSV y texto.")
 		return
 	}
-	data, err := b.download(d.FileID, d.FileSize, 10<<20)
+	// 20 MiB is Telegram Bot API's own getFile ceiling, not ours:
+	// anything the platform hands over, Chase reads (streaming
+	// office parser, aggregates over every row).
+	data, err := b.download(d.FileID, d.FileSize, 20<<20)
 	if err != nil {
 		b.send(chatID, "📄 No pude bajar el archivo: "+err.Error())
 		return

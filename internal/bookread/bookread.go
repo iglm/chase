@@ -70,11 +70,11 @@ type Limits struct {
 // DefaultLimits are generous for books, stingy for abuse.
 func DefaultLimits() Limits {
 	return Limits{
-		MaxFileBytes:         64 << 20,  // 64 MiB
+		MaxFileBytes:         256 << 20, // 256 MiB
 		MaxChapters:          2000,      //
 		MaxTextBytes:         8 << 20,   // 8 MiB of text
-		MaxZipEntries:        2048,      //
-		MaxUncompressedBytes: 128 << 20, // 128 MiB decompressed
+		MaxZipEntries:        8192,      //
+		MaxUncompressedBytes: 512 << 20, // 512 MiB decompressed
 		ChunkRunes:           1200,      //
 	}
 }

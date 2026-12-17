@@ -91,26 +91,26 @@ func (r Result) OK() bool { return r.Err == nil }
 
 // Options bounds the swarm. Zero values get safe defaults.
 type Options struct {
-	Workers int           // concurrent jobs; default 4, hard cap 16
+	Workers int           // concurrent jobs; default 4, hard cap 32 (machine bound)
 	Timeout time.Duration // per job; default 90s
-	MaxJobs int           // jobs accepted; default 24, hard cap 64
+	MaxJobs int           // jobs accepted; default 64, hard cap 256
 }
 
 func (o Options) normalized() Options {
 	if o.Workers <= 0 {
 		o.Workers = 4
 	}
-	if o.Workers > 16 {
-		o.Workers = 16
+	if o.Workers > 32 {
+		o.Workers = 32
 	}
 	if o.Timeout <= 0 {
 		o.Timeout = 90 * time.Second
 	}
 	if o.MaxJobs <= 0 {
-		o.MaxJobs = 24
-	}
-	if o.MaxJobs > 64 {
 		o.MaxJobs = 64
+	}
+	if o.MaxJobs > 256 {
+		o.MaxJobs = 256
 	}
 	return o
 }

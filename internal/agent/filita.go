@@ -36,7 +36,7 @@ import (
 // Voice/document jobs are ephemeral closures and are not persisted;
 // that limit is declared in the docs, never hidden.
 
-const filitaMaxQueued = 20 // por chat; más que eso se dice en claro, no se traga
+const filitaMaxQueued = 200 // por chat (M-328: la avalancha del dueño no se devuelve); más que eso se dice en claro, no se traga
 
 // FilitaDeliver sends one reply (or ack, Route "filita") to a chat key.
 type FilitaDeliver func(chat string, rep Reply)
