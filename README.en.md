@@ -1,10 +1,11 @@
 <div align="center">
 
+[Español](README.md) · [English](README.en.md) · [中文](README.zh-CN.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md)
+
 # 🐶 Chase
 
 ### The lightweight personal agent that works with its hands and spends its mouth only when it must
 
-[Español](README.md) · [English](README.en.md) ·
 **[⬇️ Install](#-install-chase--one-command)** ·
 [Releases](https://github.com/iglm/chase/releases) ·
 [Providers](docs/proveedores.en.md) ·

@@ -1,0 +1,309 @@
+<div align="center">
+
+[Español](README.md) · [English](README.en.md) · [中文](README.zh-CN.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md)
+
+# 🐶 Chase
+
+### 手で働き、必要なときだけ口を使う軽量な個人エージェント
+
+**[⬇️ インストール](#-chaseをインストール--コマンド1つ)** ·
+[Releases](https://github.com/iglm/chase/releases) ·
+[プロバイダ](docs/proveedores.md) ·
+[著者の技術](docs/tecnologias-del-autor.md) ·
+[状態](docs/ESTADO.md) ·
+[Filita](docs/filita.md) · [スマートキュー](docs/cola-inteligente.md) · [細菌的設計](docs/diseno-bacteriano.md) ·
+[🎬 チュートリアル動画](docs/videos-tutoriales.md)
+
+**著者：Lucas Mateo Tabares Franco · MITライセンス · Go · 単一バイナリ**
+
+[![Release](https://img.shields.io/github/v/release/iglm/chase?label=release&color=84cc16)](https://github.com/iglm/chase/releases/latest)
+[![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml)
+[![Android](https://github.com/iglm/chase/actions/workflows/android.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/android.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![ショーケース](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
+
+![コロンビアのコーヒー農園で道具を持つシーズー、Chase](docs/assets/hero-chase.webp)
+
+*ChaseはLucasのシーズーの名前を持つ：小さく、忠実で、常に注意深い。何にでも吠えない。まず見て、計算し、記憶を探す……そして必要なときだけ、モデルと話す。*
+
+</div>
+
+
+<div align="center">
+
+## ⬇️ Chaseをインストール — コマンド1つ
+
+**コピー、貼り付け、Enter。複雑なURLなし、何もコンパイルしない。**その後：`chase setup`を一度、あとは`chase`だけ。
+
+</div>
+
+### 🪟 Windows — PowerShell
+
+```powershell
+irm https://raw.githubusercontent.com/iglm/chase/main/scripts/install.ps1 | iex
+```
+
+### 🐧 Linux · 🍎 macOS · 📱 Termux — ターミナル
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+```
+
+### 🤖 Android — 直接APK
+
+**[⬇️ Chase.apkをダウンロード](https://github.com/iglm/chase/releases/latest/download/Chase.apk)**
+· すべてのプラットフォームとバージョン：
+[Releases](https://github.com/iglm/chase/releases)
+
+### 📦 インストーラを直接ダウンロード（コマンドなし）
+
+| あなたの機器 | ダウンロード | すること |
+|---|---|---|
+| 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解凍して`chase.exe setup`を実行；次に`chase.exe` |
+| 🤖 Android（電話） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | APKをインストールしてChaseを開く |
+| 💾 ポータブルUSB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USBに解凍し、Telegram/Desktopランチャーを開く；ガイド：[docs/usb-portable.md](docs/usb-portable.md) |
+| 🐶 USBミニOS | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 最小AlpineとコンソールのChaseでUSBからx86_64 PCを起動；ガイド：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
+| 🐧 Linux PC/サーバ | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解凍（または`sudo apt install ./chase-linux-amd64.deb`）して`chase setup` |
+| 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz)** | 解凍して`./chase setup` |
+| 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz)** | 解凍して`./chase setup` |
+| 📱 Termux（Android） | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | Termuxで解凍して`chase setup` |
+| 🐧 Linux ARM64 / Raspberry Pi 64-bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.deb)** | 解凍または`.deb`をインストールして`chase setup` |
+| 🐧 Linux ARMv7 / ARMv6 / 386 | **[ARMv7](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv7.tar.gz)** · **[ARMv6](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv6.tar.gz)** · **[386](https://github.com/iglm/chase/releases/latest/download/chase-linux-386.tar.gz)** | 古い機器と小さなボード |
+| 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz)** | サーバと特殊アーキテクチャ |
+| 🔐 ダウンロードを検証 | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt)** | ファイルのSHA-256を比較する |
+| 🗂️ すべてのバージョン | **[Releases](https://github.com/iglm/chase/releases)** | インストーラの完全な履歴 |
+
+> すでにChaseをインストール済み：何もダウンロードせず、チャット内で**`/update`**と書けば、最新安定版へ自ら上がる。
+
+<div align="center">
+
+終了時、どのシステムでも：
+
+**`chase setup`** → プロバイダを選ぶ（OpenRouter準備済み、鍵を貼るだけ）→ **`chase`**がチャットを開く · **`chase desktop`**がデスクトップ版。TelegramとWhatsAppは任意で、決して必須ではない。インストール後は**`/update`**で自ら更新する。
+
+プラットフォーム別詳細：[docs/instalacion.md](docs/instalacion.md)
+
+🎬 **動画で見たい？** 学習順で各動画の後に練習がある30本のインタラクティブ・チュートリアル経路：[ゼロからのChase — チュートリアル動画プレイリスト](docs/videos-tutoriales.md)
+
+</div>
+
+---
+
+## 一文の考え
+
+> **手が仕事をし、口は説明だけする。**
+
+重いエージェントは完全な履歴を毎ターンに入れ、常にすべてのskillsを読み込み、時刻を言うためだけにもモデルを呼ぶ。Chaseは逆をする。よく整った農場のように：秤が量り、計算機が計算し、ノートが覚え、管理人は手がすでにしたことを説明するだけである。
+
+| 農場では | Chaseでは | コスト |
+|---|---|---:|
+| 秤はコーヒーの重さについて意見しない | 正確なGoツール：計算、データ、文書、計画 | **0 tokens** |
+| ノートは重要なことだけ保存する | Markdownの脳の記憶、関連する断片 | **0 tokens** |
+| 知っている道は尋ねない | 決定論的ルーター：時刻、状態、予算、記憶 | **0 tokens** |
+| 主人は決めるためだけに呼ぶ | 日常の安いモデル、強いモデルはまれで明示的 | 硬い予算 |
+| 倉庫の扉には鍵がある | Allowlist、anti-SSRF、shellなし、状態0600 | 安全第一 |
+
+**ChaseはサーバにもGemBridgeにもGeminiにも依存しない。** 完全に単独で働き、頻繁なことはオフラインで、あなたのPC、サーバ、電話で動く。GemBridgeは大きな委託のための**任意の**外部の手である；なければChaseは同じく続き、委託は待つ。
+
+> Chaseと話すのにTelegramもWhatsAppも要らない：`chase`がターミナルチャットを開き、`chase desktop`がローカルデスクトップ版を開く。
+
+現行バージョンは常に上のバッジと[Releases](https://github.com/iglm/chase/releases/latest)のものである——このREADMEは明日古くなる数字を凍結しない——；履歴とバージョン別ノートは[CHANGELOG.md](CHANGELOG.md)。インストーラとAPKは安定版ごとに[Releases](https://github.com/iglm/chase/releases)で公開される；インストール済みのChaseは`/update`で更新する——SHA-256チェックサム検証済み、前バージョンのバックアップ、チェックサムがなければインストールしない——どの顧客も知らずに古くならないように。
+
+## 証拠、煙ではない
+
+![Tokens：Chase対Hermes](docs/assets/tokens-chase-vs-hermes.svg)
+
+- 同じ仕事を測定：**Chase 772 tokens対Hermes 15.565**（[docs/chase-vs-hermes.md](docs/chase-vs-hermes.md)）。
+- **1.000件のオフラインテストで1.000/1.000**のバッテリー（[docs/pruebas-1000.md](docs/pruebas-1000.md)）。
+- 失敗が記録され隠されていないプロフェッショナル・ベンチマーク（[docs/benchmark-profesional.md](docs/benchmark-profesional.md)）。
+- 弱点付きの正直なエージェント別比較（[docs/comparativa-agentes.md](docs/comparativa-agentes.md)）。
+- 正しい回答あたりのコストで測り、失敗とともに記録したモデルの対面比較。
+
+## 内部でどう働くか
+
+![Chaseのアーキテクチャ](docs/assets/arquitectura-chase.svg)
+
+1. **決定論的ルーター** — モデルなしの時刻、日付、状態、予算、記憶検索。
+2. **ローカルツール優先** — Goでの正確な計算、変換、データ、文書、計画。
+3. **脳の記憶** — `MEMORY.md`インデックス<10 KB＋テーマ＋日誌；ローカルBM25/意味検索と関連断片のみ。
+4. **予算付きパッケージャ** — 短いシステム＋スレッド＋入る断片＋質問；ターンごとと日ごとの上限、JSONL台帳、閉じた失敗。
+5. **実行前の計画** — 5フィールドの計画、状態と証拠付きステップ、ローカルステップの一括実行とdone-check。
+6. **段階別モデル** — 日常は安く、強いモデルはまれにだけ；プローブで検証された自動バックアップチェーン。
+7. **オンデマンドskills** — 1行インデックス；本文はテーマが一致するときだけ読み込む。
+
+## 能力とガイドの地図
+
+| 能力 | 状態 | ガイド |
+|---|---|---|
+| Go stdlibアーキテクチャ、ローカル0 tokens、最小モデル | 利用可能 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| クレジット付き著者の他リポジトリの技術 | 利用可能 | [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md) |
+| 自前リポジトリのGoへの統合（第1波） | 利用可能 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| 普遍的技能：ファイル、年表、証拠（0 tokens） | 利用可能 | [docs/habilidades-universales.md](docs/habilidades-universales.md) |
+| フェーズA/B：装甲＋ローカルツール（重複、表、元帳、GPS写真、暗号化バックアップ、doctor） | `/update`経由の次安定版 | [docs/fase-a-b-blindaje-herramientas.md](docs/fase-a-b-blindaje-herramientas.md) |
+| 現場仕事：農場/Excel記録、訪問スケジュール、日当（0 tokens） | 利用可能 | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
+| ローカル相互接続グラフ（desktop/Android） | 利用可能 | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
+| 小モデルでオフライン＋恐れなきフロンティア | 利用可能 | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
+| クラス別補助モデル：定義、APIなしローカル、リアルタイム価格 | 利用可能 | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) · [docs/auxiliares-locales.md](docs/auxiliares-locales.md) |
+| 安全なBinance Spot、デフォルト読み取り専用 | 利用可能 | [docs/TRADING.md](docs/TRADING.md) |
+| 普遍的トレーディングとテクニカル分析エンジン（任意モジュール） | 利用可能、デフォルトpaper/読み取り専用 | [docs/TRADING.md](docs/TRADING.md) |
+| Chase Negocios：CPM/PERT、アーンドバリュー、KPIs、Pareto/RFM、損益分岐（ローカルで自由） | 利用可能、0 tokens | [docs/negocios.md](docs/negocios.md) |
+| Paper分析トレーディング：ローリング相関、カレンダーバンド、AR(p)ベースライン、コスト付き記録 | 利用可能、分析/paperのみ | [docs/TRADING.md](docs/TRADING.md) |
+| コネクタ、MCP、CLI | 利用可能 | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
+| Binance/暗号寄付 | アクティブ | [Chaseを支援](#chaseを支援) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| バージョン履歴 | 最新 | [CHANGELOG.md](CHANGELOG.md) |
+
+## バックパックに何を持つか
+
+![120の決定論的ツール](docs/assets/herramientas-120.svg)
+
+- **学ぶコマンドのない自然言語**：検索、リンクを読む、覚える、スケジュール、プロジェクト作成、Geminiへの委託は通常の文で頼む。`/update`、`/goal`、`/status`は存在するが必須ではない。
+- **Goにプリロードされたツール**：計算機と変換——arroba、コーヒーのcarga、fanegadaを含む——、金融・統計・農業の多段階連鎖、**120の決定論的ツール**のマスターカタログ、普遍スイートと高度Excel/PDF/リポジトリスイート。すべてローカル、shellなし。
+- **データ、形式、重い本**：コロンビア数字のCSV/TSV/JSON、オフィスソフト、SHA-256記録付き変換、ページ別引用付きPDF——ToUnicodeマップ、読めないテキストは決して引用しない——、EPUB、ローカル意味記憶と文書別引用付きNotebookLM式完全フォルダ。
+- **引用付きインターネット**：[lectura-web-universal](https://github.com/iglm/lectura-web-universal)でアカウントもcookiesもなく公開リンクを読む、デフォルト鍵なし検索、出典[1][2]付き統合、捏造引用をブロックする関門。天気、RSS見出し、公式TRMは常に出典と時刻付き。
+- **日常使用**：snooze付きリマインダー、ノート、リストとタスク、`.ics`エクスポート付きローカル予定表、文書、プロジェクトモード、**決して単独で送らない**ローカルメール、shellなしの安全自動化、宣言されたボイスノート。
+- **多様なコネクタ、MCP、CLI**：desktop、Android、Termux、Linuxでの単一レジストリ；「コネクタ」と言えばChaseが0 tokensでその機器でアクティブなものを列挙する（[docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)）。
+- **安全なBinance Spot**：ネイティブGo stdlibクライアント、デフォルトtestnetと読み取り専用、出金はコードでブロック；「saldo binance」、「precio binance BTCUSDT」、テスト注文は0 tokens（[docs/BINANCE.md](docs/BINANCE.md)）。
+- **チャネル**：CLI、ネイティブAndroid APK——チャット、Keystore暗号化設定、電話上のスペイン語音声とOCR——、所有者承認ペアリング付きTelegram、閉じて失敗するallowlistのWhatsApp、shellなしの安全cron。
+- **`/goal`、プランナー、プロンプト改善器**：計画された永続目標、依存関係と必須証拠付き計画エンジン、0 tokensの依頼自動翻訳。良い計画は時間を節約する。
+- **GemBridge経由でGeminiへの任意委任**：契約`chase-gembridge-v1`、原子leaseとheartbeat付き委託、証拠とハッシュ付き納品、Chaseでの機械的検証。生産者≠検証者。[docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md)
+
+![任意のGemBridge](docs/assets/gembridge-opcional.svg)
+
+## 扉を選ぶ：ドロップダウンリストのプロバイダ
+
+![いくつかの扉の中でプロバイダを選ぶChase](docs/assets/proveedores-chase.webp)
+
+Chaseは**OpenAI互換Chat Completions**を話すので、単一APIに縛られない。`chase setup`とAndroidの**Configurar**でリストから選ぶと、ChaseがベースURL、鍵変数、初期モデルを埋める——すべて編集可能——：
+
+**OpenRouter**（推奨）· Google Gemini · OpenAI · Groq · Together AI · DeepSeek · Mistral AI · xAI · **OmniRouter.app** · ローカル**9Router** · ローカル**OmniRoute** · LiteLLM Proxy · Ollama Cloud · ローカルOllama · LM Studio · FreeLLM/freelm · llama.cpp · LocalAI · vLLM · Jan · GPT4All · 他のOpenAI互換。
+
+Chaseは**OpenRouter**、各プラットフォームの**公式API**、またはあなたの機器の**ローカルモデル**を提案する；灰色プラットフォームは推奨しない。すでに存在する互換設定は、推奨として現れずに動き続ける。
+
+```bash
+CHASE_PROVIDER=openrouter
+OPENROUTER_API_KEY=tu-clave
+
+# o un gateway local corriendo en tu equipo:
+CHASE_PROVIDER=9router
+NINE_ROUTER_API_KEY=tu-clave
+```
+
+プロバイダの鍵が別のhostへ静かに送られることは決してなく、扉を変えても財布は開かない：硬い予算と台帳が同じく支配する。完全な表、説明された同名異義、ルール：[docs/proveedores.md](docs/proveedores.md)。
+
+鍵がなければ、Chaseは決定論的＋記憶で0 tokensで働く。鍵は環境またはAndroid Keystore経由のみで、リポジトリファイルにもチャットにも決して入らない；台帳は質問のテキストを決して保存しない。
+
+## インストールと最初のテスト
+
+> ⬆️ 1ステップのインストールコマンドは**一番上、[Chaseをインストール](#-chaseをインストール--コマンド1つ)**にある。この節は詳細とコードからのコンパイルである。
+
+![Chaseのプラットフォーム](docs/assets/plataformas-chase.svg)
+
+Linux、macOS、Windows、Termux、Android APK：[docs/instalacion.md](docs/instalacion.md) · [docs/android.md](docs/android.md) · [docs/plataformas.md](docs/plataformas.md)——各プラットフォームで期待できること、正直なAndroidの限界をデスクトップに押し付けずに——。
+
+```bash
+go build -o chase ./cmd/chase
+./chase setup                  # instalador guiado con lista de proveedores
+./chase "¿qué hora es?"         # determinista, 0 tokens
+./chase "convierte 2 cargas a kilos"
+./chase "planifica: vender mi libro sin gastar tokens"
+./chase -dry "¿cómo ahorro tokens?"   # muestra prompt y estimación
+```
+
+そしてTelegramでは、コマンドを学ばずに：
+
+```text
+lee la carpeta /ruta/de/mis/libros
+busca fertilización en café en mi carpeta
+recuérdame mañana a las 7 buscar el precio del café
+/goal vender mi libro sin gastar tokens
+/update
+```
+
+## リポジトリ構造
+
+```
+cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
+internal/      66 paquetes: router, tools, memory, plan, goal,
+               budget, model, library, pdfread, datatable,
+               delegate, gembridge, telegram, whatsapp, updater…
+android/       APK nativo; el mismo binario Go va como libchase.so
+docs/          documentación bilingüe ES/EN con imágenes y diagramas
+benchmarks/    arnés y datos crudos reproducibles
+examples/      cerebro de ejemplo ficticio
+deploy/        unidades systemd de ejemplo
+scripts/       instaladores de una línea
+```
+
+Go 1.23、標準ライブラリ；唯一の依存：`github.com/iglm/lectura-web-universal`、自前のウェブ読み取りエンジン。任意shellなし、セッションcookiesなし、ダウンロード可能なプラグインなし、anti-SSRF、閉じて失敗するallowlist、0600権限の原子状態。完全な強化：[docs/endurecimiento.md](docs/endurecimiento.md) · [docs/blindaje-integral-chase-go.md](docs/blindaje-integral-chase-go.md)。
+
+## 著者の他リポジトリの技術
+
+Chaseは**Lucas Mateo Tabares Franco**が他の自前リポジトリで作った技術を集め、Goと単一バイナリに適応させた：唯一の依存としての[lectura-web-universal](https://github.com/iglm/lectura-web-universal)、意味記憶の中の自前[turbovec-companion](https://github.com/iglm/turbovec-companion)、アカウントなしX/Facebookコンパニオン、[gembridge-companion-go](https://github.com/iglm/gembridge-companion-go)経由の任意委任、公開の継続性と研究の方法。私的な脳は入らない；公開からは方法だけ。クレジット、ライセンス、何が統合され、何が任意で、著者がコンパニオンを改善したときChaseがどう更新されるかの正規地図：[docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md)。第1波統合地図（どのGoリポジトリがすでにChaseに住み、何が再実装で、何が任意で、何がまだ主張されないか）：[docs/integracion-repos-go.md](docs/integracion-repos-go.md)。脳の相互接続グラフ、ローカルで0 tokens（desktop、Android、`chase graph`）：[docs/grafo-interconexiones.md](docs/grafo-interconexiones.md)。
+
+## 極小オフラインモデルと恐れなきフロンティア
+
+Chaseはごく少ないtokensしか使わないので、エージェント技能のない極小ローカルモデルがそれを**オフライン**で運べる——Chaseがエージェントである：ローカルツール優先、文脈を切り取ったマイクロタスク、厳格な契約、清掃、1回の修理——そして**フロンティア**モデルは恐れなく、まれに、最小文脈で使われる。**本当にテストした、文脈2048の360Mから3Bの6モデル**（モデルごとのRAM、ディスク、tokens、結果）：RAM 2 GB → Qwen2.5-0.5B、4 GB以上 → Qwen2.5-1.5B（Apache-2.0、自由な商用利用でテストした最大；3Bは研究専用ライセンスのため撤回）。レシピ、`tiny`/`frontier`プロファイル、正直な限界：[docs/modelos-pequenos-offline-frontera.md](docs/modelos-pequenos-offline-frontera.md)。
+
+## Chaseエコシステム：どのリポジトリが何をするか
+
+| 部品 | 何か | リンク |
+|---|---|---|
+| **Chase**（このリポジトリ） | エージェント：単一Goバイナリ、Markdownの脳、ローカルの手、モデルは必要なときだけ | [iglm/chase](https://github.com/iglm/chase) · [ショーケース](https://chase.lucasmateo.cloud) |
+| **ChaseOS** | 起動の殻：今日はAlpine USB、明日はネイティブRustカーネル；エージェント論理を起動に入れない | [iglm/chase-os](https://github.com/iglm/chase-os) |
+| **lectura-web-universal** | 唯一のGo依存：アカウントもcookiesもなく公開リンクを読む | [iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal) |
+| **GemBridge**（任意） | Geminiとの大きな委託のための外部の手；それなしでChaseは完全 | [docs/gembridge.md](docs/gembridge.md) |
+| **チュートリアル動画** | 練習付き学習順の30本の動画 | [docs/videos-tutoriales.md](docs/videos-tutoriales.md) |
+| **判断あるブロックチェーン** | 署名ハッシュチェーン、did:keyアイデンティティ、無料Bitcoinアンカー、ERC-8004、x402；チェーン上にtokenも個人データもなし | [docs/blockchain.md](docs/blockchain.md) |
+
+## 誰にも依存しないローカルモデル
+
+ChaseはSHA-256で検証された自前エンジンで、あなたのRAMに合うローカルモデルを**自らダウンロードして使う**：Ollamaも何のプログラムも手でインストールせずに。ターミナル、desktop、Telegramで同じく、自然言語で：
+
+| あなたのRAM | 推奨モデル | どうするか |
+|---|---|---|
+| 2 GB未満 | 安いAPIまたは決定論的0 tokensモード | `chase setup` |
+| 2 GB | Qwen2.5 0.5B（Apache-2.0） | 「descárgalo」と言うか`chase modelo-local` |
+| 4 GB以上 | Qwen2.5 1.5B（Apache-2.0） | 「descárgalo」と言うか`chase modelo-local` |
+
+詳細、任意エンジン、限界：[docs/modelo-local-segun-hardware.md](docs/modelo-local-segun-hardware.md) · [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md)。
+
+## フロントエンド、コネクタ、MCP
+
+`chase desktop`は配線されたボタン付きの完全な界面である：メインチャットと並行チャット、界面自体から含められるコネクタとMCPサーバ、グラフ、ノート、設定。ガイド：[docs/desktop-chats.md](docs/desktop-chats.md) · [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)。
+
+## 状態と正直な限界
+
+完全で検証可能な写真：[docs/ESTADO.md](docs/ESTADO.md) · アーキテクチャ：[docs/arquitectura.md](docs/arquitectura.md) · ツール：[docs/herramientas-locales.md](docs/herramientas-locales.md)。
+
+自前のテーマフィルターも説教もない：どんなテーマもあなたが選ぶモデルへ流れる；自前の限界は運用的なものだけ（秘密、破壊的/重大なことへの確認、anti-SSRF、隠れたshellなし）で、プロバイダ/モデルが拒むものはその決定として宣言され、偽装されない：[docs/sin-filtros-propios.md](docs/sin-filtros-propios.md)。
+
+宣言された保留、偽装なし：実送信のための自前WhatsApp番号、所有者の実電話での音声/OCRテスト、設計されたが構築されていないiPhone——Mac/Xcodeを要求する——、ローカル鍵で署名されたAPK——Play Storeではない；Chaseはどの店にも依存しない——、年間予測を確認する14日間の実節約測定。リポジトリ剪定監査：[docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md)。
+
+## Chaseを支援
+
+ChaseはMITライセンスで無料かつオープンソースであり、今後もそうあり続ける。役に立ち、その開発を支援したいなら、下のチャネルで任意に寄付できる。寄付は利用の条件ではなく、機能やサポートを買わず、ライセンスを変えない。
+
+- **Binance Pay ID（Binance UID）：** `73300140`
+
+<details>
+<summary>暗号資産での寄付</summary>
+
+- **USDT（BEP20 / BNB Smart Chainネットワーク）：** `0x21a82b85832c9bd69f09481ade36322aff25d125`
+- **BTC（Bitcoinネットワーク）：** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
+- **TRX（Tron / TRC20ネットワーク）：** `TT3zts896npdPcZgv8wTtJRQV7TJzSxaxv`
+
+暗号資産を送る前に、この節でネットワークと完全なアドレスを常に検証すること：間違ったネットワークへ送ると資金を失う可能性がある。USDTには上記のBEP20ネットワークのみ、TRXにはTron（TRC20）ネットワークのみを使うこと；BinanceでのTRX最低入金：0,99 TRX超。
+
+</details>
+
+PayPalは確認された公開`paypal.me`リンクが存在するときに有効化される；プライバシーのため個人メールは公開されない。
+
+---
+
+<div align="center">
+
+**Chaseは最も話すエージェントになりたいのではない。tokenあたり最も仕事をするエージェントになりたい。**
+
+🐶 *小さく、忠実で、常に注意深く——使いすぎずに。*
+
+</div>
