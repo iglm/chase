@@ -15,7 +15,7 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.26.0** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+- **Versión del código 0.26.1** (instaladores por versión estable), probada con `go vet`, `go test ./...`
   y corrida `-dry` en CI. Notas: [version-0.26.0.md](version-0.26.0.md). La versión
   vive en `internal/buildinfo` (`Version = "0.26.0"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.

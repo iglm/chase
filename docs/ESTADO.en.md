@@ -15,7 +15,7 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.26.0** (installers per stable release), tested with `go vet`, `go test ./...`
+- **Code version 0.26.1** (installers per stable release), tested with `go vet`, `go test ./...`
   and a `-dry` run in CI. Notes: [version-0.26.0.md](version-0.26.0.md) (Spanish; English
   note pending). The version lives in `internal/buildinfo`
   (`Version = "0.26.0"`); this page must match that value, and

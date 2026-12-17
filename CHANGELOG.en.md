@@ -6,6 +6,11 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.26.1] — Full real power (Linux only)
+
+### Added
+- Permanent full-power rule in workstyle, prompt and docs: no artificial limits, local tools first, easy provider/model switching with fallback, never hand the task back, close with evidence.
+
 ## [0.26.0] — Phase 3: field, judgment and quality
 
 Full note: [docs/version-0.26.0.en.md](docs/version-0.26.0.en.md)
