@@ -127,7 +127,7 @@ func TestFilitaCancelPendingKeepsRunning(t *testing.T) {
 	sink := newFilitaSink()
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 	release := make(chan struct{})
-	started := make(chan struct{}, 1)
+	started := make(chan struct{}, 8)
 	f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
 		started <- struct{}{}
 		<-release
@@ -179,7 +179,7 @@ func TestFilitaPersistsAndResumesAfterRestart(t *testing.T) {
 	sink := newFilitaSink()
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, path, sink.deliver)
 	release := make(chan struct{})
-	started := make(chan struct{}, 1)
+	started := make(chan struct{}, 8)
 	f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
 		started <- struct{}{}
 		<-release
@@ -203,5 +203,11 @@ func TestFilitaPersistsAndResumesAfterRestart(t *testing.T) {
 		t.Fatal("petición persistida perdida tras reinicio")
 	}
 	close(release)
+	// La goroutine vieja debe terminar de persistir antes de que
+	// t.TempDir limpie; si no, recrea el archivo durante RemoveAll
+	// (fallo solo-CI por paralelismo/velocidad).
+	if !f.WaitIdle("telegram:9", 5*time.Second) {
+		t.Fatalf("la filita vieja no drenó; estado: %s", f.Status("telegram:9"))
+	}
 	_ = sink.texts()
 }
