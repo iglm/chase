@@ -1,0 +1,16 @@
+{
+  "nombre": "riego-por-umbral",
+  "version": "1.0.0",
+  "autor": "Editorial Tabares Franco",
+  "permisos": [
+    "leer-notas"
+  ],
+  "descripcion": "Recomienda regar o esperar según humedad y lluvia reciente (regla local, 0 tokens).",
+  "pasos": [
+    "leer humedad del lote",
+    "comparar con umbral",
+    "explicar con los números"
+  ],
+  "sha256": "678f3cdf36f3fd096bdbf5e1f436ae52ab7d06d57116430e2bb8de1e834100b1",
+  "nota_sha256": "hash del JSON sin los campos sha256/nota_sha256, claves ordenadas"
+}

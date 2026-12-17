@@ -122,6 +122,7 @@ func (s *Server) sessions() *session.Store {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
+	s.registrarD51D100(mux)
 	mux.HandleFunc("/api/chat", s.chat)
 	mux.HandleFunc("/api/chats", s.chats)
 	mux.HandleFunc("/api/chats/new", s.newChat)
