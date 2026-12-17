@@ -117,3 +117,35 @@ func mustRead(t *testing.T, path string) string {
 	}
 	return string(b)
 }
+
+// Ola 1: dos procesos (dos Chain) anexando en paralelo al mismo
+// archivo no rompen la secuencia gracias al lock de archivo.
+func TestCadenaParalelaEntreProcesos(t *testing.T) {
+	path := t.TempDir() + "/auditoria.jsonl"
+	c1, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for _, c := range []*Chain{c1, c2} {
+		wg.Add(1)
+		go func(c *Chain) {
+			defer wg.Done()
+			for i := 0; i < 25; i++ {
+				if _, err := c.Append(Turno, "cheap", "turno paralelo"); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}(c)
+	}
+	wg.Wait()
+	bad, count, err := VerifyFile(path)
+	if err != nil || bad != 0 || count != 50 {
+		t.Fatalf("cadena rota: bad=%d count=%d err=%v", bad, count, err)
+	}
+}

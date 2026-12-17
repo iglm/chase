@@ -747,6 +747,58 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.connectorsAnswer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := spanishTaskAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := securityAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := businessAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := durabilityAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := avgMaxAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := codeTaskAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := criterioAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := memoryContextAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := keyExtractAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := streamingCalcAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := priceFailureAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := salesCalcAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := chainedCalcAnswer(msg); ok {
+		return rep, nil
+	}
+	// Batería pesada: archivo + pregunta analítica agrega en Go
+	// por streaming y pasa evidencia al modelo; plan con
+	// dependencias calcula camino crítico en Go; debug unitario
+	// va a modelo fuerte. Nada de eso lo parte el enjambre.
+	if rep, ok := a.heavyDataAnswer(msg, strong); ok {
+		return rep, nil
+	}
+	if rep, ok := planCriticalAnswer(msg); ok {
+		return rep, nil
+	}
+	if isDebugCode(msg) {
+		strong = true
+	}
 	if rep, ok := a.swarmAnswer(msg, strong); ok {
 		return rep, nil
 	}
@@ -940,6 +992,32 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if !strong && dec.Strong && dec.Allowed {
 		strong = true // ruta y registro honestos: el turno sí fue fuerte
 	}
+	if err != nil && (strings.Contains(err.Error(), "finish_reason=empty") || strings.Contains(err.Error(), "respuesta vacía")) {
+		// Vacío/truncado con tokens cobrados también reintenta en
+		// otro tier antes de degradar (Ola 1 C01-019).
+		if inTok+outTok > 0 {
+			a.recordModel("cheap", est, "", inTok, outTok)
+		}
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+			return a.Client.ManagedAskMessages(systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
+		})
+		if err2 == nil && strings.TrimSpace(ans2) != "" {
+			answer, inTok, outTok, err = ans2, in2, out2, nil
+		} else {
+			x := derivedMissing(msg)
+			ev := a.gatherEvidence(x)
+			text := "me falta " + x + ". El modelo devolvió vacío dos veces (también en el reintento en otro tier) y no te invento la respuesta."
+			if ev != "" {
+				text += "\n\nEsto sí encontré buscando yo en memoria y web:\n" + ev
+			} else {
+				text += " Busqué yo mismo en mi memoria, tus notas y la web y no encontré evidencia suficiente; el hueco queda declarado con nombre exacto, no como tarea devuelta."
+			}
+			if in2+out2 > 0 {
+				a.recordModel("cheap", est, "", in2, out2)
+			}
+			return Reply{Text: text, Route: "cheap", Input: in2, Output: out2}, nil
+		}
+	}
 	if err != nil {
 		// Failed/truncated attempts were billed too: record the
 		// real usage the provider reported for them. Then degrade
@@ -953,7 +1031,35 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return rep, nil
 	}
 	if strings.TrimSpace(answer) == "" {
-		answer = "El modelo no devolvió respuesta esta vez 🐶 y no te invento una; lo frecuente y «busca: <tema>» siguen a 0 tokens mientras tanto."
+		// Respuesta vacía con tokens cobrados (Ola 1 C01-019):
+		// reintento acotado en otro tier antes de degradar, y el
+		// gasto de ambos intentos queda registrado.
+		if inTok+outTok > 0 {
+			a.recordModel("cheap", est, "", inTok, outTok)
+		}
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+			return a.Client.ManagedAskMessages(systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
+		})
+		inTok, outTok = in2, out2
+		if err2 == nil && strings.TrimSpace(ans2) != "" {
+			answer = ans2
+		} else {
+			// Degradación honesta: busco memoria/web yo mismo y
+			// declaro el hueco exacto, sin devolver la tarea.
+			x := derivedMissing(msg)
+			ev := a.gatherEvidence(x)
+			answer = "me falta " + x + ". El modelo devolvió vacío dos veces (también en el reintento en otro tier) y no te invento la respuesta."
+			if ev != "" {
+				answer += "\n\nEsto sí encontré buscando yo en memoria y web:\n" + ev
+			} else {
+				answer += " Busqué yo mismo en mi memoria, tus notas y la web y no encontré evidencia suficiente; el hueco queda declarado con nombre exacto, no como tarea devuelta."
+			}
+			if inTok+outTok > 0 {
+				a.recordModel("cheap", est, "", inTok, outTok)
+				inTok, outTok = 0, 0
+			}
+			return Reply{Text: answer, Route: "cheap", Input: in2, Output: out2}, nil
+		}
 	}
 	route := "cheap"
 	if strong {
@@ -969,6 +1075,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	var toolObs string
 	answer, extraIn, extraOut, toolObs = a.toolLoop(msg, answer, systemPrompt, userPrompt, strong, maxOut, route)
 	var evIn, evOut int
+	answer = honestyGuard(msg, answer)
 	answer, evIn, evOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
 	extraIn += evIn
 	extraOut += evOut

@@ -7,7 +7,9 @@ package agent
 
 import (
 	"fmt"
+	"math"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/iglm/chase/internal/memory"
@@ -87,7 +89,7 @@ func Verify(answer string, ev VerifyEvidence) VerifyResult {
 				continue
 			}
 			seenFig[fig] = true
-			if !strings.Contains(ev.Text, fig) && !strings.Contains(evDigits, d) {
+			if !strings.Contains(ev.Text, fig) && !strings.Contains(evDigits, d) && !figureBackedByEvidence(fig, ev.Text) {
 				defects = append(defects, VerifyDefect{"cifra_no_verificada", fig})
 			}
 		}
@@ -152,4 +154,47 @@ func VerifyWithCritique(request, answer string, ev VerifyEvidence,
 	}
 	visible := c.PensamientosLine() + c.InformeMejoras()
 	return res, visible
+}
+
+var verifyNumberRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
+
+// figureBackedByEvidence: a percentage derived from evidence
+// figures (10.4 of 104 = 10%) or a rounding of an evidence
+// figure is backed, not invented (Ola 1 real failure: correct
+// «10%» was flagged). Only figures with no support at all flag.
+func figureBackedByEvidence(fig, evText string) bool {
+	nums := []float64{}
+	for _, m := range verifyNumberRe.FindAllString(evText, -1) {
+		if v, err := strconv.ParseFloat(strings.Replace(m, ",", ".", 1), 64); err == nil {
+			nums = append(nums, v)
+		}
+	}
+	m := verifyNumberRe.FindString(fig)
+	if m == "" || len(nums) == 0 {
+		return false
+	}
+	val, err := strconv.ParseFloat(strings.Replace(m, ",", ".", 1), 64)
+	if err != nil {
+		return false
+	}
+	// Rounding of an evidence figure (95.06 -> 95, 10.4 -> 10).
+	for _, n := range nums {
+		if math.Abs(n-val) <= 0.5 {
+			return true
+		}
+	}
+	if strings.Contains(fig, "%") || strings.Contains(fig, "por ciento") {
+		for _, a := range nums {
+			for _, b := range nums {
+				if b != 0 && math.Abs(a/b*100-val) <= 0.5 {
+					return true
+				}
+				// val% of a equals an evidence figure b.
+				if math.Abs(val/100*a-b) <= 0.5 {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }

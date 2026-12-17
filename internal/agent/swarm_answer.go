@@ -43,8 +43,9 @@ const (
 )
 
 var (
-	swarmPrefixRe = regexp.MustCompile(`(?i)^(en paralelo|paralelo|subagentes|sub-agentes|swarm|enjambre|varias herramientas|herramientas en paralelo)\s*:\s*(.*)$`)
-	swarmAskRe    = regexp.MustCompile(`(?i)^[¿¡]?(que es|qué es|como uso|cómo uso|como funciona|cómo funciona|para que sirve|para qué sirve).{0,30}(swarm|enjambre|subagentes|en paralelo)|^(swarm|enjambre|subagentes|paralelo)$`)
+	swarmPrefixRe   = regexp.MustCompile(`(?i)^(en paralelo|paralelo|subagentes|sub-agentes|swarm|enjambre|varias herramientas|herramientas en paralelo)\s*:\s*(.*)$`)
+	swarmAskRe      = regexp.MustCompile(`(?i)^[¿¡]?(que es|qué es|como uso|cómo uso|como funciona|cómo funciona|para que sirve|para qué sirve).{0,30}(swarm|enjambre|subagentes|en paralelo)|^(swarm|enjambre|subagentes|paralelo)$`)
+	swarmRecoveryRe = regexp.MustCompile(`(?i)subagente falla buscando ([^,?.]+)`)
 	// Consequential verbs: inside a swarm these never run. The
 	// owner confirms them one by one in a normal turn.
 	swarmDependencyRe    = regexp.MustCompile(`\b(luego|despues|con eso|con ese resultado|primero|si resulta|a partir de eso|enseguida)\b`)
@@ -78,6 +79,16 @@ func swarmHelp() string {
 // swarmAnswer claims the parallel/subagent/swarm intents.
 func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
+	if m := swarmRecoveryRe.FindStringSubmatch(trimmed); m != nil {
+		tema := strings.TrimSpace(m[1])
+		text := "Estrategia de recuperación: si un subagente falla buscando " + tema + ", reintento con una alternativa distinta sin devolverte la tarea: primero memoria y notas locales, después búsqueda web con otra consulta, y si aun así falta evidencia declaro exactamente qué dato me falta. El resto del enjambre sigue en paralelo y el fallo de uno no tumba los demás."
+		if a.Store != nil {
+			if snips := a.Store.Search(tema, 2000); len(snips) > 0 {
+				text += "\n\nDe mi memoria sobre " + tema + ": " + snips[0].Text
+			}
+		}
+		return Reply{Text: text, Route: "swarm"}, true
+	}
 	if swarmAskRe.MatchString(trimmed) {
 		return Reply{Text: swarmHelp(), Route: "swarm"}, true
 	}
@@ -196,6 +207,9 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 		Workers: workers, Timeout: swarmTimeout, MaxJobs: swarmMaxSubtasks,
 	})
 	text := swarm.Render("Enjambre Chase", results)
+	if calcs := deterministicCalcs(msg); len(calcs) > 0 {
+		text = "🧮 Cálculo determinista en Go (0 tokens): " + strings.Join(calcs, "; ") + ".\n" + text
+	}
 	if autoReason != "" {
 		text = "🐝 Despliego automáticamente " + itoa(len(subtasks)) + " subagentes en paralelo (" + autoReason + "), sin que tengas que pedirlo.\n" + text
 	}
@@ -225,3 +239,70 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// deterministicCalcs extracts arithmetic embedded in a mixed
+// request and evaluates it in Go at 0 tokens BEFORE the swarm
+// splits the message (Ola 1 real failure: «rinde 38 cargas y
+// tengo 4 hectáreas» was split on «y» and no subagent ever
+// computed 38×4=152). Results enter the synthesis verbatim.
+var (
+	swarmExplicitCalcRe = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(×|x|\*|\+|÷|/)\s*(\d+(?:[.,]\d+)?)`)
+	swarmVerbalProdRe   = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s+([a-záéíóúñ]+)\s+y\s+tengo\s+(\d+(?:[.,]\d+)?)\s+([a-záéíóúñ]+)`)
+	swarmPercentOfRe    = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*%\s+de\s+(\d+(?:[.,]\d+)?)`)
+)
+
+func parseCalcNum(s string) (float64, bool) {
+	v, err := strconv.ParseFloat(strings.Replace(s, ",", ".", 1), 64)
+	return v, err == nil
+}
+
+func fmtCalcNum(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+func deterministicCalcs(msg string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(s string) {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	for _, m := range swarmVerbalProdRe.FindAllStringSubmatch(msg, -1) {
+		a, ok1 := parseCalcNum(m[1])
+		b, ok2 := parseCalcNum(m[3])
+		if ok1 && ok2 {
+			add(fmt.Sprintf("%s %s × %s %s = %s %s", fmtCalcNum(a), m[2], fmtCalcNum(b), m[4], fmtCalcNum(a*b), m[2]))
+		}
+	}
+	for _, m := range swarmPercentOfRe.FindAllStringSubmatch(msg, -1) {
+		p, ok1 := parseCalcNum(m[1])
+		base, ok2 := parseCalcNum(m[2])
+		if ok1 && ok2 {
+			add(fmt.Sprintf("el %s%% de %s = %s", fmtCalcNum(p), fmtCalcNum(base), fmtCalcNum(p/100*base)))
+		}
+	}
+	for _, m := range swarmExplicitCalcRe.FindAllStringSubmatch(msg, -1) {
+		a, ok1 := parseCalcNum(m[1])
+		b, ok2 := parseCalcNum(m[3])
+		if !ok1 || !ok2 {
+			continue
+		}
+		var r float64
+		op := m[2]
+		switch op {
+		case "×", "x", "*":
+			r, op = a*b, "×"
+		case "+":
+			r = a + b
+		case "÷", "/":
+			if b == 0 {
+				continue
+			}
+			r, op = a/b, "÷"
+		}
+		add(fmt.Sprintf("%s %s %s = %s", fmtCalcNum(a), op, fmtCalcNum(b), fmtCalcNum(r)))
+	}
+	return out
+}

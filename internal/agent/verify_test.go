@@ -42,3 +42,20 @@ func TestVerifySecretAndEmpty(t *testing.T) {
 		t.Fatal("vacía debió marcarse")
 	}
 }
+
+// Ola 1 real failure C01-001: correct derived «10%» (10.4 of 104)
+// was flagged cifra_no_verificada. Derived percentages and
+// roundings backed by evidence pass; unsupported still flags.
+func TestVerifyDerivedPercentAndRounding(t *testing.T) {
+	ev := VerifyEvidence{Text: "52 bultos a 2 mil: ingreso 104 mil pesos, comisión 10.4 mil pesos."}
+	if res := Verify("Ingreso 104 mil pesos y comisión del 10% (10.4 mil pesos).", ev); !res.OK {
+		t.Fatalf("10%% derivado marcado: %+v", res.Defects)
+	}
+	if res := Verify("Comisión del 37% sin respaldo.", ev); res.OK {
+		t.Fatal("37% sin respaldo debió marcarse")
+	}
+	ev2 := VerifyEvidence{Text: "resultado intermedio 95.06"}
+	if res := Verify("Son 95 kg en total.", ev2); !res.OK {
+		t.Fatalf("redondeo marcado: %+v", res.Defects)
+	}
+}

@@ -25,8 +25,19 @@ import (
 
 var missingRe = regexp.MustCompile(`(?i)me falta[:\s]+([^.\n]{3,200})`)
 
-// missingPiece extracts X from a «me falta X» declaration.
+// missingPiece extracts X from a «me falta X» declaration, but only
+// when the declaration is the core of the answer: a short answer, or
+// the declaration opening it. An incidental mention inside a complete
+// long answer («…aunque me falta ese dato, el resto es…») must not
+// fire the evidence loop and burn a second call (Ola 0 false trigger).
 func missingPiece(answer string) string {
+	loc := missingRe.FindStringSubmatchIndex(answer)
+	if loc == nil {
+		return ""
+	}
+	if len([]rune(answer)) > 400 && len([]rune(answer[:loc[0]])) > 120 {
+		return ""
+	}
 	m := missingRe.FindStringSubmatch(answer)
 	if m == nil {
 		return ""

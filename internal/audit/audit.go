@@ -103,6 +103,26 @@ func Open(path string) (*Chain, error) {
 func (c *Chain) Append(kind, name, summary string) (Entry, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// Lock de archivo entre procesos (Ola 1: seq rota con varios
+	// Chase en paralelo compartiendo cadena). Bajo el lock se
+	// relee la cabeza real de disco: otro proceso pudo anexar.
+	unlock, err := lockChainFile(c.path)
+	if err != nil {
+		return Entry{}, err
+	}
+	defer unlock()
+	if entries, rerr := readEntries(c.path); rerr == nil {
+		if bad, verr := verifyEntries(entries); verr != nil {
+			return Entry{}, fmt.Errorf("cadena de auditoría rota en seq %d: %w", bad, verr)
+		}
+		if n := len(entries); n > 0 {
+			c.seq, c.head = entries[n-1].Seq, entries[n-1].Hash
+		} else {
+			c.seq, c.head = 0, ""
+		}
+	} else {
+		return Entry{}, rerr
+	}
 	e := Entry{
 		Seq: c.seq + 1, Time: time.Now().UTC().Format(time.RFC3339),
 		Kind: kind, Name: name, Summary: safeSummary(summary), Prev: c.head,
@@ -191,4 +211,31 @@ func VerifyFile(path string) (badSeq int64, count int, err error) {
 	}
 	bad, verr := verifyEntries(entries)
 	return bad, len(entries), verr
+}
+
+// lockChainFile toma un lock exclusivo portable (O_EXCL) sobre
+// path+".lock" con espera acotada y robo de lock huérfano viejo:
+// varios procesos Chase anexando a la vez no rompen la secuencia.
+func lockChainFile(path string) (func(), error) {
+	lockPath := path + ".lock"
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			fmt.Fprintf(f, "%d\n", os.Getpid())
+			f.Close()
+			return func() { os.Remove(lockPath) }, nil
+		}
+		if !os.IsExist(err) {
+			return nil, err
+		}
+		if st, serr := os.Stat(lockPath); serr == nil && time.Since(st.ModTime()) > 30*time.Second {
+			os.Remove(lockPath) // huérfano de un proceso caído
+			continue
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("cadena de auditoría ocupada por otro proceso (lock %s)", lockPath)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }

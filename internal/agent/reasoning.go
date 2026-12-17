@@ -166,10 +166,9 @@ func (a *Agent) withReasoning(rep Reply) Reply {
 	if rep.Input+rep.Output > 0 {
 		b.WriteString("\n• Tokens del modelo: entrada " + strconv.Itoa(rep.Input) + ", salida " + strconv.Itoa(rep.Output) + ".")
 	}
-	if a.Client != nil && strings.TrimSpace(a.Client.LastReasoning) != "" &&
-		(rep.Route == "cheap" || rep.Route == "strong" || rep.Route == "model" || rep.Input+rep.Output > 0) {
-		b.WriteString("\n• Pensamiento del modelo:\n" + capReasoning(redactReasoning(a.Client.LastReasoning)))
-	}
+	// The model's internal reasoning (think/reasoning channel, often
+	// in English) is never shown: Pensamientos carries only Chase's
+	// own deterministic summary in Spanish (Ola 0 leak).
 	rep.Text += b.String()
 	return rep
 }

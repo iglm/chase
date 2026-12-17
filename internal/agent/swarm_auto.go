@@ -45,7 +45,7 @@ func taskLike(s string) bool {
 // multi-part or deep, nil when it is ordinary single work.
 func autoSwarmTasks(msg string) ([]string, string) {
 	trimmed := strings.TrimSpace(msg)
-	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) {
+	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) || isDebugCode(trimmed) || planStepRe.MatchString(trimmed) {
 		return nil, ""
 	}
 	// 1) List / lines / semicolons: avalanche in a little queue.

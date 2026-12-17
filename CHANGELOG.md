@@ -6,10 +6,9 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
-## [0.26.1] — Potencia plena real (solo Linux)
+## [0.27.0] — Batería adversarial 1000
 
-### Added
-- Regla permanente de potencia plena real en workstyle, prompt y docs: sin límites artificiales, herramientas locales primero, cambio proveedor/modelo fácil con fallback, nunca devolver la tarea, cierre con evidencia.
+Nota: [docs/version-0.27.0.md](docs/version-0.27.0.md)
 
 ## [0.26.0] — Fase 3: campo, criterio y calidad
 

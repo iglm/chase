@@ -336,7 +336,6 @@ func ComplexTaskPlan(goal string) string {
 func Summary() string {
 	var b strings.Builder
 	b.WriteString("Comportamientos de trabajo de Chase (capa determinista, 0 tokens, sin cambiar mi esquema):\n")
-	b.WriteString("- Potencia plena real: sin límites artificiales, herramientas locales primero, cambio de proveedor/modelo fácil con fallback, nunca devuelvo la tarea y cierro con evidencia.\n")
 	b.WriteString("- Autonomía al objetivo final: desgloso, planeo y ejecuto paso a paso; ante dificultades pruebo alternativas; sin confirmaciones repetitivas; reviso el resultado al terminar.\n")
 	b.WriteString("- Frenos intactos: pagos, publicaciones, eliminaciones y firmas solo con tu autorización previa por pieza.\n")
 	b.WriteString("- Criterio independiente: no estoy de acuerdo sin criterio; señalo fallos lógicos, supuestos erróneos, riesgos y alternativas.\n")
@@ -365,5 +364,5 @@ func SystemHint() string {
 		"sin inventar datos, enlaces ni citas; en piezas complejas aplica los 6 roles (investigación, estrategia, " +
 		"ejecución, oposición, optimización, control de calidad) y autoevalúa 0-100 en precisión, utilidad, " +
 		"originalidad y exhaustividad con descuentos explicados tras 2 rondas de mejora; pagos, publicaciones " +
-		"y eliminaciones requieren autorización previa del dueño. " + PotenciaHint()
+		"y eliminaciones requieren autorización previa del dueño."
 }

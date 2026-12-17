@@ -158,3 +158,17 @@ func TestDegradationWhenChainFails(t *testing.T) {
 		t.Fatalf("rep=%+v", rep)
 	}
 }
+
+func TestMissingPieceIncidentalMentionDoesNotFire(t *testing.T) {
+	long := strings.Repeat("El análisis completo del lote muestra resultados sólidos y verificables en cada etapa del proceso productivo. ", 6) +
+		"Aunque me falta ese dato puntual, la conclusión general se sostiene con la evidencia disponible."
+	if got := missingPiece(long); got != "" {
+		t.Fatalf("incidental mention must not fire: %q", got)
+	}
+	if got := missingPiece("Me falta el precio actual del café en bolsa para responder con cifra exacta."); got == "" {
+		t.Fatal("core declaration must fire")
+	}
+	if got := missingPiece("Me falta el dato de lluvia. " + strings.Repeat("Contexto adicional extenso. ", 30)); got == "" {
+		t.Fatal("opening declaration must fire even if long")
+	}
+}

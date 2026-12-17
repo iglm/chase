@@ -88,7 +88,7 @@ func capRunes(s string, head, tail int) string {
 	return string(r[:head]) + "\n[…contexto recortado por Chase para modelo pequeño…]\n" + string(r[len(r)-tail:])
 }
 
-var thinkRe = regexp.MustCompile(`(?is)<think>.*?</think>|<thinking>.*?</thinking>`)
+var thinkRe = regexp.MustCompile(`(?is)<think>.*?(</think>|\z)|<thinking>.*?(</thinking>|\z)|<reasoning>.*?(</reasoning>|\z)`)
 
 // CleanManagedAnswer strips reasoning blocks and tool-call leakage
 // a non-agentic model may emit. It never edits substance.

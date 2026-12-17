@@ -37,11 +37,12 @@ type Limits struct {
 // Default is the open profile (M-320/M-328, Lucas: no artificial
 // caps that make Chase dumb or cut answers short). The daily cap
 // stays HARD and visible — it is the owner's money — but it is
-// higher and the owner can set every bound by environment:
+// 5M/day by Lucas order 2026-12-17 (no poor-budget caps: never
+// cap intelligence to save cents) and owner can set bounds by env:
 // CHASE_BUDGET_INPUT, CHASE_BUDGET_OUTPUT, CHASE_BUDGET_DAY.
 // Frequent work still costs 0 tokens locally.
 func Default() Limits {
-	l := Limits{MaxInputPerTurn: 16000, MaxOutputPerTurn: 4000, MaxPerDay: 200000}
+	l := Limits{MaxInputPerTurn: 16000, MaxOutputPerTurn: 4000, MaxPerDay: 5000000}
 	if v := envPositive("CHASE_BUDGET_INPUT"); v > 0 {
 		l.MaxInputPerTurn = v
 	}

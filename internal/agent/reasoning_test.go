@@ -42,22 +42,20 @@ func TestReasoningEnvOffWins(t *testing.T) {
 	}
 }
 
-func TestReasoningModelThoughtsRedactedAndCapped(t *testing.T) {
+func TestReasoningModelThoughtsNeverShown(t *testing.T) {
 	a := testAgent(t, nil)
 	a.Client = &model.Client{}
 	a.Client.LastUsed = "modelo-x@ejemplo"
 	a.Client.LastReasoning = "pienso con api_key=sk-secreto123456789 y sigo " + strings.Repeat("mucho ", 600)
 	rep := a.withReasoning(Reply{Text: "Respuesta.", Route: "cheap", Input: 10, Output: 5})
-	if !strings.Contains(rep.Text, "Pensamiento del modelo:") ||
+	if strings.Contains(rep.Text, "Pensamiento del modelo:") ||
+		strings.Contains(rep.Text, "pienso con") ||
 		!strings.Contains(rep.Text, "modelo-x@ejemplo") ||
 		!strings.Contains(rep.Text, "entrada 10, salida 5") {
-		t.Fatalf("model thoughts missing: %q", rep.Text)
+		t.Fatalf("model reasoning must never be shown: %q", rep.Text)
 	}
 	if strings.Contains(rep.Text, "sk-secreto") {
 		t.Fatalf("secret leaked into thoughts: %q", rep.Text)
-	}
-	if !strings.Contains(rep.Text, "pensamiento recortado") {
-		t.Fatalf("long reasoning must be capped: %q", rep.Text)
 	}
 	if stripReasoning(rep.Text) != "Respuesta." {
 		t.Fatalf("strip must recover clean answer: %q", stripReasoning(rep.Text))

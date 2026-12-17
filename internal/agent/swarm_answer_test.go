@@ -71,3 +71,25 @@ func TestSwarmHelpAndSingleAndNoHijack(t *testing.T) {
 		t.Fatal("plain tool message hijacked into swarm")
 	}
 }
+
+// Ola 1 real failure C01-002: mixed memory+calculation request
+// was split by the swarm and nobody computed 38×4=152. The
+// deterministic calculation runs in Go and enters the synthesis.
+func TestSwarmMixedMemoryCalcDeterministic(t *testing.T) {
+	a := testAgent(t, nil)
+	rep, err := a.Answer("Busca en tu memoria qué sabes de cosecha selectiva, cruza eso con un cálculo: si una hectárea rinde 38 cargas y tengo 4 hectáreas, ¿cuántas cargas espero? No inventes fuentes.", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rep.Text, "152") || !strings.Contains(rep.Text, "Cálculo determinista") {
+		t.Fatalf("152 ausente:\n%s", rep.Text)
+	}
+}
+
+func TestSwarmRecoveryStrategy(t *testing.T) {
+	a := &Agent{}
+	rep, ok := a.swarmAnswer("Si un subagente falla buscando renovación por zoca, ¿cómo recuperas sin devolverme la tarea? Declara la estrategia.", false)
+	if !ok || !strings.Contains(rep.Text, "Estrategia") || !strings.Contains(rep.Text, "reintento") || !strings.Contains(rep.Text, "renovación por zoca") {
+		t.Fatalf("rep=%+v ok=%v", rep, ok)
+	}
+}

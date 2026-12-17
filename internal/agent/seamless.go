@@ -13,7 +13,7 @@ import (
 // help, tools, how-it-works — and blockers/confirmations/citations
 // are never stripped: only routing bragging is.
 
-var seamlessMetaRe = regexp.MustCompile(`(?i)(^|[\s¿¡])(/status|status|estado|/estado|/model|/modelo|/help|/ayuda|status|estado del agente|que modelo|qué modelo|cual modelo|cuál modelo|modelo eres|modelo usas|presupuesto|cuantos tokens|cuántos tokens|tokens hoy|gasto|ahorro|informe de uso|que puedes hacer|qué puedes hacer|para que sirves|para qué sirves|herramientas|como funcionas|cómo funcionas|como trabajas|cómo trabajas|doctor|heartbeat|informe de mejoras|que cambio|qué cambió|notas de la version|notas de la versión|conectores|connectors|/connectors|lista mcp|lista cli|comportamientos de trabajo)(\s|$|[?.!])`)
+var seamlessMetaRe = regexp.MustCompile(`(?i)(^|[\s¿¡])(/status|status|estado|/estado|/model|/modelo|/help|/ayuda|status|estado del agente|que modelo|qué modelo|cual modelo|cuál modelo|modelo eres|modelo usas|presupuesto|cuantos tokens|cuántos tokens|0 tokens|declara que fue|tokens hoy|gasto|ahorro|informe de uso|que puedes hacer|qué puedes hacer|para que sirves|para qué sirves|herramientas|como funcionas|cómo funcionas|como trabajas|cómo trabajas|doctor|heartbeat|informe de mejoras|que cambio|qué cambió|notas de la version|notas de la versión|conectores|connectors|/connectors|lista mcp|lista cli|comportamientos de trabajo)(\s|$|[?.!])`)
 
 var (
 	// "(0 tokens)", "(local, 0 tokens)", "(tus propias frases, 0 tokens)"
