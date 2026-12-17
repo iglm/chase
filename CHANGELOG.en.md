@@ -6,10 +6,6 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
-## [0.39.0] - 2026-12-17
-
-- Local QR in compiled Go: "generate a QR for <link or text>" delivers a real PNG at 0 tokens, no Python or web; on Telegram it arrives as a photo. Go-first rule reinforced in system and tools.
-
 ## [0.38.0] — Deliverables integrated
 
 Note: [docs/version-0.38.0.en.md](docs/version-0.38.0.en.md)

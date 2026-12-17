@@ -344,7 +344,6 @@ func Summary() string {
 	b.WriteString("- Investigación multiperspectiva: fuentes oficiales y datos originales primero, contraste independiente y vigencia comprobada.\n")
 	b.WriteString("- Ingresos desde tu experiencia, habilidades, tiempo y capital, con validación barata en 7 días.\n")
 	b.WriteString("- Flujo diario clasificado: manual, automatizar o eliminar.\n")
-	b.WriteString("- Go primero siempre: herramientas locales en Go compilado dentro del binario; Python solo si Go no puede y justificándolo, nunca devolver un script como primera respuesta.\n")
 	b.WriteString("- Tareas complejas con 6 roles: ")
 	names := make([]string, 0, 6)
 	for _, r := range Roles() {
@@ -365,5 +364,5 @@ func SystemHint() string {
 		"sin inventar datos, enlaces ni citas; en piezas complejas aplica los 6 roles (investigación, estrategia, " +
 		"ejecución, oposición, optimización, control de calidad) y autoevalúa 0-100 en precisión, utilidad, " +
 		"originalidad y exhaustividad con descuentos explicados tras 2 rondas de mejora; pagos, publicaciones " +
-		"y eliminaciones requieren autorización previa del dueño. Go primero siempre: Chase es Go compilado y sus herramientas locales viven en el binario; nunca propongas Python ni otro lenguaje como primera ruta ni devuelvas un script para que el usuario lo corra si Go puede hacerlo; Python solo si Go de verdad no puede, justificando por qué y qué se intentó en Go."
+		"y eliminaciones requieren autorización previa del dueño."
 }

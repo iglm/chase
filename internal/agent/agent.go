@@ -202,7 +202,6 @@ type Reply struct {
 	Route  string // deterministic | memory | gembridge | gembridge-fallback | cheap | strong
 	Input  int
 	Output int
-	Files  []string // entregables locales (PNG QR, etc.) para enviar como foto/documento
 }
 
 // providerName names the configured provider from its base URL host,
@@ -763,9 +762,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return rep, nil
 	}
 	if rep, ok := a.microbeAnswer(msg); ok {
-		return rep, nil
-	}
-	if rep, ok := a.qrAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := a.permissionGate(msg); ok {

@@ -16,7 +16,6 @@ import (
 	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"log"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -157,7 +156,7 @@ func New(cfg Config, a *agent.Agent) *Bot {
 		if rep.Route != "filita" {
 			b.log.Printf("chat=%d ruta=%s tokens=%d+%d", id, rep.Route, rep.Input, rep.Output)
 		}
-		b.sendReply(id, rep)
+		b.send(id, rep.Text)
 	})
 	return b
 }
@@ -599,29 +598,4 @@ func (b *Bot) Run(ctx context.Context) error {
 			offset = u.UpdateID + 1
 		}
 	}
-}
-
-// sendReply sends text plus any local deliverable files as photos
-// (PNG QR) so the user receives the real image, not a path.
-func (b *Bot) sendReply(chatID int64, rep agent.Reply) {
- for _, f := range rep.Files {
-  if strings.HasSuffix(strings.ToLower(f), ".png") || strings.HasSuffix(strings.ToLower(f), ".jpg") {
-   if err := b.sendPhoto(chatID, f); err != nil { b.log.Printf("sendPhoto: %v", err) }
-  }
- }
- b.send(chatID, rep.Text)
-}
-func (b *Bot) sendPhoto(chatID int64, path string) error {
- data, err := os.ReadFile(path); if err != nil { return err }
- var body bytes.Buffer; mw := multipart.NewWriter(&body)
- _ = mw.WriteField("chat_id", strconv.FormatInt(chatID, 10))
- part, err := mw.CreateFormFile("photo", filepath.Base(path)); if err != nil { return err }
- if _, err := part.Write(data); err != nil { return err }
- if err := mw.Close(); err != nil { return err }
- req, err := http.NewRequest("POST", b.cfg.APIBase+"/bot"+b.cfg.Token+"/sendPhoto", &body); if err != nil { return err }
- req.Header.Set("Content-Type", mw.FormDataContentType())
- resp, err := b.cfg.HTTP.Do(req); if err != nil { return err }
- defer resp.Body.Close(); io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
- if resp.StatusCode != 200 { return fmt.Errorf("telegram sendPhoto: %d", resp.StatusCode) }
- return nil
 }

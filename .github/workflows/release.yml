@@ -178,10 +178,11 @@ jobs:
             android/dist/Chase.apk
             android/dist/Chase.apk.sha256
   publish:
-    # APK bloqueado por keystore no bloquea instaladores: android
-    # falla ruidoso aparte y publish incluye el APK solo si existe.
-    needs: [build]
-    if: ${{ !cancelled() }}
+    # APK bloqueado por keystore no bloquea instaladores: se espera
+    # a android para incluir el APK si existe, pero publish corre
+    # igual si android falla, siempre que build haya pasado.
+    needs: [build, android]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
