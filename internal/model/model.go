@@ -653,6 +653,14 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 // ledger must record real spend, not just the winning attempt.
 // Callers record the totals even when err != nil.
 func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
+	effort := "low"
+	if strong {
+		effort = "medium"
+	}
+	return c.askMessagesEffort(system, user, strong, maxOutput, effort)
+}
+
+func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
 	c.LastReasoning = ""
 	c.LastFallback = ""
 	c.LastCostUSD = 0
@@ -675,7 +683,7 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 		tried++
 		c.LastAttempts = tried
 		var aIn, aOut int
-		answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput)
+		answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput, effort)
 		spentIn += aIn
 		spentOut += aOut
 		if err == nil {
@@ -721,13 +729,13 @@ func shortErr(err error) string {
 	return s
 }
 
-func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int) (string, int, int, error) {
+func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int, effort string) (string, int, int, error) {
 	msgs := []Message{}
 	if strings.TrimSpace(system) != "" {
 		msgs = append(msgs, Message{Role: "system", Content: system})
 	}
 	msgs = append(msgs, Message{Role: "user", Content: user})
-	req := chatReq{Model: ep.Model, MaxTokens: maxOutput, ReasoningEffort: "low", Messages: msgs}
+	req := chatReq{Model: ep.Model, MaxTokens: maxOutput, ReasoningEffort: effort, Messages: msgs}
 	if isOpenRouterBase(ep.BaseURL) {
 		req.Usage = &usagePrefs{Include: true}
 		if isAutoModel(ep.Model) {

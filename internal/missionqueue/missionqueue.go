@@ -124,7 +124,8 @@ type Mission struct {
 	Seq       int          `json:"seq"` // FIFO order, never reused
 	Owner     string       `json:"owner,omitempty"`
 	DependsOn []string     `json:"depends_on,omitempty"` // cola inteligente: IDs que deben completarse antes
-	Urgent    bool         `json:"urgent,omitempty"`     // cola inteligente: urgente primero entre las listas
+	Urgent    bool         `json:"urgent,omitempty"`     // legado: equivale a Priority urgente
+	Priority  Priority     `json:"priority,omitempty"`   // urgente|normal|baja, detectada en lenguaje natural
 	CreatedAt time.Time    `json:"created_at"`
 	UpdatedAt time.Time    `json:"updated_at"`
 	Evidence  []Evidence   `json:"evidence,omitempty"`
@@ -132,9 +133,11 @@ type Mission struct {
 }
 
 type diskState struct {
-	SchemaVersion int       `json:"schema_version"`
-	NextSeq       int       `json:"next_seq"`
-	Missions      []Mission `json:"missions"`
+	SchemaVersion   int       `json:"schema_version"`
+	NextSeq         int       `json:"next_seq"`
+	Missions        []Mission `json:"missions"`
+	CompletedTotal  int       `json:"completed_total,omitempty"`  // cierres acumulados: dispara la poda cada 50
+	PrunedCompleted int       `json:"pruned_completed,omitempty"` // completadas podadas en total
 }
 
 // Queue is a file-backed mission queue. Now is injectable for tests.
@@ -232,9 +235,11 @@ func (q *Queue) Enqueue(title string, size Size) (Mission, error) {
 	now := q.now()
 	var out Mission
 	err := q.mutate(func(st *diskState) error {
+		prio := DetectPriority(title)
 		out = Mission{
 			ID: fmt.Sprintf("M-%03d", st.NextSeq), Title: title, Size: size,
 			State: Pendiente, Seq: st.NextSeq, CreatedAt: now, UpdatedAt: now,
+			Priority: prio, Urgent: prio == Urgente,
 			History: []Transition{{From: "", To: Pendiente, At: now, Reason: "registrada"}},
 		}
 		st.NextSeq++
@@ -286,11 +291,23 @@ func (q *Queue) List(state State) ([]Mission, error) {
 // en_progreso/bloqueada/completada sort after, by Seq.
 func order(a, b Mission) bool {
 	ga, gb := group(a.State), group(b.State)
+	// Entre lo listo (pausada/pendiente) manda la prioridad; dentro
+	// de cada prioridad, pausada se reanuda, luego S→M→L y FIFO
+	// estable por Seq.
+	if ga <= 1 && gb <= 1 {
+		if pa, pb := a.EffectivePriority().Rank(), b.EffectivePriority().Rank(); pa != pb {
+			return pa < pb
+		}
+		if ga != gb {
+			return ga < gb
+		}
+		if a.Size != b.Size {
+			return a.Size.rank() < b.Size.rank()
+		}
+		return a.Seq < b.Seq
+	}
 	if ga != gb {
 		return ga < gb
-	}
-	if a.State == Pendiente && b.State == Pendiente && a.Size != b.Size {
-		return a.Size.rank() < b.Size.rank()
 	}
 	return a.Seq < b.Seq
 }
@@ -413,6 +430,12 @@ func (q *Queue) Transition(id string, to State, actor, reason string, evidence .
 		}
 		m.UpdatedAt = now
 		out = *m
+		if to == Completada {
+			st.CompletedTotal++
+			if st.CompletedTotal%PruneEvery == 0 {
+				pruneCompletedLocked(st)
+			}
+		}
 		return nil
 	})
 	return out, err

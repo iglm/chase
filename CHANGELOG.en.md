@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.25.0] — Phase 2: reliability and control
+
+Full note: [docs/version-0.25.0.en.md](docs/version-0.25.0.en.md)
+
+### Added
+- Durable inbox/outbox, priority queue with pruning every 50, typed DAG plans and difficulty escalation.
+
 ## [0.24.0] — Phase 1: agent leap
 
 Full note: [docs/version-0.24.0.en.md](docs/version-0.24.0.en.md)

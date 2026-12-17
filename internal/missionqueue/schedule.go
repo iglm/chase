@@ -176,9 +176,13 @@ func (q *Queue) EnqueuePlanned(title string, size Size, deps []string, urgent bo
 		if err := validateDeps(st, id, deps); err != nil {
 			return err
 		}
+		prio := DetectPriority(title)
+		if urgent {
+			prio = Urgente
+		}
 		out = Mission{
 			ID: id, Title: title, Size: size, State: Pendiente,
-			Seq: st.NextSeq, DependsOn: deps, Urgent: urgent,
+			Seq: st.NextSeq, DependsOn: deps, Urgent: prio == Urgente, Priority: prio,
 			CreatedAt: now, UpdatedAt: now,
 			History: []Transition{{From: "", To: Pendiente, At: now, Reason: "registrada"}},
 		}
@@ -214,6 +218,11 @@ func (q *Queue) SetPlan(id string, deps []string, urgent bool) (Mission, error) 
 		}
 		m.DependsOn = deps
 		m.Urgent = urgent
+		if urgent {
+			m.Priority = Urgente
+		} else if m.Priority == Urgente {
+			m.Priority = Normal
+		}
 		m.UpdatedAt = now
 		out = *m
 		return nil
@@ -223,8 +232,11 @@ func (q *Queue) SetPlan(id string, deps []string, urgent bool) (Mission, error) 
 
 func stepReason(m Mission, unlocks int) string {
 	var parts []string
-	if m.Urgent {
+	switch m.EffectivePriority() {
+	case Urgente:
 		parts = append(parts, "urgente")
+	case Baja:
+		parts = append(parts, "prioridad baja, sin prisa")
 	}
 	if m.State == Pausada {
 		parts = append(parts, "se reanuda lo pausado")
@@ -248,8 +260,8 @@ func stepReason(m Mission, unlocks int) string {
 
 // better orders two ready missions by the smart-queue rule.
 func better(a, b Mission, unlocks map[string]int) bool {
-	if a.Urgent != b.Urgent {
-		return a.Urgent
+	if pa, pb := a.EffectivePriority().Rank(), b.EffectivePriority().Rank(); pa != pb {
+		return pa < pb
 	}
 	if (a.State == Pausada) != (b.State == Pausada) {
 		return a.State == Pausada

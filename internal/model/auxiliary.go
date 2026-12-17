@@ -399,7 +399,7 @@ func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (str
 	}
 	c.LastCostUSD = 0
 	c.LastAttempts = 1
-	answer, inTok, outTok, err := c.askOne(ep, system, user, maxOutput)
+	answer, inTok, outTok, err := c.askOne(ep, system, user, maxOutput, "low")
 	if err == nil {
 		c.LastUsed = ep.Model + "@aux-" + string(class)
 	}

@@ -75,24 +75,27 @@ const (
 // dependencias (números de paso, base 1), estado y evidencia. Un paso
 // no se marca hecho sin evidencia concreta.
 type Step struct {
-	Num           int          `json:"num"`
-	Accion        string       `json:"accion"`
-	Entrada       string       `json:"entrada,omitempty"`
-	Salida        string       `json:"salida_esperada,omitempty"`
-	Ruta          Ruta         `json:"ruta"`
-	DependeDe     []int        `json:"depende_de,omitempty"`
-	Estado        EstadoPaso   `json:"estado"`
-	Evidencia     string       `json:"evidencia,omitempty"`
-	Intentos      int          `json:"intentos,omitempty"`
-	Optional      bool         `json:"optional,omitempty"`
-	Weight        int          `json:"weight,omitempty"`
-	MaxAttempts   int          `json:"max_attempts,omitempty"`
-	LastInputHash string       `json:"last_input_hash,omitempty"`
-	Output        string       `json:"output,omitempty"`
-	Verify        []VerifyRule `json:"verify,omitempty"`
-	BlockKind     FailureKind  `json:"block_kind,omitempty"`
-	MissingField  string       `json:"missing_field,omitempty"`
-	TokensUsed    int          `json:"tokens_used,omitempty"`
+	Num           int               `json:"num"`
+	ID            string            `json:"id,omitempty"`
+	Herramienta   string            `json:"herramienta,omitempty"`
+	Args          map[string]string `json:"args,omitempty"`
+	Accion        string            `json:"accion"`
+	Entrada       string            `json:"entrada,omitempty"`
+	Salida        string            `json:"salida_esperada,omitempty"`
+	Ruta          Ruta              `json:"ruta"`
+	DependeDe     []int             `json:"depende_de,omitempty"`
+	Estado        EstadoPaso        `json:"estado"`
+	Evidencia     string            `json:"evidencia,omitempty"`
+	Intentos      int               `json:"intentos,omitempty"`
+	Optional      bool              `json:"optional,omitempty"`
+	Weight        int               `json:"weight,omitempty"`
+	MaxAttempts   int               `json:"max_attempts,omitempty"`
+	LastInputHash string            `json:"last_input_hash,omitempty"`
+	Output        string            `json:"output,omitempty"`
+	Verify        []VerifyRule      `json:"verify,omitempty"`
+	BlockKind     FailureKind       `json:"block_kind,omitempty"`
+	MissingField  string            `json:"missing_field,omitempty"`
+	TokensUsed    int               `json:"tokens_used,omitempty"`
 }
 
 // Plan es el esquema fijo de 5 campos más identidad y estado.
@@ -156,6 +159,14 @@ func Build(request string, now time.Time) Plan {
 		}
 		p.Pasos = append(p.Pasos, st)
 		num++
+	}
+	for i := range p.Pasos {
+		if p.Pasos[i].ID == "" {
+			p.Pasos[i].ID = fmt.Sprintf("paso-%d", p.Pasos[i].Num)
+		}
+		if p.Pasos[i].Herramienta == "" {
+			p.Pasos[i].Herramienta = string(p.Pasos[i].Ruta)
+		}
 	}
 	p.Tamano = tamanoDe(p)
 	return p
@@ -457,7 +468,7 @@ func (s *Store) AddStep(accion string, ruta Ruta) (Plan, error) {
 			return fmt.Errorf("%w: plan con %d pasos, pártelo en otro plan", ErrInvalid, maxPasos)
 		}
 		num := len(p.Pasos) + 1
-		st := Step{Num: num, Accion: accion, Ruta: ruta, Estado: PasoPendiente}
+		st := Step{Num: num, ID: fmt.Sprintf("paso-%d", num), Herramienta: string(ruta), Accion: accion, Ruta: ruta, Estado: PasoPendiente}
 		if num > 1 {
 			st.DependeDe = []int{num - 1}
 		}
@@ -630,7 +641,7 @@ func (s *Store) ExecuteLocalBatch(run Runner) (Plan, string, error) {
 			}
 			next.LastInputHash = hash
 			p.transition(next, PasoEnCurso, "", s.now())
-			evidencia, ok := run(Step{Num: next.Num, Accion: entrada, Ruta: next.Ruta, DependeDe: next.DependeDe})
+			evidencia, ok := run(Step{Num: next.Num, ID: next.ID, Herramienta: next.Herramienta, Args: next.Args, Accion: entrada, Ruta: next.Ruta, DependeDe: next.DependeDe})
 			if ok {
 				if fails := VerifyStepOutput(*next, evidencia); len(fails) > 0 {
 					ok = false

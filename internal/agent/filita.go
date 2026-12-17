@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/iglm/chase/internal/missionqueue"
 	"github.com/iglm/chase/internal/statefile"
 	"github.com/iglm/chase/internal/tools"
 )
@@ -42,22 +44,26 @@ const filitaMaxQueued = 200 // por chat (M-328: la avalancha del dueño no se de
 type FilitaDeliver func(chat string, rep Reply)
 
 type filitaJob struct {
-	Chat    string `json:"chat"`
-	Session string `json:"session"`
-	Msg     string `json:"msg,omitempty"` // texto persistible; vacío = efímero
-	Label   string `json:"label"`
-	Strong  bool   `json:"strong,omitempty"`
-	At      int64  `json:"at,omitempty"`
+	Chat     string                `json:"chat"`
+	Session  string                `json:"session"`
+	Msg      string                `json:"msg,omitempty"` // texto persistible; vacío = efímero
+	Label    string                `json:"label"`
+	Strong   bool                  `json:"strong,omitempty"`
+	At       int64                 `json:"at,omitempty"`
+	Priority missionqueue.Priority `json:"priority,omitempty"` // urgente|normal|baja, lenguaje natural
+	Seq      int64                 `json:"seq,omitempty"`      // orden estable dentro de la prioridad
+	Running  bool                  `json:"running,omitempty"`  // en curso al persistir: se retoma tras reinicio
 
 	run    func() (Reply, error) // efímero (voz/documento), no se persiste
 	queued bool                  // llegó mientras había misión en curso
 }
 
 type chatFilita struct {
-	agent   *Agent // clon por chat: estado propio, tiendas compartidas
-	running bool
-	current string
-	queue   []filitaJob
+	agent      *Agent // clon por chat: estado propio, tiendas compartidas
+	running    bool
+	current    string
+	currentJob filitaJob
+	queue      []filitaJob
 }
 
 // Filita is the per-chat little queue. Safe for concurrent use.
@@ -68,6 +74,7 @@ type Filita struct {
 
 	mu    sync.Mutex
 	chats map[string]*chatFilita
+	seq   int64
 
 	// runText is injectable for tests (a mission that blocks).
 	runText func(a *Agent, session, msg string, strong bool) (Reply, error)
@@ -137,21 +144,28 @@ func (f *Filita) Submit(chat, session, msg string, strong bool) {
 		// el progreso en cualquier momento.
 		f.deliver(chat, Reply{Text: "Descargando el modelo local recomendado para tu RAM y mi motor propio 🐶. Puede tardar según tu internet; te aviso al quedar probado y trabajando. Pregúntame «cómo va la descarga» cuando quieras.", Route: "tool"})
 	}
-	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix()}, true)
+	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(msg)}, true)
 }
 
 // SubmitJob accepts an ephemeral job (voice note, document) with a
 // human label. Same filita rules, never persisted.
 func (f *Filita) SubmitJob(chat, label string, run func() (Reply, error)) {
-	f.enqueue(filitaJob{Chat: chat, Label: label, run: run, At: time.Now().Unix()}, false)
+	f.enqueue(filitaJob{Chat: chat, Label: label, run: run, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(label)}, false)
 }
 
 func (f *Filita) enqueue(job filitaJob, text bool) {
 	f.mu.Lock()
+	if job.Priority == "" {
+		job.Priority = missionqueue.Normal
+	}
+	f.seq++
+	job.Seq = f.seq
 	cf := f.chatLocked(job.Chat)
 	if !cf.running {
 		cf.running = true
 		cf.current = job.Label
+		cf.currentJob = job
+		f.persistLocked() // la misión en curso también sobrevive al reinicio
 		f.mu.Unlock()
 		go f.work(job.Chat, job)
 		return
@@ -177,11 +191,29 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 		return
 	}
 	job.queued = true
-	cf.queue = append(cf.queue, job)
+	// Inserción estable por prioridad: urgente adelanta a normal y
+	// baja, nunca a la misión en curso ni a otra urgente anterior;
+	// dentro de cada prioridad manda el orden de llegada (Seq).
 	pos := len(cf.queue)
+	for i, q := range cf.queue {
+		if job.Priority.Rank() < q.Priority.Rank() {
+			pos = i
+			break
+		}
+	}
+	cf.queue = append(cf.queue, filitaJob{})
+	copy(cf.queue[pos+1:], cf.queue[pos:])
+	cf.queue[pos] = job
+	pos++
 	f.persistLocked()
 	f.mu.Unlock()
-	f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Una vez terminada sigo con lo que me pides: quedó en la filita en el puesto %d, no se pierde y no te bloqueo. Si me pides algo rápido y local te lo resuelvo de una sin parar el proceso; pregúntame «filita» para ver cómo va o dime «cancela la filita» para limpiar lo pendiente.", current, pos), Route: "filita"})
+	prioNote := ""
+	if job.Priority == missionqueue.Urgente {
+		prioNote = " La marqué urgente y va antes que lo normal y lo de baja prioridad, sin parar la misión en curso."
+	} else if job.Priority == missionqueue.Baja {
+		prioNote = " La marqué sin prisa: va después de lo urgente y lo normal."
+	}
+	f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Una vez terminada sigo con lo que me pides: quedó en la filita en el puesto %d, no se pierde y no te bloqueo. Si me pides algo rápido y local te lo resuelvo de una sin parar el proceso; pregúntame «filita» para ver cómo va o dime «cancela la filita» para limpiar lo pendiente.%s", current, pos, prioNote), Route: "filita"})
 }
 
 // quickLocal resolves what a person would answer on the spot
@@ -221,6 +253,7 @@ func (f *Filita) work(chat string, job filitaJob) {
 		if len(cf.queue) == 0 {
 			cf.running = false
 			cf.current = ""
+			cf.currentJob = filitaJob{}
 			f.persistLocked()
 			f.mu.Unlock()
 			return
@@ -228,6 +261,7 @@ func (f *Filita) work(chat string, job filitaJob) {
 		job = cf.queue[0]
 		cf.queue = cf.queue[1:]
 		cf.current = job.Label
+		cf.currentJob = job
 		f.persistLocked()
 		f.mu.Unlock()
 	}
@@ -266,7 +300,13 @@ func (f *Filita) Status(chat string) string {
 	}
 	fmt.Fprintf(&sb, "\nEn la filita, en orden, sin perder ninguna:")
 	for i, j := range cf.queue {
-		fmt.Fprintf(&sb, "\n%d. %s", i+1, j.Label)
+		tag := ""
+		if j.Priority == missionqueue.Urgente {
+			tag = " [urgente]"
+		} else if j.Priority == missionqueue.Baja {
+			tag = " [sin prisa]"
+		}
+		fmt.Fprintf(&sb, "\n%d. %s%s", i+1, j.Label, tag)
 	}
 	sb.WriteString("\nCada una la resuelvo al terminar la anterior; lo rápido y local te lo resuelvo de una sin parar el proceso.")
 	return sb.String()
@@ -316,8 +356,10 @@ func (f *Filita) Pending(chat string) int {
 	return 0
 }
 
-// persistLocked snapshots queued text jobs (never the running one:
-// it is already being answered; ephemeral jobs cannot persist).
+// persistLocked snapshots text jobs, running first per chat: a
+// restart re-queues the interrupted mission (at-least-once, declared
+// in the resume notice) instead of losing it. Ephemeral jobs cannot
+// persist.
 // Caller holds f.mu. Best-effort: a write failure never blocks chat.
 func (f *Filita) persistLocked() {
 	if f.path == "" {
@@ -325,8 +367,14 @@ func (f *Filita) persistLocked() {
 	}
 	var jobs []filitaJob
 	for _, cf := range f.chats {
+		if cf.running && cf.currentJob.Msg != "" {
+			j := cf.currentJob
+			j.Running = true
+			jobs = append(jobs, j)
+		}
 		for _, j := range cf.queue {
 			if j.Msg != "" {
+				j.Running = false
 				jobs = append(jobs, j)
 			}
 		}
@@ -365,8 +413,32 @@ func (f *Filita) resume() {
 		if _, seen := byChat[j.Chat]; !seen {
 			order = append(order, j.Chat)
 		}
+		if j.Priority == "" {
+			j.Priority = missionqueue.Normal
+		}
+		if j.Seq > f.seq {
+			f.seq = j.Seq
+		}
 		j.queued = true
 		byChat[j.Chat] = append(byChat[j.Chat], j)
+	}
+	for chat := range byChat {
+		pending := byChat[chat]
+		// La interrumpida en curso retoma primero; el resto conserva
+		// prioridad y orden estable de llegada.
+		sort.SliceStable(pending, func(i, j int) bool {
+			if pending[i].Running != pending[j].Running {
+				return pending[i].Running
+			}
+			if pending[i].Running {
+				return false
+			}
+			if pending[i].Priority.Rank() != pending[j].Priority.Rank() {
+				return pending[i].Priority.Rank() < pending[j].Priority.Rank()
+			}
+			return pending[i].Seq < pending[j].Seq
+		})
+		byChat[chat] = pending
 	}
 	for _, chat := range order {
 		pending := byChat[chat]
@@ -374,6 +446,7 @@ func (f *Filita) resume() {
 		cf := f.chatLocked(chat)
 		cf.running = true
 		cf.current = pending[0].Label
+		cf.currentJob = pending[0]
 		cf.queue = append(cf.queue, pending[1:]...)
 		f.persistLocked()
 		f.mu.Unlock()

@@ -28,14 +28,14 @@ Falta o está a medias, por fase:
       con una corrección acotada.
 - [ ] Etiquetas de procedencia [vault:id] [brain:ruta] [tool:n] en evidencia.
 
-### Fase 2 — Confiabilidad y control (activa)
-- [ ] Inbox/outbox durable (sin dependencia nueva si se puede: WAL propio o
+### Fase 2 — Confiabilidad y control (cerrada en 0.25.0: vet limpio, race 75/75)
+- [x] Inbox/outbox durable (sin dependencia nueva si se puede: WAL propio o
       SQLite embebido evaluado por licencia y tamaño).
-- [ ] Filita con prioridades y poda cada 50 misiones completadas.
-- [ ] Pasos de plan tipados DAG durable.
-- [ ] Escalación de modelos por dificultad con presupuesto duro.
+- [x] Filita con prioridades y poda cada 50 misiones completadas.
+- [x] Pasos de plan tipados DAG durable.
+- [x] Escalación de modelos por dificultad con presupuesto duro.
 
-### Fase 3 — Campo, criterio y calidad
+### Fase 3 — Campo, criterio y calidad (activa)
 - [ ] Gestor de modelos locales sin Ollama y offline de campo probado.
 - [ ] Autocrítica/6 roles internos sin ruido; visibles Pensamientos e
       Informe de Mejoras.

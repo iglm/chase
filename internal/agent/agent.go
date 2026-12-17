@@ -100,6 +100,7 @@ type Agent struct {
 	turnDepth         int
 	swarmDepth        int   // >0 inside a subagent: no nested swarm
 	reasoningPref     *bool // visible-thoughts toggle, nil = persisted/default
+	lastVerifyFailed  bool  // señal de escalación: el verificador rechazó el turno previo
 }
 
 // sessionPath places sessions.json next to the token ledger.
@@ -859,9 +860,33 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
 	}
+	// Escalación por dificultad (Fase 2): señales reales a 0 tokens.
+	// Manual fuerte manda como siempre; sin él, solo un pedido duro
+	// de verdad (o un fallo previo del verificador) sube a fuerte
+	// con reasoning_effort alto, y el presupuesto duro degrada o
+	// frena antes de tocar la red. Chat simple nunca activa fuerte.
+	verifyFailed := a.lastVerifyFailed
+	a.lastVerifyFailed = false
+	remaining := -1
+	if used, uerr := a.Ledger.TodayTotal(); uerr == nil && a.Limits.MaxPerDay > 0 {
+		remaining = a.Limits.MaxPerDay - used
+		if remaining < 0 {
+			remaining = 0
+		}
+	}
+	sig := model.DifficultySignals{Text: msg, VerifyFailed: verifyFailed,
+		BudgetRemaining: remaining, EstimatedCost: est + maxOut, ExplicitStrong: strong}
+	dec := model.ClassifyDifficulty(sig)
 	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+		if !strong && dec.Strong && dec.Allowed {
+			ans, in, out, _, terr := a.Client.AskMessagesTier(systemPrompt, userPrompt, sig, maxOut)
+			return model.CleanManagedAnswer(ans), in, out, terr
+		}
 		return a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
 	})
+	if !strong && dec.Strong && dec.Allowed {
+		strong = true // ruta y registro honestos: el turno sí fue fuerte
+	}
 	if err != nil {
 		// Failed/truncated attempts were billed too: record the
 		// real usage the provider reported for them. Then degrade
@@ -905,6 +930,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// format and secret leakage against the evidence actually sent.
 	if vr := Verify(answer, VerifyEvidence{Text: evText}); !vr.OK {
 		answer = vr.Marked
+		a.lastVerifyFailed = true // el próximo turno escala si hace falta
 	}
 	if a.Client.LastFallback != "" {
 		answer += "\n\n" + a.Client.LastFallback

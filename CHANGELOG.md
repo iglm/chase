@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.25.0] — Fase 2: confiabilidad y control
+
+Nota completa: [docs/version-0.25.0.md](docs/version-0.25.0.md)
+
+### Added
+- Inbox/outbox durable, filita con prioridades y poda cada 50, plan tipado DAG y escalación por dificultad.
+
 ## [0.24.0] — Fase 1: salto de agente
 
 Nota completa: [docs/version-0.24.0.md](docs/version-0.24.0.md)

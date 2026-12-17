@@ -25,6 +25,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/envfile"
+	"github.com/iglm/chase/internal/inbox"
 	"github.com/iglm/chase/internal/statefile"
 	"github.com/iglm/chase/internal/voice"
 )
@@ -41,6 +42,7 @@ type Config struct {
 	OwnerIDs   map[int64]bool
 	OffsetPath string // persists the getUpdates offset across restarts
 	StorePath  string // pairing/access state JSON (0600)
+	InboxDir   string // durable inbox/outbox WAL dir; default next to OffsetPath
 	APIBase    string // default https://api.telegram.org
 	HTTP       *http.Client
 }
@@ -127,6 +129,7 @@ type Bot struct {
 	log    *log.Logger
 	store  *AccessStore
 	filita *agent.Filita
+	box    *inbox.Store
 }
 
 func New(cfg Config, a *agent.Agent) *Bot {
@@ -135,6 +138,7 @@ func New(cfg Config, a *agent.Agent) *Bot {
 		log:   log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
 		store: &AccessStore{Path: cfg.StorePath},
 	}
+	b.openInbox()
 	// Filita tipo persona (Lucas 2026-12-16): una misión larga ya
 	// no bloquea el polling ni deja el siguiente mensaje sin acuse.
 	// Lo encolado en texto persiste junto al offset y se retoma
@@ -237,18 +241,12 @@ func (b *Bot) Me() (string, error) {
 // short backoff): a brief network cut must not lose a reply that
 // already cost tokens, and later chunks still go out in order.
 func (b *Bot) send(chatID int64, text string) {
+	if b.box != nil {
+		b.sendOutbox(chatID, text)
+		return
+	}
 	for _, chunk := range chunkText(text, 4000) {
-		var err error
-		for attempt := 0; attempt < 3; attempt++ {
-			if attempt > 0 {
-				time.Sleep(time.Duration(attempt) * time.Second)
-			}
-			if _, err = b.api("sendMessage", map[string]any{"chat_id": chatID, "text": chunk}); err == nil {
-				break
-			}
-		}
-		if err != nil {
-			b.log.Printf("sendMessage chat=%d (3 intentos): %v", chatID, err)
+		if !b.deliverChunk(chatID, chunk) {
 			return
 		}
 	}
@@ -557,6 +555,7 @@ func (b *Bot) Run(ctx context.Context) error {
 	st := b.state()
 	b.log.Printf("bot @%s en marcha, dueños=%d aprobados=%d pendientes=%d",
 		username, len(b.ownerChats(st)), len(b.cfg.AllowedIDs)+len(st.Approved), len(st.Pending))
+	b.replayPending()
 	offset := b.loadOffset()
 	backoff := time.Second
 	for {
@@ -586,15 +585,10 @@ func (b *Bot) Run(ctx context.Context) error {
 			continue
 		}
 		for _, u := range updates {
-			// Handle first (text jobs persist in the filita queue
-			// synchronously), then confirm THIS update's offset.
-			// Confirming a whole batch at the end, or before the
-			// enqueue, loses messages on restart; per-update keeps
-			// the window to the one job actually running, which
-			// the inbox/outbox plan in the repair log addresses.
-			b.handle(u)
+			// Fase 2: encolar durable en el inbox ANTES de guardar
+			// el offset y de procesar; dedup por update_id.
+			b.processUpdate(u)
 			offset = u.UpdateID + 1
-			b.saveOffset(offset)
 		}
 	}
 }
