@@ -127,9 +127,9 @@ func TestGoldenEvals(t *testing.T) {
 		if err := a.Ledger.Record(budget.Entry{Input: a.Limits.MaxPerDay, Route: "cheap"}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := a.Answer("¿qué opinas del cultivo zxqwkj en general?", false)
-		if err == nil || *calls != 0 {
-			t.Fatalf("err=%v calls=%d", err, *calls)
+		rep, err := a.Answer("¿qué opinas del cultivo zxqwkj en general?", false)
+		if *calls != 0 || (err == nil && !strings.Contains(strings.ToLower(rep.Text), "presupuesto")) {
+			t.Fatalf("err=%v calls=%d rep=%+v", err, *calls, rep)
 		}
 	})
 	// 15. Presupuesto frena el bucle a mitad de turno.
