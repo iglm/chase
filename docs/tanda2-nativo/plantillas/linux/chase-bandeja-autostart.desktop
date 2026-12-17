@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Chase (bandeja y atajo global)
-Comment=Invocar Chase, captura rapida y dictado desde cualquier app (D84/D61)
-Exec=chase-bandeja
-Icon=chase
-Terminal=false
-X-GNOME-Autostart-enabled=true

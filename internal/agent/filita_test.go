@@ -202,20 +202,20 @@ func TestFilitaPersistsAndResumesAfterRestart(t *testing.T) {
 	if got.Text == "" {
 		t.Fatal("petición persistida perdida tras reinicio")
 	}
-	// La retoma resuelve las DOS peticiones persistidas (la
-	// interrumpida y la encolada): leer la primera respuesta no
-	// basta, su goroutine sigue escribiendo ledger y persistencia.
-	// Sin esperar a f2, t.TempDir limpia mientras escribe y el
-	// RemoveAll falla con «directory not empty» (CI 50083070658).
-	if !f2.WaitIdle("telegram:9", 5*time.Second) {
-		t.Fatalf("la filita retomada no drenó; estado: %s", f2.Status("telegram:9"))
-	}
 	close(release)
-	// La goroutine vieja también debe terminar de persistir antes
-	// de que t.TempDir limpie; si no, recrea el archivo durante
-	// RemoveAll (fallo solo-CI por paralelismo/velocidad).
+	// La goroutine vieja debe terminar de persistir antes de que
+	// t.TempDir limpie; si no, recrea el archivo durante RemoveAll
+	// (fallo solo-CI por paralelismo/velocidad).
 	if !f.WaitIdle("telegram:9", 5*time.Second) {
 		t.Fatalf("la filita vieja no drenó; estado: %s", f.Status("telegram:9"))
+	}
+	// La filita nueva también debe drenar: retoma las dos misiones y
+	// solo se leyó la primera respuesta; sin esperarla, su goroutine
+	// sigue escribiendo (sesión/persistencia) mientras t.TempDir
+	// limpia y RemoveAll falla con «directory not empty» (CI
+	// 50083070658).
+	if !f2.WaitIdle("telegram:9", 5*time.Second) {
+		t.Fatalf("la filita nueva no drenó; estado: %s", f2.Status("telegram:9"))
 	}
 	_ = sink.texts()
 }

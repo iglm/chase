@@ -6,10 +6,6 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
-## [0.37.0] - 2026-12-17
-
-- Batch 2 wired into the binary and local desktop (profile, diff, fertilizer mini-app, WCAG contrast, light mode); Linux first, then full stack by Lucas's order.
-
 ## [0.35.0] — 12 priorities
 
 Note: [docs/version-0.35.0.en.md](docs/version-0.35.0.en.md)

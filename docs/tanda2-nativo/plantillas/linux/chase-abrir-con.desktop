@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Abrir con Chase
-Comment=Envia el archivo a Chase sin moverlo de su carpeta (D87)
-Exec=chase-abrir-con %F
-Icon=chase
-Terminal=false
-NoDisplay=true
-MimeType=application/pdf;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;text/csv;text/markdown;text/plain;image/png;image/jpeg;audio/wav;audio/mpeg;audio/ogg;application/gpx+xml;

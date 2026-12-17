@@ -31,7 +31,6 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/connectors"
-	"github.com/iglm/chase/internal/desktopbackend"
 	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/ui"
@@ -44,7 +43,6 @@ const MainChatID = "desktop:local"
 const parallelPrefix = "desktop:chat:"
 
 type Server struct {
-	Backend *desktopbackend.Backend // tanda 2 cableada (M-342)
 	Agent *agent.Agent
 	Token string
 	// AgentAPIToken is the Bearer token for the OpenAI-compatible
@@ -60,7 +58,7 @@ func New(a *agent.Agent) *Server {
 		// token predecible (hallazgo B1).
 		panic("desktop: sin aleatoriedad para el token: " + err.Error())
 	}
-	return &Server{Backend: desktopbackend.NuevoBackend(), Agent: a, Token: hex.EncodeToString(b),
+	return &Server{Agent: a, Token: hex.EncodeToString(b),
 		AgentAPIToken: agentTokenFromEnv(), started: time.Now()}
 }
 
@@ -124,7 +122,6 @@ func (s *Server) sessions() *session.Store {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
-	s.registrarD51D100(mux)
 	mux.HandleFunc("/api/chat", s.chat)
 	mux.HandleFunc("/api/chats", s.chats)
 	mux.HandleFunc("/api/chats/new", s.newChat)
@@ -149,19 +146,6 @@ func (s *Server) Handler() http.Handler {
 	// shape), never the desktop index or plain-text NotFound.
 	mux.HandleFunc("/v1", s.openAIUnknown)
 	mux.HandleFunc("/v1/", s.openAIUnknown)
-	// Tanda 2 cableada: notas/preview/memoria/proyecto/perfil del
-	// desktopbackend, solo con el token local del desktop.
-	backend := s.Backend
-	if backend == nil {
-		backend = desktopbackend.NuevoBackend()
-		s.Backend = backend
-	}
-	mux.Handle("/api/notas/", s.backendAuth(backend.Handler()))
-	mux.Handle("/api/preview", s.backendAuth(backend.Handler()))
-	mux.Handle("/api/proyecto", s.backendAuth(backend.Handler()))
-	mux.Handle("/api/memoria", s.backendAuth(backend.Handler()))
-	mux.Handle("/api/memoria/", s.backendAuth(backend.Handler()))
-	mux.Handle("/api/perfil", s.backendAuth(backend.Handler()))
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)
@@ -185,15 +169,6 @@ func (s *Server) authed(w http.ResponseWriter, r *http.Request) bool {
 // (Run opens the browser with ?token=…): the page embeds the token,
 // so serving it unauthenticated handed control to any local process
 // or rebound web page (C1).
-func (s *Server) backendAuth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.authed(w, r) {
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
