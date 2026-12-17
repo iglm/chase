@@ -1,0 +1,51 @@
+name: release-linux
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (e.g. v0.22.8)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  linux-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.23"}
+      - name: Build Linux only
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          go mod tidy
+          mkdir -p dist
+          build() {
+            label="$1"; arch="$2"; goarm="${3:-}"
+            rm -rf dist/chase; mkdir -p dist/chase
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" GOARM="$goarm" go build -trimpath -ldflags="-s -w -X github.com/iglm/chase/internal/buildinfo.Version=${TAG#v}" -o dist/chase/chase ./cmd/chase
+            cp README.md README.en.md LICENSE dist/chase/
+            cp -r examples dist/chase/
+            cp scripts/install.sh dist/chase/ 2>/dev/null || true
+            tar -czf "dist/chase-${label}.tar.gz" -C dist chase
+          }
+          build linux-amd64 amd64
+          build linux-arm64 arm64
+          build linux-armv7 arm 7
+          build linux-armv6 arm 6
+          build linux-386 386
+          build linux-riscv64 riscv64
+          build linux-ppc64le ppc64le
+          build linux-s390x s390x
+          ./dist/chase/chase version || true
+          cd dist && sha256sum chase-*.tar.gz > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l
+      - name: Publish Linux-only release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          cd dist
+          gh release create "$TAG" chase-*.tar.gz SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "Chase $TAG (solo Linux / Linux only)" \
+            --notes "Chase $TAG solo Linux para prueba de Lucas: /update en Linux descarga esta version. APK, Windows, macOS, Termux e ISO quedan en la version anterior hasta que Lucas pruebe y apruebe actualizar todo el stack. / Linux-only test release so /update on Linux fetches this version; other platforms stay on the previous release until Lucas approves the full stack."
