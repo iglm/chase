@@ -180,8 +180,8 @@ jobs:
   publish:
     # APK bloqueado por keystore no bloquea instaladores: android
     # falla ruidoso aparte y publish incluye el APK solo si existe.
-    needs: [build]
-    if: ${{ !cancelled() }}
+    needs: [build, android]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -227,7 +227,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cd dist && sha256sum chase-* chaseusb.apkovl.tar.gz Chase.apk 2>/dev/null > SHA256SUMS.txt; cat SHA256SUMS.txt
+          cd dist
+          SUMS="chase-* chaseusb.apkovl.tar.gz"; [ -f Chase.apk ] && SUMS="$SUMS Chase.apk"
+          sha256sum $SUMS > SHA256SUMS.txt; cat SHA256SUMS.txt
           # Notas reales de la versión (informe de mejoras de /update):
           # docs/version-X.Y.Z.md del tag; genérico solo de respaldo.
           NOTES="../docs/version-${TAG#v}.md"
