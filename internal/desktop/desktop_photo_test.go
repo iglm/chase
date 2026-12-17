@@ -30,7 +30,9 @@ func TestDesktopSinSpamFotoConSelectorModelo(t *testing.T) {
 	}
 	for _, want := range []string{
 		`id="selProveedor"`, `id="selModelo"`, `id="modeloActivo"`,
-		`id="btnCambiarProveedor"`, `id="btnCambiarModelo"`,
+		// M-346: botón visible en header + cambio en 1 paso al
+		// elegir, sin botones de segundo paso.
+		`id="btnModelo"`, "selProveedor').onchange", "selModelo').onchange",
 		`id="btnProbarApi"`, "/api/modelo/proveedor",
 		"/api/modelo/modelo", "/api/modelo/probar", "Proveedor y modelo",
 	} {

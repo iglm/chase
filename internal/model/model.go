@@ -698,9 +698,9 @@ func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput i
 				c.LastUsed = ep.Model + "@" + host
 			}
 			if len(errs) > 0 {
-				c.LastFallback = "⚠️ Tu API/modelo principal falló (" + errs[0] +
+				c.LastFallback = "⚠️ Respaldo automático: tu principal falló (" + errs[0] +
 					") y respondí automáticamente con el respaldo " + c.LastUsed +
-					", sin perder tu mensaje. Si quieres cambiar de proveedor o modelo, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas."
+					", sin perder tu mensaje. No cambié tu configuración: tu principal sigue siendo el mismo y lo vuelvo a intentar cuando pase el enfriamiento (cerca de 1 minuto si fue caída o límite). Si prefieres otro ya, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas o botones."
 			}
 			return answer, spentIn, spentOut, nil
 		}

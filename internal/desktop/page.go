@@ -222,6 +222,7 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 <button class="tbtn" id="btnTools">🧰 Herramientas</button>
 <button class="tbtn" id="btnConn">🔌 Conectores</button>
 <button class="tbtn" id="btnStatus">📊 Estado</button>
+<button class="tbtn primary" id="btnModelo" title="Cambiar de proveedor o modelo en un toque, sin reiniciar">🧠 Proveedor/modelo</button>
 <button class="tbtn" id="btnNotas">📓 Notas</button>
 <button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)">⌘ Comandos</button>
 <button class="tbtn" id="btnExportar" title="Descargar este chat en Markdown">⬇ Exportar</button>
@@ -234,15 +235,14 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 </header>
 <div id="wrap">
 <aside id="side">
-<div class="modelo-card" aria-label="Proveedor y modelo activos">
+<div class="modelo-card" id="modeloCard" aria-label="Proveedor y modelo activos">
 <h2>Proveedor y modelo</h2>
 <p class="sub" id="modeloActivo">Cargando estado…</p>
+<p class="sub">Toca un proveedor o un modelo y cambia de una, sin reiniciar ni botón extra.</p>
 <label>Proveedor<select id="selProveedor" aria-label="Cambiar de proveedor"></select></label>
 <label>Modelo diario<select id="selModelo" aria-label="Cambiar de modelo"></select></label>
 <div class="modelo-btns">
-<button class="cbtn" id="btnCambiarProveedor">Cambiar proveedor</button>
-<button class="cbtn" id="btnCambiarModelo">Cambiar modelo</button>
-<button class="cbtn" id="btnProbarApi">Probar conexión</button>
+<button class="cbtn" id="btnProbarApi">Probar conexión (0 tokens)</button>
 </div>
 <p class="sub" id="modeloMsg" role="status"></p>
 </div>
@@ -744,15 +744,20 @@ async function salud(){try{const r=await fetch('/api/health');const j=await r.js
 salud();setInterval(salud,20000);
 async function cargarModelo(conModelos){try{const j=await api('/api/modelo'+(conModelos?'?modelos=1':''));const e=j.estado;
 $('modeloActivo').textContent='Activo: '+e.provider+' · diario '+e.model_daily+(e.model_strong?' · fuerte '+e.model_strong:'')+(e.last_fallback?' · '+e.last_fallback:'');
+$('btnModelo').textContent='🧠 '+e.provider+' · '+e.model_daily;
 const sp=$('selProveedor');sp.innerHTML='';for(const o of e.options){const op=document.createElement('option');op.value=o.id;
 op.textContent=o.name+(o.current?' (activo)':o.configured?' (listo)':o.local?' (local)':' (falta '+o.key_env+')');op.selected=o.current;sp.appendChild(op)}
 if(j.modelos){const sm=$('selModelo');sm.innerHTML='';for(const id of j.modelos){const op=document.createElement('option');op.value=id;op.textContent=id;op.selected=id===e.model_daily;sm.appendChild(op)}}
 if(j.modelos_error)$('modeloMsg').textContent='No pude listar modelos de la API activa: '+j.modelos_error+' Puedes cambiar de proveedor arriba.';
 }catch(err){$('modeloActivo').textContent='No pude leer el estado del proveedor: '+err.message}}
-$('btnCambiarProveedor').onclick=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
-$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
-$('btnCambiarModelo').onclick=async()=>{const id=$('selModelo').value;if(!id){$('modeloMsg').textContent='Primero carga la lista de modelos con Probar conexión.';return}
-try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message}};
+/* Cambio en 1 paso: elegir en el selector aplica de una.
+   El botón del header deja el selector a un toque, también
+   en pantalla angosta donde el lateral va escondido. */
+$('btnModelo').onclick=()=>{$('side').classList.add('open');$('modeloCard').scrollIntoView({block:'start'});$('selProveedor').focus()};
+$('selProveedor').onchange=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
+$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message;await cargarModelo(false)}};
+$('selModelo').onchange=async()=>{const id=$('selModelo').value;if(!id)return;
+$('modeloMsg').textContent='Cambiando modelo…';try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message;await cargarModelo(false)}};
 $('btnProbarApi').onclick=async()=>{$('modeloMsg').textContent='Probando conexión (0 tokens)…';try{const j=await api('/api/modelo/probar',{method:'POST',body:'{}'});
 $('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
 cargarModelo(true);

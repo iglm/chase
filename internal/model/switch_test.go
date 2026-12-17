@@ -71,7 +71,9 @@ func TestFallbackNoticeAndTestConnection(t *testing.T) {
 		t.Fatalf("fallback answer=%q err=%v", answer, err)
 	}
 	if !strings.Contains(c.LastFallback, "respondí automáticamente con el respaldo") ||
-		!strings.Contains(c.LastFallback, "cambia de proveedor") {
+		!strings.Contains(c.LastFallback, "cambia de proveedor") ||
+		!strings.Contains(c.LastFallback, "No cambié tu configuración") ||
+		!strings.Contains(c.LastFallback, "sin perder tu mensaje") {
 		t.Fatalf("aviso fallback: %q", c.LastFallback)
 	}
 	c.BaseURL = alive.URL
