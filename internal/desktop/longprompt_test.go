@@ -19,7 +19,7 @@ func TestDesktopHugePromptAccepted(t *testing.T) {
 	msg := "resume esto: " + strings.Repeat("El café pergamino seco se vende por carga de 125 kilos. ", 3000) // ~170KB
 	body, _ := json.Marshal(map[string]string{"message": msg})
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/api/chat", strings.NewReader(string(body)))
+	req := testReq("POST", "/api/chat", strings.NewReader(string(body)))
 	req.Header.Set("X-Chase-Token", s.Token)
 	s.Handler().ServeHTTP(rec, req)
 	if rec.Code != 200 {

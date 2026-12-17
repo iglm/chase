@@ -76,7 +76,8 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"", // evolution URL
 		"", // instancia
 		"evo-secret-key",
-		"s", // gembridge
+		"evo-webhook-secret", // secreto webhook Evolution (obligatorio)
+		"s",                  // gembridge
 		"https://gembridge.example.com/mcp",
 		"gem-secret",
 		"",                                // tools
@@ -92,7 +93,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 	if res.Lang != "es" || res.Path != path {
 		t.Fatalf("result: %+v", res)
 	}
-	for _, secret := range []string{fakeKey, fakeToken, "evo-secret-key", "gem-secret"} {
+	for _, secret := range []string{fakeKey, fakeToken, "evo-secret-key", "evo-webhook-secret", "gem-secret"} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("secret leaked into wizard output")
 		}
@@ -120,6 +121,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"CHASE_TELEGRAM_OWNER_IDS='810796748'",
 		"CHASE_WHATSAPP_ALLOWED_NUMBERS='573001234567'",
 		"CHASE_WHATSAPP_EVOLUTION_INSTANCE='chase'",
+		"CHASE_WHATSAPP_WEBHOOK_SECRET='evo-webhook-secret'",
 		"CHASE_GEMBRIDGE_URL='https://gembridge.example.com/mcp'",
 		"CHASE_SHARED_DIR='/srv/gembridge-fork-ws/encargos'",
 		"CHASE_CEREBRO=",

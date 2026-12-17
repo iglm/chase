@@ -100,19 +100,77 @@ func FromEnvClient() *Client { return New(FromEnv()) }
 // Enabled reports whether the owner configured a bridge at all.
 func (c *Client) Enabled() bool { return c != nil && c.cfg.URL != "" }
 
-var writeVerbs = []string{
-	"create", "update", "delete", "remove", "write", "execute", "exec",
-	"run", "send", "claim", "complete", "approve", "deploy", "restart",
-	"kill", "upload", "move", "rename", "edit", "set_", "add_", "close",
+// Read-only classification by EXACT verb tokens (C4). The old
+// substring heuristic let "check_and_pay", "status_pagar" and
+// "listar_y_borrar" through as read-only: a read substring present,
+// no English write substring. Now the name is split into tokens
+// (snake_case, kebab-case, camelCase) and a tool is read-only only
+// when some token is exactly a read verb and no token is exactly a
+// write verb (English or Spanish). Anything else needs the owner's
+// explicit allowlist or confirmation downstream.
+var writeVerbs = map[string]bool{
+	"create": true, "update": true, "delete": true, "remove": true,
+	"write": true, "execute": true, "exec": true, "run": true,
+	"send": true, "claim": true, "complete": true, "approve": true,
+	"deploy": true, "restart": true, "kill": true, "upload": true,
+	"move": true, "rename": true, "edit": true, "set": true,
+	"add": true, "close": true, "pay": true, "transfer": true,
+	"publish": true, "post": true, "put": true, "patch": true,
+	"insert": true, "drop": true, "truncate": true, "grant": true,
+	"revoke": true, "invite": true, "ban": true, "kick": true,
+	"archive": true, "restore": true, "import": true, "export": true,
+	"merge": true, "push": true, "commit": true, "apply": true,
+	"start": true, "stop": true, "cancel": true, "reject": true,
+	"borrar": true, "eliminar": true, "pagar": true,
+	"transferir": true, "publicar": true, "enviar": true,
+	"crear": true, "actualizar": true, "escribir": true,
+	"ejecutar": true, "mover": true, "renombrar": true,
+	"cerrar": true, "aprobar": true, "subir": true,
 }
 
-var readVerbs = []string{
-	"list", "get", "read", "search", "status", "brief", "health",
-	"ping", "view", "show", "info", "stats", "check",
+var readVerbs = map[string]bool{
+	"list": true, "get": true, "read": true, "search": true,
+	"status": true, "brief": true, "health": true, "ping": true,
+	"view": true, "show": true, "info": true, "stats": true,
+	"check": true, "fetch": true, "describe": true, "count": true,
+	"exists": true, "peek": true, "lookup": true, "find": true,
+	"listar": true, "leer": true, "buscar": true, "ver": true,
+	"mostrar": true, "consultar": true, "revisar": true,
 }
 
-// AllowedTool: explicit allowlist wins; otherwise read-only heuristic
-// (a read verb present and no write verb anywhere in the name).
+// toolTokens splits a tool name into lowercase verb tokens:
+// "workflow_queue_list" -> [workflow queue list],
+// "listAndDelete" -> [list and delete].
+func toolTokens(name string) []string {
+	var tokens []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			tokens = append(tokens, strings.ToLower(string(cur)))
+			cur = nil
+		}
+	}
+	prevLower := false
+	for _, r := range name {
+		switch {
+		case r == '_' || r == '-' || r == '.' || r == '/' || r == ' ':
+			flush()
+			prevLower = false
+		case r >= 'A' && r <= 'Z' && prevLower:
+			flush()
+			cur = append(cur, r)
+			prevLower = false
+		default:
+			cur = append(cur, r)
+			prevLower = r >= 'a' && r <= 'z'
+		}
+	}
+	flush()
+	return tokens
+}
+
+// AllowedTool: explicit allowlist wins; otherwise exact-token
+// read-only classification (never substrings).
 func (c *Client) AllowedTool(name string) bool {
 	if len(c.cfg.AllowedTools) > 0 {
 		for _, t := range c.cfg.AllowedTools {
@@ -122,18 +180,16 @@ func (c *Client) AllowedTool(name string) bool {
 		}
 		return false
 	}
-	n := strings.ToLower(name)
-	for _, v := range writeVerbs {
-		if strings.Contains(n, v) {
+	read := false
+	for _, tok := range toolTokens(name) {
+		if writeVerbs[tok] {
 			return false
 		}
-	}
-	for _, v := range readVerbs {
-		if strings.Contains(n, v) {
-			return true
+		if readVerbs[tok] {
+			read = true
 		}
 	}
-	return false
+	return read
 }
 
 type rpcRequest struct {

@@ -46,9 +46,14 @@ func (a *Agent) recordModel(route string, estInput int, answer string, inTok, ou
 	if a.Client != nil && a.Client.LastUsed != "" {
 		modelName = a.Client.LastUsed
 	}
-	_ = a.Ledger.Record(budget.Entry{
+	entry := budget.Entry{
 		Model: modelName, Input: inTok, Output: outTok, Route: route, Source: source,
-	})
+	}
+	if a.Client != nil {
+		entry.CostUSD = a.Client.LastCostUSD
+		entry.Attempts = a.Client.LastAttempts
+	}
+	_ = a.Ledger.Record(entry)
 	return inTok, outTok
 }
 

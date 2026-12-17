@@ -74,7 +74,7 @@ type texts struct {
 	ownerID, allowedIDs                                                                    string
 	stepWhatsApp, whatsappQ, waCloud, waEvolution                                          string
 	waNumbers, waVerify, waSecret, waAccess, waPhoneID                                     string
-	waEvoURL, waEvoInst, waEvoKey                                                          string
+	waEvoURL, waEvoInst, waEvoKey, waEvoSecret                                             string
 	stepGemBridge, gemQ, gemURL, gemToken, gemTools, sharedDir                             string
 	stepPaths, cerebroPath, ledgerPath                                                     string
 	testQ, testAPIok, testAPIfail, testTGok, testTGfail                                    string
@@ -118,12 +118,13 @@ var es = texts{
 	waEvolution:         "Evolution: instancia nueva y número sacrificable, emparejado por QR.",
 	waNumbers:           "Números permitidos con indicativo, separados por coma (ej. 573001234567)",
 	waVerify:            "Verify token del webhook (lo inventas tú, el mismo va en Meta)",
-	waSecret:            "App secret de Meta (oculto, opcional)",
+	waSecret:            "App secret de Meta (oculto, obligatorio: sin él el webhook no acepta nada)",
 	waAccess:            "Access token de Meta (oculto)",
 	waPhoneID:           "Phone number ID de Meta",
 	waEvoURL:            "URL de Evolution API",
 	waEvoInst:           "Instancia de Evolution para Chase",
 	waEvoKey:            "API key de Evolution (oculta)",
+	waEvoSecret:         "Secreto del webhook que inventas tú (oculto, obligatorio; en Evolution configúralo como header X-Chase-Webhook-Secret)",
 	stepGemBridge:       "\n— Paso 4 de 5 · GemBridge (opcional) —\nManos en tu servidor vía MCP, solo lectura y con fallback local: Chase nunca depende totalmente de él.",
 	gemQ:                "¿Conectar GemBridge?",
 	gemURL:              "URL MCP de GemBridge",
@@ -193,12 +194,13 @@ var en = texts{
 	waEvolution:         "Evolution: new instance and a sacrificial number, paired by QR.",
 	waNumbers:           "Allowed numbers with country code, comma-separated (e.g. 573001234567)",
 	waVerify:            "Webhook verify token (you invent it; the same goes into Meta)",
-	waSecret:            "Meta app secret (hidden, optional)",
+	waSecret:            "Meta app secret (hidden, required: without it the webhook accepts nothing)",
 	waAccess:            "Meta access token (hidden)",
 	waPhoneID:           "Meta phone number ID",
 	waEvoURL:            "Evolution API URL",
 	waEvoInst:           "Evolution instance for Chase",
 	waEvoKey:            "Evolution API key (hidden)",
+	waEvoSecret:         "Webhook secret you invent (hidden, required; set it in Evolution as header X-Chase-Webhook-Secret)",
 	stepGemBridge:       "\n— Step 4 of 5 · GemBridge (optional) —\nHands on your server over MCP, read-only with local fallback: Chase never fully depends on it.",
 	gemQ:                "Connect GemBridge?",
 	gemURL:              "GemBridge MCP URL",
@@ -844,7 +846,7 @@ func (w *wizard) stepWhatsApp() error {
 		if err != nil {
 			return err
 		}
-		secret, err := w.askSecret(w.t.waSecret, true, nil)
+		secret, err := w.askSecret(w.t.waSecret, false, nil)
 		if err != nil {
 			return err
 		}
@@ -875,9 +877,17 @@ func (w *wizard) stepWhatsApp() error {
 	if err != nil {
 		return err
 	}
+	// Evolution payloads carry no signature: without a shared
+	// webhook secret anyone who finds the URL could pose as an
+	// allowed number, so Chase refuses to run that way.
+	webhookSecret, err := w.askSecret(w.t.waEvoSecret, false, nil)
+	if err != nil {
+		return err
+	}
 	w.set("CHASE_WHATSAPP_EVOLUTION_URL", strings.TrimRight(evoURL, "/"), false)
 	w.set("CHASE_WHATSAPP_EVOLUTION_INSTANCE", inst, false)
 	w.set("CHASE_WHATSAPP_EVOLUTION_APIKEY", key, true)
+	w.set("CHASE_WHATSAPP_WEBHOOK_SECRET", webhookSecret, true)
 	return nil
 }
 

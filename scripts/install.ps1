@@ -4,6 +4,7 @@
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 if (-not [Environment]::Is64BitOperatingSystem) { throw "Chase para Windows necesita Windows de 64 bits." }
+if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { throw "Chase aún no publica instalador Windows ARM64 nativo; no instalo el binario amd64 a ciegas." }
 $Dest = Join-Path $env:LOCALAPPDATA "Chase"
 New-Item -ItemType Directory -Force $Dest | Out-Null
 $Url = "https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip"
@@ -15,7 +16,9 @@ Invoke-WebRequest $Url -OutFile $Zip
 # Verify SHA-256 against the release sums before expanding.
 $Sums = Join-Path $Tmp "SHA256SUMS.txt"
 Invoke-WebRequest "https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt" -OutFile $Sums
-$Expected = (Select-String -Path $Sums -Pattern "chase-windows-amd64.zip" | Select-Object -First 1).Line.Split(" ")[0]
+$SumLine = Select-String -Path $Sums -SimpleMatch "chase-windows-amd64.zip" | Select-Object -First 1
+if (-not $SumLine) { throw "SHA256SUMS.txt no trae la línea de chase-windows-amd64.zip: no instalo un binario sin verificar." }
+$Expected = $SumLine.Line.Split(" ")[0]
 $Actual = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
 if (-not $Expected -or $Actual -ne $Expected.ToLower()) { throw "SHA-256 no coincide: no instalo un binario sin verificar." }
 Expand-Archive $Zip -DestinationPath $Tmp -Force
@@ -32,7 +35,8 @@ Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 # PATH: so `chase` works in any new PowerShell, like Hermes.
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if (($UserPath -split ";") -notcontains $Dest) {
-  [Environment]::SetEnvironmentVariable("Path", "$UserPath;$Dest", "User")
+  $NewPath = if ([string]::IsNullOrEmpty($UserPath)) { $Dest } else { "$UserPath;$Dest" }
+  [Environment]::SetEnvironmentVariable("Path", $NewPath, "User")
 }
 # Current session too, even if the user PATH already had it:
 # an old PowerShell must find `chase` right after installing.

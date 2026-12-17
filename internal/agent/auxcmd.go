@@ -19,8 +19,31 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/model"
 )
+
+// auxSpendGuard checks the daily budget before a paid auxiliary
+// call (image/speech, C4) and records an estimated entry after it,
+// so auxiliary spend is never invisible to the ledger. The estimate
+// is token-equivalent and marked estimated; a record failure is
+// returned to surface in the reply, never swallowed (A6).
+func (a *Agent) auxSpendCheck(est int) error {
+	if a.Ledger == nil {
+		return nil
+	}
+	return a.Ledger.CheckSpend(a.Limits, est)
+}
+
+func (a *Agent) auxSpendRecord(route string, est int) string {
+	if a.Ledger == nil {
+		return ""
+	}
+	if err := a.Ledger.Record(budget.Entry{Model: route, Input: est, Route: route, Source: budget.SourceEstimated}); err != nil {
+		return "\n⚠️ El auxiliar gastó pero no pude registrarlo en el ledger (" + err.Error() + "); el presupuesto de hoy puede estar subcontado."
+	}
+	return ""
+}
 
 func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
@@ -76,12 +99,20 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			if !slotOK(model.AuxImage) {
 				return det(localImage(prompt))
 			}
+			est := budget.EstimateTokens(prompt)
+			if est < 500 {
+				est = 500
+			}
+			if err := a.auxSpendCheck(est); err != nil {
+				return det(localImage(prompt) + "\n(No usé el auxiliar de imagen: " + err.Error() + ".)")
+			}
 			url, err := a.Client.GenerateImage(prompt)
 			if err != nil {
 				return det(localImage(prompt) + "\n(El auxiliar falló: " + err.Error() + "; por eso cayó a local.)")
 			}
+			warn := a.auxSpendRecord("aux-image", est)
 			if strings.HasPrefix(url, "http") {
-				return det("Imagen generada 🐶 (modelo auxiliar de imagen):\n" + url)
+				return det("Imagen generada 🐶 (modelo auxiliar de imagen):\n" + url + warn)
 			}
 			dir := filepath.Dir(a.LedgerPath)
 			if dir == "" || dir == "." {
@@ -89,9 +120,9 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			}
 			path := filepath.Join(dir, "chase-imagen-"+time.Now().Format("20060102-150405")+".b64.txt")
 			if err := os.WriteFile(path, []byte(url), 0o600); err != nil {
-				return det("La imagen se generó pero no pude guardarla 🐶: " + err.Error())
+				return det("La imagen se generó pero no pude guardarla 🐶: " + err.Error() + warn)
 			}
-			return det("Imagen generada 🐶 y guardada en " + path + " (base64; tu API no devolvió enlace).")
+			return det("Imagen generada 🐶 y guardada en " + path + " (base64; tu API no devolvió enlace)." + warn)
 		}
 	}
 
@@ -104,6 +135,10 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			if !slotOK(model.AuxSpeech) {
 				return det(localSpeech(text))
 			}
+			est := budget.EstimateTokens(text)
+			if err := a.auxSpendCheck(est); err != nil {
+				return det(localSpeech(text) + "\n(No usé el auxiliar de voz: " + err.Error() + ".)")
+			}
 			audio, _, err := a.Client.Speech(text, "")
 			if err != nil {
 				return det(localSpeech(text) + "\n(El auxiliar falló: " + err.Error() + "; por eso cayó a local.)")
@@ -113,10 +148,11 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 				dir = a.Cerebro
 			}
 			path := filepath.Join(dir, "chase-voz-"+time.Now().Format("20060102-150405")+".mp3")
+			warn := a.auxSpendRecord("aux-speech", est)
 			if err := os.WriteFile(path, audio, 0o600); err != nil {
-				return det("La voz se generó pero no pude guardarla 🐶: " + err.Error())
+				return det("La voz se generó pero no pude guardarla 🐶: " + err.Error() + warn)
 			}
-			return det(fmt.Sprintf("Voz generada 🐶 (%d bytes) y guardada en %s", len(audio), path))
+			return det(fmt.Sprintf("Voz generada 🐶 (%d bytes) y guardada en %s%s", len(audio), path, warn))
 		}
 	}
 

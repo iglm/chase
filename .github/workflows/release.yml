@@ -10,8 +10,36 @@ on:
 permissions:
   contents: write
 jobs:
-  build:
+  # H1+H2: la release compila EXACTAMENTE el tag pedido y solo
+  # publica si vet+test pasan sobre ese árbol. Sin esto, un dispatch
+  # compilaba main y lo sellaba con la versión del input.
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+      - name: El árbol es el tag pedido
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          exact="$(git describe --tags --exact-match 2>/dev/null || true)"
+          if [ "$exact" != "$TAG" ]; then
+            echo "ERROR: el checkout es '$exact' y el tag pedido es '$TAG'; no compilo otra cosa con su nombre." >&2
+            exit 1
+          fi
+          echo "Tag verificado: $TAG en $(git rev-parse --short HEAD)"
+      - uses: actions/setup-go@v5
+        with: {go-version: "1.23"}
+      - run: go vet ./...
+      - run: go test ./...
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         include:
@@ -32,9 +60,10 @@ jobs:
           - {goos: linux, goarch: arm64, label: termux-android-arm64}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-go@v5
         with: {go-version: "1.23"}
-      - run: go mod tidy
       - name: Build
         env:
           CGO_ENABLED: "0"
@@ -79,12 +108,15 @@ jobs:
           name: chase-${{ matrix.label }}
           path: dist/chase-*
   android:
+    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-go@v5
         with: {go-version: "1.23"}
-      - run: go mod tidy
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
       - name: Install Android SDK packages
@@ -104,10 +136,41 @@ jobs:
             "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/spa.traineddata"
           echo "bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a  android/vendor/tesseract4android-4.9.0.aar" | sha256sum -c -
           echo "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464  android/app/src/main/assets/tessdata/spa.traineddata" | sha256sum -c -
+      # H3: el APK de release se firma SOLO con el keystore estable
+      # guardado como secreto. Sin él se falla ruidoso: firmar con una
+      # clave debug nueva por release rompe la actualización en
+      # Android (firma distinta = desinstalar y perder datos).
+      # Secretos requeridos (Settings > Secrets and variables >
+      # Actions): CHASE_KEYSTORE_BASE64 (keystore en base64),
+      # CHASE_KEYSTORE_PASS y CHASE_KEY_ALIAS (opcional, def. chase).
+      - name: Keystore de release (obligatorio, sin clave debug)
+        env:
+          CHASE_KEYSTORE_BASE64: ${{ secrets.CHASE_KEYSTORE_BASE64 }}
+          CHASE_KEYSTORE_PASS: ${{ secrets.CHASE_KEYSTORE_PASS }}
+          CHASE_KEY_ALIAS: ${{ secrets.CHASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$CHASE_KEYSTORE_BASE64" ] || [ -z "$CHASE_KEYSTORE_PASS" ]; then
+            echo "ERROR: faltan los secretos CHASE_KEYSTORE_BASE64 y/o CHASE_KEYSTORE_PASS." >&2
+            echo "El APK de release no se firma con una clave debug efímera: Android rechazaría actualizar." >&2
+            echo "Crea UN keystore estable, guárdalo en base64 como secreto y reintenta. La clave debug queda solo para builds locales/CI." >&2
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CHASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/chase-release.keystore"
+          test -s "$RUNNER_TEMP/chase-release.keystore"
+          {
+            echo "CHASE_KEYSTORE=$RUNNER_TEMP/chase-release.keystore"
+            echo "CHASE_KEYSTORE_PASS=$CHASE_KEYSTORE_PASS"
+            echo "CHASE_KEY_ALIAS=${CHASE_KEY_ALIAS:-chase}"
+          } >> "$GITHUB_ENV"
       - name: Build APK
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: CHASE_VERSION="${TAG#v}" bash android/build-apk.sh
+      - name: Verify APK (la ruta que publica, verificada)
+        run: |
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify android/dist/Chase.apk
+          "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging android/dist/Chase.apk | head -5
       - uses: actions/upload-artifact@v4
         with:
           name: chase-android-apk
@@ -119,6 +182,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/download-artifact@v4
         with: {path: dist, merge-multiple: true}
       - name: Assemble USB portable package
@@ -168,7 +233,9 @@ jobs:
           else
             NOTES_ARG="--notes Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256"
           fi
+          # Sin --clobber: si la release ya existe se falla ruidoso.
+          # Reponer assets de un tag publicado es decisión humana,
+          # no un fallback que mezcla binarios de dos commits.
           gh release create "$TAG" chase-* chaseusb.apkovl.tar.gz Chase.apk Chase.apk.sha256 SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
-            $NOTES_ARG \
-          || gh release upload "$TAG" chase-* chaseusb.apkovl.tar.gz Chase.apk Chase.apk.sha256 SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            $NOTES_ARG

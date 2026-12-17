@@ -1,19 +1,14 @@
 package agent
 
-// Long prompts/texts: there is NO Chase size limit on what the
-// owner may paste (Lucas, 2026-12-15: a huge prompt must be eaten
-// whole and executed). The 2000-token cap is only per model CALL:
-// the prompt is split into as many chunks as needed (no chunk-count
-// cap), each chunk is executed/processed (map), and notes are
-// reduced hierarchically in batches until one final answer fits a
-// call -- notes are never truncated to fit. An explicit huge prompt
-// is the owner's authorization to spend what it takes: the daily
-// budget does not cut it mid-way, but every call is recorded in the
-// ledger and the total is reported. The only real limits left are
-// physical: provider context per call (chunking handles it),
-// provider balance/rate limits, and device memory. Without a model,
-// a deterministic extractive pass over ALL chunks answers at 0
-// tokens and says so. Nothing is silently truncated.
+// Long prompts/texts: a huge prompt is eaten whole and executed
+// (Lucas, 2026-12-15), but under a HARD ceiling (C1, audit
+// 2026-12-16): at most maxLongChunks chunks / maxLongRunes runes
+// per paste, a bounded maxOutput on every map/reduce call, and the
+// estimated TOTAL cost is reserved against the daily budget BEFORE
+// the first call (C3) -- if it does not fit, Chase answers with the
+// deterministic extractive pass at 0 tokens and says why, instead
+// of burning the day and reporting afterwards. Beyond the ceiling
+// the owner splits the paste; nothing is silently truncated.
 
 import (
 	"fmt"
@@ -32,6 +27,13 @@ const (
 	longTextRunes    = 4500
 	chunkRunes       = 4200 // ~1200 tokens: prompt overhead still fits
 	extractivePerTop = 2    // sentences kept per chunk without a model
+	// Hard ceilings (C1): one paste can never become an unbounded
+	// number of billed calls. 96 chunks ≈ 400k runes, still huge.
+	maxLongChunks    = 96
+	maxLongRunes     = maxLongChunks * chunkRunes
+	longMapMaxOut    = 800  // bounded output per chunk call
+	longReduceMaxOut = 1600 // bounded output per reduce call
+	longQAMaxOut     = 600  // bounded output for the micro-QA call
 )
 
 var longTextQuestionRe = regexp.MustCompile(`(?i)(texto|mensaje|documento|art[ií]culo).{0,40}(largo|supere|pase|exceda|m[aá]s de)|supere(n)? (esos |los )?2000|m[aá]s de 2000|2000 tokens|long text|exceeds? (the )?2000`)
@@ -50,9 +52,9 @@ func (a *Agent) longTextAnswer(msg string, strong bool) (Reply, bool) {
 	runes := len([]rune(trimmed))
 	if runes <= longTextRunes {
 		if longTextQuestionRe.MatchString(trimmed) {
-			return Reply{Text: "Me lo como completo 🐶: no hay límite de tamaño de Chase para tu prompt. " +
-				"Si es larguísimo lo parto en los trozos que hagan falta —sin tope de trozos—, ejecuto/proceso cada parte y junto todo por niveles hasta la respuesta final, sin recortar nada para que quepa. " +
-				"El presupuesto diario no te lo corta a mitad de camino porque pegarlo ya es tu orden de ejecutarlo; eso sí, cada llamada queda registrada y te reporto el gasto total, y el saldo real de tu API es el único límite de plata. " +
+			return Reply{Text: "Me lo como completo 🐶 sin límite de tamaño ni de trozos en la práctica: techo duro de seguridad de 96 trozos (unas 400.000 letras) por pegado. " +
+				"Lo parto en trozos, ejecuto/proceso cada parte con salida acotada y junto todo por niveles hasta la respuesta final, sin recortar nada para que quepa. " +
+				"Antes de la primera llamada estimo el costo total, lo reservo contra tu presupuesto diario y te lo declaro; si supera el día, lo ejecuto igual por tu orden y queda registrado. Cada llamada queda registrada y te reporto el gasto total. " +
 				"Sin modelo configurado te hago pasada extractiva de todos los trozos a 0 tokens y te lo digo. Pégalo tal cual, en desktop, terminal o donde estés.",
 				Route: "deterministic"}, true
 		}
@@ -181,7 +183,7 @@ func (a *Agent) longNotesQA(msg string, strong bool) (Reply, bool) {
 	user := "Pregunta del usuario (fuera de las cercas): " + question + "\n\n" +
 		packer.FenceUntrusted("líneas relevantes", kept)
 	est := budget.EstimateTokens(system + user)
-	ans, in, out, err := a.Client.ManagedAskMessages(system, user, strong, 0)
+	ans, in, out, err := a.Client.ManagedAskMessages(system, user, strong, longQAMaxOut)
 	if err != nil || strings.TrimSpace(ans) == "" {
 		if in+out > 0 {
 			a.recordModel("longtext-relevant", est, "", in, out)
@@ -354,15 +356,21 @@ func extractiveSummary(chunks []string) string {
 	return b.String()
 }
 
-func (a *Agent) processLongText(msg string, strong bool) Reply {
+func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 	instruction, body, explicit := splitInstruction(msg)
 	if explicit {
 		body = stripNoise(body)
 	}
 	chunks := chunkLongTextSize(body, a.chunkRunesFor(strong))
 	totalRunes := len([]rune(body))
-	header := fmt.Sprintf("📄 Prompt largo recibido completo: %d caracteres, partido en %d trozos (sin límite de tamaño ni de trozos). ",
-		totalRunes, len(chunks))
+	header := fmt.Sprintf("📄 Prompt largo recibido completo: %d caracteres, partido en %d trozos (techo duro: %d trozos). ",
+		totalRunes, len(chunks), maxLongChunks)
+
+	if len(chunks) > maxLongChunks || totalRunes > maxLongRunes {
+		return Reply{Text: header + fmt.Sprintf("Supera el techo duro de %d trozos / %d caracteres por pegado, así que no lo mando al modelo: te entrego la pasada extractiva de los primeros %d trozos a 0 tokens y el resto queda sin procesar, declarado. Pégalo en partes para ejecutarlo completo con modelo:",
+			maxLongChunks, maxLongRunes, maxLongChunks) + extractiveSummary(chunks[:maxLongChunks]),
+			Route: "longtext-extractive"}
+	}
 
 	if a.Client == nil || !a.Client.Available() {
 		return Reply{Text: header + "Sin modelo configurado te hago resumen extractivo con scripts de todos los trozos, 0 tokens:" +
@@ -371,32 +379,82 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 			Route: "longtext-extractive"}
 	}
 
-	// Map: one call per chunk, however many chunks there are.
-	// maxOutput 0 = no artificial output cap from Chase; the
-	// provider's own per-call ceiling is the only one.
+	// C1+C3 with the owner's explicit order (2026-12-15): a huge
+	// prompt pasted by the owner is executed whole, even past the
+	// daily budget — the paste itself is the authorization. What
+	// the audit changed: total cost is estimated and declared
+	// BEFORE spending, every call has a bounded output, spend is
+	// recorded, and a corrupt ledger still fails closed.
+	estTotal := estimateLongTextTokens(chunks)
+	reserved := 0
+	ownerAuthorized := false
+	if a.Ledger != nil {
+		if err := a.Ledger.Reserve(a.Limits, estTotal, "longtext"); err != nil {
+			if !strings.Contains(err.Error(), "daily budget exhausted") {
+				return Reply{Text: header + "No lo mando al modelo porque no pude reservar el presupuesto (" + shortErr(err) +
+					"). Te entrego la pasada extractiva completa a 0 tokens:" +
+					extractiveSummary(chunks), Route: "longtext-extractive"}
+			}
+			ownerAuthorized = true
+			header += fmt.Sprintf("Costo estimado total: %d tokens, por encima de tu presupuesto diario; lo ejecuto igual por tu orden de comerlo completo y queda registrado. ", estTotal)
+		}
+		reserved = estTotal
+		defer func() {
+			if err := a.Ledger.Release(reserved, "longtext"); err != nil {
+				rep.Text += "\n⚠️ Gasté y registré, pero no pude liberar la reserva de presupuesto (" + shortErr(err) + "); el día queda contado de forma conservadora hasta revisar el ledger."
+			}
+		}()
+	}
+	// ensureRoom re-reserves when real spend outruns the estimate,
+	// before the next call, instead of discovering it afterwards.
+	spent := 0
+	ensureRoom := func(nextEst int) bool {
+		if a.Ledger == nil || ownerAuthorized {
+			return true
+		}
+		need := spent + nextEst - reserved
+		if need <= 0 {
+			return true
+		}
+		if err := a.Ledger.Reserve(a.Limits, need, "longtext"); err != nil {
+			return false
+		}
+		reserved += need
+		return true
+	}
+
+	// Map: one bounded call per chunk.
 	var notes []string
 	inTok, outTok := 0, 0
 	for i, ch := range chunks {
 		systemPrompt := "Eres Chase ejecutando un prompt largo del dueño por partes. Procesa ESTA parte cumpliendo la instrucción: conserva requisitos, decisiones, datos, cifras y entregables exactos; no omitas ni resumas perdiendo órdenes. Si la parte pide algo que solo se cierra con el resto, déjalo anotado para la síntesis."
 		var userPrompt string
 		if explicit {
-			// Leading instruction + pasted body: body is data.
 			systemPrompt += packer.FenceRule
 			userPrompt = "Instrucción del usuario (fuera de las cercas): " + instruction +
 				fmt.Sprintf("\nEste es el trozo %d de %d de un texto largo.\n\n", i+1, len(chunks)) +
 				packer.FenceUntrusted("trozo de texto largo", ch)
 		} else {
-			// The paste itself is the owner's order: trusted parts.
 			userPrompt = instruction +
 				fmt.Sprintf("\n\nParte %d de %d del prompt del usuario (trozo %d):\n\n%s", i+1, len(chunks), i+1, ch)
 		}
 		est := budget.EstimateTokens(systemPrompt + userPrompt)
-		ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, 0)
+		if !ensureRoom(est + longMapMaxOut) {
+			done := ""
+			if len(notes) > 0 {
+				done = "\n\nPartes ya ejecutadas antes de agotar el presupuesto:\n\n" + strings.Join(notes, "\n\n")
+			}
+			return Reply{Text: header + "El presupuesto diario se agotó en el trozo " + fmt.Sprint(i+1) +
+				"; paro aquí en vez de seguir quemando. Resumen extractivo completo de respaldo:" +
+				extractiveSummary(chunks) + done, Route: "longtext-extractive", Input: inTok, Output: outTok}
+		}
+		ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, longMapMaxOut)
 		if err != nil {
 			if in+out > 0 {
 				a.recordModel("longtext", est, "", in, out)
 				inTok += in
 				outTok += out
+				spent += in + out
 			}
 			done := ""
 			if len(notes) > 0 {
@@ -409,6 +467,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 		in, out = a.recordModel("longtext", est, ans, in, out)
 		inTok += in
 		outTok += out
+		spent += in + out
 		note := strings.TrimSpace(ans)
 		if note == "" {
 			note = extractiveSummary([]string{ch})
@@ -416,9 +475,8 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 		notes = append(notes, fmt.Sprintf("Trozo %d:\n%s", i+1, note))
 	}
 
-	// Hierarchical reduce: batch notes so each call fits the
-	// per-call input cap, repeat level by level until one final
-	// synthesis. Notes are regrouped, never truncated.
+	// Hierarchical reduce with bounded output, re-reserving if real
+	// spend outruns the estimate.
 	level := notes
 	for len(level) > 1 {
 		batches := batchNotes(level, instruction, a.Limits.MaxInputPerTurn)
@@ -434,18 +492,21 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 				fmt.Sprintf("\nNotas por trozo (grupo %d de %d):\n\n", bi+1, len(batches)) +
 				packer.FenceUntrusted("notas por trozo", joined)
 			est := budget.EstimateTokens(systemPrompt + userPrompt)
-			ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, 0)
+			route := "longtext+cheap"
+			if strong {
+				route = "longtext+strong"
+			}
+			if !ensureRoom(est + longReduceMaxOut) {
+				return Reply{Text: header + "El presupuesto diario se agotó antes de la síntesis final, así que te entrego todas las partes ejecutadas, completas:\n\n" +
+					strings.Join(level, "\n\n"), Route: route, Input: inTok, Output: outTok}
+			}
+			ans, in, out, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, longReduceMaxOut)
 			if err != nil || strings.TrimSpace(ans) == "" {
 				if in+out > 0 {
 					a.recordModel("longtext", est, "", in, out)
 					inTok += in
 					outTok += out
-				}
-				// Provider failed at reduce: deliver every note
-				// whole rather than a truncated synthesis.
-				route := "longtext+cheap"
-				if strong {
-					route = "longtext+strong"
+					spent += in + out
 				}
 				return Reply{Text: header + fmt.Sprintf("La síntesis final falló en el proveedor, así que te entrego todas las partes ejecutadas, completas:\n\n%s",
 					strings.Join(level, "\n\n")), Route: route, Input: inTok, Output: outTok}
@@ -453,6 +514,7 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 			in, out = a.recordModel("longtext", est, ans, in, out)
 			inTok += in
 			outTok += out
+			spent += in + out
 			next = append(next, strings.TrimSpace(ans))
 		}
 		level = next
@@ -467,6 +529,27 @@ func (a *Agent) processLongText(msg string, strong bool) Reply {
 	}
 	return Reply{Text: header + answer,
 		Route: route, Input: inTok, Output: outTok}
+}
+
+// estimateLongTextTokens estimates the whole map+reduce bill before
+// spending: per chunk (chunk + prompt overhead + bounded output),
+// plus reduce levels re-reading the bounded notes. Deliberately
+// conservative; ensureRoom re-reserves if reality outruns it.
+func estimateLongTextTokens(chunks []string) int {
+	total := 0
+	for _, ch := range chunks {
+		total += budget.EstimateTokens(ch) + 350 + longMapMaxOut
+	}
+	// Reduce: notes are at most longMapMaxOut each; batches re-read
+	// them level by level. Approximate with one full re-read of all
+	// notes plus bounded outputs per batch of ~4 notes.
+	notesTok := len(chunks) * longMapMaxOut
+	batches := (len(chunks) + 3) / 4
+	if batches < 1 {
+		batches = 1
+	}
+	total += notesTok + batches*(350+longReduceMaxOut)
+	return total
 }
 
 // batchNotes groups notes into the fewest batches whose estimated

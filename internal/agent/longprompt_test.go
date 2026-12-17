@@ -32,7 +32,7 @@ func TestHugePromptNoLimits(t *testing.T) {
 	if !strings.HasPrefix(rep.Route, "longtext+") {
 		t.Fatalf("huge prompt must execute with model, route=%q text=%.200q", rep.Route, rep.Text)
 	}
-	if !strings.Contains(rep.Text, "sin límite de tamaño ni de trozos") ||
+	if !strings.Contains(rep.Text, "Costo estimado total") ||
 		!strings.Contains(rep.Text, "Síntesis final") {
 		t.Fatalf("huge prompt reply incomplete: %.300q", rep.Text)
 	}

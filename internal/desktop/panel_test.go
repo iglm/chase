@@ -35,7 +35,7 @@ func panelServer(t *testing.T) (*Server, string) {
 func get(t *testing.T, s *Server, path string, token bool) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", path, nil)
+	req := testReq("GET", path, nil)
 	if token {
 		req.Header.Set("X-Chase-Token", s.Token)
 	}

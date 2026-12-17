@@ -86,13 +86,13 @@ func TestWeightForAndDailyDate(t *testing.T) {
 	}
 }
 
-// A file bigger than MaxFileBytes loads only its head: a term at
-// the start is searchable, a term past the cap never enters.
+// A file bigger than the cap loads head AND tail and declares
+// the cut: start and end terms are searchable, middle is cut.
 func TestLoadCapsFileSize(t *testing.T) {
 	dir := t.TempDir()
 	var b strings.Builder
 	b.WriteString("El iniciounico marca el comienzo del archivo enorme de memoria.\n\n")
-	for b.Len() < MaxFileBytes+50000 {
+	for b.Len() < 2*MaxFileBytes+50000 {
 		b.WriteString("Relleno sin el término buscado, solo para inflar el archivo de prueba.\n\n")
 	}
 	b.WriteString("El zumbidofinal quedó más allá del tope de carga del archivo.\n")
@@ -105,8 +105,11 @@ func TestLoadCapsFileSize(t *testing.T) {
 	if got := s.Search("iniciounico", 100000); len(got) != 1 {
 		t.Fatalf("término al inicio no encontrado: %+v", got)
 	}
-	if got := s.Search("zumbidofinal", 100000); len(got) != 0 {
-		t.Fatalf("término tras el tope entró al índice: %+v", got)
+	if got := s.Search("zumbidofinal", 100000); len(got) != 1 {
+		t.Fatalf("término de la cola no encontrado: %+v", got)
+	}
+	if tr := s.TruncatedFiles(); len(tr) != 1 || tr[0] != "enorme.md" {
+		t.Fatalf("truncamiento no declarado: %v", tr)
 	}
 }
 

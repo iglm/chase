@@ -86,6 +86,9 @@ func (l *Ledger) Detail(now time.Time) (Detail, error) {
 			}
 			continue
 		}
+		if e.Kind == KindReserve || e.Kind == KindRelease {
+			continue // budget holds, not spend (C3)
+		}
 		d.AllCalls++
 		d.AllInput += e.Input
 		d.AllOutput += e.Output

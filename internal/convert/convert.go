@@ -189,7 +189,7 @@ func DefaultLimits() Limits {
 		MaxUncompressedBytes: 2 << 30, // 2 GiB
 		MaxEntryBytes:        1 << 30, // 1 GiB
 		MaxCompressionRatio:  500,     // zeros-bomb is ~1027:1; repetitive real sheets reach ~400:1
-		MaxJSONDepth:         64, // stack safety, not an owner cap
+		MaxJSONDepth:         64,      // stack safety, not an owner cap
 	}
 }
 

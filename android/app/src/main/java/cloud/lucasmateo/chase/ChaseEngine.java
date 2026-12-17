@@ -16,6 +16,7 @@ import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -96,6 +97,25 @@ public final class ChaseEngine {
         } catch (Exception ex) {
             return "";
         }
+    }
+
+    /** True when a secret is stored, without decrypting it into UI. */
+    public boolean hasSecret(String name) {
+        String stored = prefs().getString(name, null);
+        return stored != null && !stored.isEmpty();
+    }
+
+    /** True when a stored secret exists but cannot be decrypted
+     *  (Keystore failure / partial restore). The UI must say so
+     *  instead of showing an empty field that erases it on save. */
+    public boolean secretUnreadable(String name) {
+        return hasSecret(name) && getSecret(name).isEmpty();
+    }
+
+    /** Save only when the user typed a replacement: an empty field
+     *  keeps the stored secret, never deletes it silently. */
+    public void putSecretIfPresent(String name, String value) throws Exception {
+        if (value != null && !value.trim().isEmpty()) putSecret(name, value);
     }
 
     public void putPlain(String name, String value) {
@@ -195,28 +215,62 @@ public final class ChaseEngine {
         if (v != null && !v.trim().isEmpty()) env.put(k, v.trim());
     }
 
+    /** Cap per stream so a runaway child cannot OOM a humble phone. */
+    private static final int MAX_STREAM_CHARS = 2_000_000;
+    private static final long ASK_TIMEOUT_MINUTES = 15;
+
+    /** Drain one stream on its own thread. Reading stdout to EOF
+     *  before touching stderr deadlocks: the child blocks writing
+     *  >64 KB of stderr while Java waits for stdout that never
+     *  closes. Both streams are always drained concurrently. */
+    private static Thread drain(InputStream in, StringBuilder sink) {
+        Thread t = new Thread(() -> {
+            try (BufferedReader r = new BufferedReader(
+                    new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    synchronized (sink) {
+                        if (sink.length() < MAX_STREAM_CHARS) {
+                            sink.append(line).append('\n');
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // Stream closed by process exit/destroy: keep what we have.
+            }
+        }, "chase-stream-drain");
+        t.setDaemon(true);
+        t.start();
+        return t;
+    }
+
     /** One chat turn through the real agent core. Blocking: call off-UI. */
     public String ask(String message) throws Exception {
         List<String> args = new ArrayList<>();
         args.add(message);
         Process p = builder(args).redirectErrorStream(false).start();
         StringBuilder out = new StringBuilder();
-        try (BufferedReader r = new BufferedReader(
-                new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = r.readLine()) != null) out.append(line).append('\n');
-        }
         StringBuilder err = new StringBuilder();
-        try (BufferedReader r = new BufferedReader(
-                new InputStreamReader(p.getErrorStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = r.readLine()) != null) err.append(line).append('\n');
+        Thread outThread = drain(p.getInputStream(), out);
+        Thread errThread = drain(p.getErrorStream(), err);
+        boolean finished = p.waitFor(ASK_TIMEOUT_MINUTES, TimeUnit.MINUTES);
+        if (!finished) {
+            p.destroy();
+            if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroyForcibly();
         }
-        int code = p.waitFor();
-        String text = out.toString().trim();
+        outThread.join(5000);
+        errThread.join(5000);
+        String text;
+        synchronized (out) { text = out.toString().trim(); }
         if (text.isEmpty()) {
-            text = err.toString().trim();
+            synchronized (err) { text = err.toString().trim(); }
         }
+        if (!finished) {
+            String note = "Chase tardó demasiado y lo detuve para que no quedara colgado. "
+                    + "Si era una misión larga, pídela por Telegram o divídela en pasos.";
+            return text.isEmpty() ? note : text + "\n\n" + note;
+        }
+        int code = p.exitValue();
         if (code != 0 && text.isEmpty()) {
             text = "Chase no pudo responder (código " + code + "). Revisa Configurar.";
         }
@@ -234,7 +288,10 @@ public final class ChaseEngine {
             String line;
             while ((line = r.readLine()) != null) out.append(line).append('\n');
         }
-        p.waitFor();
+        if (!p.waitFor(2, TimeUnit.MINUTES)) {
+            p.destroyForcibly();
+            return "";
+        }
         return out.toString().trim();
     }
 

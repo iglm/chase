@@ -18,7 +18,7 @@ func TestFieldworkAnswerSynthetic(t *testing.T) {
 		[]byte(`{"valor_dia":10000,"km_por_lugar":{"Vereda Demo":25}}`), 0600)
 	a := &Agent{}
 	for msg, want := range map[string]string{
-		"estado de campo en " + dir:             "1 fincas",
+		"estado de campo en " + dir:         "1 fincas",
 		"programación de visitas en " + dir: "1 realizadas (S)",
 		"viáticos en " + dir:                "1 días pagables, 25 km",
 		"finca 1000000001 en " + dir:        "Finca Demo",

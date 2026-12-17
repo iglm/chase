@@ -2,6 +2,8 @@ package library
 
 import (
 	"fmt"
+
+	"github.com/iglm/chase/internal/memory"
 	"math"
 	"sort"
 	"strings"
@@ -72,6 +74,14 @@ func (lib *Library) buildIndexLocked() {
 			continue
 		}
 		for ci, chunk := range doc.Chunks {
+			if memory.LooksSecretText(chunk.Text) {
+				// Secret chunk: no postings, so BM25 can never
+				// return it toward a model (M-03). The flat
+				// entry stays for index alignment.
+				lib.flat = append(lib.flat, flatChunk{doc: di, chunk: ci})
+				lib.lens = append(lib.lens, 0)
+				continue
+			}
 			tokens := tokenize(chunk.Text)
 			if chunk.IndexInUnit == 0 {
 				// Title/author/unit words are searchable through the
@@ -237,7 +247,13 @@ func (lib *Library) makeHitLocked(fc flatChunk, score float64, terms []string) H
 // chat answer: citation line, then the chunk text, per hit.
 func FormatHits(hits []Hit) string {
 	var sb strings.Builder
-	for i, h := range hits {
+	kept := 0
+	for _, h := range hits {
+		if memory.LooksSecretText(h.Text) {
+			continue // last defense: secrets never render to a prompt
+		}
+		i := kept
+		kept++
 		if i > 0 {
 			sb.WriteString("\n\n")
 		}

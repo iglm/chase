@@ -43,3 +43,18 @@ func TestPackMessagesSeparatesSystemAndFencesData(t *testing.T) {
 		t.Fatalf("pregunta dentro de cercas: %s", user)
 	}
 }
+
+// Audit A1: el prompt no promete herramientas/navegación que la
+// llamada no tiene, ni induce citas inventadas.
+func TestSystemLineHonestNoToolsInCall(t *testing.T) {
+	for _, bad := range []string{"Encadena herramientas", "búscalo y responde citado", "sí navegas sin comandos"} {
+		if strings.Contains(SystemLine, bad) {
+			t.Fatalf("SystemLine sigue prometiendo %q", bad)
+		}
+	}
+	for _, want := range []string{"no tienes herramientas ni navegación", "no cites fuentes que no estén en la evidencia", "me falta X"} {
+		if !strings.Contains(SystemLine, want) {
+			t.Fatalf("SystemLine sin la cláusula honesta %q", want)
+		}
+	}
+}

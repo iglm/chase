@@ -446,20 +446,18 @@ func (sess *Session) hasThread() bool {
 	return sess != nil && (sess.Summary != "" || len(sess.Turns) > 0 || !sess.artifacts().empty())
 }
 
-// Context renders the compact thread block for the prompt: summary
-// first, then the last turns, hard-capped. Empty when no thread.
+// Context renders the compact thread block for the prompt, built
+// from the TAIL: artifacts and the most recent turns are reserved
+// first and the summary only gets what is left, so the hard cap can
+// never amputate the newest correction ("no, era 41 g") the way the
+// old head-first cut did (audit C2). Included turns render in
+// chronological order. Empty when no thread.
 func (sess *Session) Context() string {
 	if !sess.hasThread() {
 		return ""
 	}
-	var b strings.Builder
-	b.WriteString("Hilo de esta conversación (contexto corto, úsalo para referencias como «eso», «ese enlace», «ese pdf», «resúmelo»):\n")
-	if sess.Summary != "" {
-		b.WriteString("Resumen de lo anterior:\n" + sess.Summary + "\n")
-	}
-	for _, t := range sess.Turns {
-		b.WriteString("Usuario: " + t.User + "\nChase: " + t.Assistant + "\n")
-	}
+	header := "Hilo de esta conversación (contexto corto, úsalo para referencias como «eso», «ese enlace», «ese pdf», «resúmelo»):\n"
+	art := ""
 	if a := sess.artifacts(); !a.empty() {
 		parts := make([]string, 0, 4)
 		if a.URL != "" && a.URL != a.PDF {
@@ -477,12 +475,51 @@ func (sess *Session) Context() string {
 		if a.DocumentName != "" {
 			parts = append(parts, "documento="+a.DocumentName)
 		}
-		b.WriteString("Últimos artefactos del hilo: " + strings.Join(parts, " · ") + "\n")
+		art = "Últimos artefactos del hilo: " + strings.Join(parts, " · ") + "\n"
 	}
+	budget := MaxContextChars - len([]rune(header)) - len([]rune(art))
+	if budget < 0 {
+		budget = 0
+	}
+	// Newest turns first into the budget; a single oversized newest
+	// turn is truncated (user side kept longer: corrections live
+	// there) instead of dropped.
+	var blocks []string
+	for i := len(sess.Turns) - 1; i >= 0 && budget > 0; i-- {
+		t := sess.Turns[i]
+		block := "Usuario: " + t.User + "\nChase: " + t.Assistant + "\n"
+		if n := len([]rune(block)); n > budget {
+			if len(blocks) > 0 {
+				break // older turns never displace newer ones
+			}
+			userCap := budget * 2 / 3
+			block = "Usuario: " + trunc(t.User, max(0, userCap-10)) +
+				"\nChase: " + trunc(t.Assistant, max(0, budget-userCap-8)) + "\n"
+			if len([]rune(block)) > budget {
+				block = string([]rune(block)[:budget])
+			}
+		}
+		blocks = append(blocks, block)
+		budget -= len([]rune(block))
+	}
+	var b strings.Builder
+	b.WriteString(header)
+	if sess.Summary != "" && budget > 40 {
+		sum := sess.Summary
+		if len([]rune(sum)) > budget-24 {
+			// Summary tail: the most recent folded turns win.
+			r := []rune(sum)
+			sum = "…" + string(r[len(r)-(budget-25):])
+		}
+		b.WriteString("Resumen de lo anterior:\n" + sum + "\n")
+	}
+	for i := len(blocks) - 1; i >= 0; i-- {
+		b.WriteString(blocks[i])
+	}
+	b.WriteString(art)
 	out := b.String()
 	if len([]rune(out)) > MaxContextChars {
-		r := []rune(out)
-		out = string(r[:MaxContextChars]) + "…\n"
+		out = string([]rune(out)[:MaxContextChars])
 	}
 	return out
 }

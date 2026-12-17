@@ -52,7 +52,7 @@ func TestExtractTarGzAndFind(t *testing.T) {
 	tw.Close()
 	gz.Close()
 	os.WriteFile(archive, buf.Bytes(), 0o644)
-	out := filepath.Join(dir, "motor-" + EngineVersion)
+	out := filepath.Join(dir, "motor-"+EngineVersion)
 	if err := extractArchive(archive, out); err != nil {
 		t.Fatal(err)
 	}

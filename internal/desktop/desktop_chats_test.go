@@ -23,7 +23,7 @@ func newTestServer(t *testing.T) *Server {
 func call(t *testing.T, s *Server, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req := testReq(method, path, strings.NewReader(body))
 	req.Header.Set("X-Chase-Token", s.Token)
 	s.Handler().ServeHTTP(rec, req)
 	return rec
@@ -34,7 +34,7 @@ func TestDesktopPrincipalParalelosBuscarYCanales(t *testing.T) {
 
 	// Sidebar page carries the three sections and search.
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	s.Handler().ServeHTTP(rec, testReq("GET", "/?token="+s.Token, nil))
 	for _, want := range []string{"Buscar", "Chat principal", "Canales", "Chats paralelos", "Nuevo chat paralelo"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("la página no trae %q", want)
@@ -136,7 +136,7 @@ func TestDesktopChatsParalelosReales(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest("POST", "/api/chat",
+			req := testReq("POST", "/api/chat",
 				strings.NewReader(`{"chat_id":"`+ids[i]+`","message":"`+msgs[i]+`"}`))
 			req.Header.Set("X-Chase-Token", s.Token)
 			s.Handler().ServeHTTP(rec, req)

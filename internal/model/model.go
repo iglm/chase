@@ -94,6 +94,12 @@ type Client struct {
 	// start of every AskMessages; empty when the provider sends
 	// no reasoning or a local tool answered instead.
 	LastReasoning string
+	// LastCostUSD accumulates provider-reported money cost
+	// (OpenRouter usage.cost) over every attempt of the last
+	// AskMessages/AskAux, failed ones included (A5). Zero when the
+	// provider reported no cost. LastAttempts counts billed tries.
+	LastCostUSD  float64
+	LastAttempts int
 
 	// Injectable for tests (zero = production defaults): Now and
 	// Sleep let tests exercise backoff/breaker without waiting,
@@ -425,6 +431,33 @@ type chatReq struct {
 	MaxCompletionTokens int       `json:"max_completion_tokens,omitempty"`
 	ReasoningEffort     string    `json:"reasoning_effort,omitempty"`
 	Messages            []Message `json:"messages"`
+	// OpenRouter-only routing/accounting (C2/A5): provider.sort
+	// orders candidate providers by price so the auto router stays
+	// in the cheap tier, and usage.include makes the response carry
+	// usage.cost. Omitted for every other host.
+	Provider *providerPrefs `json:"provider,omitempty"`
+	Usage    *usagePrefs    `json:"usage,omitempty"`
+}
+
+type providerPrefs struct {
+	Sort string `json:"sort,omitempty"`
+}
+
+type usagePrefs struct {
+	Include bool `json:"include"`
+}
+
+// isOpenRouterBase reports whether ep talks to OpenRouter, the one
+// host that understands provider.sort / usage.include.
+func isOpenRouterBase(base string) bool {
+	return strings.Contains(strings.ToLower(base), "openrouter.ai")
+}
+
+// isAutoModel reports router-auto model ids whose concrete model
+// (and price) the provider picks per request.
+func isAutoModel(model string) bool {
+	m := strings.ToLower(strings.TrimSpace(model))
+	return m == "auto" || strings.HasSuffix(m, "/auto")
 }
 
 type chatResp struct {
@@ -440,8 +473,9 @@ type chatResp struct {
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
+		PromptTokens     int     `json:"prompt_tokens"`
+		CompletionTokens int     `json:"completion_tokens"`
+		Cost             float64 `json:"cost"` // OpenRouter reported USD (A5)
 	} `json:"usage"`
 }
 
@@ -621,6 +655,8 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
 	c.LastReasoning = ""
 	c.LastFallback = ""
+	c.LastCostUSD = 0
+	c.LastAttempts = 0
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
@@ -637,6 +673,7 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 			c.sleep(c.backoffFor(tried))
 		}
 		tried++
+		c.LastAttempts = tried
 		var aIn, aOut int
 		answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput)
 		spentIn += aIn
@@ -691,6 +728,14 @@ func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int) (string
 	}
 	msgs = append(msgs, Message{Role: "user", Content: user})
 	req := chatReq{Model: ep.Model, MaxTokens: maxOutput, ReasoningEffort: "low", Messages: msgs}
+	if isOpenRouterBase(ep.BaseURL) {
+		req.Usage = &usagePrefs{Include: true}
+		if isAutoModel(ep.Model) {
+			// Cheap tier stays cheap (C2): the auto router must
+			// order candidate providers by price, not pick blind.
+			req.Provider = &providerPrefs{Sort: "price"}
+		}
+	}
 	answer, inTok, outTok, err := c.postChat(ep, req)
 	// Some models/APIs reject reasoning_effort or max_tokens with a
 	// 400 that names the field. That is a dialect mismatch, not a
@@ -740,6 +785,9 @@ func (c *Client) postChat(ep Endpoint, req chatReq) (string, int, int, error) {
 	var cr chatResp
 	if err := json.Unmarshal(data, &cr); err != nil || len(cr.Choices) == 0 {
 		return "", 0, 0, &truncatedError{reason: "empty"}
+	}
+	if cr.Usage.Cost > 0 {
+		c.LastCostUSD += cr.Usage.Cost
 	}
 	content := cr.Choices[0].Message.Content
 	// Capture the model's reasoning separately from the answer:

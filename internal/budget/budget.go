@@ -85,6 +85,15 @@ func Profiles() map[string]Limits {
 const (
 	KindModel = "model"
 	KindTurn  = "turn"
+	// KindReserve/KindRelease implement an atomic budget reservation
+	// (C3): a reserve counts against today until released, so parallel
+	// chats/processes and multi-call turns cannot all check against
+	// the same stale total and overspend together. A crash between
+	// reserve and release leaves the reserve counting: fail-closed,
+	// never fail-open. Reserve/release lines are not model calls and
+	// never enter spend reports (the real model entries do).
+	KindReserve = "reserve"
+	KindRelease = "release"
 )
 
 // Usage sources for model entries: where the token counts came from.
@@ -109,6 +118,12 @@ type Entry struct {
 	// the empty chat. They are ids, never message text.
 	Chat      string `json:"chat,omitempty"`
 	Workspace string `json:"workspace,omitempty"`
+	// CostUSD is the provider-reported money cost when the API
+	// returned one (e.g. OpenRouter usage.cost); 0 = not reported.
+	// Provider/Attempts attribute the call for honest breakdowns.
+	CostUSD  float64 `json:"cost_usd,omitempty"`
+	Provider string  `json:"provider,omitempty"`
+	Attempts int     `json:"attempts,omitempty"`
 	// Deliberately no question text: accounting must never
 	// contaminate memory or logs with what the user asked.
 }
@@ -118,7 +133,7 @@ type Entry struct {
 // is a corrupt line (torn write, hand edit, future format) and must
 // never inflate or deflate a total.
 func (e Entry) valid() bool {
-	if e.Input < 0 || e.Output < 0 {
+	if e.Input < 0 || e.Output < 0 || e.CostUSD < 0 || e.Attempts < 0 {
 		return false
 	}
 	switch e.Kind {
@@ -131,7 +146,11 @@ func (e Entry) valid() bool {
 	case KindTurn:
 		// A turn line with tokens would double-count the model
 		// entries of that same turn; refuse it as corrupt.
-		if e.Input != 0 || e.Output != 0 || e.Source != "" {
+		if e.Input != 0 || e.Output != 0 || e.Source != "" || e.CostUSD != 0 {
+			return false
+		}
+	case KindReserve, KindRelease:
+		if e.Input <= 0 || e.Output != 0 || e.Source != "" || e.CostUSD != 0 {
 			return false
 		}
 	default:
@@ -199,29 +218,10 @@ func (l *Ledger) Record(e Entry) error {
 	if !e.valid() {
 		return fmt.Errorf("budget: refusing invalid entry (time %q, input %d, output %d)", e.Time, e.Input, e.Output)
 	}
-	b, err := json.Marshal(e)
-	if err != nil {
-		return err
-	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return statefile.WithFileLock(l.path, l.lockTimeout, l.lockStale, func() error {
-		if err := os.MkdirAll(filepath.Dir(l.path), 0o700); err != nil {
-			return err
-		}
-		f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-		if err != nil {
-			return err
-		}
-		if _, err := f.Write(append(b, '\n')); err != nil {
-			f.Close()
-			return err
-		}
-		if err := f.Sync(); err != nil {
-			f.Close()
-			return err
-		}
-		return f.Close()
+		return l.appendLocked(e)
 	})
 }
 
@@ -270,7 +270,11 @@ func (l *Ledger) todayTotal(match func(Entry) bool) (int, error) {
 	for _, e := range entries {
 		t, err := time.Parse(time.RFC3339, e.Time)
 		if err == nil && t.In(loc).Format("2006-01-02") == today && match(e) {
-			total += e.Input + e.Output
+			if e.Kind == KindRelease {
+				total -= e.Input
+			} else {
+				total += e.Input + e.Output
+			}
 		}
 	}
 	return total, nil
@@ -298,16 +302,126 @@ func (l *Ledger) TodayTotalFor(chat string) (int, error) {
 }
 
 // Check refuses a call that would break the turn or day budget.
+// Corrupt ledger lines fail CLOSED (A6): if part of the spend record
+// is unreadable, today's total is unknown, not zero, so no new model
+// spend is authorized until the owner looks at the ledger.
 func (l *Ledger) Check(lim Limits, inputTokens int) error {
 	if inputTokens > lim.MaxInputPerTurn {
 		return fmt.Errorf("input %d tokens exceeds per-turn budget %d: shrink context first", inputTokens, lim.MaxInputPerTurn)
 	}
-	used, err := l.TodayTotal()
+	return l.CheckSpend(lim, inputTokens+lim.MaxOutputPerTurn)
+}
+
+// CheckSpend refuses a planned spend of `tokens` (already including
+// output caps and every planned call) that would break the day
+// budget. Multi-call work (long text map/reduce) checks its TOTAL
+// here, not one call at a time.
+func (l *Ledger) CheckSpend(lim Limits, tokens int) error {
+	if tokens < 0 {
+		return fmt.Errorf("budget: negative planned spend %d", tokens)
+	}
+	used, corrupt, err := l.todayNet()
 	if err != nil {
 		return err
 	}
-	if used+inputTokens+lim.MaxOutputPerTurn > lim.MaxPerDay {
-		return fmt.Errorf("daily budget exhausted: used %d of %d tokens", used, lim.MaxPerDay)
+	if corrupt > 0 {
+		return fmt.Errorf("daily budget unknown: %d corrupt ledger lines; refusing model spend until the ledger is checked", corrupt)
+	}
+	if used+tokens > lim.MaxPerDay {
+		return fmt.Errorf("daily budget exhausted: used %d of %d tokens, planned %d more", used, lim.MaxPerDay, tokens)
 	}
 	return nil
+}
+
+// todayNet is today's net tokens (model + reserves - releases) and
+// the corrupt-line count.
+func (l *Ledger) todayNet() (int, int, error) {
+	entries, corrupt, err := l.entries()
+	if err != nil {
+		return 0, corrupt, err
+	}
+	loc := l.location()
+	today := time.Now().In(loc).Format("2006-01-02")
+	total := 0
+	for _, e := range entries {
+		t, err := time.Parse(time.RFC3339, e.Time)
+		if err != nil || t.In(loc).Format("2006-01-02") != today {
+			continue
+		}
+		if e.Kind == KindRelease {
+			total -= e.Input
+		} else {
+			total += e.Input + e.Output
+		}
+	}
+	if total < 0 {
+		total = 0
+	}
+	return total, corrupt, nil
+}
+
+// Reserve atomically checks and holds `tokens` of today's budget
+// under the cross-process file lock (C3): the check and the hold are
+// one step, so parallel processes cannot overspend together. The
+// caller must Release the same amount when the work ends; the real
+// model entries recorded meanwhile are the permanent spend.
+func (l *Ledger) Reserve(lim Limits, tokens int, route string) error {
+	if tokens <= 0 {
+		return fmt.Errorf("budget: reserve must be positive, got %d", tokens)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return statefile.WithFileLock(l.path, l.lockTimeout, l.lockStale, func() error {
+		used, corrupt, err := l.todayNet()
+		if err != nil {
+			return err
+		}
+		if corrupt > 0 {
+			return fmt.Errorf("daily budget unknown: %d corrupt ledger lines; refusing model spend until the ledger is checked", corrupt)
+		}
+		if used+tokens > lim.MaxPerDay {
+			return fmt.Errorf("daily budget exhausted: used %d of %d tokens, planned %d more", used, lim.MaxPerDay, tokens)
+		}
+		return l.appendLocked(Entry{Kind: KindReserve, Input: tokens, Route: route})
+	})
+}
+
+// Release returns a previous Reserve. Its error is returned, never
+// swallowed by the ledger itself (A6): a failed release leaves the
+// reserve counting (fail-closed) and the caller must surface it.
+func (l *Ledger) Release(tokens int, route string) error {
+	if tokens <= 0 {
+		return fmt.Errorf("budget: release must be positive, got %d", tokens)
+	}
+	return l.Record(Entry{Kind: KindRelease, Input: tokens, Route: route})
+}
+
+// appendLocked appends one entry; caller holds mu and the file lock.
+func (l *Ledger) appendLocked(e Entry) error {
+	if e.Time == "" {
+		e.Time = time.Now().UTC().Format(time.RFC3339)
+	}
+	if !e.valid() {
+		return fmt.Errorf("budget: refusing invalid entry (time %q, input %d, output %d)", e.Time, e.Input, e.Output)
+	}
+	b, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(l.path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(append(b, '\n')); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }

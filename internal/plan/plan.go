@@ -535,6 +535,49 @@ func paso(p *Plan, num int) *Step {
 	return nil
 }
 
+// RecordModelStep cierra un paso RutaModelo con la respuesta del
+// modelo como evidencia y suma su gasto real al plan (audit C3: el
+// paso modelo por fin se ejecuta, fuera del lock, y queda contable).
+// Falla cerrado si el paso no es modelo o el gasto rompe el techo.
+func (s *Store) RecordModelStep(num int, evidencia string, tokens int) (Plan, error) {
+	evidencia = strings.TrimSpace(evidencia)
+	if evidencia == "" {
+		return Plan{}, fmt.Errorf("%w: paso modelo hecho exige la respuesta como evidencia", ErrInvalid)
+	}
+	if tokens < 0 {
+		tokens = 0
+	}
+	var out Plan
+	err := s.mutate(func(f *file) error {
+		p := activo(f)
+		if p == nil {
+			return ErrNotFound
+		}
+		st := paso(p, num)
+		if st == nil {
+			return fmt.Errorf("%w: no existe el paso %d", ErrInvalid, num)
+		}
+		if st.Ruta != RutaModelo {
+			return fmt.Errorf("%w: el paso %d no es ruta modelo", ErrInvalid, num)
+		}
+		if p.PresupuestoTokens > 0 && p.TokensSpent+tokens > p.PresupuestoTokens {
+			return fmt.Errorf("%w: gasto del paso (%d) rompe el presupuesto del plan (%d/%d)", ErrInvalid, tokens, p.TokensSpent, p.PresupuestoTokens)
+		}
+		st.Output = Sanitize(recortar(evidencia, maxEvidenciaRunes))
+		st.Evidencia = st.Output
+		st.TokensUsed += tokens
+		p.TokensSpent += tokens
+		p.transition(st, PasoHecho, "modelo dentro de presupuesto", s.now())
+		p.Actualizado = s.now()
+		if ok, _ := p.DoneCheck(); ok {
+			p.Estado = "completado"
+		}
+		out = *p
+		return nil
+	})
+	return out, err
+}
+
 // Runner ejecuta un paso local y devuelve (evidencia, ok). Lo inyecta
 // el agente con sus herramientas Go; plan no conoce herramientas.
 type Runner func(Step) (string, bool)

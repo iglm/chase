@@ -170,3 +170,96 @@ func TestDedupReinforced(t *testing.T) {
 		t.Fatalf("concurrent dedup winners = %d, want 1", n)
 	}
 }
+
+func TestWebhookFailsClosedWithoutSecret(t *testing.T) {
+	ch, _ := testChannel(t) // no AppSecret, no Evolution
+	srv := httptest.NewServer(ch.Handler())
+	defer srv.Close()
+	body := `{"entry":[{"changes":[{"value":{"messages":[{"id":"w1","from":"573001112233","text":{"body":"hola"}}]}}]}]}`
+	resp, err := http.Post(srv.URL+"/webhook", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("webhook sin secreto aceptado: %d", resp.StatusCode)
+	}
+	// Explicit Evolution mode: shared secret header required.
+	ch.cfg.EvolutionURL = "http://127.0.0.1:8080"
+	ch.cfg.EvolutionInst = "chase"
+	ch.cfg.WebhookSecret = "secreto-de-prueba"
+	req, _ := http.NewRequest("POST", srv.URL+"/webhook", strings.NewReader(body))
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("evolution sin header aceptado: %d", resp.StatusCode)
+	}
+	req, _ = http.NewRequest("POST", srv.URL+"/webhook", strings.NewReader(body))
+	req.Header.Set("X-Chase-Webhook-Secret", "secreto-de-prueba")
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("evolution con secreto rechazado: %d", resp.StatusCode)
+	}
+	ch.filita.WaitIdle("573001112233", 5*time.Second)
+}
+
+func TestMetaTokenOnlyToMetaHosts(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://graph.facebook.com/v21.0/123":  true,
+		"https://mmg.whatsapp.net/media/abc":    true,
+		"https://lookaside.fbsbx.com/media":     true,
+		"https://evil.example.com/steal":        false,
+		"https://graph.facebook.com.evil.com/x": false,
+		"http://graph.facebook.com/x":           false,
+		"https://127.0.0.1/admin":               false,
+	} {
+		if got := isMetaHost(raw); got != want {
+			t.Errorf("isMetaHost(%q)=%v want %v", raw, got, want)
+		}
+	}
+	for raw, want := range map[string]bool{
+		"https://mmg.whatsapp.net/media": true,
+		"https://127.0.0.1/x":            false,
+		"https://192.168.1.1/x":          false,
+		"https://localhost/x":            false,
+		"http://example.com/x":           false,
+	} {
+		if got := publicHTTPSURL(raw); got != want {
+			t.Errorf("publicHTTPSURL(%q)=%v want %v", raw, got, want)
+		}
+	}
+}
+
+func TestChunkWhatsApp(t *testing.T) {
+	long := strings.Repeat("línea de informe con acentos áéíóú\n", 400)
+	chunks := chunkWhatsApp(long)
+	if len(chunks) < 2 {
+		t.Fatalf("no troceó: %d", len(chunks))
+	}
+	for i, c := range chunks {
+		if len([]rune(c)) > maxWhatsAppChunk+10 {
+			t.Fatalf("trozo %d demasiado largo: %d runas", i, len([]rune(c)))
+		}
+		if !strings.HasPrefix(c, "(") {
+			t.Fatalf("trozo %d sin numeración", i)
+		}
+	}
+	if got := chunkWhatsApp("hola"); len(got) != 1 || got[0] != "hola" {
+		t.Fatalf("corto alterado: %v", got)
+	}
+}
+
+func TestParseCloudMedia(t *testing.T) {
+	audio := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"id":"a1","from":"573001112233","audio":{"id":"media9","voice":true}}]}}]}]}`)
+	if m := ParseCloud(audio); len(m) != 1 || m[0].AudioID != "media9" {
+		t.Fatalf("audio cloud: %+v", m)
+	}
+	img := []byte(`{"entry":[{"changes":[{"value":{"messages":[{"id":"i1","from":"573001112233","image":{"caption":"lee esta factura"}}]}}]}]}`)
+	if m := ParseCloud(img); len(m) != 1 || !strings.Contains(m[0].Text, "lee esta factura") {
+		t.Fatalf("imagen cloud: %+v", m)
+	}
+}

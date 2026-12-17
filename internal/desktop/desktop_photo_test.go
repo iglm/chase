@@ -18,7 +18,7 @@ func TestDesktopSinSpamFotoConSelectorModelo(t *testing.T) {
 	}
 	s := New(a)
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	s.Handler().ServeHTTP(rec, testReq("GET", "/?token="+s.Token, nil))
 	body := rec.Body.String()
 	if rec.Code != 200 {
 		t.Fatalf("desktop: %d", rec.Code)
@@ -40,17 +40,17 @@ func TestDesktopSinSpamFotoConSelectorModelo(t *testing.T) {
 	}
 	// La ruta de la foto ya no existe.
 	rec = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/chase-foto.jpg", nil))
+	s.Handler().ServeHTTP(rec, testReq("GET", "/chase-foto.jpg", nil))
 	if rec.Code == 200 {
 		t.Fatal("la foto sigue servida en el desktop")
 	}
 	// API del selector exige token y no expone claves.
 	rec = httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/api/modelo", nil))
+	s.Handler().ServeHTTP(rec, testReq("GET", "/api/modelo", nil))
 	if rec.Code != 403 {
 		t.Fatalf("api modelo sin token: %d", rec.Code)
 	}
-	req := httptest.NewRequest("GET", "/api/modelo", nil)
+	req := testReq("GET", "/api/modelo", nil)
 	req.Header.Set("X-Chase-Token", s.Token)
 	rec = httptest.NewRecorder()
 	s.Handler().ServeHTTP(rec, req)

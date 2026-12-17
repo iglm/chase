@@ -18,7 +18,7 @@ func TestDesktopInterfazCompleta(t *testing.T) {
 	}
 	s := New(a)
 	rec := httptest.NewRecorder()
-	s.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+	s.Handler().ServeHTTP(rec, testReq("GET", "/?token="+s.Token, nil))
 	body := rec.Body.String()
 	if rec.Code != 200 {
 		t.Fatal(rec.Code)

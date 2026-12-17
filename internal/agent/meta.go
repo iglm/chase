@@ -10,11 +10,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/goal"
+	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/plan"
 	"github.com/iglm/chase/internal/planner"
 	"github.com/iglm/chase/internal/promptfix"
+	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/transfer"
 	"github.com/iglm/chase/internal/updater"
@@ -82,7 +85,111 @@ func (a *Agent) PeriodicUpdateCheck(ctx context.Context) string {
 	return "update: hay una versión nueva " + rel.Tag + " (tienes " + buildinfo.Version + "); dime /update"
 }
 
+// executePlanBatch corre la racha local y, si el siguiente paso es
+// RutaModelo, por fin lo ejecuta (audit C3): UNA llamada acotada
+// fuera del lock del plan, con contexto mínimo (objetivo + acción +
+// evidencia de dependencias cercada), tope = resto del presupuesto
+// del plan y plazo del turno. Sin modelo o sin presupuesto, para
+// declarado, como antes. Máximo 3 pasos modelo por turno.
+func (a *Agent) executePlanBatch(store *plan.Store) (plan.Plan, string, error) {
+	var reportes []string
+	for modeloPasos := 0; ; {
+		p, reporte, err := store.ExecuteLocalBatch(func(st plan.Step) (string, bool) {
+			return tools.TryIn(st.Accion, a.Cerebro)
+		})
+		if err != nil {
+			return p, strings.Join(reportes, "\n"), err
+		}
+		if reporte != "" {
+			reportes = append(reportes, reporte)
+		}
+		next := p.Next()
+		if next == nil || next.Ruta != plan.RutaModelo || modeloPasos >= 3 {
+			return p, strings.Join(reportes, "\n"), nil
+		}
+		if a.Client == nil || !a.Client.Available() {
+			reportes = append(reportes, fmt.Sprintf("Paso %d [modelo] esperando: no hay modelo configurado; lo local ya quedó hecho a 0 tokens.", next.Num))
+			return p, strings.Join(reportes, "\n"), nil
+		}
+		var deps strings.Builder
+		for _, d := range next.DependeDe {
+			for _, st := range p.Pasos {
+				if st.Num == d && st.Evidencia != "" {
+					fmt.Fprintf(&deps, "Paso %d evidencia: %s\n", d, recortaRunas(st.Evidencia, 400))
+				}
+			}
+		}
+		user := "Objetivo del plan: " + recortaRunas(p.Objetivo, 500) +
+			"\nPaso a resolver: " + recortaRunas(next.Accion, 500)
+		if deps.Len() > 0 {
+			user += "\n" + packer.FenceUntrusted("evidencia de pasos previos", deps.String())
+		}
+		system := "Eres Chase ejecutando UN paso de un plan. Responde solo el resultado del paso, breve y verificable, sin inventar datos que no estén en la evidencia. En esta llamada no tienes herramientas ni navegación." + packer.FenceRule
+		est := budget.EstimateTokens(system) + budget.EstimateTokens(user)
+		resto := p.PresupuestoTokens - p.TokensSpent
+		maxOut := resto - est
+		if maxOut > 500 {
+			maxOut = 500
+		}
+		if maxOut < 50 {
+			reportes = append(reportes, fmt.Sprintf("Paso %d [modelo] fuera de presupuesto del plan (%d/%d tokens): no llamo al modelo.", next.Num, p.TokensSpent, p.PresupuestoTokens))
+			return p, strings.Join(reportes, "\n"), nil
+		}
+		if a.Ledger != nil {
+			if err := a.Ledger.Check(a.Limits, est); err != nil {
+				reportes = append(reportes, fmt.Sprintf("Paso %d [modelo] parado por presupuesto del turno/día: %v", next.Num, err))
+				return p, strings.Join(reportes, "\n"), nil
+			}
+		}
+		answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+			return a.Client.ManagedAskMessages(system, user, false, maxOut)
+		})
+		inTok, outTok = a.recordModel("cheap", est, answer, inTok, outTok)
+		if err != nil || strings.TrimSpace(answer) == "" {
+			reportes = append(reportes, fmt.Sprintf("Paso %d [modelo] no salió (%v); queda pendiente, sin marcar nada hecho.", next.Num, err))
+			return p, strings.Join(reportes, "\n"), nil
+		}
+		gasto := inTok + outTok
+		if gasto > resto {
+			gasto = resto // el techo del plan manda en su contabilidad
+		}
+		p2, err := store.RecordModelStep(next.Num, answer, gasto)
+		if err != nil {
+			reportes = append(reportes, "Paso modelo respondido pero no registrado: "+err.Error())
+			return p, strings.Join(reportes, "\n"), nil
+		}
+		modeloPasos++
+		reportes = append(reportes, fmt.Sprintf("✅ Paso %d hecho con modelo (%d tokens del presupuesto del plan) — evidencia: %s", next.Num, gasto, recortaRunas(strings.TrimSpace(answer), 200)))
+		_ = p2
+	}
+}
+
+func recortaRunas(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
+}
+
+// ultimoTurnoHablaDelPlan (audit M4): un «sigue» pelado solo ejecuta
+// el plan si el turno anterior de ESTE hilo habló del plan; si no,
+// es continuar la conversación y no debe secuestrarlo un plan viejo.
+func ultimoTurnoHablaDelPlan(sess *session.Session) bool {
+	if sess == nil || len(sess.Turns) == 0 {
+		return false
+	}
+	last := sess.Turns[len(sess.Turns)-1]
+	texto := normLow(last.User + " " + last.Assistant)
+	return strings.Contains(texto, "plan") || strings.Contains(texto, "paso ")
+}
+
+// metaAnswer sin hilo (CLI/tests): «sigue» pelado no secuestra plan.
 func (a *Agent) metaAnswer(msg string) (Reply, bool) {
+	return a.metaAnswerSess(msg, nil)
+}
+
+func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) {
 	trim := strings.TrimSpace(msg)
 	low := normLow(trim)
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
@@ -274,9 +381,7 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		return det(p.Summary())
 	}
 	if low == "ejecuta el plan" || low == "/plan ejecutar" || low == "ejecuta los pasos locales del plan" {
-		p, reporte, err := planStore().ExecuteLocalBatch(func(st plan.Step) (string, bool) {
-			return tools.TryIn(st.Accion, a.Cerebro)
-		})
+		p, reporte, err := a.executePlanBatch(planStore())
 		if err != nil {
 			return det("No pude ejecutar el plan: " + err.Error())
 		}
@@ -323,7 +428,7 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 			if _, err := planStore().Create(req); err != nil {
 				return det("No pude crear el plan: " + err.Error())
 			}
-			p, reporte, err := planStore().ExecuteLocalBatch(func(st plan.Step) (string, bool) { return tools.TryIn(st.Accion, a.Cerebro) })
+			p, reporte, err := a.executePlanBatch(planStore())
 			if err != nil {
 				return det("Plan creado, pero no pude ejecutar la racha local: " + err.Error())
 			}
@@ -331,8 +436,8 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		}
 	}
 	if low == "sigue el plan" || low == "continua el plan" || low == "continúa el plan" || low == "ejecuta el siguiente paso" || low == "sigue" {
-		if activo, err := planStore().Active(); err == nil && (low != "sigue" || activo.Next() != nil) {
-			p, reporte, err := planStore().ExecuteLocalBatch(func(st plan.Step) (string, bool) { return tools.TryIn(st.Accion, a.Cerebro) })
+		if activo, err := planStore().Active(); err == nil && (low != "sigue" || (activo.Next() != nil && ultimoTurnoHablaDelPlan(sess))) {
+			p, reporte, err := a.executePlanBatch(planStore())
 			if err != nil {
 				return det("No pude seguir el plan: " + err.Error())
 			}

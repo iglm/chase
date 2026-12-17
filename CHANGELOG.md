@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.9] — Auditoría completa y reparación en seis frentes
+
+Nota completa: [docs/version-0.22.9.md](docs/version-0.22.9.md)
+
+### Fixed
+- Contexto reciente que se perdía, prompt que prometía herramientas inexistentes, desktop sin token, confirmación auto-otorgada, `chase.env` que apagaba frenos, texto largo sin costo declarado ni salida acotada, secretos que podían salir al modelo, cerebro sin refrescar, respaldo filtrante, WhatsApp/Telegram/Android que perdían mensajes o se colgaban, y releases que compilaban la rama equivocada. Detalle y pendientes declarados en la nota de versión.
+
 ## [0.22.8] — Solo Chase, solo Linux: el archivo ya no se parte en enjambre
 
 Nota completa: [docs/version-0.22.8.md](docs/version-0.22.8.md)

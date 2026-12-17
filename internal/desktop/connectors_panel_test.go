@@ -22,7 +22,7 @@ func TestConectoresDesktopIncluirProbarBorrar(t *testing.T) {
 	s, _ := panelServer(t)
 	post := func(path, body string, token bool) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest("POST", path, strings.NewReader(body))
+		req := testReq("POST", path, strings.NewReader(body))
 		if token {
 			req.Header.Set("X-Chase-Token", s.Token)
 		}
@@ -81,7 +81,7 @@ func TestConectoresDesktopIncluirProbarBorrar(t *testing.T) {
 // tiene su handler asignado en el JS incrustado.
 func TestDesktopSinBotonesMuertos(t *testing.T) {
 	s, _ := panelServer(t)
-	rec := get(t, s, "/", false)
+	rec := get(t, s, "/?token="+s.Token, false)
 	body := rec.Body.String()
 	ids := regexp.MustCompile(`<button[^>]* id="([^"]+)"`).FindAllStringSubmatch(body, -1)
 	if len(ids) < 30 {

@@ -394,6 +394,11 @@ func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (str
 	if slot.MaxOutputTokens > 0 && (maxOutput <= 0 || maxOutput > slot.MaxOutputTokens) {
 		maxOutput = slot.MaxOutputTokens
 	}
+	if maxOutput <= 0 {
+		maxOutput = 1000 // never an uncapped auxiliary call
+	}
+	c.LastCostUSD = 0
+	c.LastAttempts = 1
 	answer, inTok, outTok, err := c.askOne(ep, system, user, maxOutput)
 	if err == nil {
 		c.LastUsed = ep.Model + "@aux-" + string(class)

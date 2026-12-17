@@ -441,6 +441,21 @@ public final class MainActivity extends Activity {
         return e;
     }
 
+    /** Secret field that never preloads the decrypted value:
+     *  empty means "keep the stored one", and an undecryptable
+     *  secret is declared instead of looking empty-and-erasable. */
+    private EditText secretField(String label, String name) {
+        EditText e = field(label, "", true);
+        if (engine.secretUnreadable(name)) {
+            e.setHint(label + " · ⚠️ guardada pero no se pudo descifrar: escribe una nueva");
+        } else if (engine.hasSecret(name)) {
+            e.setHint(label + " · •••• configurada, vacío = conservar");
+        } else {
+            e.setHint(label + " · sin configurar");
+        }
+        return e;
+    }
+
     private void showSettings() {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
@@ -468,21 +483,20 @@ public final class MainActivity extends Activity {
                 engine.plainOr("model_cheap", "openrouter/auto"), false);
         EditText modelStrong = field("Modelo fuerte (opcional)",
                 engine.getPlain("model_strong"), false);
-        EditText apiKey = field("Clave API (OpenRouter u otra oficial/local compatible)", engine.getSecret("api_key"), true);
+        EditText apiKey = secretField("Clave API (OpenRouter u otra oficial/local compatible)", "api_key");
         EditText fallbackModels = field("Modelos de respaldo misma API, separados por coma (opcional)",
                 engine.getPlain("fallback_models"), false);
-        EditText fallbackChain = field("Otras APIs de respaldo: https://api.ejemplo.com/v1|modelo|clave ; … (opcional)",
-                engine.getSecret("fallback_chain"), true);
+        EditText fallbackChain = secretField("Otras APIs de respaldo: https://api.ejemplo.com/v1|modelo|clave ; … (opcional)", "fallback_chain");
         fallbackChain.setSingleLine(false);
         fallbackChain.setMinLines(2);
-        EditText geminiKey = field("Clave API de Google, tier gratis oficial (opcional, respaldo)", engine.getSecret("gemini_key"), true);
+        EditText geminiKey = secretField("Clave API de Google, tier gratis oficial (opcional, respaldo)", "gemini_key");
         EditText geminiModel = field("Modelo Google de respaldo", engine.plainOr("gemini_model", "gemini-3.1-flash-lite"), false);
-        EditText tgToken = field("Token bot Telegram (BotFather, bot propio)", engine.getSecret("telegram_token"), true);
+        EditText tgToken = secretField("Token bot Telegram (BotFather, bot propio)", "telegram_token");
         EditText owner = field("Tu ID numérico de Telegram (dueño)", engine.getPlain("owner_id"), false);
         EditText searxng = field("SearXNG propio (opcional, https://…)", engine.getPlain("searxng_url"), false);
-        EditText brave = field("Clave Brave Search (opcional)", engine.getSecret("brave_key"), true);
+        EditText brave = secretField("Clave Brave Search (opcional)", "brave_key");
         EditText gembridge = field("GemBridge MCP URL (opcional, https://…/mcp)", engine.getPlain("gembridge_url"), false);
-        EditText connectorsJson = field("Conectores/MCP JSON (opcional, lista mcp-http)", engine.getSecret("connectors_json"), true);
+        EditText connectorsJson = secretField("Conectores/MCP JSON (opcional, lista mcp-http)", "connectors_json");
         connectorsJson.setSingleLine(false);
         connectorsJson.setMinLines(2);
         form.addView(providerLabel);
@@ -526,16 +540,16 @@ public final class MainActivity extends Activity {
                         engine.putPlain("model_cheap", modelCheap.getText().toString());
                         engine.putPlain("model_strong", modelStrong.getText().toString());
                         engine.putPlain("fallback_models", fallbackModels.getText().toString());
-                        engine.putSecret("fallback_chain", fallbackChain.getText().toString());
-                        engine.putSecret("api_key", apiKey.getText().toString());
-                        engine.putSecret("gemini_key", geminiKey.getText().toString());
+                        engine.putSecretIfPresent("fallback_chain", fallbackChain.getText().toString());
+                        engine.putSecretIfPresent("api_key", apiKey.getText().toString());
+                        engine.putSecretIfPresent("gemini_key", geminiKey.getText().toString());
                         engine.putPlain("gemini_model", geminiModel.getText().toString());
-                        engine.putSecret("telegram_token", tgToken.getText().toString());
-                        engine.putSecret("brave_key", brave.getText().toString());
+                        engine.putSecretIfPresent("telegram_token", tgToken.getText().toString());
+                        engine.putSecretIfPresent("brave_key", brave.getText().toString());
                         engine.putPlain("owner_id", owner.getText().toString());
                         engine.putPlain("searxng_url", searxng.getText().toString());
                         engine.putPlain("gembridge_url", gembridge.getText().toString());
-                        engine.putSecret("connectors_json", connectorsJson.getText().toString());
+                        engine.putSecretIfPresent("connectors_json", connectorsJson.getText().toString());
                         Toast.makeText(this, "Guardado cifrado 🐶", Toast.LENGTH_SHORT).show();
                         send("/status");
                     } catch (Exception e) {

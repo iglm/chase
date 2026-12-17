@@ -335,7 +335,6 @@ func (s *Store) Verify(id string) (Task, string, error) {
 	return t, body, nil
 }
 
-
 var (
 	evidenceHeading = regexp.MustCompile(`(?im)^#{1,6}\s*(evidencia|evidence)\b`)
 	noFilesDeclared = regexp.MustCompile(`(?im)^\s*archivos_tocados:\s*ninguno\s*$`)

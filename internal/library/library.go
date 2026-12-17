@@ -176,7 +176,7 @@ func (l Limits) normalized() Limits {
 // by-hash) when this matches; global caps may change freely.
 func (l Limits) extractionKey() string {
 	l = l.normalized()
-	return fmt.Sprintf("%d|%d|%d|%d", l.MaxFileBytes, l.MaxDocTextBytes, l.MaxUnitsPerDoc, l.ChunkRunes)
+	return fmt.Sprintf("v%d|%d|%d|%d|%d", IndexVersion, l.MaxFileBytes, l.MaxDocTextBytes, l.MaxUnitsPerDoc, l.ChunkRunes)
 }
 
 // globalKey is the part of Limits that caps the library as a whole.

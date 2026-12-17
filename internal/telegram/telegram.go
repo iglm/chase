@@ -233,10 +233,22 @@ func (b *Bot) Me() (string, error) {
 	return me.Username, nil
 }
 
+// send delivers chunk by chunk with a bounded retry (3 tries,
+// short backoff): a brief network cut must not lose a reply that
+// already cost tokens, and later chunks still go out in order.
 func (b *Bot) send(chatID int64, text string) {
 	for _, chunk := range chunkText(text, 4000) {
-		if _, err := b.api("sendMessage", map[string]any{"chat_id": chatID, "text": chunk}); err != nil {
-			b.log.Printf("sendMessage chat=%d: %v", chatID, err)
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			if attempt > 0 {
+				time.Sleep(time.Duration(attempt) * time.Second)
+			}
+			if _, err = b.api("sendMessage", map[string]any{"chat_id": chatID, "text": chunk}); err == nil {
+				break
+			}
+		}
+		if err != nil {
+			b.log.Printf("sendMessage chat=%d (3 intentos): %v", chatID, err)
 			return
 		}
 	}
@@ -472,10 +484,20 @@ func (b *Bot) handle(u update) {
 		return
 	}
 	if len(u.Message.Photo) > 0 && text == "" {
+		if caption := strings.TrimSpace(u.Message.Caption); caption != "" {
+			// The caption IS the instruction ("lee esta factura"):
+			// never ask again what the user already said.
+			b.filita.Submit(fmt.Sprintf("telegram:%d", chatID), fmt.Sprintf("telegram:%d", chatID),
+				"[foto recibida por Telegram] "+caption, false)
+			return
+		}
 		b.send(chatID, "🖼️ Recibí la foto. ¿La guardo como nota, leo el texto que trae o te la describo? Dime en una frase.")
 		return
 	}
 	if text == "" {
+		// Sticker/location/contact/etc.: a short honest ack beats
+		// silence that reads as "Chase is dead".
+		b.send(chatID, "Recibí eso, pero ese tipo de mensaje todavía no lo sé leer. Escríbemelo en una frase y lo hago 🐶")
 		return
 	}
 	if u.Message.Forward != nil {
@@ -564,10 +586,14 @@ func (b *Bot) Run(ctx context.Context) error {
 			continue
 		}
 		for _, u := range updates {
-			offset = u.UpdateID + 1
+			// Handle first (text jobs persist in the filita queue
+			// synchronously), then confirm THIS update's offset.
+			// Confirming a whole batch at the end, or before the
+			// enqueue, loses messages on restart; per-update keeps
+			// the window to the one job actually running, which
+			// the inbox/outbox plan in the repair log addresses.
 			b.handle(u)
-		}
-		if len(updates) > 0 {
+			offset = u.UpdateID + 1
 			b.saveOffset(offset)
 		}
 	}

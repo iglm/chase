@@ -49,6 +49,7 @@ type parser struct {
 //     like a mathematical expression; "¿cuánto es el precio del
 //     café?" and "what is the capital of Colombia?" are
 //     conversation for the model, not calculator errors.
+//
 // The lead-in may arrive glued or with a typo, the way people
 // actually type in a chat: "cuantomes 1516/265" (Lucas,
 // 2026-12-15: the division fell through to the model, which

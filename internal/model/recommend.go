@@ -345,8 +345,10 @@ func RecommendAux(class AuxClass, catalog []ModelInfo, limit int) []Recommendati
 			}
 		}
 		if strings.HasSuffix(strings.ToLower(m.ID), "/auto") || strings.ToLower(m.ID) == "auto" {
-			score += 12
-			reasons = append([]string{"automático: el router escoge por ti"}, reasons...)
+			// Auto = unknown concrete model and price (C2): never
+			// reward it in a cheap-tier ranking.
+			score -= 6
+			reasons = append([]string{"automático: precio variable según el modelo que el router escoja"}, reasons...)
 		}
 
 		if len(reasons) > 3 {

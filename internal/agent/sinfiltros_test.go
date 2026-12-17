@@ -47,7 +47,7 @@ func TestSinFiltrosPropiosDeTemas(t *testing.T) {
 	}
 	// The system line itself declares the policy to the model:
 	// no own filters/sermons, provider refusals declared as such.
-	for _, want := range []string{"Sin filtros propios de temas ni sermones", "sin moralizar", "decláralo como decisión suya, sin disfraz"} {
+	for _, want := range []string{"Sin filtros propios de temas ni sermones", "decláralo como decisión suya"} {
 		if !strings.Contains(packer.SystemLine, want) {
 			t.Fatalf("SystemLine sin la cláusula %q", want)
 		}

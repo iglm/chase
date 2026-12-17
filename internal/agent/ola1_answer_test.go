@@ -21,10 +21,10 @@ func TestOla1CaseworkSynthetic(t *testing.T) {
 			"Estado: cerrado\n"), 0600)
 	a := &Agent{}
 	for msg, want := range map[string]string{
-		"expediente en " + dir:                    "2 documentos",
-		"cronología del expediente en " + dir:     "2026-01-05",
-		"plazos del expediente en " + dir:         due,
-		"evidencias de radicó en " + dir:          "hechos.md:2",
+		"expediente en " + dir:                     "2 documentos",
+		"cronología del expediente en " + dir:      "2026-01-05",
+		"plazos del expediente en " + dir:          due,
+		"evidencias de radicó en " + dir:           "hechos.md:2",
 		"contradicciones del expediente en " + dir: "estado",
 	} {
 		rep, ok := a.ola1Answer(msg)

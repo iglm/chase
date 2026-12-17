@@ -126,3 +126,36 @@ func TestSinPlanActivo(t *testing.T) {
 		t.Fatalf("esperaba ErrNotFound: %v", err)
 	}
 }
+
+// Audit C3: el paso modelo se cierra con evidencia y gasto contable,
+// y falla cerrado fuera de presupuesto o si no es ruta modelo.
+func TestRecordModelStep(t *testing.T) {
+	st := New(t.TempDir() + "/planes.json")
+	p, err := st.Create("redactar un resumen del lote para el dueño")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Fuerza un paso modelo con presupuesto para la prueba.
+	if err := st.mutate(func(f *file) error {
+		pl := activo(f)
+		pl.PresupuestoTokens = 1000
+		pl.Pasos = []Step{{Num: 1, Accion: "Redactar el resumen", Ruta: RutaModelo, Estado: PasoPendiente}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = p
+	if _, err := st.RecordModelStep(1, "resumen listo", 1200); err == nil {
+		t.Fatal("gasto sobre el techo debió fallar cerrado")
+	}
+	out, err := st.RecordModelStep(1, "resumen listo con evidencia", 300)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.TokensSpent != 300 || out.Pasos[0].Estado != PasoHecho || out.Pasos[0].Evidencia == "" {
+		t.Fatalf("paso modelo mal registrado: %+v", out.Pasos[0])
+	}
+	if _, err := st.RecordModelStep(1, "", 10); err == nil {
+		t.Fatal("sin evidencia debió fallar")
+	}
+}

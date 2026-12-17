@@ -9,16 +9,27 @@ package agent
 import (
 	"archive/zip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/agenda"
+	"github.com/iglm/chase/internal/automations"
 	"github.com/iglm/chase/internal/daily"
+	"github.com/iglm/chase/internal/goal"
+	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/office"
+	"github.com/iglm/chase/internal/plan"
+	"github.com/iglm/chase/internal/project"
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/schedule"
 	"github.com/iglm/chase/internal/session"
@@ -369,7 +380,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		if err != nil {
 			return det("💾 No pude hacer la copia: "+err.Error(), "daily")
 		}
-		return det("💾 Copia lista en "+path+" (memoria, notas y recordatorios en un zip legible).", "daily")
+		return det("💾 Copia lista y verificada en "+path+" (cerebro, notas, agenda, automatizaciones, metas, planes y recordatorios; sin credenciales ni sesiones, con manifiesto SHA-256).", "daily")
 	}
 
 	// Office file by path: ficha first, 0 tokens.
@@ -462,55 +473,255 @@ func searchQueryIn(msg string) string {
 	return ""
 }
 
-// backupZip packs cerebro + notes + schedule + sessions into a readable
-// zip next to the ledger. Secrets/env files are never included.
+// backupEntry is one line of the backup manifest.
+type backupEntry struct {
+	Name   string `json:"nombre"`
+	Size   int64  `json:"bytes"`
+	SHA256 string `json:"sha256"`
+}
+
+type backupManifest struct {
+	CreatedAt string        `json:"creada_en"`
+	Entries   []backupEntry `json:"archivos"`
+	Excluded  []string      `json:"excluidos"`
+	Missing   []string      `json:"ausentes"`
+	Note      string        `json:"nota"`
+}
+
+// backupForbiddenName reports whether a file name must never enter
+// a backup: credentials, keys, sessions, ledger, env files.
+func backupForbiddenName(name string) bool {
+	low := strings.ToLower(filepath.Base(name))
+	if strings.HasPrefix(low, ".env") || strings.Contains(low, ".env.") {
+		return true
+	}
+	for _, frag := range []string{"credential", "credencial", "secret", "secreto", "token",
+		"password", "contrasena", "session", "sesion", "ledger", "id_rsa", "id_ed25519",
+		".key", ".pem", ".p12", ".pfx", "api-key", "apikey"} {
+		if strings.Contains(low, frag) {
+			return true
+		}
+	}
+	return false
+}
+
+// backupZip packs the cerebro (.md only) plus the known state
+// stores into a verified zip next to the ledger. Rules (M-04):
+// allowlist of state files, credentials/sessions/ledger never
+// enter, symlinks are never followed, secret-looking paragraphs
+// are redacted, the zip is 0600 with a SHA-256 manifest, and any
+// failure aborts with a visible error instead of a false
+// "Copia lista" over a partial file.
 func (a *Agent) backupZip() (string, error) {
 	dir := filepath.Dir(a.LedgerPath)
 	if dir == "" || dir == "." {
 		dir = filepath.Join(os.TempDir(), "chase-state") // never pollute cwd/repo
-		_ = os.MkdirAll(dir, 0700)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return "", err
+		}
 	}
-	out := filepath.Join(dir, "chase-copia-"+time.Now().Format("20060102-150405")+".zip")
-	f, err := os.Create(out)
+	cerebro := a.Cerebro
+	if cerebro == "" && a.Store != nil {
+		cerebro = a.Store.Dir()
+	}
+	if cerebro == "" {
+		return "", fmt.Errorf("no hay cerebro configurado para respaldar")
+	}
+	if info, err := os.Stat(cerebro); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("el cerebro %q no es una carpeta legible", cerebro)
+	}
+
+	type item struct{ path, name string }
+	var items []item
+	var excluded []string
+	walkErr := filepath.WalkDir(cerebro, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path != cerebro && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, _ := filepath.Rel(cerebro, path)
+		rel = filepath.ToSlash(rel)
+		if d.Type()&os.ModeSymlink != 0 {
+			excluded = append(excluded, "cerebro/"+rel+" (enlace, no se sigue)")
+			return nil
+		}
+		if !strings.HasSuffix(strings.ToLower(rel), ".md") || backupForbiddenName(rel) {
+			excluded = append(excluded, "cerebro/"+rel)
+			return nil
+		}
+		items = append(items, item{path, "cerebro/" + rel})
+		return nil
+	})
+	if walkErr != nil {
+		return "", fmt.Errorf("leyendo el cerebro: %w", walkErr)
+	}
+
+	// Known state stores (allowlist). Sessions and the ledger are
+	// deliberately absent: a backup must not carry credentials or
+	// live conversation state.
+	notesPath := notes.FromEnv(a.LedgerPath).Path
+	if a.Notes != nil {
+		notesPath = a.Notes.Path
+	}
+	stateFiles := []item{
+		{notesPath, "estado/notas.json"},
+		{agenda.FromEnv(a.LedgerPath).Path, "estado/agenda.json"},
+		{automations.FromEnv(a.LedgerPath).Path, "estado/automatizaciones.json"},
+		{goal.FromEnv(a.LedgerPath).Path, "estado/meta.json"},
+		{plan.FromEnv(a.LedgerPath).Path, "estado/planes.json"},
+		{project.FromEnv(a.LedgerPath).Path, "estado/proyectos.json"},
+		{filepath.Join(dir, "reminders-active.json"), "estado/recordatorios-activos.json"},
+	}
+	if a.Schedule != nil {
+		stateFiles = append(stateFiles, item{a.Schedule.Path, "estado/recordatorios.json"})
+	}
+	var missing []string
+	for _, it := range stateFiles {
+		if backupForbiddenName(it.path) {
+			excluded = append(excluded, it.name)
+			continue
+		}
+		if _, err := os.Lstat(it.path); err != nil {
+			missing = append(missing, it.name)
+			continue
+		}
+		items = append(items, it)
+	}
+	if len(items) == 0 {
+		return "", fmt.Errorf("no encontré nada que respaldar en el cerebro ni en el estado")
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].name < items[j].name })
+
+	out := filepath.Join(dir, "chase-copia-"+time.Now().Format("20060102-150405.000")+".zip")
+	f, err := os.OpenFile(out, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-	zw := zip.NewWriter(f)
-	add := func(path, name string) {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return
-		}
-		w, err := zw.Create(name)
-		if err == nil {
-			_, _ = w.Write(data)
-		}
-	}
-	_ = filepath.Walk(a.Cerebro, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		rel, _ := filepath.Rel(a.Cerebro, path)
-		if strings.HasSuffix(rel, ".env") || strings.Contains(rel, "ledger") {
-			return nil
-		}
-		add(path, filepath.Join("cerebro", rel))
-		return nil
-	})
-	if a.Notes != nil {
-		add(a.Notes.Path, "notas.json")
-	} else {
-		add(notes.FromEnv(a.LedgerPath).Path, "notas.json")
-	}
-	if a.Schedule != nil {
-		add(a.Schedule.Path, "recordatorios.json")
-	}
-	add(sessionPath(a.LedgerPath), "sesiones.json")
-	if err := zw.Close(); err != nil {
+	fail := func(err error) (string, error) {
+		f.Close()
+		os.Remove(out) // never leave a partial copy pretending to be whole
 		return "", err
 	}
+	zw := zip.NewWriter(f)
+	manifest := backupManifest{
+		CreatedAt: time.Now().Format(time.RFC3339),
+		Excluded:  excluded,
+		Missing:   missing,
+		Note:      "Sin credenciales, sesiones ni ledger. Secretos en el texto van redactados. Verifica cada sha256 contra el manifiesto.",
+	}
+	for _, it := range items {
+		info, err := os.Lstat(it.path)
+		if err != nil {
+			return fail(fmt.Errorf("respaldando %s: %w", it.name, err))
+		}
+		if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			manifest.Excluded = append(manifest.Excluded, it.name+" (enlace o no regular)")
+			continue
+		}
+		data, err := os.ReadFile(it.path)
+		if err != nil {
+			return fail(fmt.Errorf("leyendo %s: %w", it.name, err))
+		}
+		data = []byte(memory.RedactSecrets(string(data)))
+		hdr := &zip.FileHeader{Name: it.name, Method: zip.Deflate}
+		hdr.SetMode(0o600)
+		w, err := zw.CreateHeader(hdr)
+		if err != nil {
+			return fail(err)
+		}
+		if _, err := w.Write(data); err != nil {
+			return fail(fmt.Errorf("escribiendo %s: %w", it.name, err))
+		}
+		sum := sha256.Sum256(data)
+		manifest.Entries = append(manifest.Entries, backupEntry{
+			Name: it.name, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:]),
+		})
+	}
+	rawManifest, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return fail(err)
+	}
+	hdr := &zip.FileHeader{Name: "MANIFIESTO.json", Method: zip.Deflate}
+	hdr.SetMode(0o600)
+	w, err := zw.CreateHeader(hdr)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := w.Write(rawManifest); err != nil {
+		return fail(err)
+	}
+	if err := zw.Close(); err != nil {
+		return fail(err)
+	}
+	if err := f.Sync(); err != nil {
+		return fail(err)
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(out)
+		return "", err
+	}
+	if err := os.Chmod(out, 0o600); err != nil {
+		os.Remove(out)
+		return "", err
+	}
+	// Verify what we just wrote against the manifest before
+	// claiming the copy exists.
+	if err := verifyBackupZip(out, manifest); err != nil {
+		os.Remove(out)
+		return "", fmt.Errorf("la copia no verificó y se descartó: %w", err)
+	}
 	return out, nil
+}
+
+func verifyBackupZip(path string, manifest backupManifest) error {
+	r, err := zip.OpenReader(path)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	want := map[string]backupEntry{}
+	for _, e := range manifest.Entries {
+		want[e.Name] = e
+	}
+	seen := map[string]bool{}
+	for _, file := range r.File {
+		if file.Name == "MANIFIESTO.json" {
+			seen[file.Name] = true
+			continue
+		}
+		e, ok := want[file.Name]
+		if !ok {
+			return fmt.Errorf("entrada inesperada %s", file.Name)
+		}
+		rc, err := file.Open()
+		if err != nil {
+			return err
+		}
+		data, err := io.ReadAll(rc)
+		rc.Close()
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		if int64(len(data)) != e.Size || hex.EncodeToString(sum[:]) != e.SHA256 {
+			return fmt.Errorf("%s no coincide con el manifiesto", file.Name)
+		}
+		seen[file.Name] = true
+	}
+	for name := range want {
+		if !seen[name] {
+			return fmt.Errorf("falta %s en la copia", name)
+		}
+	}
+	if !seen["MANIFIESTO.json"] {
+		return fmt.Errorf("falta MANIFIESTO.json en la copia")
+	}
+	return nil
 }
 
 // AnswerVoice transcribes a voice note and feeds the transcript to the

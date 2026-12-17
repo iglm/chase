@@ -15,10 +15,10 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.21.1** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.21.1.md](version-0.21.1.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.21.1"`); esta página debe
-  coincidir con ese valor.
+- **Versión del código 0.22.9** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.22.9.md](version-0.22.9.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.22.9"`); esta página debe
+  coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
 - **Un solo binario en Go, biblioteca estándar más una única
   dependencia propia versionada** (`github.com/iglm/lectura-web-universal`
   en `go.mod`), sin Python. En Android el mismo binario va embebido en el APK

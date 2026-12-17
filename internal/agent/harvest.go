@@ -7,10 +7,14 @@ package agent
 // serious agent CLI). None of them spends model tokens.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/chase/internal/skills"
@@ -67,21 +71,116 @@ func classifyPermission(msg string) string {
 	return "model"
 }
 
+// Pending confirmations (C2): a "confirma: <orden>" only executes
+// when that exact order was asked about first and is still fresh.
+// Before this, any single message could self-grant the brake by
+// carrying its own "confirma:" prefix — including text pasted from
+// a web page. The store is process-wide because desktop clones the
+// agent per chat request; the key is the hash of the exact
+// normalised order, one use, five minutes.
+const pendingConfirmTTL = 5 * time.Minute
+
+var pendingConfirms = struct {
+	sync.Mutex
+	byHash map[string]time.Time
+}{byHash: map[string]time.Time{}}
+
+func confirmKey(order string) string {
+	norm := strings.Join(strings.Fields(order), " ")
+	sum := sha256.Sum256([]byte(norm))
+	return hex.EncodeToString(sum[:])
+}
+
+func registerPendingConfirm(order string) {
+	now := time.Now()
+	pendingConfirms.Lock()
+	defer pendingConfirms.Unlock()
+	for k, exp := range pendingConfirms.byHash {
+		if now.After(exp) {
+			delete(pendingConfirms.byHash, k)
+		}
+	}
+	if len(pendingConfirms.byHash) >= 64 {
+		return // tope: equipo humilde, nada crece sin límite
+	}
+	pendingConfirms.byHash[confirmKey(order)] = now.Add(pendingConfirmTTL)
+}
+
+// consumePendingConfirm reports whether order is a live pending
+// confirmation, consuming it either way it matches (one use).
+func consumePendingConfirm(order string) bool {
+	key := confirmKey(order)
+	pendingConfirms.Lock()
+	defer pendingConfirms.Unlock()
+	exp, ok := pendingConfirms.byHash[key]
+	if !ok {
+		return false
+	}
+	delete(pendingConfirms.byHash, key)
+	return time.Now().Before(exp)
+}
+
+// confirmableOrder reports whether msg is the kind of order that
+// asks first somewhere downstream (permission ask, acting hands,
+// MCP/CLI), so its plain form arms the pending confirmation that a
+// later "confirma:" must match. Read-only chat never arms anything.
+func confirmableOrder(msg string) bool {
+	if permissionFor(classifyPermission(msg)) == "ask" {
+		return true
+	}
+	// Acting hands ask by default; an explicit :allow means the
+	// plain order already ran, so nothing must stay armed.
+	asks := func(action string) bool {
+		for _, part := range strings.Split(os.Getenv("CHASE_PERMISSIONS"), ",") {
+			if k, v, ok := strings.Cut(strings.TrimSpace(part), ":"); ok &&
+				strings.EqualFold(k, action) {
+				return strings.EqualFold(strings.TrimSpace(v), "ask")
+			}
+		}
+		return true
+	}
+	groups := []struct {
+		action string
+		res    []*regexp.Regexp
+	}{
+		{"local-write", []*regexp.Regexp{localMkdirRe, localWriteRe, localCopyRe, localMoveRe, localTrashRe}},
+		{"local-open", []*regexp.Regexp{localOpenRe}},
+		{"local-exec", []*regexp.Regexp{localRunRe, cliRunRe}},
+		{"mcp-write", []*regexp.Regexp{mcpCallRe}},
+	}
+	for _, g := range groups {
+		if !asks(g.action) {
+			continue
+		}
+		for _, re := range g.res {
+			if re.MatchString(msg) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // permissionGate enforces allow/ask/deny before anything runs.
-// "confirma: <orden>" satisfies ask once; deny is absolute.
+// "confirma: <orden>" satisfies ask once, only against a live
+// pending confirmation of that exact order; deny is absolute.
 func (a *Agent) permissionGate(msg string) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
-	confirmed := false
 	if rest, ok := cutAny(trimmed, "confirma:", "confirm:"); ok {
-		// Rewrite in place is not possible here; the caller re-enters
-		// Answer with the confirmed text via a marker reply route.
+		rest = strings.TrimSpace(rest)
+		if a.confirmedOnce || !consumePendingConfirm(rest) {
+			return Reply{Text: "✋ No tengo esa orden esperando confirmación (o ya venció). Pídela primero sin «confirma:» y, si te pregunto, repítela igual con «confirma:».",
+				Route: "permission"}, true
+		}
 		rep, err := a.answerConfirmed(rest)
 		if err != nil {
 			return Reply{Text: err.Error(), Route: "permission"}, true
 		}
 		return rep, true
 	}
-	_ = confirmed
+	if !a.confirmedOnce && confirmableOrder(trimmed) {
+		registerPendingConfirm(trimmed)
+	}
 	action := classifyPermission(trimmed)
 	if a.confirmedOnce && permissionFor(action) == "ask" {
 		return Reply{}, false

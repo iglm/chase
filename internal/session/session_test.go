@@ -155,3 +155,27 @@ func TestTwoStoresSameFileMergeInsteadOfOverwrite(t *testing.T) {
 		t.Fatal("Clear entre procesos mal")
 	}
 }
+
+// Audit C2: el contexto se construye desde la cola — la corrección
+// más reciente y los artefactos nunca quedan amputados por el tope.
+func TestContextKeepsNewestTurnAndArtifacts(t *testing.T) {
+	sess := &Session{Summary: strings.Repeat("resumen viejo de café. ", 60)}
+	for i := 0; i < 6; i++ {
+		sess.Turns = append(sess.Turns, Turn{
+			User:      strings.Repeat("pregunta larga sobre dosis ", 18) + string(rune('a'+i)),
+			Assistant: strings.Repeat("respuesta larga sobre dosis ", 18),
+		})
+	}
+	sess.Turns[5].User = "no, era 41 g, no 40"
+	sess.LastArtifacts.URL = "https://example.com/guia"
+	ctx := sess.Context()
+	if len([]rune(ctx)) > MaxContextChars {
+		t.Fatalf("contexto supera el tope: %d", len([]rune(ctx)))
+	}
+	if !strings.Contains(ctx, "era 41 g") {
+		t.Fatalf("la corrección reciente se perdió:\n%s", ctx)
+	}
+	if !strings.Contains(ctx, "enlace=https://example.com/guia") {
+		t.Fatalf("artefactos amputados:\n%s", ctx)
+	}
+}

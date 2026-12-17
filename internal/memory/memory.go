@@ -13,9 +13,14 @@
 // the companion's measured result (RRF P@10 0.5043 vs 0.38/0.36
 // alone). A question about "abonado" now finds the paragraph that
 // only says "fertilizacion", which BM25 alone missed. Secret-
-// looking paragraphs are never embedded (BM25 only), and a
+// looking paragraphs are never embedded AND never returned by
+// Search: a snippet is exactly what leaves the machine toward the
+// model, so BM25 must not smuggle what the embedder refused. A
 // semantic-only hit must clear a cosine floor, so an unrelated
-// question still gets no memory instead of contamination.
+// question still gets no memory instead of contamination. Search
+// also re-checks the cerebro on disk (mtime/size manifest, 0
+// tokens) and reloads what changed, so a long-lived Chase never
+// serves the index from boot forever.
 package memory
 
 import (
@@ -24,23 +29,30 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
 	"github.com/iglm/chase/internal/semsearch"
 )
 
-// MaxFileBytes caps how much of one .md file Load reads. The index
-// is small by design; a runaway backup or export must not balloon
-// the index (and every Search) — the head of the file still loads.
+// MaxFileBytes caps each end of one .md file Load reads. A file
+// larger than twice this contributes its head AND its tail (the
+// recent facts usually live at the end) and is declared in
+// Store.TruncatedFiles — never silently cut.
 const MaxFileBytes = 256 << 10
 
 // Doc is one memory file split into paragraphs.
 type Doc struct {
 	Path string
 	Text string
+	// Date is the daily-note date or the file mtime (YYYY-MM-DD),
+	// so a snippet can carry its age to the model.
+	Date   string
+	secret bool
 }
 
 // Snippet is a ranked paragraph with its source.
@@ -48,6 +60,10 @@ type Snippet struct {
 	Path  string
 	Text  string
 	Score float64
+	// Date is when the source was written (daily name or mtime);
+	// empty when unknown. Callers should show it next to the text
+	// so contradictions resolve toward the newest, not the loudest.
+	Date string
 }
 
 // SemanticDim is the hashing dimension for cerebro paragraphs:
@@ -61,12 +77,20 @@ const SemanticFloor = 0.25
 
 // Store indexes a cerebro directory.
 type Store struct {
+	mu   sync.Mutex
+	dir  string
 	docs []Doc
 	df   map[string]int // document frequency per term
 	now  func() time.Time
+	// manifest/loadedAt drive the mtime refresh in Search;
+	// truncated names files read head+tail only (declared, M-08).
+	manifest   Manifest
+	loadedAt   time.Time
+	truncated  []string
+	refreshErr error
 	// turbo is the packed 4-bit index over paragraph embeddings;
 	// nil when the cerebro is empty. semRejected counts secret-
-	// looking paragraphs kept out of the index (BM25 only).
+	// looking paragraphs kept out of embedding AND out of Search.
 	turbo       *semsearch.TurboIndex
 	semRejected int
 }
@@ -116,6 +140,9 @@ func weightFor(rel string, now time.Time) float64 {
 	}
 	if date, ok := dailyDate(rel); ok {
 		age := now.Sub(date).Hours() / 24
+		if age < 0 {
+			return 1.0 // future-dated diary: no freshness bonus
+		}
 		switch {
 		case age <= 7:
 			return 1.15
@@ -153,7 +180,8 @@ var stopwords = map[string]bool{
 	"me": true, "mi": true, "para": true, "por": true, "que": true,
 	"quien": true, "se": true, "si": true, "sin": true, "su": true,
 	"te": true, "tu": true, "un": true, "una": true, "y": true,
-	"ya": true, "yo": true,
+	"ya": true, "yo": true, "quiero": true, "dime": true,
+	"recuerda": true, "necesito": true, "busca": true, "sabes": true,
 	"am": true, "an": true, "and": true, "are": true, "do": true,
 	"for": true, "hello": true, "hi": true, "how": true, "i": true,
 	"in": true, "is": true, "it": true, "my": true,
@@ -163,11 +191,15 @@ var stopwords = map[string]bool{
 }
 
 // queryTerms dedupes and drops stopwords/short tokens.
+// shortMeaningful keeps tiny terms that carry the question:
+// negation and agro symbols must not vanish from the query.
+var shortMeaningful = map[string]bool{"no": true, "ph": true, "fe": true, "zn": true, "mn": true, "cu": true, "ca": true, "mg": true}
+
 func queryTerms(query string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, t := range tokenize(query) {
-		if len(t) < 3 || stopwords[t] || seen[t] {
+		if (len(t) < 3 && !shortMeaningful[t]) || stopwords[t] || seen[t] {
 			continue
 		}
 		seen[t] = true
@@ -176,26 +208,142 @@ func queryTerms(query string) []string {
 	return out
 }
 
+// proseSecretRe catches secrets dictated in plain words, which the
+// token-shape detector in semsearch misses: "la clave del wifi es
+// campo2026", "contraseña: Abc12345", "pin es 4821". The value must
+// look like a credential (a digit, or long with a symbol) so "la
+// clave del éxito es trabajar" stays ordinary memory.
+var proseSecretRe = regexp.MustCompile(`(?i)\b(clave|contraseña|contrasena|password|passwd|pin|token|secreto|api[_ -]?key)\b[^\n]{0,40}?\b(?:es|:|=)\s*([^\s,;]+)`)
+
+var jwtRe = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\b`)
+
+// LooksSecretText is the gate for anything that may leave the
+// machine (model prompt, backup): token shapes (semsearch), JWTs
+// and prose-dictated credentials. Exported so library/backup apply
+// the same rule instead of a weaker copy.
+func LooksSecretText(text string) bool {
+	if semsearch.LooksSecret(text) || jwtRe.MatchString(text) {
+		return true
+	}
+	for _, m := range proseSecretRe.FindAllStringSubmatch(text, -1) {
+		v := strings.Trim(m[2], `"'()[]{}<>`)
+		if len(v) < 4 {
+			continue
+		}
+		hasDigit, hasSymbol := false, false
+		for _, r := range v {
+			if unicode.IsDigit(r) {
+				hasDigit = true
+			}
+			if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+				hasSymbol = true
+			}
+		}
+		if hasDigit || (len(v) >= 8 && hasSymbol) {
+			return true
+		}
+	}
+	return false
+}
+
+// RedactSecrets replaces credential-shaped values with a marker,
+// for copies that must keep the surrounding text (backup).
+func RedactSecrets(text string) string {
+	out := jwtRe.ReplaceAllString(text, "[redactado]")
+	out = proseSecretRe.ReplaceAllStringFunc(out, func(m string) string {
+		sub := proseSecretRe.FindStringSubmatch(m)
+		if len(sub) == 3 && LooksSecretText(m) {
+			return strings.Replace(m, sub[2], "[redactado]", 1)
+		}
+		return m
+	})
+	return out
+}
+
+// splitParagraphs normalizes CRLF/CR (Windows editors) before
+// splitting, keeps short facts ("Mi perro es Chase."), carries the
+// current heading into its paragraphs, and chunks oversized
+// blocks by lines so one giant paragraph cannot fall out of the
+// byte budget whole.
+func splitParagraphs(text string) []string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	var out []string
+	heading := ""
+	for _, block := range strings.Split(text, "\n\n") {
+		block = strings.TrimSpace(block)
+		if block == "" {
+			continue
+		}
+		if strings.HasPrefix(block, "#") {
+			lines := strings.Split(block, "\n")
+			heading = strings.TrimSpace(strings.TrimLeft(lines[0], "# "))
+			if len(lines) == 1 {
+				continue
+			}
+			block = strings.TrimSpace(strings.Join(lines[1:], "\n"))
+		}
+		if heading != "" && !strings.Contains(block, heading) {
+			block = heading + ": " + block
+		}
+		for len(block) > 4000 {
+			cut := strings.LastIndex(block[:4000], "\n")
+			if cut < 1000 {
+				cut = strings.LastIndex(block[:4000], " ")
+			}
+			if cut < 1000 {
+				cut = 4000
+			}
+			out = append(out, strings.TrimSpace(block[:cut]))
+			block = strings.TrimSpace(block[cut:])
+		}
+		if len(block) >= 8 {
+			out = append(out, block)
+		}
+	}
+	return out
+}
+
+func skipDirName(name string) bool {
+	low := strings.ToLower(name)
+	return strings.HasPrefix(low, ".") || low == "respaldo" || low == "respaldos" ||
+		low == "backup" || low == "backups" || low == "node_modules"
+}
+
 // Load walks dir for .md files. Index files (MEMORY.md, INDEX.md) are
 // loaded too: they are small by design and point to the detail.
-// Each file contributes at most MaxFileBytes.
+// Hidden/backup directories and symlinks are never indexed.
 func Load(dir string) (*Store, error) {
-	s := &Store{df: map[string]int{}}
+	s := &Store{df: map[string]int{}, dir: dir, loadedAt: time.Now()}
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(strings.ToLower(path), ".md") {
+		if err != nil {
 			return err
 		}
-		b, err := readCapped(path)
+		if d.IsDir() {
+			if path != dir && skipDirName(d.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 || !strings.HasSuffix(strings.ToLower(path), ".md") {
+			return nil
+		}
+		b, truncated, err := readCapped(path)
 		if err != nil {
 			return nil // unreadable file: skip, never crash the agent
 		}
 		rel, _ := filepath.Rel(dir, path)
-		for _, para := range strings.Split(string(b), "\n\n") {
-			para = strings.TrimSpace(para)
-			if len(para) < 20 {
-				continue
-			}
-			s.docs = append(s.docs, Doc{Path: rel, Text: para})
+		if truncated {
+			s.truncated = append(s.truncated, filepath.ToSlash(rel))
+		}
+		date := ""
+		if dt, ok := dailyDate(rel); ok {
+			date = dt.Format("2006-01-02")
+		} else if info, ierr := d.Info(); ierr == nil {
+			date = info.ModTime().Format("2006-01-02")
+		}
+		for _, para := range splitParagraphs(string(b)) {
+			s.docs = append(s.docs, Doc{Path: rel, Text: para, Date: date, secret: LooksSecretText(para)})
 			seen := map[string]bool{}
 			for _, t := range tokenize(para) {
 				if !seen[t] {
@@ -209,8 +357,86 @@ func Load(dir string) (*Store, error) {
 	if err != nil {
 		return s, err
 	}
+	sort.Strings(s.truncated)
+	if man, _, _, merr := ScanIncremental(dir, emptyManifest()); merr == nil {
+		s.manifest = man
+	}
 	s.buildTurbo()
 	return s, nil
+}
+
+// refreshLocked reloads the cerebro when files changed on disk
+// since the last load (mtime/size manifest; only moved stamps are
+// hashed). Caller holds s.mu. A scan/reload failure keeps serving
+// the previous index and is declared via RefreshError, never a
+// silent stale-forever.
+func (s *Store) refreshLocked() {
+	if s.dir == "" {
+		return
+	}
+	man, changed, removed, err := ScanIncremental(s.dir, s.manifest)
+	if err != nil {
+		s.refreshErr = err
+		return
+	}
+	if len(changed) == 0 && len(removed) == 0 {
+		s.manifest = man
+		s.refreshErr = nil
+		return
+	}
+	fresh, err := Load(s.dir)
+	if err != nil {
+		s.refreshErr = err
+		return
+	}
+	// Swap contents field by field: s.mu is held and must not be
+	// overwritten by the fresh store's unlocked mutex.
+	s.docs, s.df, s.turbo, s.semRejected = fresh.docs, fresh.df, fresh.turbo, fresh.semRejected
+	s.loadedAt, s.truncated = fresh.loadedAt, fresh.truncated
+	s.manifest = man
+	s.refreshErr = nil
+}
+
+// Dir is the cerebro directory this store indexes ("" if none).
+func (s *Store) Dir() string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.dir
+}
+
+// LoadedAt is when the index was last (re)built from disk.
+func (s *Store) LoadedAt() time.Time {
+	if s == nil {
+		return time.Time{}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.loadedAt
+}
+
+// TruncatedFiles names cerebro files read head+tail only because
+// they exceed the per-file cap; empty means nothing was cut.
+func (s *Store) TruncatedFiles() []string {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.truncated...)
+}
+
+// RefreshError is the last disk-refresh failure, if any; the index
+// keeps serving its previous contents while it is set.
+func (s *Store) RefreshError() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.refreshErr
 }
 
 // buildTurbo embeds paragraphs with the local concept hashing and
@@ -224,7 +450,7 @@ func (s *Store) buildTurbo() {
 	var ids []string
 	var texts []string
 	for i, d := range s.docs {
-		if semsearch.LooksSecret(d.Text) {
+		if d.secret {
 			s.semRejected++
 			continue
 		}
@@ -245,13 +471,35 @@ func (s *Store) buildTurbo() {
 	s.turbo = idx
 }
 
-func readCapped(path string) ([]byte, error) {
+// readCapped reads a whole file up to 2*MaxFileBytes; beyond that
+// it returns head+tail and truncated=true so the caller declares
+// the cut instead of the tail vanishing in silence.
+func readCapped(path string) ([]byte, bool, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, MaxFileBytes))
+	info, err := f.Stat()
+	if err != nil {
+		return nil, false, err
+	}
+	if info.Size() <= 2*MaxFileBytes {
+		b, err := io.ReadAll(io.LimitReader(f, 2*MaxFileBytes))
+		return b, false, err
+	}
+	head := make([]byte, MaxFileBytes)
+	if _, err := io.ReadFull(f, head); err != nil {
+		return nil, false, err
+	}
+	if _, err := f.Seek(-MaxFileBytes, io.SeekEnd); err != nil {
+		return nil, false, err
+	}
+	tail := make([]byte, MaxFileBytes)
+	if _, err := io.ReadFull(f, tail); err != nil {
+		return nil, false, err
+	}
+	return append(append(head, []byte("\n\n")...), tail...), true, nil
 }
 
 // Search returns the best snippets for query within maxBytes total.
@@ -263,6 +511,9 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	if s == nil {
 		return nil // nil store must never panic an open question
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refreshLocked() // cerebro edited on disk shows up, 0 tokens
 	terms := queryTerms(query)
 	if len(terms) == 0 || len(s.docs) == 0 {
 		return nil
@@ -276,7 +527,11 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	avgLen /= float64(len(s.docs))
 
 	bm := map[int]float64{}
+	matched := map[int]int{}
 	for i, d := range s.docs {
+		if d.secret {
+			continue // never toward the model, BM25 included
+		}
 		tf := map[string]int{}
 		for _, t := range tokenize(d.Text) {
 			tf[t]++
@@ -288,6 +543,7 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 				continue
 			}
 			idf := math.Log(1 + (float64(len(s.docs))-float64(s.df[term])+0.5)/(float64(s.df[term])+0.5))
+			matched[i]++
 			score += idf * f * 2.2 / (f + 1.2*(0.25+0.75*float64(lens[i])/avgLen))
 		}
 		if score > 0 {
@@ -340,44 +596,77 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 		}
 		return out
 	}
-	fused, err := semsearch.RRFFuse([][]string{rankIDs(bm), rankIDs(sem)}, []float64{1, 1.2}, 60)
+	bmRank, semRank := rankIDs(bm), rankIDs(sem)
+	fused, err := semsearch.RRFFuse([][]string{bmRank, semRank}, []float64{1, 1.2}, 60)
 	if err != nil {
 		return nil
 	}
-	// Fused score per doc, recomputed for the weight multiplier.
+	// Real RRF score per doc (same formula RRFFuse applied), so
+	// the relevance gate below sees actual distance between hits
+	// instead of the near-flat 1/(61+rank) it used to recompute.
 	fusedScore := map[int]float64{}
-	for rank, id := range fused {
+	for rank, id := range bmRank {
 		var i int
 		if _, err := fmt.Sscan(id, &i); err == nil {
-			fusedScore[i] = 1.0 / float64(61+rank)
+			fusedScore[i] += 1.0 / float64(61+rank)
 		}
 	}
-	var out []Snippet
+	for rank, id := range semRank {
+		var i int
+		if _, err := fmt.Sscan(id, &i); err == nil {
+			fusedScore[i] += 1.2 / float64(61+rank)
+		}
+	}
+	type cand struct {
+		sn  Snippet
+		rrf float64
+		bm  float64
+	}
+	var cands []cand
 	for _, id := range fused {
 		var i int
-		if _, err := fmt.Sscan(id, &i); err != nil {
+		if _, err := fmt.Sscan(id, &i); err != nil || s.docs[i].secret {
 			continue
 		}
 		d := s.docs[i]
-		out = append(out, Snippet{Path: d.Path, Text: d.Text,
-			Score: fusedScore[i] * weightFor(d.Path, s.clock()) * 100})
+		cands = append(cands, cand{
+			sn: Snippet{Path: d.Path, Text: d.Text, Date: d.Date,
+				Score: fusedScore[i] * weightFor(d.Path, s.clock()) * 100},
+			rrf: fusedScore[i], bm: bm[i],
+		})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Score != out[j].Score {
-			return out[i].Score > out[j].Score
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].sn.Score != cands[j].sn.Score {
+			return cands[i].sn.Score > cands[j].sn.Score
 		}
-		return out[i].Path < out[j].Path // deterministic ties
+		return cands[i].sn.Path < cands[j].sn.Path // deterministic ties
 	})
 	// Relevance gate: weak matches are contamination, not context.
-	if len(out) > 0 {
-		floor := out[0].Score * 0.35
-		kept := out[:0]
-		for _, sn := range out {
-			if sn.Score >= floor {
-				kept = append(kept, sn)
+	// Judged on the unweighted RRF (kind/freshness weights must not
+	// rescue filler) plus BM25 strength: a hit far below the best
+	// on both is cut, so a punctual question stops dragging five
+	// filler paragraphs into the prompt. The best hit always stays.
+	if len(cands) > 1 {
+		topRRF, topBM := 0.0, 0.0
+		for _, c := range cands {
+			if c.rrf > topRRF {
+				topRRF = c.rrf
+			}
+			if c.bm > topBM {
+				topBM = c.bm
 			}
 		}
-		out = kept
+		kept := cands[:1]
+		for _, c := range cands[1:] {
+			if c.rrf >= topRRF*0.55 || (topBM > 0 && c.bm >= topBM*0.35) {
+				kept = append(kept, c)
+			}
+		}
+		cands = kept
+	}
+	out := make([]Snippet, 0, len(cands))
+	for _, c := range cands {
+		out = append(out, c.sn)
 	}
 
 	// Cap by bytes: relevance first, budget always.
@@ -385,7 +674,14 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	used := 0
 	for _, sn := range out {
 		if used+len(sn.Text) > maxBytes {
-			continue
+			// Recortar el ganador al presupuesto en vez de
+			// saltarlo entero: un párrafo enorme no debe
+			// desaparecer por no caber completo.
+			if rem := maxBytes - used; rem >= 200 {
+				sn.Text = truncateRunes(sn.Text, rem-3) + "…"
+				capped = append(capped, sn)
+			}
+			break
 		}
 		used += len(sn.Text)
 		capped = append(capped, sn)
@@ -396,8 +692,24 @@ func (s *Store) Search(query string, maxBytes int) []Snippet {
 	return capped
 }
 
+func truncateRunes(text string, maxBytes int) string {
+	if len(text) <= maxBytes {
+		return text
+	}
+	cut := maxBytes
+	for cut > 0 && !unicode.Is(unicode.Latin, rune(text[cut])) && text[cut]&0xC0 == 0x80 {
+		cut-- // never split a UTF-8 sequence
+	}
+	return strings.TrimSpace(text[:cut])
+}
+
 // Stats reports index size for the status command.
 func (s *Store) Stats() (paragraphs int, terms int) {
+	if s == nil {
+		return 0, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return len(s.docs), len(s.df)
 }
 
@@ -405,8 +717,15 @@ func (s *Store) Stats() (paragraphs int, terms int) {
 // paragraphs packed at 4-bit, secret-looking ones kept out, and
 // packed vs float32 bytes — the size win, as a number for status.
 func (s *Store) HybridStats() (indexed, rejectedSecret, packedBytes, float32Bytes int) {
-	if s == nil || s.turbo == nil {
+	if s == nil {
 		return 0, 0, 0, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.turbo == nil {
+		// Rejected secrets are still counted: they are excluded
+		// from embedding and from Search alike.
+		return 0, s.semRejected, 0, 0
 	}
 	return s.turbo.Len(), s.semRejected, s.turbo.Bytes(), s.turbo.Float32Bytes()
 }

@@ -6,6 +6,20 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.9] — Full audit and repair across six fronts
+
+Full note: [docs/version-0.22.9.en.md](docs/version-0.22.9.en.md)
+
+### Fixed
+- Recent context being lost, a prompt promising tools that did not exist, desktop without token, self-granted confirmation, a planted `chase.env` disabling brakes, long text without declared cost or bounded output, secrets that could reach the model, a brain that never refreshed, a leaking backup, WhatsApp/Telegram/Android losing messages or hanging, and releases building the wrong branch. Details and declared pending work in the version note.
+
+## [0.22.8] — Chase only, Linux only: the file no longer splits into a swarm
+
+Full note: [docs/version-0.22.8.md](docs/version-0.22.8.md) (Spanish; English note pending)
+
+### Fixed
+- M-329 "read the file X.xlsx and tell me what it says" no longer splits into sub-agents that read nothing: a message about a file/document is a single task and is actually read. "Sum kilos in datos.csv" (without "by") gives the direct total at 0 tokens, without suggesting another phrasing. Linux-only stage by Lucas's order: APK/.exe/macOS/Termux/ISO are updated when he tests and says perfect.
+
 ## [0.22.7] — 500,000 rows without loading the table into RAM
 
 Full note: [docs/version-0.22.7.en.md](docs/version-0.22.7.en.md)

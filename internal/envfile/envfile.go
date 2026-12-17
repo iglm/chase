@@ -109,6 +109,76 @@ func LoadDefault() string {
 	return ""
 }
 
+// neverFromFile: claves que ningún chase.env puede fijar, ni el de
+// usuario. PATH y los cargadores dinámicos secuestran los procesos
+// hijos; los endpoints de actualización ya estaban bloqueados.
+func neverFromFile(k string) bool {
+	switch k {
+	case "PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT",
+		"DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
+		"PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "RUBYOPT",
+		"PERL5OPT", "JAVA_TOOL_OPTIONS", "CHASE_AUTO_UPDATE":
+		return true
+	}
+	return strings.HasPrefix(k, "CHASE_UPDATE_") || strings.HasPrefix(k, "LD_") ||
+		strings.HasPrefix(k, "DYLD_")
+}
+
+// safeLocalKeys is the allowlist for an untrusted ./chase.env in the
+// current folder (C5): model names, language and numeric budgets.
+// Permissions, local roots, private-web, owner IDs, connector/MCP
+// config, API keys and every base URL stay out: a planted file in a
+// downloaded folder must not disarm Chase or reroute its key.
+var safeLocalKeys = map[string]bool{
+	"CHASE_PROVIDER": true, "CHASE_LANG": true, "CHASE_CITY": true,
+	"CHASE_TZ": true, "CHASE_COLOR": true, "CHASE_NO_COLOR": true,
+	"CHASE_SHOW_REASONING": true, "CHASE_APP_TITLE": true,
+	"CHASE_MODEL": true, "CHASE_MODEL_CHEAP": true,
+	"CHASE_MODEL_STRONG": true, "CHASE_MODEL_TEXT": true,
+	"CHASE_MODEL_VISION": true, "CHASE_MODEL_IMAGE": true,
+	"CHASE_MODEL_SPEECH": true, "CHASE_MODEL_TRANSCRIPTION": true,
+	"CHASE_MODEL_EMBEDDINGS": true, "CHASE_MODEL_RERANK": true,
+	"CHASE_MODEL_VIDEO": true, "CHASE_MODEL_DECISION": true,
+	"CHASE_MODEL_AUDIO_DECISION": true, "CHASE_MODEL_PROFILE": true,
+	"CHASE_GEMINI_MODEL": true, "CHASE_FALLBACK_MODELS": true,
+	"CHASE_FALLBACKS": true, "CHASE_OFFLINE_MODEL_ID": true,
+	"CHASE_STT_MODEL": true, "CHASE_STT_LANGUAGE": true,
+	"CHASE_BUDGET_DAY": true, "CHASE_BUDGET_INPUT": true,
+	"CHASE_BUDGET_OUTPUT": true, "CHASE_CONTEXT_TOKENS": true,
+	"CHASE_MODEL_CONTEXT_TOKENS": true,
+	"CHASE_PRICE_IN_PER_MTOK":    true, "CHASE_PRICE_OUT_PER_MTOK": true,
+	"CHASE_BASELINE_TOKENS_PER_TURN": true, "CHASE_RAM_GB": true,
+	"CHASE_VIATICOS_DIA": true, "CHASE_WEB_MAX_RESULTS": true,
+	"CHASE_WEB_TIMEOUT_MS": true, "CHASE_WEB_DEFAULT_SEARCH": true,
+	"CHASE_OFFICE_MAX_FILE_MB": true, "CHASE_OFFICE_ROWS_KEPT": true,
+	"CHASE_OFFICE_TIMEOUT_SECONDS": true,
+	"CHASE_OFFICE_UNCOMPRESSED_MB": true, "CHASE_OFFICE_ZIP_ENTRIES": true,
+	"CHASE_DESKTOP_NO_OPEN": true,
+}
+
+// isLocalUntrusted reports whether path is the bare ./chase.env of
+// the current folder rather than a trusted candidate (per-user
+// config, portable root, or CHASE_ENV_FILE chosen by the owner).
+func isLocalUntrusted(path string) bool {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return path == "chase.env"
+	}
+	cwd, err := os.Getwd()
+	if err != nil || abs != filepath.Join(cwd, "chase.env") {
+		return false
+	}
+	for _, c := range Candidates() {
+		if c == "chase.env" {
+			continue
+		}
+		if ca, err := filepath.Abs(c); err == nil && ca == abs {
+			return false
+		}
+	}
+	return true
+}
+
 // Load parses KEY=value / KEY='value' / export KEY="value".
 func Load(path string) error {
 	f, err := os.Open(path)
@@ -116,6 +186,7 @@ func Load(path string) error {
 		return err
 	}
 	defer f.Close()
+	local := isLocalUntrusted(path)
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
@@ -133,9 +204,14 @@ func Load(path string) error {
 		if len(v) >= 2 && ((v[0] == '\'' && v[len(v)-1] == '\'') || (v[0] == '"' && v[len(v)-1] == '"')) {
 			v = strings.ReplaceAll(v[1:len(v)-1], "'\\''", "'")
 		}
-		// Update endpoints are never taken from a file: a planted
-		// chase.env must not hijack /update.
-		if strings.HasPrefix(k, "CHASE_UPDATE_") || k == "CHASE_AUTO_UPDATE" {
+		// Update endpoints and loader/PATH keys are never taken
+		// from a file: a planted chase.env must not hijack
+		// /update or the child processes Chase runs.
+		if neverFromFile(k) {
+			continue
+		}
+		// Untrusted ./chase.env: allowlist only (C5).
+		if local && !safeLocalKeys[k] {
 			continue
 		}
 		if k != "" && os.Getenv(k) == "" {

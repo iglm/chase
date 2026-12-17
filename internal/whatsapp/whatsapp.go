@@ -26,8 +26,11 @@ import (
 	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,15 +45,20 @@ type Config struct {
 	Addr           string // default 127.0.0.1:18123 (localhost; expose via reverse proxy)
 	AllowedNumbers map[string]bool
 	VerifyToken    string // Cloud API webhook verification
-	AppSecret      string // optional X-Hub-Signature-256 check
-	AccessToken    string // Cloud API send
-	PhoneNumberID  string // Cloud API send
-	EvolutionURL   string // e.g. http://127.0.0.1:8080
-	EvolutionInst  string
-	EvolutionKey   string
-	GraphBase      string // default https://graph.facebook.com/v21.0
-	HTTP           *http.Client
-	FilitaPath     string // persist queued text jobs across restarts (0600)
+	AppSecret      string // REQUIRED for Cloud API: X-Hub-Signature-256 check
+	// WebhookSecret is the explicit Evolution-mode alternative: a
+	// shared secret Evolution must send in X-Chase-Webhook-Secret.
+	// Without AppSecret and without this (plus Evolution configured)
+	// the webhook fails closed: knowing the URL is not enough.
+	WebhookSecret string
+	AccessToken   string // Cloud API send
+	PhoneNumberID string // Cloud API send
+	EvolutionURL  string // e.g. http://127.0.0.1:8080
+	EvolutionInst string
+	EvolutionKey  string
+	GraphBase     string // default https://graph.facebook.com/v21.0
+	HTTP          *http.Client
+	FilitaPath    string // persist queued text jobs across restarts (0600)
 	// ReplayWindow bounds how old (or future-dated) a message
 	// timestamp may be and still be answered: a webhook replayed
 	// hours later must not spend tokens or re-send replies.
@@ -73,6 +81,7 @@ func FromEnv() Config {
 		AllowedNumbers: ParseAllowedNumbers(os.Getenv("CHASE_WHATSAPP_ALLOWED_NUMBERS")),
 		VerifyToken:    os.Getenv("CHASE_WHATSAPP_VERIFY_TOKEN"),
 		AppSecret:      os.Getenv("CHASE_WHATSAPP_APP_SECRET"),
+		WebhookSecret:  os.Getenv("CHASE_WHATSAPP_WEBHOOK_SECRET"),
 		AccessToken:    os.Getenv("CHASE_WHATSAPP_ACCESS_TOKEN"),
 		PhoneNumberID:  os.Getenv("CHASE_WHATSAPP_PHONE_NUMBER_ID"),
 		EvolutionURL:   strings.TrimRight(os.Getenv("CHASE_WHATSAPP_EVOLUTION_URL"), "/"),
@@ -156,6 +165,12 @@ func (ch *Channel) fresh(m Message) bool {
 }
 
 func New(cfg Config, a *agent.Agent) *Channel {
+	// Persistence by default, like Telegram: queued text jobs live
+	// next to the ledger and resume after a restart. An explicit
+	// FilitaPath (CHASE_WHATSAPP_FILITA_PATH) still wins.
+	if cfg.FilitaPath == "" && a != nil && a.LedgerPath != "" {
+		cfg.FilitaPath = filepath.Join(filepath.Dir(a.LedgerPath), "whatsapp-filita.json")
+	}
 	ch := &Channel{cfg: cfg, agent: a, log: log.New(os.Stderr, "chase-whatsapp ", log.LstdFlags), seen: map[string]bool{}}
 	// Filita tipo persona (Lucas 2026-12-16): una misión larga no
 	// bloquea el webhook ni deja la siguiente petición sin acuse.
@@ -163,7 +178,7 @@ func New(cfg Config, a *agent.Agent) *Channel {
 		if rep.Route != "filita" {
 			ch.log.Printf("numero=%s ruta=%s tokens=%d+%d", chat, rep.Route, rep.Input, rep.Output)
 		}
-		if err := ch.sender().Send(chat, rep.Text); err != nil {
+		if err := ch.sendReply(chat, rep.Text); err != nil {
 			ch.log.Printf("send numero=%s: %v", chat, err)
 		}
 	})
@@ -181,6 +196,55 @@ func (ch *Channel) sender() Sender {
 		return evolutionSender{cfg: ch.cfg}
 	}
 	return logSender{ch.log}
+}
+
+// maxWhatsAppChunk stays under the Cloud API 4096-char text limit
+// with room for numbering; Evolution gets the same treatment.
+const maxWhatsAppChunk = 3500
+
+// chunkWhatsApp splits a long reply at paragraph/line boundaries
+// (rune-safe) so reports are never dropped whole by the API limit.
+func chunkWhatsApp(text string) []string {
+	runes := []rune(text)
+	if len(runes) <= maxWhatsAppChunk {
+		return []string{text}
+	}
+	var chunks []string
+	for len(runes) > maxWhatsAppChunk {
+		window := runes[:maxWhatsAppChunk]
+		cut := -1
+		for i := len(window) - 1; i > maxWhatsAppChunk/2; i-- {
+			if window[i] == '\n' {
+				cut = i
+				break
+			}
+		}
+		if cut < 0 {
+			cut = maxWhatsAppChunk
+		}
+		chunks = append(chunks, strings.TrimRight(string(runes[:cut]), "\n"))
+		runes = []rune(strings.TrimLeft(string(runes[cut:]), "\n"))
+	}
+	if len(runes) > 0 {
+		chunks = append(chunks, string(runes))
+	}
+	if len(chunks) > 1 {
+		for i := range chunks {
+			chunks[i] = fmt.Sprintf("(%d/%d)\n%s", i+1, len(chunks), chunks[i])
+		}
+	}
+	return chunks
+}
+
+// sendReply delivers every chunk in order; one failed chunk stops
+// the rest and reports, instead of silently losing the tail.
+func (ch *Channel) sendReply(number, text string) error {
+	for _, chunk := range chunkWhatsApp(text) {
+		if err := ch.sender().Send(number, chunk); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type cloudSender struct{ cfg Config }
@@ -280,6 +344,16 @@ func ParseCloud(body []byte) []Message {
 						Text      *struct {
 							Body string `json:"body"`
 						} `json:"text"`
+						Audio *struct {
+							ID string `json:"id"`
+						} `json:"audio"`
+						Image *struct {
+							Caption string `json:"caption"`
+						} `json:"image"`
+						Document *struct {
+							Caption  string `json:"caption"`
+							Filename string `json:"filename"`
+						} `json:"document"`
 					} `json:"messages"`
 				} `json:"value"`
 			} `json:"changes"`
@@ -292,10 +366,22 @@ func ParseCloud(body []byte) []Message {
 	for _, e := range p.Entry {
 		for _, c := range e.Changes {
 			for _, m := range c.Value.Messages {
-				if m.Text != nil && strings.TrimSpace(m.Text.Body) != "" {
-					out = append(out, Message{ID: m.ID, From: Digits(m.From),
-						Text: strings.TrimSpace(m.Text.Body), Timestamp: parseTimestamp(m.Timestamp)})
+				msg := Message{ID: m.ID, From: Digits(m.From), Timestamp: parseTimestamp(m.Timestamp)}
+				switch {
+				case m.Text != nil && strings.TrimSpace(m.Text.Body) != "":
+					msg.Text = strings.TrimSpace(m.Text.Body)
+				case m.Audio != nil && m.Audio.ID != "":
+					msg.AudioID = m.Audio.ID // voice note: handleVoice downloads via Graph
+				case m.Image != nil:
+					// Never silence: the caption is the instruction,
+					// and Chase says plainly it received a photo.
+					msg.Text = strings.TrimSpace("[foto recibida por WhatsApp] " + m.Image.Caption)
+				case m.Document != nil:
+					msg.Text = strings.TrimSpace("[documento recibido por WhatsApp: " + m.Document.Filename + "] " + m.Document.Caption)
+				default:
+					continue
 				}
+				out = append(out, msg)
 			}
 		}
 	}
@@ -414,21 +500,31 @@ func (ch *Channel) Handle(m Message) {
 	ch.filita.Submit(m.From, "whatsapp:"+m.From, m.Text, false)
 }
 
-func (ch *Channel) validSignature(body []byte, header string) bool {
-	if ch.cfg.AppSecret == "" {
-		return true // not configured: allowlist still fails closed
+// validSignature fails closed. Cloud API mode requires the app
+// secret signature. The only alternative is explicit Evolution
+// mode: Evolution configured AND a shared WebhookSecret sent in
+// X-Chase-Webhook-Secret (configure that header in Evolution's
+// webhook settings). No secret configured = nobody gets in, even
+// with an allowed number: the URL alone must never be a credential.
+func (ch *Channel) validSignature(body []byte, header string, r *http.Request) bool {
+	if ch.cfg.AppSecret != "" {
+		mac := hmac.New(sha256.New, []byte(ch.cfg.AppSecret))
+		mac.Write(body)
+		want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+		return hmac.Equal([]byte(want), []byte(header))
 	}
-	mac := hmac.New(sha256.New, []byte(ch.cfg.AppSecret))
-	mac.Write(body)
-	want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-	return hmac.Equal([]byte(want), []byte(header))
+	if ch.cfg.EvolutionURL != "" && ch.cfg.EvolutionInst != "" && ch.cfg.WebhookSecret != "" && r != nil {
+		got := r.Header.Get("X-Chase-Webhook-Secret")
+		return got != "" && hmac.Equal([]byte(got), []byte(ch.cfg.WebhookSecret))
+	}
+	return false
 }
 
 // Handler exposes /health and /webhook (GET verify + POST events).
 func (ch *Channel) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintf(w, "ok allowlist=%d\n", len(ch.cfg.AllowedNumbers))
+		fmt.Fprint(w, "ok\n")
 	})
 	mux.HandleFunc("/webhook", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -441,8 +537,12 @@ func (ch *Channel) Handler() http.Handler {
 			}
 			http.Error(w, "forbidden", http.StatusForbidden)
 		case http.MethodPost:
-			body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-			if !ch.validSignature(body, r.Header.Get("X-Hub-Signature-256")) {
+			body, _ := io.ReadAll(io.LimitReader(r.Body, (1<<20)+1))
+			if len(body) > 1<<20 {
+				http.Error(w, "payload too large", http.StatusRequestEntityTooLarge)
+				return
+			}
+			if !ch.validSignature(body, r.Header.Get("X-Hub-Signature-256"), r) {
 				http.Error(w, "bad signature", http.StatusForbidden)
 				return
 			}
@@ -450,8 +550,13 @@ func (ch *Channel) Handler() http.Handler {
 			if len(msgs) == 0 {
 				msgs = ParseEvolution(body)
 			}
+			// Enqueue synchronously, in payload order, BEFORE the
+			// 200: Handle only dedups and submits to the filita
+			// (which persists queued text), so acking after it
+			// never promises work that does not exist yet, and
+			// "anota esto" + "bórralo" cannot swap order.
 			for _, m := range msgs {
-				go ch.Handle(m) // ack fast; webhooks retry on slow 200s
+				ch.Handle(m)
 			}
 			w.WriteHeader(http.StatusOK)
 		default:
@@ -477,7 +582,7 @@ func (ch *Channel) Run(ctx context.Context) error {
 // runs it through transcription + the natural 0-token router.
 func (ch *Channel) handleVoice(m Message) {
 	if m.AudioSeconds > 180 {
-		_ = ch.sender().Send(m.From, "🎙️ Esa nota pasa de 3 minutos; mándame una más corta o escríbemelo.")
+		_ = ch.sendReply(m.From, "🎙️ Esa nota pasa de 3 minutos; mándame una más corta o escríbemelo.")
 		return
 	}
 	url := m.AudioURL
@@ -495,30 +600,93 @@ func (ch *Channel) handleVoice(m Message) {
 		}
 	}
 	if url == "" {
-		_ = ch.sender().Send(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
+		_ = ch.sendReply(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
+		return
+	}
+	if !publicHTTPSURL(url) {
+		_ = ch.sendReply(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
 		return
 	}
 	req, _ := http.NewRequest("GET", url, nil)
-	if ch.cfg.AccessToken != "" {
+	// The Meta token travels ONLY to Meta hosts. An Evolution
+	// payload pointing audioMessage.url elsewhere gets a plain
+	// download with no Cloud credential attached.
+	if ch.cfg.AccessToken != "" && isMetaHost(url) {
 		req.Header.Set("Authorization", "Bearer "+ch.cfg.AccessToken)
 	}
-	resp, err := ch.cfg.HTTP.Do(req)
+	resp, err := ch.audioClient().Do(req)
 	if err != nil {
-		_ = ch.sender().Send(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
+		_ = ch.sendReply(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
 		return
 	}
 	defer resp.Body.Close()
 	data, err := voice.ReadLimited(resp.Body)
 	if err != nil {
-		_ = ch.sender().Send(m.From, "🎙️ "+err.Error())
+		_ = ch.sendReply(m.From, "🎙️ "+err.Error())
 		return
 	}
 	rep, err := ch.agent.AnswerVoice(context.Background(), "whatsapp:"+m.From, voice.Note{
 		Audio: data, Filename: "nota.ogg", ContentType: "audio/ogg",
 		DeclaredDuration: time.Duration(m.AudioSeconds) * time.Second})
 	if err != nil {
-		_ = ch.sender().Send(m.From, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
+		_ = ch.sendReply(m.From, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
 		return
 	}
-	_ = ch.sender().Send(m.From, rep.Text)
+	_ = ch.sendReply(m.From, rep.Text)
+}
+
+// isMetaHost reports whether a URL belongs to Meta/WhatsApp media
+// infrastructure, the only place the Cloud access token may go.
+func isMetaHost(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, suffix := range []string{".facebook.com", ".fbsbx.com", ".fbcdn.net", ".whatsapp.net"} {
+		if strings.HasSuffix(host, suffix) {
+			return true
+		}
+	}
+	return host == "facebook.com" || host == "whatsapp.net"
+}
+
+// publicHTTPSURL is the SSRF floor for payload-supplied media URLs:
+// https only, no loopback/private/link-local IP literals, no
+// localhost or .local names. (DNS rebinding beyond this needs a
+// dialer-level guard; the token rule above limits the blast radius.)
+func publicHTTPSURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" || host == "localhost" || strings.HasSuffix(host, ".local") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return !(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+			ip.IsLinkLocalMulticast() || ip.IsUnspecified())
+	}
+	return true
+}
+
+// audioClient caps redirects and revalidates every hop, so a media
+// URL cannot bounce Chase into the LAN.
+func (ch *Channel) audioClient() *http.Client {
+	base := ch.cfg.HTTP
+	if base == nil {
+		base = http.DefaultClient
+	}
+	clone := *base
+	clone.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 3 {
+			return fmt.Errorf("demasiadas redirecciones")
+		}
+		if !publicHTTPSURL(req.URL.String()) {
+			return fmt.Errorf("redirección a destino no público")
+		}
+		return nil
+	}
+	return &clone
 }

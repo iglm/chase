@@ -30,7 +30,7 @@ func (lib *Library) Save(indexPath string) error {
 		return err
 	}
 	dir := filepath.Dir(indexPath)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".chase-library-*.tmp")
@@ -47,10 +47,27 @@ func (lib *Library) Save(indexPath string) error {
 		tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpName, indexPath)
+	if err := os.Rename(tmpName, indexPath); err != nil {
+		return err
+	}
+	syncDir(dir)
+	return nil
+}
+
+// syncDir fsyncs a directory so a rename survives a power cut;
+// best-effort on filesystems that refuse it.
+func syncDir(dir string) {
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
 }
 
 // Load reads and validates a saved index, then rebuilds the BM25

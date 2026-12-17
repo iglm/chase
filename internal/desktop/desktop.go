@@ -14,6 +14,7 @@ package desktop
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -49,8 +50,48 @@ type Server struct {
 
 func New(a *agent.Agent) *Server {
 	b := make([]byte, 16)
-	_, _ = rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// Sin azar no hay token: abortar es mejor que servir un
+		// token predecible (hallazgo B1).
+		panic("desktop: sin aleatoriedad para el token: " + err.Error())
+	}
 	return &Server{Agent: a, Token: hex.EncodeToString(b), started: time.Now()}
+}
+
+// loopbackHost reports whether a Host/Origin authority names this
+// same computer. A DNS-rebinding page arrives with the attacker's
+// domain in Host even though it resolved to 127.0.0.1, so checking
+// the name (not the resolved IP) is what closes C1.
+func loopbackHost(authority string) bool {
+	host := authority
+	if h, _, err := net.SplitHostPort(authority); err == nil {
+		host = h
+	}
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	return host == "127.0.0.1" || host == "::1" || host == "localhost"
+}
+
+// guard rejects any request whose Host is not loopback, and any
+// cross-origin request (Origin present and not loopback). It wraps
+// the whole mux: page, API and health alike.
+func (s *Server) guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !loopbackHost(r.Host) {
+			http.Error(w, "host no local", http.StatusForbidden)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" {
+			authority := strings.TrimPrefix(strings.TrimPrefix(origin, "http://"), "https://")
+			if i := strings.Index(authority, "/"); i >= 0 {
+				authority = authority[:i]
+			}
+			if !loopbackHost(authority) {
+				http.Error(w, "origen no local", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -90,20 +131,32 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)
 	})
-	return mux
+	return s.guard(mux)
+}
+
+func (s *Server) tokenOK(got string) bool {
+	return subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) == 1
 }
 
 func (s *Server) authed(w http.ResponseWriter, r *http.Request) bool {
-	if r.Header.Get("X-Chase-Token") != s.Token {
+	if !s.tokenOK(r.Header.Get("X-Chase-Token")) {
 		http.Error(w, "token", http.StatusForbidden)
 		return false
 	}
 	return true
 }
 
+// index serves the page only to whoever already holds the token
+// (Run opens the browser with ?token=…): the page embeds the token,
+// so serving it unauthenticated handed control to any local process
+// or rebound web page (C1).
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
+		return
+	}
+	if !s.tokenOK(r.URL.Query().Get("token")) && !s.tokenOK(r.Header.Get("X-Chase-Token")) {
+		http.Error(w, "token", http.StatusForbidden)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -504,7 +557,7 @@ func (s *Server) Run(openBrowser bool) error {
 			return err
 		}
 	}
-	url := "http://" + ln.Addr().String() + "/"
+	url := "http://" + ln.Addr().String() + "/?token=" + s.Token
 	fmt.Println(ui.Banner("Desktop en " + url + " — solo en este computador. Ctrl+C para salir."))
 	fmt.Println("   Chat principal, canales y chats paralelos en la barra lateral.")
 	fmt.Println("   Sin Telegram ni WhatsApp: habla aquí o en terminal con: chase")

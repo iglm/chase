@@ -1,6 +1,7 @@
 package envfile
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,6 +22,11 @@ func LoadedPath() string {
 // (keys included) untouched, with 0600 permissions. Creates the
 // file (and its directory) when missing.
 func Set(path, key, value string) error {
+	// Un valor con salto de línea escribiría una segunda clave
+	// (p. ej. CHASE_PERMISSIONS) para el próximo arranque (A8).
+	if strings.ContainsAny(key, "\n\r=") || strings.ContainsAny(value, "\n\r") {
+		return fmt.Errorf("clave o valor con salto de línea: no se escribe en chase.env")
+	}
 	var lines []string
 	if b, err := os.ReadFile(path); err == nil {
 		lines = strings.Split(strings.TrimRight(string(b), "\n"), "\n")
@@ -44,8 +50,25 @@ func Set(path, key, value string) error {
 			return err
 		}
 	}
-	tmp := path + ".tmp-chase"
-	if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+	dir := filepath.Dir(path)
+	if dir == "" {
+		dir = "."
+	}
+	f, err := os.CreateTemp(dir, ".chase-env-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if err := f.Chmod(0o600); err != nil {
+		f.Close()
+		return err
+	}
+	if _, err := f.WriteString(strings.Join(lines, "\n") + "\n"); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)

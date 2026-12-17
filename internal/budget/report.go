@@ -154,6 +154,8 @@ func (l *Ledger) Report(days int, now time.Time, baselinePerTurn int) (Report, e
 		Days: days, From: from.Format("2006-01-02"), To: today.Format("2006-01-02"),
 		Timezone: loc.String(), CorruptLines: corrupt, Routes: map[string]int{},
 	}
+	reportedCost := 0.0
+	uncostedIn, uncostedOut := 0, 0
 	byDate := map[string]*DayUsage{}
 	for i := 0; i < days; i++ {
 		d := from.AddDate(0, 0, i).Format("2006-01-02")
@@ -193,6 +195,15 @@ func (l *Ledger) Report(days int, now time.Time, baselinePerTurn int) (Report, e
 				rep.ZeroTurns++
 			}
 			continue
+		}
+		if e.Kind == KindReserve || e.Kind == KindRelease {
+			continue // budget holds, not spend (C3)
+		}
+		if e.CostUSD > 0 {
+			reportedCost += e.CostUSD
+		} else {
+			uncostedIn += e.Input
+			uncostedOut += e.Output
 		}
 		row.ModelCalls++
 		row.Input += e.Input
@@ -255,7 +266,9 @@ func (l *Ledger) Report(days int, now time.Time, baselinePerTurn int) (Report, e
 	}
 	if in, out, ok := PricesFromEnv(); ok {
 		rep.PriceInPerMTok, rep.PriceOutPerMTok, rep.CostKnown = in, out, true
-		rep.CostUSD = float64(rep.Input)/1e6*in + float64(rep.Output)/1e6*out
+		// Provider-reported cost (A5) is money actually billed: use
+		// it as-is and price only the entries that reported none.
+		rep.CostUSD = reportedCost + float64(uncostedIn)/1e6*in + float64(uncostedOut)/1e6*out
 		if rep.AvoidedKnown && rep.BaselinePerTurn > 0 {
 			// Avoided turns would have split input/output roughly
 			// like the observed model turns; without observed turns
@@ -268,6 +281,10 @@ func (l *Ledger) Report(days int, now time.Time, baselinePerTurn int) (Report, e
 			}
 			rep.AvoidedCostUSD = float64(avoidedIn)/1e6*in + float64(avoidedOut)/1e6*out
 		}
+	}
+	if reportedCost > 0 && !rep.CostKnown {
+		rep.CostKnown = true
+		rep.CostUSD = reportedCost
 	}
 	if len(rep.Routes) == 0 {
 		rep.Routes = nil

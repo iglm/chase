@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/statefile"
 )
 
 // Scanning: walk the root recursively (lexical order, depth- and
@@ -87,6 +89,31 @@ func EnsureIndex(root, indexPath string, opts ...Option) (*Library, *Report, err
 // load it from there. Report.IndexFallback/IndexPath declare where
 // it lives; the folder itself is never written in that case.
 func EnsureIndexContext(ctx context.Context, root, indexPath string, opts ...Option) (*Library, *Report, error) {
+	// Serialize index builds across processes (M-14): two Chases
+	// scanning the same shelf must not interleave Save calls and
+	// leave index/sidecar from different runs. A read-only folder
+	// cannot take the lockfile; then we proceed unlocked rather
+	// than failing the read (the fallback index still applies).
+	absIndex, err := filepath.Abs(indexPath)
+	if err != nil {
+		return ensureIndexContext(ctx, root, indexPath, opts...)
+	}
+	var lib *Library
+	var report *Report
+	ran := false
+	lockErr := statefile.WithFileLock(absIndex, 2*time.Minute, 10*time.Minute, func() error {
+		ran = true
+		var err error
+		lib, report, err = ensureIndexContext(ctx, root, indexPath, opts...)
+		return err
+	})
+	if !ran && lockErr != nil && !errors.Is(lockErr, statefile.ErrLockTimeout) {
+		return ensureIndexContext(ctx, root, indexPath, opts...)
+	}
+	return lib, report, lockErr
+}
+
+func ensureIndexContext(ctx context.Context, root, indexPath string, opts ...Option) (*Library, *Report, error) {
 	o := resolveOptions(opts)
 	absIndex, err := filepath.Abs(indexPath)
 	if err != nil {
@@ -106,8 +133,12 @@ func EnsureIndexContext(ctx context.Context, root, indexPath string, opts ...Opt
 	for _, cand := range candidates {
 		existing, loadErr := Load(cand, WithLimits(o.Limits))
 		if loadErr == nil {
-			prev, prevPath = existing, cand
-			break
+			// Newest valid index wins (M-14): a fossil fallback
+			// must not resurrect over a fresher primary.
+			if prev == nil || existing.IndexedAt.After(prev.IndexedAt) {
+				prev, prevPath = existing, cand
+			}
+			continue
 		}
 		if !errors.Is(loadErr, os.ErrNotExist) && loadNote == "" {
 			loadNote = loadErr.Error()
@@ -393,7 +424,7 @@ func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs
 		// 5) known content from the previous index (moved/copied/
 		// touched file): reuse the extraction, no re-parse.
 		if sameExtraction {
-			if prevDoc, ok := prevDocs[sha]; ok && docReusable(prevDoc) {
+			if prevDoc, ok := prevDocs[sha]; ok && prevDoc.Format == cand.format && docReusable(prevDoc) {
 				report.ReusedByHash++
 				insert(cand, prevDoc.clone())
 				continue

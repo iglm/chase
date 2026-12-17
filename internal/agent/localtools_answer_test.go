@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"github.com/iglm/chase/internal/localhands"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,8 @@ func TestLocalToolsAnswerExplicitPrefixes(t *testing.T) {
 		t.Fatal("conversation hijacked by local tools route")
 	}
 	dir := t.TempDir()
+	// C3: las rutas pasan por hands.Resolve; el test autoriza su raíz.
+	a.LocalHands = &localhands.Hands{Roots: []string{dir}, Home: dir}
 	csv := filepath.Join(dir, "demo.csv")
 	if err := os.WriteFile(csv, []byte("codigo,valor\nA1,10\nA1,20\n"), 0o600); err != nil {
 		t.Fatal(err)

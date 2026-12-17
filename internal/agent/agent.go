@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata" // owner timezone must work on any server
@@ -97,7 +98,7 @@ type Agent struct {
 	pendingOffline    bool   // oferta de reserva offline esperando sí/no (M-315)
 	localEngineStop   func() // motor local propio arrancado desde el chat
 	turnDepth         int
-	swarmDepth        int // >0 inside a subagent: no nested swarm
+	swarmDepth        int   // >0 inside a subagent: no nested swarm
 	reasoningPref     *bool // visible-thoughts toggle, nil = persisted/default
 }
 
@@ -222,6 +223,91 @@ func (a *Agent) identityLine(lang string) string {
 		"Si me piden un modelo local, lo hago yo: miro la RAM, recomiendo el probado y, si el dueño ordena, descargo el modelo y mi propio motor y cambio en vivo; nunca mando a instalar Ollama ni runtimes externos. "+
 		"Sí navego internet, sí uso este equipo con manos locales seguras (leer tus carpetas; escribir/abrir/ejecutar con tu confirmación; nunca borro ni toco claves) y no necesitas comandos: dime «lista archivos en Descargas», «busca quién es…» o «recuérdame mañana a las 7…» y yo ejecuto.",
 		a.Client.Cheap, a.providerName(), strong)
+}
+
+// identityLineShort is the one-line identity that rides every model
+// call (audit A1/M1): the full capability catalogue only belongs in
+// the deterministic identity answer, not in every prompt, where it
+// also promised navigation/hands the model does not have in-call.
+func (a *Agent) identityLineShort() string {
+	if a.Client == nil || !a.Client.Available() {
+		return "Soy Chase, agente liviano en Go; sin modelo configurado respondo determinista y desde la memoria."
+	}
+	return fmt.Sprintf("Soy Chase, agente liviano en Go con memoria cerebro y presupuesto cerrado; en preguntas abiertas uso %s vía %s.", a.Client.Cheap, a.providerName())
+}
+
+// routerHijackGuard (audit M6): identity/model/status phrases inside
+// a longer topical question ("explica qué modelo de regresión…",
+// "¿cuál es tu estado de ánimo…?") must not claim the turn. The
+// router itself is untouched; the agent simply does not offer it
+// messages whose trigger is clearly about another subject. Short
+// messages and anchored Chase questions pass through unchanged.
+func routerHijackGuard(msg string) bool {
+	low := normLow(strings.TrimSpace(msg))
+	if len(strings.Fields(low)) <= 6 {
+		return false
+	}
+	for _, topic := range []string{
+		"que modelo de ", "cual modelo de ", "que proveedor de ",
+		"tu estado de animo", "estado de animo", "que modelo matematico",
+		"que modelo estadistico", "modelo de regresion", "modelo de negocio",
+	} {
+		if strings.Contains(low, topic) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Agent) routeGuarded(msg string) (router.Result, bool) {
+	if routerHijackGuard(msg) {
+		return router.Result{}, false
+	}
+	res := a.Router.Route(msg)
+	return res, res.Handled
+}
+
+// turnTimeout bounds one model call (audit A8): without a global
+// deadline a dead provider chain could hang a turn for minutes.
+// CHASE_TURN_TIMEOUT_SEC overrides; 0 disables (owner's choice).
+func turnTimeout() time.Duration {
+	if v := os.Getenv("CHASE_TURN_TIMEOUT_SEC"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			if n <= 0 {
+				return 0
+			}
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 90 * time.Second
+}
+
+type modelCallResult struct {
+	answer string
+	inTok  int
+	outTok int
+	err    error
+}
+
+// boundedModelCall runs fn with the turn deadline. The underlying
+// HTTP attempt may outlive the deadline in its goroutine (the model
+// client takes no context yet — documented redesign), but the
+// channel/user never waits past the deadline.
+func boundedModelCall(timeout time.Duration, fn func() (string, int, int, error)) (string, int, int, error) {
+	if timeout <= 0 {
+		return fn()
+	}
+	ch := make(chan modelCallResult, 1)
+	go func() {
+		ans, in, out, err := fn()
+		ch <- modelCallResult{ans, in, out, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.answer, r.inTok, r.outTok, r.err
+	case <-time.After(timeout):
+		return "", 0, 0, fmt.Errorf("plazo del turno vencido (%s): el proveedor no respondió a tiempo; lo local sigue a 0 tokens", timeout)
+	}
 }
 
 // statusLine reports real state, detailed: provider, models,
@@ -515,6 +601,11 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 	rep, err := a.answerChat(msg, strong, sess, sessionID)
 	if err == nil && rep.Text != "" {
 		a.Sessions.Record(sessionID, msg, stripReasoning(rep.Text), rep.Route)
+	} else if err != nil {
+		// Audit B4: a failed turn still enters the thread (short
+		// cause only), so "¿y entonces?" knows an attempt failed
+		// instead of forcing the user to repeat everything.
+		a.Sessions.Record(sessionID, msg, "(ese intento falló: "+shortErr(err)+")", "error")
 	}
 	return rep, err
 }
@@ -583,7 +674,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.metaAnswer(msg); ok {
+	if rep, ok := a.metaAnswerSess(msg, sess); ok {
 		return rep, nil
 	}
 	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
@@ -626,7 +717,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// command: second "/" disqualifies it, dailyAnswer reads it.
 	isSlashCmd := strings.HasPrefix(lowMsg, "/") && !strings.Contains(strings.Fields(lowMsg)[0][1:], "/")
 	if strings.HasPrefix(lowMsg, "busca:") || strings.HasPrefix(lowMsg, "search:") || isSlashCmd {
-		if res := a.Router.Route(msg); res.Handled {
+		if res, ok := a.routeGuarded(msg); ok {
 			return Reply{Text: res.Answer, Route: res.Route}, nil
 		}
 	}
@@ -707,7 +798,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// 0 tokens; web search used to hijack them and report the
 	// search was off. Explicit "busca…" still reaches web below
 	// because the router does not claim it.
-	if res := a.Router.Route(msg); res.Handled {
+	if res, ok := a.routeGuarded(msg); ok {
 		return Reply{Text: res.Answer, Route: res.Route}, nil
 	}
 	if rep, ok := a.webSocialAnswer(msg, strong); ok {
@@ -727,7 +818,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		// capped, inside the same budget (Claude/OpenCode/OpenClaw idea).
 		snips = append([]memory.Snippet{{Path: "skill:" + sk.Name, Text: sk.BodyCapped(1500)}}, snips...)
 	}
-	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"), sess.Context())
+	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLineShort(), sess.Context())
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
 	}
@@ -763,7 +854,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
 	}
-	answer, inTok, outTok, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
+	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+		return a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
+	})
 	if err != nil && a.Client.LastFallback == "" {
 		// Toda la cadena falló: aviso claro con salida en un toque,
 		// nunca un error pelado que deje a Lucas sin manera de cambiar.
@@ -796,6 +889,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 // Dry shows the packed prompt and estimate without calling anything.
 func (a *Agent) Dry(msg string) (prompt string, estTokens, snippets int) {
 	snips := a.Store.Search(msg, 6000)
-	prompt, estTokens = packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLine("es"))
+	prompt, estTokens = packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLineShort())
 	return prompt, estTokens, len(snips)
 }

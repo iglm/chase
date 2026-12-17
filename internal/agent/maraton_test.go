@@ -56,7 +56,7 @@ func TestMaratonSecuestros(t *testing.T) {
 	// Cálculo con typos y formatos de Lucas, 0 tokens.
 	for msg, want := range map[string]string{
 		"cuant es 45 mas 78":                          "123",
-		"sumame 120000 + 85000 + 43000":              "248",
+		"sumame 120000 + 85000 + 43000":               "248",
 		"cuanto es 1.500.000 dividido entre 3 socios": "500",
 	} {
 		rep := ask(msg)

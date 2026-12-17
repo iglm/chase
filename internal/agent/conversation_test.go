@@ -157,7 +157,7 @@ func TestConversationCanYouBrowse(t *testing.T) {
 		}
 	}
 	prompt, _, _ := a.Dry("hola")
-	if !strings.Contains(prompt, "nunca digas que no puedes navegar") {
+	if !strings.Contains(prompt, "En ESTA llamada no tienes herramientas ni navegación") {
 		t.Fatalf("persona missing capabilities:\n%s", prompt)
 	}
 }

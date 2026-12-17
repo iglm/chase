@@ -40,6 +40,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/semsearch"
 )
 
@@ -91,7 +92,9 @@ func (lib *Library) semanticFingerprint() [sha256.Size]byte {
 		}
 		fmt.Fprintf(h, "%s|%d\n", doc.SHA256, len(doc.Chunks))
 		for _, ch := range doc.Chunks {
-			fmt.Fprintf(h, "%d|%d|", ch.Unit, len(ch.Text))
+			// Title/unit words are embedded too, so they are
+			// part of the fingerprint (M-28).
+			fmt.Fprintf(h, "%s|%s|%d|%d|", doc.Title, ch.UnitTitle, ch.Unit, len(ch.Text))
 			h.Write([]byte(ch.Text))
 			h.Write([]byte{0})
 		}
@@ -172,7 +175,7 @@ func (lib *Library) ensureSemanticLocked() (SemanticStats, error) {
 			fc := flat[i]
 			doc := lib.Documents[fc.doc]
 			ch := doc.Chunks[fc.chunk]
-			if semsearch.LooksSecret(ch.Text) {
+			if memory.LooksSecretText(ch.Text) {
 				stats.SkippedSecret++
 				continue // zero row: BM25-only, never embedded
 			}
@@ -227,7 +230,7 @@ func saveSemantic(path string, fp [sha256.Size]byte, vecs []int8) (int, error) {
 		buf.WriteByte(byte(v))
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return 0, err
 	}
 	tmp, err := os.CreateTemp(dir, ".chase-semantic-*.tmp")
@@ -244,12 +247,17 @@ func saveSemantic(path string, fp [sha256.Size]byte, vecs []int8) (int, error) {
 		tmp.Close()
 		return 0, err
 	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return 0, err
+	}
 	if err := tmp.Close(); err != nil {
 		return 0, err
 	}
 	if err := os.Rename(tmpName, path); err != nil {
 		return 0, err
 	}
+	syncDir(dir)
 	return buf.Len(), nil
 }
 
@@ -328,7 +336,7 @@ func (lib *Library) SearchHybrid(query string, topK, maxPerDocument int) []Hit {
 	var sem []scored
 	for i := range flat {
 		s := semsearch.DotQuantized(q[0], vecs[i*SemanticDim:(i+1)*SemanticDim])
-		if s > 0.05 { // relevance gate: hashing noise is not a hit
+		if s > 0.15 { // relevance gate: hashing noise is not a hit
 			sem = append(sem, scored{i, s})
 		}
 	}

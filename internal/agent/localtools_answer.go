@@ -11,7 +11,11 @@ package agent
 // Everything runs locally; nothing is sent to a model.
 
 import (
+	"context"
 	"fmt"
+	"net"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -22,6 +26,50 @@ import (
 func localToolsArg(msg, prefix string) string {
 	rest := strings.TrimSpace(msg[len(prefix):])
 	return strings.Trim(rest, "\"' ")
+}
+
+// resolveLocalPath passes every Fase A/B path through the same
+// hands.Resolve fence as the local hands (C3): inside the owner's
+// roots, symlinks resolved, sensitive paths refused. Before this,
+// "revisa tabla ~/.ssh/…" read outside the authorised folders.
+func (a *Agent) resolveLocalPath(p string) (string, error) {
+	h := a.hands()
+	if h == nil {
+		return "", fmt.Errorf("manos locales apagadas en este equipo (CHASE_LOCAL_HANDS=off)")
+	}
+	return h.Resolve(p)
+}
+
+// validateWatchURL is the anti-SSRF fence for "vigila url" (C3):
+// http/https only, no credentials, and every resolved IP must be
+// public unless the owner opted into private targets with
+// CHASE_WEB_ALLOW_PRIVATE=1 (same switch as internal/web).
+func validateWatchURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("solo vigilo URLs http/https completas")
+	}
+	if u.User != nil {
+		return fmt.Errorf("URL con credenciales: no la vigilo")
+	}
+	if os.Getenv("CHASE_WEB_ALLOW_PRIVATE") == "1" {
+		return nil
+	}
+	host := u.Hostname()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(ips) == 0 {
+		return fmt.Errorf("no pude resolver %s", host)
+	}
+	for _, ip := range ips {
+		if ip.IP.IsLoopback() || ip.IP.IsPrivate() ||
+			ip.IP.IsLinkLocalUnicast() || ip.IP.IsLinkLocalMulticast() ||
+			ip.IP.IsUnspecified() || ip.IP.IsMulticast() {
+			return fmt.Errorf("%s apunta a la red interna (%s): no la vigilo sin CHASE_WEB_ALLOW_PRIVATE=1", host, ip.IP)
+		}
+	}
+	return nil
 }
 
 func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
@@ -46,7 +94,10 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 			"• corrige el tecleo: herramietnas — Levenshtein, y el tecleo cercano se ejecuta\n" +
 			"Guía completa: docs/fase-a-b-blindaje-herramientas.md")
 	case strings.HasPrefix(low, "duplicados en "):
-		dir := localToolsArg(trimmed, trimmed[:len("duplicados en ")])
+		dir, rerr := a.resolveLocalPath(localToolsArg(trimmed, trimmed[:len("duplicados en ")]))
+		if rerr != nil {
+			return reply("No escaneo ahí: " + rerr.Error())
+		}
 		groups, err := localtools.FileDedup(dir)
 		if err != nil {
 			return reply("No pude escanear duplicados: " + err.Error())
@@ -65,7 +116,10 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		}
 		return reply(strings.TrimSpace(b.String()))
 	case strings.HasPrefix(low, "audita docs en "):
-		dir := localToolsArg(trimmed, trimmed[:len("audita docs en ")])
+		dir, rerr := a.resolveLocalPath(localToolsArg(trimmed, trimmed[:len("audita docs en ")]))
+		if rerr != nil {
+			return reply("No audito ahí: " + rerr.Error())
+		}
 		issues, err := localtools.DocAudit(dir)
 		if err != nil {
 			return reply("No pude auditar documentos: " + err.Error())
@@ -84,7 +138,10 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		}
 		return reply(strings.TrimSpace(b.String()))
 	case strings.HasPrefix(low, "revisa tabla "):
-		path := localToolsArg(trimmed, trimmed[:len("revisa tabla ")])
+		path, rerr := a.resolveLocalPath(localToolsArg(trimmed, trimmed[:len("revisa tabla ")]))
+		if rerr != nil {
+			return reply("No leo ahí: " + rerr.Error())
+		}
 		rows, err := localtools.ReadTable(path)
 		if err != nil {
 			return reply("No pude leer la tabla: " + err.Error())
@@ -108,11 +165,19 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		if len(parts) != 2 {
 			return reply("Uso: compara tablas <a.csv> <b.csv> (clave = primera columna).")
 		}
-		oldRows, err := localtools.ReadTable(parts[0])
+		p0, rerr := a.resolveLocalPath(parts[0])
+		if rerr != nil {
+			return reply("No leo ahí: " + rerr.Error())
+		}
+		p1, rerr := a.resolveLocalPath(parts[1])
+		if rerr != nil {
+			return reply("No leo ahí: " + rerr.Error())
+		}
+		oldRows, err := localtools.ReadTable(p0)
 		if err != nil {
 			return reply("No pude leer la primera tabla: " + err.Error())
 		}
-		newRows, err := localtools.ReadTable(parts[1])
+		newRows, err := localtools.ReadTable(p1)
 		if err != nil {
 			return reply("No pude leer la segunda tabla: " + err.Error())
 		}
@@ -123,7 +188,10 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		return reply(fmt.Sprintf("Comparación a 0 tokens: %d filas entraron, %d salieron, %d cambiaron.",
 			len(diff.Added), len(diff.Removed), len(diff.Changed)))
 	case strings.HasPrefix(low, "libro mayor "):
-		path := localToolsArg(trimmed, trimmed[:len("libro mayor ")])
+		path, rerr := a.resolveLocalPath(localToolsArg(trimmed, trimmed[:len("libro mayor ")]))
+		if rerr != nil {
+			return reply("No leo ahí: " + rerr.Error())
+		}
 		rows, err := localtools.ReadTable(path)
 		if err != nil {
 			return reply("No pude leer el libro mayor: " + err.Error())
@@ -140,7 +208,10 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		}
 		return reply(strings.TrimSpace(b.String()))
 	case strings.HasPrefix(low, "foto gps "):
-		path := localToolsArg(trimmed, trimmed[:len("foto gps ")])
+		path, rerr := a.resolveLocalPath(localToolsArg(trimmed, trimmed[:len("foto gps ")]))
+		if rerr != nil {
+			return reply("No leo ahí: " + rerr.Error())
+		}
 		meta, err := localtools.PhotoGeoJPEG(path)
 		if err != nil {
 			return reply("No pude leer la foto: " + err.Error())
@@ -158,6 +229,9 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		return reply(text)
 	case strings.HasPrefix(low, "vigila url "):
 		url := localToolsArg(trimmed, trimmed[:len("vigila url ")])
+		if verr := validateWatchURL(url); verr != nil {
+			return reply("Vigía de red: " + verr.Error() + " (0 tokens).")
+		}
 		check := localtools.NetWatchCheck(url, 10*time.Second)
 		if check.Err != "" {
 			return reply("Vigía de red: " + url + " no respondió: " + check.Err)
@@ -168,7 +242,10 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		}
 		return reply(text)
 	case strings.HasPrefix(low, "doctor completo "):
-		dir := localToolsArg(trimmed, trimmed[:len("doctor completo ")])
+		dir, rerr := a.resolveLocalPath(localToolsArg(trimmed, trimmed[:len("doctor completo ")]))
+		if rerr != nil {
+			return reply("No reviso ahí: " + rerr.Error())
+		}
 		checks := localtools.DoctorReport(dir, filepath.Join(dir, "strategies"), "")
 		var b strings.Builder
 		b.WriteString("Doctor completo (0 tokens, no escribe nada):\n")
