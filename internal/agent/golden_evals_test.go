@@ -119,7 +119,10 @@ func TestGoldenEvals(t *testing.T) {
 			t.Fatalf("vr=%+v", vr)
 		}
 	})
-	// 14. Presupuesto estricto frena antes de llamar.
+	// 14. Presupuesto estricto frena antes de llamar y declara el
+	// freno en la respuesta (compuerta de reserva P2: fallo cerrado
+	// para gastar, respuesta llana con causa, nunca error pelado ni
+	// silencio; lo local sigue respondiendo con el tope agotado).
 	t.Run("14_presupuesto_frena", func(t *testing.T) {
 		a, calls := loopAgent(t, func(call int, prompt string) (int, string) {
 			return 200, "respuesta"
@@ -128,7 +131,9 @@ func TestGoldenEvals(t *testing.T) {
 			t.Fatal(err)
 		}
 		rep, err := a.Answer("¿qué opinas del cultivo zxqwkj en general?", false)
-		if *calls != 0 || (err == nil && !strings.Contains(strings.ToLower(rep.Text), "presupuesto")) {
+		if err != nil || *calls != 0 || rep.Route != "budget-reserva" ||
+			!strings.Contains(rep.Text, "Presupuesto de reserva agotado") ||
+			!strings.Contains(rep.Text, "tope diario") {
 			t.Fatalf("err=%v calls=%d rep=%+v", err, *calls, rep)
 		}
 	})
