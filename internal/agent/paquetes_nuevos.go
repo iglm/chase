@@ -24,6 +24,7 @@ import (
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/taskstate"
 	"github.com/iglm/chase/internal/toolcontract"
+	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/verifier"
 )
 
@@ -60,6 +61,17 @@ func (a *Agent) paquetesNuevosAnswer(msg string, sess *session.Session) (Reply, 
 	}
 	// filetx: deshacer transacción / vista previa de borrado.
 	if rep, ok := a.fileTxAnswer(msg, low); ok {
+		return rep, true
+	}
+	// Plan compuesto de café y dosis por planta en arrobas van
+	// antes que router2 (A2A replay): son patrones estrictos con
+	// verificación bloqueante, y router2 los secuestraba — el plan
+	// caía en «aclarar» por no traer dosis kg/ha, y la dosis por
+	// planta se leía como conversión del primer número a arrobas.
+	if rep, ok := coffeePlannerAnswer(msg); ok {
+		return rep, true
+	}
+	if rep, ok := doseArrobasAnswer(msg); ok {
 		return rep, true
 	}
 	// router2: aclarar slots faltantes; ejecutar dosis/conversión con
@@ -303,39 +315,368 @@ func (a *Agent) toolContractAnswer(rest string) (Reply, bool) {
 	return Reply{Text: fmt.Sprintf("Herramienta %s ejecutada por contrato: %v.", fields[0], out), Route: "toolcontract"}, true
 }
 
-// reservaTurno envuelve el turno con budget.Reserva: reserva antes,
-// liquida con tokens reales, libera si falla. Fallo cerrado si no cabe.
+// --- Reserva de presupuesto por turno (enganche) ---
+//
+// reservaCompartida es el holder del ledger de reserva en memoria:
+// UN solo objeto para el agente base y todos sus clones de chat
+// paralelo (CloneForParallelChat copia el puntero tras
+// ensureShared, que lo crea una sola vez bajo agentSharedInitMu).
+// El holder permite rotación diaria y poda visibles para todos los
+// clones: reemplazar el ledger interno no deja clones con el viejo.
+type reservaCompartida struct {
+	mu      sync.Mutex
+	ledger  *budget.ReservaLedger
+	dia     string // día (zona del ledger) del ledger vigente
+	limite  int64  // MaxPerDay con el que se creó
+	ids     []string
+	activas int
+	ahora   func() time.Time // reloj inyectable en tests
+}
+
+// maxReservaIDs acota el registro de ids del holder: al superarlo
+// sin reservas activas se compacta el ledger (semilla = gastado
+// vigente) y el mapa interno de ids del ledger viejo se descarta;
+// con activas, el registro se poda a la mitad y la compactación
+// espera al drenaje. Sin esto el mapa crecía un id por turno para
+// siempre en un proceso que no reinicia.
+const maxReservaIDs = 8192
+
+func (r *reservaCompartida) hoy(a *Agent) string {
+	loc := time.UTC // mismo criterio que Ledger.TodayTotal sin Loc
+	if a.Ledger != nil && a.Ledger.Loc != nil {
+		loc = a.Ledger.Loc
+	}
+	ahora := time.Now
+	if r.ahora != nil {
+		ahora = r.ahora
+	}
+	return ahora().In(loc).Format("2006-01-02")
+}
+
+// sembrar crea el ledger del día con el gasto ya registrado hoy en
+// el ledger de archivo (Ledger.TodayTotal): reiniciar el proceso
+// no reinicia el tope. Calls queda en 0 = sin tope declarado en
+// esa dimensión; el único tope es MaxPerDay en tokens. Si el total
+// no se puede leer, fallo cerrado: semilla = tope completo (el
+// modelo se frena, lo local sigue respondiendo).
+func sembrarReserva(a *Agent, limite int64) *budget.ReservaLedger {
+	ledger, err := budget.NewReserva(budget.ReservaCost{Tokens: limite, Calls: 0})
+	if err != nil {
+		return nil
+	}
+	semilla := limite
+	if a.Ledger != nil {
+		if total, err := a.Ledger.TodayTotal(); err == nil {
+			semilla = int64(total)
+		}
+	}
+	if semilla > limite {
+		semilla = limite // ya se pasó hoy: el resto del día no aparta
+	}
+	if semilla > 0 {
+		id := "semilla-" + nextReservaID()
+		if err := ledger.Reserve(id, budget.ReservaCost{Tokens: semilla}); err == nil {
+			_ = ledger.Commit(id, budget.ReservaCost{Tokens: semilla})
+		}
+	}
+	return ledger
+}
+
+func nuevaReservaCompartida(a *Agent) *reservaCompartida {
+	r := &reservaCompartida{limite: int64(a.Limits.MaxPerDay)}
+	r.dia = r.hoy(a)
+	r.ledger = sembrarReserva(a, r.limite)
+	return r
+}
+
+// vigente rota el ledger al cambiar el día (o el tope configurado):
+// ledger nuevo sembrado con el TodayTotal del día nuevo. Con
+// reservas activas la rotación espera a que drenen, para no perder
+// su liquidación; el turno siguiente ya rota.
+func (r *reservaCompartida) vigente(a *Agent) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	hoy := r.hoy(a)
+	limite := int64(a.Limits.MaxPerDay)
+	if r.ledger != nil && r.dia == hoy && r.limite == limite {
+		return
+	}
+	if r.activas > 0 {
+		return
+	}
+	r.dia, r.limite = hoy, limite
+	r.ids = r.ids[:0]
+	r.ledger = sembrarReserva(a, limite)
+}
+
+func (r *reservaCompartida) registrarIDLocked(id string) {
+	r.ids = append(r.ids, id)
+	if len(r.ids) > maxReservaIDs && r.activas > 0 {
+		// Poda del registro (el mapa del ledger se compacta al
+		// drenar): el holder nunca guarda más de maxReservaIDs.
+		r.ids = append(r.ids[:0], r.ids[len(r.ids)-maxReservaIDs/2:]...)
+	}
+}
+
+// compactarLocked descarta el mapa de ids acumulado recreando el
+// ledger con semilla = gastado vigente (tokens y llamadas). Solo
+// sin reservas activas: ninguna liquidación queda huérfana.
+func (r *reservaCompartida) compactarLocked() {
+	if len(r.ids) <= maxReservaIDs || r.activas > 0 || r.ledger == nil {
+		return
+	}
+	spent, _, _ := r.ledger.Snapshot()
+	ledger, err := budget.NewReserva(budget.ReservaCost{Tokens: r.limite, Calls: 0})
+	if err != nil {
+		return
+	}
+	if spent.Tokens > 0 || spent.Calls > 0 {
+		seed := spent
+		if seed.Tokens > r.limite {
+			seed.Tokens = r.limite
+		}
+		id := "semilla-" + nextReservaID()
+		if err := ledger.Reserve(id, seed); err != nil {
+			return
+		}
+		_ = ledger.Commit(id, seed)
+	}
+	r.ledger = ledger
+	r.ids = r.ids[:0]
+}
+
+func (r *reservaCompartida) reservar(id string, est budget.ReservaCost) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ledger == nil {
+		return budget.ErrReservaExceeded
+	}
+	if err := r.ledger.Reserve(id, est); err != nil {
+		return err
+	}
+	r.activas++
+	r.registrarIDLocked(id)
+	return nil
+}
+
+func (r *reservaCompartida) liquidar(id string, real budget.ReservaCost) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ledger == nil {
+		return
+	}
+	if err := r.ledger.Commit(id, real); err == nil && r.activas > 0 {
+		r.activas--
+	}
+	r.compactarLocked()
+}
+
+func (r *reservaCompartida) liberar(id string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ledger == nil {
+		return
+	}
+	r.ledger.Release(id)
+	if r.activas > 0 {
+		r.activas--
+	}
+	r.compactarLocked()
+}
+
+// contabilizar registra un turno que NO apartó antes de correr
+// (local/determinista, o gasto de una ruta temprana con la
+// compuerta cerrada): reserva 0 tokens —siempre cabe, ni con el
+// tope agotado bloquea— y liquida el costo real. Así lo local no
+// aparta ni se frena, y ningún gasto queda sin registrar.
+func (r *reservaCompartida) contabilizar(id string, real budget.ReservaCost) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ledger == nil {
+		return
+	}
+	if err := r.ledger.Reserve(id, budget.ReservaCost{Calls: 1}); err != nil {
+		return
+	}
+	r.registrarIDLocked(id)
+	_ = r.ledger.Commit(id, real)
+	r.compactarLocked()
+}
+
+// Snapshot expone gastado/reservado/restante del ledger vigente
+// (misma firma que budget.ReservaLedger.Snapshot).
+func (r *reservaCompartida) Snapshot() (spent, reserved, remaining budget.ReservaCost) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ledger == nil {
+		return budget.ReservaCost{}, budget.ReservaCost{}, budget.ReservaCost{}
+	}
+	return r.ledger.Snapshot()
+}
+
+// turnoLocalDeterminista clasifica ANTES de reservar: true solo si
+// el turno se resuelve en Go a 0 tokens con confianza (sin modelo
+// disponible, sonda pura que coincide, patrón local exacto). Ante
+// la duda devuelve false y se aparta: apartar de más se liquida en
+// 0, gastar sin apartar no se puede deshacer. Las rutas con gasto
+// temprano posible (archivo/documento, web con síntesis, enjambre,
+// auxiliar imagen/voz, texto largo con modelo) nunca son locales
+// por sonda: una coincidencia de cálculo embebido no las vuelve
+// gratis.
+func (a *Agent) turnoLocalDeterminista(msg string) bool {
+	if a.Client == nil || !a.Client.Available() {
+		return true // sin modelo no hay gasto de tokens que apartar
+	}
+	msg = stripVocatives(msg)
+	low := normLow(msg)
+	if len([]rune(msg)) > longTextRunes {
+		if _, ok := deterministicLongAnswer(msg); ok {
+			return true
+		}
+		return len([]rune(msg)) > maxLongRunes // extractivo por techo duro
+	}
+	if longTextQuestionRe.MatchString(msg) {
+		return true
+	}
+	for _, pre := range []string{"web:", "lee:", "leer:", "fetch:", "x:", "facebook:", "investiga:", "programa:", "schedule:"} {
+		if strings.HasPrefix(low, pre) {
+			return false
+		}
+	}
+	if explicitSearchIntent(msg) || strings.Contains(low, "en paralelo") ||
+		strings.HasPrefix(low, "swarm:") || strings.HasPrefix(low, "enjambre") {
+		return false
+	}
+	for _, ext := range []string{".pdf", ".xlsx", ".xls", ".csv", ".docx", ".pptx", ".odt", ".ods"} {
+		if strings.Contains(low, ext) {
+			return false // documento/datos pesados pueden llamar al modelo
+		}
+	}
+	if _, ok := integridadPreModelo(msg); ok {
+		return true
+	}
+	// Slash-command y saludos/estado exactos del router determinista.
+	if f := strings.Fields(msg); len(f) > 0 && strings.HasPrefix(f[0], "/") &&
+		!strings.Contains(f[0][1:], "/") {
+		return true
+	}
+	switch normLow(msg) {
+	case "hola", "buenas", "buenas tardes", "buenas noches", "buenos dias",
+		"estado", "status", "gracias", "que hora es", "como estas":
+		return true
+	}
+	if connectCommand(msg) != "" {
+		return true
+	}
+	if reasoningOnRe.MatchString(strings.ToLower(msg)) || reasoningOffRe.MatchString(strings.ToLower(msg)) {
+		return true
+	}
+	// Paquetes nuevos locales por patrón (sin ejecutar la ruta:
+	// dosisVerificada persiste estado y filetx deshace, no se sonda).
+	if strings.Contains(low, "festivos") || strings.HasPrefix(low, "herramienta:") {
+		return true
+	}
+	dec := router2.Route(msg, router2.Context{})
+	if dec.Action == "aclarar" && (dec.Intent == "dosis-fertilizante" || dec.Intent == "plan-fertilizacion") {
+		return true
+	}
+	if dec.Action == "ejecutar" && (dec.Intent == "dosis-fertilizante" ||
+		(dec.Intent == "conversion" && strings.Contains(low, "arroba"))) {
+		return true
+	}
+	// Sondas puras (cálculo determinista en Go, sin efectos).
+	for _, probe := range []func(string) (Reply, bool){
+		coffeePlannerAnswer, doseArrobasAnswer, naturalArithAnswer,
+		chainedCalcAnswer, salesCalcAnswer, streamingCalcAnswer,
+		avgMaxAnswer, businessAnswer, durabilityAnswer, securityAnswer,
+		codeTaskAnswer, planCriticalAnswer,
+	} {
+		if _, ok := probe(msg); ok {
+			return true
+		}
+	}
+	if a.templateAllowed(msg) {
+		for _, probe := range []func(string) (Reply, bool){
+			codeSnippetAnswer, spanishTaskAnswer, criterioAnswer,
+			memoryContextAnswer, keyExtractAnswer,
+		} {
+			if _, ok := probe(msg); ok {
+				return true
+			}
+		}
+		if a.Router != nil {
+			if _, ok := a.routeGuarded(msg); ok {
+				return true
+			}
+		}
+	}
+	if _, ok := tools.TryIn(msg, a.Cerebro); ok {
+		return true
+	}
+	// Comandos locales exactos de manos/agenda/confirmación: la
+	// compuerta de permisos y las manos resuelven en Go.
+	for _, pre := range []string{"confirma:", "crea carpeta ", "recuérdame ", "recuerdame ",
+		"anota ", "agenda ", "herramientas", "que herramientas", "qué herramientas"} {
+		if strings.HasPrefix(low, pre) {
+			return true
+		}
+	}
+	return false
+}
+
+// reservaTurno envuelve el turno con la reserva de presupuesto:
+// clasifica primero; lo local/determinista (0 tokens) no aparta ni
+// se bloquea con el tope agotado, solo se contabiliza al cerrar.
+// Lo que puede gastar modelo aparta antes y liquida con tokens
+// reales; si no cabe, el turno corre con la compuerta de gasto
+// cerrada (reservaBloqueada): las rutas locales responden igual y
+// la cola de modelo frena sin llamar. Fallo cerrado para gastar,
+// nunca para responder local.
 func (a *Agent) reservaTurno(msg string, fn func() (Reply, error)) (Reply, error) {
-	if a.reservaMu == nil {
-		a.reservaMu = &sync.Mutex{}
-	}
-	a.reservaMu.Lock()
+	// Estado compartido entre clones, inicializado una sola vez
+	// (agent.go): sin esto cada clon concurrente estrenaba su
+	// propio ledger y el tope se multiplicaba por chat.
+	a.ensureShared()
 	if a.reserva == nil {
-		lim := int64(a.Limits.MaxPerDay)
-		if lim <= 0 {
-			// Sin tope configurado no se inventa: el ledger diario
-			// existente sigue mandando; reserva solo con tope real.
-			a.reservaMu.Unlock()
-			return fn()
-		}
-		r, err := budget.NewReserva(budget.ReservaCost{Tokens: lim, Calls: 100000})
-		if err != nil {
-			a.reservaMu.Unlock()
-			return fn()
-		}
-		a.reserva = r
+		// Sin tope configurado no se inventa: el ledger diario
+		// existente sigue mandando; reserva solo con tope real.
+		return fn()
 	}
-	a.reservaMu.Unlock()
-	id := fmt.Sprintf("turno-%d", time.Now().UnixNano())
+	a.reserva.vigente(a) // rotación diaria simple, sembrada del ledger
+	id := nextReservaID()
+	real := func(rep Reply) budget.ReservaCost {
+		tokens := int64(rep.Input + rep.Output)
+		if tokens < 0 {
+			tokens = 0
+		}
+		return budget.ReservaCost{Tokens: tokens, Calls: 1}
+	}
+	if a.turnoLocalDeterminista(msg) {
+		rep, err := fn()
+		if err == nil {
+			a.reserva.contabilizar(id, real(rep))
+		}
+		return rep, err
+	}
 	est := budget.ReservaCost{Tokens: int64(budget.EstimateTokens(msg)) + 2000, Calls: 1}
-	if err := a.reserva.Reserve(id, est); err != nil {
-		return Reply{Text: "Presupuesto de reserva agotado: no gasto sin reserva previa. Revisa tu tope diario.", Route: "budget-reserva"}, nil
+	if err := a.reserva.reservar(id, est); err != nil {
+		prev := a.reservaBloqueada
+		a.reservaBloqueada = true
+		rep, ferr := fn()
+		a.reservaBloqueada = prev
+		if ferr == nil && rep.Route != "budget-reserva" {
+			// Fue local pese a la clasificación, o una ruta
+			// temprana gastó con su propio chequeo de ledger:
+			// se registra el real, no se esconde.
+			a.reserva.contabilizar(id, real(rep))
+		}
+		return rep, ferr
 	}
 	rep, err := fn()
 	if err != nil {
-		a.reserva.Release(id)
+		a.reserva.liberar(id)
 		return rep, err
 	}
-	_ = a.reserva.Commit(id, budget.ReservaCost{Tokens: int64(math.Max(0, float64(rep.Input+rep.Output))), Calls: 1})
+	a.reserva.liquidar(id, real(rep))
 	return rep, nil
 }

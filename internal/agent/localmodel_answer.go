@@ -192,6 +192,9 @@ func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 	if rep, ok := a.offlinePrepAnswer(trim, low); ok {
 		return rep, true
 	}
+	if rep, ok := a.offlineSyncAnswer(trim, low); ok {
+		return rep, true
+	}
 
 	// M-315 reserva offline: oferta con sí/no; el no se recuerda.
 	if a.pendingOffline {

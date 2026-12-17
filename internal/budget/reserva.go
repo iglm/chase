@@ -30,8 +30,18 @@ func (c ReservaCost) validate() error {
 	return nil
 }
 
+// satAdd suma saturando en MaxInt64: un costo gigante (o un commit
+// real enorme) nunca envuelve a negativo y se salta el tope.
+func satAdd(a, b int64) int64 {
+	if a > 0 && b > 0 && a > (1<<63-1)-b {
+		return 1<<63 - 1
+	}
+	return a + b
+}
+
 func (c ReservaCost) add(o ReservaCost) ReservaCost {
-	return ReservaCost{c.Tokens + o.Tokens, c.MoneyCents + o.MoneyCents, c.Calls + o.Calls, c.Time + o.Time}
+	return ReservaCost{satAdd(c.Tokens, o.Tokens), satAdd(c.MoneyCents, o.MoneyCents),
+		satAdd(c.Calls, o.Calls), time.Duration(satAdd(int64(c.Time), int64(o.Time)))}
 }
 
 // ErrReservaExceeded se devuelve cuando una reserva no cabe: fallo cerrado,
@@ -69,20 +79,20 @@ func NewReserva(limits ReservaCost) (*ReservaLedger, error) {
 }
 
 func (l *ReservaLedger) fitsLocked(extra ReservaCost) bool {
-	total := l.spent.add(l.reserved).add(extra)
-	if l.limits.Tokens > 0 && total.Tokens > l.limits.Tokens {
-		return false
+	// Por dimensión, sin sumar a ciegas: extra cabe si no supera lo
+	// que queda. Un extra 0 (trabajo local, 0 tokens) siempre cabe,
+	// incluso con el tope ya agotado: lo local no se bloquea.
+	fits := func(limit, spent, reserved, extra int64) bool {
+		if limit <= 0 || extra == 0 {
+			return true
+		}
+		used := satAdd(spent, reserved)
+		return used <= limit && extra <= limit-used
 	}
-	if l.limits.MoneyCents > 0 && total.MoneyCents > l.limits.MoneyCents {
-		return false
-	}
-	if l.limits.Calls > 0 && total.Calls > l.limits.Calls {
-		return false
-	}
-	if l.limits.Time > 0 && total.Time > l.limits.Time {
-		return false
-	}
-	return true
+	return fits(l.limits.Tokens, l.spent.Tokens, l.reserved.Tokens, extra.Tokens) &&
+		fits(l.limits.MoneyCents, l.spent.MoneyCents, l.reserved.MoneyCents, extra.MoneyCents) &&
+		fits(l.limits.Calls, l.spent.Calls, l.reserved.Calls, extra.Calls) &&
+		fits(int64(l.limits.Time), int64(l.spent.Time), int64(l.reserved.Time), int64(extra.Time))
 }
 
 // Reserve aparta la estimación antes de gastar. Es idempotente por id:
@@ -124,6 +134,11 @@ func (l *ReservaLedger) Commit(id string, actual ReservaCost) error {
 		return fmt.Errorf("budget: id %q sin reserva", id)
 	}
 	if e.st == committed {
+		if actual != e.actual {
+			// No se cobra dos veces, pero un segundo costo distinto
+			// es una discrepancia que se declara, no se traga.
+			return fmt.Errorf("budget: id %q ya liquidado con otro costo; no se cobra dos veces", id)
+		}
 		return nil
 	}
 	if e.st == released {
@@ -152,14 +167,22 @@ func (l *ReservaLedger) Release(id string) {
 	e.st = released
 }
 
-// Run reserva, ejecuta y liquida. Si el contexto se cancela o vence,
-// libera la reserva (no cobra) y devuelve el error del contexto; el
-// llamador puede reintentar con el mismo id solo si crea uno nuevo,
-// porque el id liberado queda registrado contra dobles cobros.
-func (l *ReservaLedger) Run(ctx context.Context, id string, estimate ReservaCost, fn func(context.Context) (ReservaCost, error)) error {
+// Run reserva, ejecuta y liquida. Si fn devuelve error (cancelación
+// incluida) libera la reserva sin cobrar; si fn tuvo éxito se liquida
+// el costo real aunque el contexto se haya cancelado después, porque
+// ese gasto ya ocurrió. Un panic de fn libera la reserva y se
+// re-lanza: nunca queda una reserva colgada. El id liberado queda
+// registrado contra dobles cobros: reintentar exige un id nuevo.
+func (l *ReservaLedger) Run(ctx context.Context, id string, estimate ReservaCost, fn func(context.Context) (ReservaCost, error)) (err error) {
 	if err := l.Reserve(id, estimate); err != nil {
 		return err
 	}
+	defer func() {
+		if p := recover(); p != nil {
+			l.Release(id)
+			panic(p)
+		}
+	}()
 	start := time.Now()
 	actual, err := fn(ctx)
 	if err != nil {

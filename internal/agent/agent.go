@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	_ "time/tzdata" // owner timezone must work on any server
 
@@ -102,14 +103,14 @@ type Agent struct {
 	pendingOffline    bool   // oferta de reserva offline esperando sí/no (M-315)
 	localEngineStop   func() // motor local propio arrancado desde el chat
 	turnDepth         int
-	swarmDepth        int          // >0 inside a subagent: no nested swarm
-	reasoningPref     *bool        // visible-thoughts toggle, nil = persisted/default
-	lastVerifyFailed  bool         // señal de escalación: el verificador rechazó el turno previo
-	auditMu           *sync.Mutex  // puntero: CloneForParallelChat comparte la cadena
-	auditChain        *audit.Chain // cadena SHA-256 perezosa junto al ledger
-	reserva *budget.ReservaLedger
-	reservaMu *sync.Mutex
-	pendingThoughts   []string     // líneas para el bloque Pensamientos de este turno
+	swarmDepth        int                // >0 inside a subagent: no nested swarm
+	reasoningPref     *bool              // visible-thoughts toggle, nil = persisted/default
+	lastVerifyFailed  bool               // señal de escalación: el verificador rechazó el turno previo
+	auditMu           *sync.Mutex        // puntero: CloneForParallelChat comparte la cadena
+	auditChain        *audit.Chain       // cadena SHA-256 perezosa junto al ledger
+	reserva           *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
+	reservaBloqueada  bool               // por turno: tope agotado, lo local sigue y el modelo no gasta
+	pendingThoughts   []string           // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
 	// revés). already=true si ya respondía en esa dirección.
@@ -131,9 +132,7 @@ func (a *Agent) appendAudit(kind, name, summary string) {
 	if a.LedgerPath == "" {
 		return // sin dir de datos no hay dónde encadenar
 	}
-	if a.auditMu == nil {
-		a.auditMu = &sync.Mutex{}
-	}
+	a.ensureShared()
 	a.auditMu.Lock()
 	defer a.auditMu.Unlock()
 	if a.auditChain == nil {
@@ -188,6 +187,7 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	}}
 	a.Skills, a.SkillsReport = skills.LoadWithReport(cerebro)
 	a.wireRouterInfo()
+	a.ensureShared() // reserva sembrada desde el ledger, una sola vez
 	return a, nil
 }
 
@@ -607,6 +607,55 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 	return Reply{}, false
 }
 
+// agentSharedInitMu serializa la inicialización perezosa del estado
+// compartido entre clones (sesiones, cadena de auditoría, ledger de
+// reserva). Sin él, 50 clones creados a la vez desde un agente base
+// aún sin inicializar se repartían cada uno su propio ledger de
+// reserva (50 presupuestos en vez de uno), su propia cadena y hasta
+// su propio store de sesiones en memoria: reservas duplicadas y
+// pérdida silenciosa (frente P2, concurrencia50_test.go).
+var agentSharedInitMu sync.Mutex
+
+// ensureShared deja inicializado, una sola vez y para todos los
+// clones, el estado que debe ser el mismo objeto en cada chat. Lo
+// que es por chat (identidad de confirmación, ofertas pendientes)
+// NO vive aquí: se resetea en CloneForParallelChat.
+func (a *Agent) ensureShared() {
+	agentSharedInitMu.Lock()
+	defer agentSharedInitMu.Unlock()
+	if a.Sessions == nil {
+		a.Sessions = session.New("")
+	}
+	if a.auditMu == nil {
+		a.auditMu = &sync.Mutex{}
+	}
+	if a.auditChain == nil && a.LedgerPath != "" {
+		// Abrirla aquí, sobre el base, hace que los clones copien el
+		// mismo puntero; si falla, appendAudit reintenta y declara.
+		if chain, err := audit.Open(filepath.Join(filepath.Dir(a.LedgerPath), "auditoria.jsonl")); err == nil {
+			a.auditChain = chain
+		}
+	}
+	if a.reserva == nil && a.Limits.MaxPerDay > 0 {
+		// Holder compartido: los clones copian el puntero y la
+		// rotación diaria/poda se ve en todos. Calls sin tope
+		// declarado (0 = sin tope en esa dimensión, budget): el
+		// único tope real es MaxPerDay en tokens, sin inventar
+		// un tope de llamadas que nadie configuró.
+		a.reserva = nuevaReservaCompartida(a)
+	}
+}
+
+// reservaSeq hace único el id de reserva de cada turno: UnixNano
+// solo colisiona cuando 50 goroutines salen a la vez (misma
+// estimación = reserva compartida que cobra una vez; distinta =
+// turno frenado como «presupuesto agotado»).
+var reservaSeq atomic.Uint64
+
+func nextReservaID() string {
+	return fmt.Sprintf("turno-%d-%d", time.Now().UnixNano(), reservaSeq.Add(1))
+}
+
 // CloneForParallelChat returns a shallow copy with its own per-turn
 // state (turnDepth, confirmedOnce) and its own Router, so several
 // chats (desktop parallel chats) can truly answer at the same time
@@ -614,10 +663,19 @@ func (a *Agent) delegateAnswer(msg string) (Reply, bool) {
 // stores (sessions, ledger, notes…) are the same objects: they
 // guard themselves with mutexes / file locks.
 func (a *Agent) CloneForParallelChat() *Agent {
+	a.ensureShared()
 	cp := *a
 	cp.turnDepth = 0
 	cp.confirmedOnce = false
-	cp.pendingThoughts = nil // cada chat declara lo suyo; la cadena se comparte
+	// Identidad y ofertas son del chat que las armó: un clon nunca
+	// hereda el principal+canal+sesión ni el «descárgalo»/«sí» que
+	// esperaba otro chat (cruce de confirmación entre usuarios).
+	cp.confirmID = confirmIdentity{}
+	cp.pendingLocalModel = false
+	cp.pendingOffline = false
+	cp.lastVerifyFailed = false
+	cp.pendingThoughts = nil    // cada chat declara lo suyo; la cadena se comparte
+	cp.reservaBloqueada = false // la compuerta de gasto es del turno que la cerró
 	if a.Router != nil {
 		r := *a.Router
 		cp.Router = &r
@@ -634,9 +692,7 @@ func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
 // references resolve, the model sees the compact context, and the
 // exchange is recorded (compacted deterministically, 0 tokens).
 func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, error) {
-	if a.Sessions == nil {
-		a.Sessions = session.New("")
-	}
+	a.ensureShared()
 	low := strings.ToLower(strings.TrimSpace(msg))
 	switch low {
 	case "/nuevo", "nuevo hilo", "olvida la conversación", "olvida la conversacion", "new thread":
@@ -707,6 +763,22 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 	return rep, err
 }
 
+// stripVocatives quita saludos/vocativos iniciales repetidos para
+// que las intenciones ancladas coincidan («hola, busca…»). Lo usa
+// también el clasificador de reserva: clasifica el mismo texto
+// que el router va a ver.
+func stripVocatives(msg string) string {
+	vocativeRe := regexp.MustCompile(`(?i)^(holaa?|holis|buenas tardes|buenas noches|buenos dias|buenos días|buenas|oye|parce|chase|por favor|porfa)[,\s]+`)
+	for {
+		stripped := vocativeRe.ReplaceAllString(strings.TrimSpace(msg), "")
+		if stripped == "" || stripped == strings.TrimSpace(msg) ||
+			normLow(stripped) == "tardes" || normLow(stripped) == "noches" || normLow(stripped) == "dias" {
+			return strings.TrimSpace(msg)
+		}
+		msg = stripped
+	}
+}
+
 func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Reply, error) {
 	a.wireRouterInfo()
 	// One normalisation for every route: greetings/vocatives first
@@ -714,14 +786,17 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Repeatedly: "oye chase, herramientas" and "hola, por favor,
 	// estado" carry two vocatives; stripping only the first left
 	// the real intent anchored behind the second.
-	vocativeRe := regexp.MustCompile(`(?i)^(holaa?|holis|buenas tardes|buenas noches|buenos dias|buenos días|buenas|oye|parce|chase|por favor|porfa)[,\s]+`)
-	for {
-		stripped := vocativeRe.ReplaceAllString(strings.TrimSpace(msg), "")
-		if stripped == "" || stripped == strings.TrimSpace(msg) ||
-			normLow(stripped) == "tardes" || normLow(stripped) == "noches" || normLow(stripped) == "dias" {
-			break
-		}
-		msg = stripped
+	msg = stripVocatives(msg)
+	// Commander primero (A2A replay): una tarea numerada se parte
+	// ANTES de toda compuerta de mensaje completo. Cada parte
+	// reentra a answerInner y pasa íntegra por integridad,
+	// permisos y su ruta, así que nada se debilita; lo que se
+	// evita es que una sola parte (un secreto pedido, una dosis
+	// sin datos, un DOI fabricado) secuestre o rechace las demás
+	// partes de la tarea. Un «confirma:» pegado a la tarea entera
+	// tampoco se hereda: cada parte que actúa pregunta lo suyo.
+	if rep, ok := a.commanderAnswer(msg, sess); ok {
+		return rep, nil
 	}
 	if rep, ok := a.connectAnswer(msg); ok {
 		return rep, nil
@@ -741,9 +816,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// armó el pendiente (harvest.go). Secretos/prohibidas ya
 	// salieron rechazadas arriba, sin oferta de confirmación.
 	if rep, ok := a.permissionGate(msg, sess); ok {
-		return rep, nil
-	}
-	if rep, ok := a.commanderAnswer(msg, sess); ok {
 		return rep, nil
 	}
 	if rep, ok := a.paquetesNuevosAnswer(msg, sess); ok {
@@ -1072,6 +1144,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rest, ok := strings.CutPrefix(strings.TrimSpace(msg), "gembridge:"); ok {
 		rep, _ := a.bridgeAnswer(rest)
 		return rep, nil
+	}
+	// Compuerta de reserva: el tope diario ya estaba agotado y el
+	// turno corrió sin apartar para que lo local respondiera. Aquí,
+	// donde sí habría gasto de modelo, se frena sin llamar.
+	if a.reservaBloqueada {
+		return Reply{Text: "Presupuesto de reserva agotado: no gasto sin reserva previa. Revisa tu tope diario.", Route: "budget-reserva"}, nil
 	}
 	query := msg
 	if sess != nil {

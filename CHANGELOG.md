@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.43.0] — Backend P2
+
+Nota: [docs/version-0.43.0.md](docs/version-0.43.0.md)
+
 ## [0.42.0] — Frontend e instaladores
 
 Nota: [docs/version-0.42.0.md](docs/version-0.42.0.md)

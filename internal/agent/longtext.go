@@ -562,9 +562,16 @@ func (a *Agent) processLongText(msg string, strong bool) (rep Reply) {
 			}
 			ownerAuthorized = true
 			header += fmt.Sprintf("Costo estimado total: %d tokens, por encima de tu presupuesto diario; lo ejecuto igual por tu orden de comerlo completo y queda registrado. ", estTotal)
+		} else {
+			reserved = estTotal // solo si la reserva sí apartó
 		}
-		reserved = estTotal
+		// Con ownerAuthorized la reserva falló y reserved queda en
+		// 0: liberar estTotal soltaría holds ajenos o dejaría un
+		// error espurio al cierre.
 		defer func() {
+			if reserved <= 0 {
+				return
+			}
 			if err := a.Ledger.Release(reserved, "longtext"); err != nil {
 				rep.Text += "\n⚠️ Gasté y registré, pero no pude liberar la reserva de presupuesto (" + shortErr(err) + "); el día queda contado de forma conservadora hasta revisar el ledger."
 			}
