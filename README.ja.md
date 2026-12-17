@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![ショーケース](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![コロンビアのコーヒー農園で道具を持つシーズー、Chase](docs/assets/hero-chase.webp)
+![Chase、Lucas Mateo Tabares Franco の本物のシーズー](docs/assets/hero-chase.webp)
 
 *ChaseはLucasのシーズーの名前を持つ：小さく、忠実で、常に注意深い。何にでも吠えない。まず見て、計算し、記憶を探す……そして必要なときだけ、モデルと話す。*
 

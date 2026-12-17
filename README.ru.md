@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Витрина](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![Chase, ши-тцу, на колумбийской кофейной ферме со своими инструментами](docs/assets/hero-chase.webp)
+![Chase, настоящий ши-тцу Лукаса Матео Табареса Франко](docs/assets/hero-chase.webp)
 
 *Chase носит имя ши-тцу Lucas: маленький, верный и всегда внимательный. Он лает не на всё. Сначала смотрит, считает, ищет в своей памяти… и только если нужно, говорит с моделью.*
 

@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Schaufenster](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![Chase, der Shih Tzu, auf einer kolumbianischen Kaffeefarm mit seinen Werkzeugen](docs/assets/hero-chase.webp)
+![Chase, der echte Shih Tzu von Lucas Mateo Tabares Franco](docs/assets/hero-chase.webp)
 
 *Chase trägt den Namen von Lucas' Shih Tzu: klein, treu und immer aufmerksam. Er bellt nicht für alles. Zuerst schaut er, rechnet, sucht in seinem Gedächtnis… und nur wenn nötig, spricht er mit dem Modell.*
 

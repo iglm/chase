@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Vitrina](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![Chase, el Shih Tzu, en una finca cafetera colombiana con sus herramientas](docs/assets/hero-chase.webp)
+![Chase, el Shih Tzu verdadero de Lucas Mateo Tabares Franco](docs/assets/hero-chase.webp)
 
 *Chase lleva el nombre del Shih Tzu de Lucas: pequeño, fiel y
 siempre atento. No ladra por todo. Primero mira, calcula,

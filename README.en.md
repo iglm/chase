@@ -23,7 +23,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Showcase](https://img.shields.io/badge/showcase-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![Chase the Shih Tzu on a Colombian coffee farm with his tools](docs/assets/hero-chase.webp)
+![Chase, the real Shih Tzu of Lucas Mateo Tabares Franco](docs/assets/hero-chase.webp)
 
 *Chase is named after Lucas's Shih Tzu: small, loyal and always
 attentive. He does not bark at everything. First he looks,

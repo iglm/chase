@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![展厅](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![Chase，这只西施犬，在哥伦比亚咖啡农场带着它的工具](docs/assets/hero-chase.webp)
+![Chase，Lucas Mateo Tabares Franco 真正的西施犬](docs/assets/hero-chase.webp)
 
 *Chase 以 Lucas 的西施犬命名：小巧、忠诚、始终警觉。它不为一切吠叫。先看、先算、先查记忆……只有必要时，才和模型说话。*
 

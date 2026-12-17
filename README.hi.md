@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![शोकेस](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![कोलंबियाई कॉफ़ी खेत में अपने उपकरणों के साथ शिह त्ज़ु, Chase](docs/assets/hero-chase.webp)
+![Chase, Lucas Mateo Tabares Franco का असली शिह त्ज़ू](docs/assets/hero-chase.webp)
 
 *Chase Lucas के शिह त्ज़ु का नाम धारण करता है: छोटा, वफ़ादार और हमेशा सतर्क। वह हर बात पर नहीं भौंकता। पहले देखता है, गणना करता है, अपनी स्मृति में खोजता है… और केवल ज़रूरत हो तो मॉडल से बात करता है।*
 

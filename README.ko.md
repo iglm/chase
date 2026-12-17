@@ -22,7 +22,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![쇼케이스](https://img.shields.io/badge/vitrina-chase.lucasmateo.cloud-84cc16)](https://chase.lucasmateo.cloud)
 
-![콜롬비아 커피 농장에서 도구를 든 시추, Chase](docs/assets/hero-chase.webp)
+![Chase, Lucas Mateo Tabares Franco의 진짜 시추](docs/assets/hero-chase.webp)
 
 *Chase는 Lucas의 시추 이름을 가졌다: 작고, 충실하고, 항상 주의 깊다. 모든 것에 짖지 않는다. 먼저 보고, 계산하고, 기억을 찾는다… 그리고 필요할 때만 모델과 말한다.*
 
