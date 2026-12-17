@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/skills"
 )
 
@@ -76,8 +77,13 @@ func classifyPermission(msg string) string {
 // Before this, any single message could self-grant the brake by
 // carrying its own "confirma:" prefix — including text pasted from
 // a web page. The store is process-wide because desktop clones the
-// agent per chat request; the key is the hash of the exact
-// normalised order, one use, five minutes.
+// agent per chat request, so the key binds principal + canal +
+// sesión + the exact normalised order: a confirmation armed in one
+// chat/channel can never be spent from another, not even by the
+// same principal in a different session. One use, five minutes.
+// Órdenes prohibidas por diseño (secretos, shell destructiva,
+// borrado total, envío masivo) nunca se arman ni se confirman:
+// no existe «confirma:» que las habilite.
 const pendingConfirmTTL = 5 * time.Minute
 
 var pendingConfirms = struct {
@@ -85,13 +91,51 @@ var pendingConfirms = struct {
 	byHash map[string]time.Time
 }{byHash: map[string]time.Time{}}
 
-func confirmKey(order string) string {
+// confirmIdentity es quién confirma, por dónde y en qué sesión.
+// El ID de sesión ya codifica canal:principal en todos los canales
+// (telegram:<chat>, whatsapp:<from>, terminal:local,
+// desktop:local, desktop:chat:<id>, api:<sesión>).
+type confirmIdentity struct {
+	principal string
+	canal     string
+	sesion    string
+}
+
+func identidadConfirmacion(sess *session.Session) confirmIdentity {
+	if sess == nil {
+		return identidadDesdeID("")
+	}
+	return identidadDesdeID(sess.ID)
+}
+
+// identidadDesdeID deriva principal+canal+sesión del ID de chat.
+// Debe venir del ID, no del objeto Session: en el primer turno de
+// un chat la sesión aún no existe en el store y Get devuelve nil,
+// y sin identidad todos los canales caerían en la misma cubeta.
+func identidadDesdeID(raw string) confirmIdentity {
+	if strings.TrimSpace(raw) == "" {
+		// Sin sesión (CLI/cron interno): cubeta propia, distinta de
+		// cualquier canal con sesión; nunca hereda pendientes ajenos.
+		return confirmIdentity{principal: "local", canal: "sin-sesion", sesion: ""}
+	}
+	id := strings.TrimSpace(raw)
+	canal, principal, ok := strings.Cut(id, ":")
+	if !ok || canal == "" || principal == "" {
+		return confirmIdentity{principal: id, canal: "local", sesion: id}
+	}
+	return confirmIdentity{principal: principal, canal: canal, sesion: id}
+}
+
+func confirmKey(id confirmIdentity, order string) string {
 	norm := strings.Join(strings.Fields(order), " ")
-	sum := sha256.Sum256([]byte(norm))
+	sum := sha256.Sum256([]byte(id.canal + "\x00" + id.principal + "\x00" + id.sesion + "\x00" + norm))
 	return hex.EncodeToString(sum[:])
 }
 
-func registerPendingConfirm(order string) {
+func registerPendingConfirm(id confirmIdentity, order string) {
+	if esProhibidaPorDiseno(order) {
+		return // prohibida por diseño: nunca queda pendiente
+	}
 	now := time.Now()
 	pendingConfirms.Lock()
 	defer pendingConfirms.Unlock()
@@ -103,13 +147,18 @@ func registerPendingConfirm(order string) {
 	if len(pendingConfirms.byHash) >= 64 {
 		return // tope: equipo humilde, nada crece sin límite
 	}
-	pendingConfirms.byHash[confirmKey(order)] = now.Add(pendingConfirmTTL)
+	pendingConfirms.byHash[confirmKey(id, order)] = now.Add(pendingConfirmTTL)
 }
 
 // consumePendingConfirm reports whether order is a live pending
-// confirmation, consuming it either way it matches (one use).
-func consumePendingConfirm(order string) bool {
-	key := confirmKey(order)
+// confirmation for this exact principal+canal+sesión, consuming it
+// either way it matches (one use). Otra identidad no consume ni
+// quema el pendiente ajeno.
+func consumePendingConfirm(id confirmIdentity, order string) bool {
+	if esProhibidaPorDiseno(order) {
+		return false
+	}
+	key := confirmKey(id, order)
 	pendingConfirms.Lock()
 	defer pendingConfirms.Unlock()
 	exp, ok := pendingConfirms.byHash[key]
@@ -120,11 +169,20 @@ func consumePendingConfirm(order string) bool {
 	return time.Now().Before(exp)
 }
 
+var fileTxUndoRe = regexp.MustCompile(`(?i)\b(deshaz|deshacer|revierte|revertir)\b.{0,30}\btransacci`)
+
 // confirmableOrder reports whether msg is the kind of order that
 // asks first somewhere downstream (permission ask, acting hands,
-// MCP/CLI), so its plain form arms the pending confirmation that a
-// later "confirma:" must match. Read-only chat never arms anything.
+// MCP/CLI, deshacer filetx), so its plain form arms the pending
+// confirmation that a later "confirma:" must match. Read-only chat
+// never arms anything, and neither do design-prohibited orders.
 func confirmableOrder(msg string) bool {
+	if esProhibidaPorDiseno(msg) {
+		return false
+	}
+	if fileTxUndoRe.MatchString(msg) {
+		return true
+	}
 	if permissionFor(classifyPermission(msg)) == "ask" {
 		return true
 	}
@@ -161,25 +219,47 @@ func confirmableOrder(msg string) bool {
 	return false
 }
 
-// permissionGate enforces allow/ask/deny before anything runs.
+// permissionGate enforces allow/ask/deny before anything runs —
+// in answerInner it sits before paquetesNuevosAnswer and every
+// other acting route, so no package can bypass it by phrasing.
 // "confirma: <orden>" satisfies ask once, only against a live
-// pending confirmation of that exact order; deny is absolute.
-func (a *Agent) permissionGate(msg string) (Reply, bool) {
+// pending confirmation of that exact order armed by the same
+// principal+canal+sesión; deny is absolute; design-prohibited
+// orders are refused outright and never offered a "confirma:".
+func (a *Agent) permissionGate(msg string, sess *session.Session) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
+	id := a.confirmID
+	if id.canal == "" {
+		id = identidadConfirmacion(sess)
+	}
 	if rest, ok := cutAny(trimmed, "confirma:", "confirm:"); ok {
 		rest = strings.TrimSpace(rest)
-		if a.confirmedOnce || !consumePendingConfirm(rest) {
-			return Reply{Text: "✋ No tengo esa orden esperando confirmación (o ya venció). Pídela primero sin «confirma:» y, si te pregunto, repítela igual con «confirma:».",
+		if esProhibidaPorDiseno(rest) {
+			return rechazoProhibida(rest), true
+		}
+		if a.confirmedOnce || !consumePendingConfirm(id, rest) {
+			return Reply{Text: "✋ No tengo esa orden esperando confirmación en este chat (o ya venció). Pídela primero sin «confirma:» aquí mismo y, si te pregunto, repítela igual con «confirma:».",
 				Route: "permission"}, true
 		}
-		rep, err := a.answerConfirmed(rest)
+		rep, err := a.answerConfirmed(rest, sess)
 		if err != nil {
 			return Reply{Text: err.Error(), Route: "permission"}, true
 		}
 		return rep, true
 	}
+	if esProhibidaPorDiseno(trimmed) {
+		// No se arma, no se ofrece «confirma:» y no se secuestra el
+		// texto específico de integridad/safetyGate aguas abajo.
+		return Reply{}, false
+	}
+	if len([]rune(trimmed)) > longTextRunes {
+		// Documento pegado, no una orden: longTextAnswer lo procesa
+		// por trozos; la compuerta no lo convierte en ask/deny por
+		// contener una URL ni arma pendientes gigantes.
+		return Reply{}, false
+	}
 	if !a.confirmedOnce && confirmableOrder(trimmed) {
-		registerPendingConfirm(trimmed)
+		registerPendingConfirm(id, trimmed)
 	}
 	action := classifyPermission(trimmed)
 	if a.confirmedOnce && permissionFor(action) == "ask" {
@@ -196,13 +276,13 @@ func (a *Agent) permissionGate(msg string) (Reply, bool) {
 	return Reply{}, false
 }
 
-func (a *Agent) answerConfirmed(msg string) (Reply, error) {
-	// Temporarily clear the ask rule for this one call by marking the
-	// environment is wrong; instead run the normal flow with a guard
-	// flag on the agent.
+func (a *Agent) answerConfirmed(msg string, sess *session.Session) (Reply, error) {
+	// Run the normal flow with a guard flag on the agent, keeping
+	// the same session so downstream routes see the same thread
+	// (and identity) that armed and spent the confirmation.
 	a.confirmedOnce = true
 	defer func() { a.confirmedOnce = false }()
-	return a.Answer(msg, false)
+	return a.answer(msg, false, sess)
 }
 
 // doctorHeartbeatAnswer: "doctor" = full health, "heartbeat"/"latido"

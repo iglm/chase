@@ -141,9 +141,17 @@ inversión.
   futuro. **No es ARIMA completo** (sin parte MA ni
   diferenciación automática) y se declara en cada salida. En el
   chat: «línea base ar:» seguido de 21+ precios.
-- **Registro paper con costos:** spread, comisión y
-  deslizamiento restan en cada lado, como se pagarían en real;
-  el motor de riesgo existente veta igual (stop-loss
-  obligatorio, límites y kill switch por pérdida diaria). El
-  backtest histórico sigue sin modelar comisiones y lo declara;
-  el registro paper sí las cobra.
+- **Registro paper y backtest con costos declarados:** spread,
+  comisión y deslizamiento restan en cada lado, como se
+  pagarían en real; el motor de riesgo existente veta igual
+  (stop-loss obligatorio, límites y kill switch por pérdida
+  diaria). Sin costos declarados aplican los conservadores por
+  defecto (spread 0,10 %, comisión 0,05 %/lado, deslizamiento
+  0,05 %/lado, ≈0,30 % ida y vuelta; no son la tarifa de ningún
+  bróker) y cada salida los declara; la estrategia puede
+  declarar los suyos en `costs` de su JSON. La equity es
+  **compuesta** por operación (Π(1+r)−1, no suma de %) y el
+  **Sharpe es por operación** (media/desviación muestral de
+  retornos netos tras costos, tasa libre de riesgo 0, sin
+  anualizar porque la frecuencia no se conoce; con menos de 2
+  operaciones o sin dispersión se declara sin dato).

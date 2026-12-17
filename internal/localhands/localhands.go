@@ -466,6 +466,9 @@ func (h *Hands) Trash(p string) (string, error) {
 	if base == "" && len(h.Roots) > 0 {
 		base = h.Roots[0]
 	}
+	if fi, err := os.Lstat(filepath.Join(base, ".chase-trash")); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("la papelera .chase-trash es un symlink y no muevo nada a través de él")
+	}
 	dir := filepath.Join(base, ".chase-trash", time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -568,6 +571,100 @@ var deniedPrograms = map[string]bool{
 	"find": true, "xargs": true, "awk": true, "sed": true,
 	"cat": true, "head": true, "tail": true, "grep": true, "cp": true,
 	"mv": true, "ls": true, "tar": true, "zip": true, "unzip": true,
+	// Builders, package managers and container tools execute
+	// arbitrary code from the working tree (build scripts, hooks,
+	// postinstall, Dockerfiles): denied by design, and no env
+	// allowlist extension can re-enable them.
+	"go": true, "gofmt": true, "make": true, "gmake": true,
+	"cmake": true, "ninja": true, "bazel": true,
+	"docker": true, "docker-compose": true, "podman": true,
+	"kubectl": true, "helm": true,
+	"npm": true, "npx": true, "yarn": true, "pnpm": true,
+	"pip": true, "pip3": true, "cargo": true, "rustc": true,
+	"gcc": true, "g++": true, "clang": true, "cc": true,
+	"dotnet": true, "msbuild": true, "java": true, "javac": true,
+	"mvn": true, "gradle": true, "terraform": true, "ansible": true,
+	"systemctl": true, "service": true, "kill": true, "killall": true,
+	"taskkill": true, "netsh": true, "sc": true,
+}
+
+// allowedPrograms is the Run allowlist: deny by default. Only
+// read-only, no-code-execution programs run through the hands;
+// anything else is refused even with owner confirmation (the
+// confirmation authorises the action, not a new program). The
+// owner may extend it with CHASE_LOCAL_EXEC_ALLOW="prog1,prog2",
+// but deniedPrograms always wins over that extension.
+var allowedPrograms = map[string]bool{
+	"git": true, "echo": true, "whoami": true, "hostname": true,
+	"date": true, "uname": true, "id": true, "pwd": true,
+	"ver": true, "systeminfo": true,
+}
+
+func programAllowed(prog string) bool {
+	if deniedPrograms[prog] {
+		return false
+	}
+	if allowedPrograms[prog] {
+		return true
+	}
+	for _, extra := range strings.FieldsFunc(os.Getenv("CHASE_LOCAL_EXEC_ALLOW"), func(r rune) bool {
+		return r == ',' || r == ';' || r == ' '
+	}) {
+		if strings.EqualFold(strings.TrimSuffix(strings.ToLower(extra), ".exe"), prog) {
+			return true
+		}
+	}
+	return false
+}
+
+// gitReadOnlySubcommands: git is allowed only to look, never to
+// write config, run hooks/pagers/external diff, or move refs.
+// Flags that smuggle execution or file writes (-c, --exec,
+// --output, --ext-diff, pager config) are refused anywhere.
+var gitReadOnlySubcommands = map[string]bool{
+	"status": true, "log": true, "diff": true, "branch": true,
+	"rev-parse": true, "describe": true, "ls-files": true,
+	"version": true, "--version": true, "--help": true,
+}
+
+func checkAllowedArgs(prog string, argv []string) error {
+	switch prog {
+	case "git":
+		if len(argv) < 2 || !gitReadOnlySubcommands[strings.ToLower(argv[1])] {
+			return fmt.Errorf("git solo en lectura (status, log, diff, branch, rev-parse, describe, ls-files); ese subcomando no corre por mis manos")
+		}
+		for _, arg := range argv[1:] {
+			low := strings.ToLower(arg)
+			if low == "-c" || strings.HasPrefix(low, "-c") && len(low) > 2 ||
+				strings.Contains(low, "pager") || strings.Contains(low, "exec") ||
+				strings.HasPrefix(low, "--output") || strings.HasPrefix(low, "--ext-diff") ||
+				strings.HasPrefix(low, "--textconv") || strings.HasPrefix(low, "--upload-pack") ||
+				strings.HasPrefix(low, "--receive-pack") || strings.HasPrefix(low, "--config") ||
+				low == "-o" || strings.HasPrefix(low, "--open-files") {
+				return fmt.Errorf("ese argumento de git puede ejecutar o escribir y no lo acepto: %s", arg)
+			}
+		}
+		if strings.EqualFold(argv[1], "branch") {
+			for _, arg := range argv[2:] {
+				switch strings.ToLower(arg) {
+				case "-a", "-r", "-v", "-vv", "--list", "--show-current", "--all", "--remotes":
+				default:
+					return fmt.Errorf("git branch solo para listar; «%s» movería o borraría ramas", arg)
+				}
+			}
+		}
+	case "date":
+		for _, arg := range argv[1:] {
+			if !strings.HasPrefix(arg, "+") {
+				return fmt.Errorf("date solo para consultar la hora, no para cambiarla")
+			}
+		}
+	case "whoami", "hostname", "id", "pwd", "ver":
+		if len(argv) > 1 {
+			return fmt.Errorf("«%s» corre sin argumentos por mis manos", prog)
+		}
+	}
+	return nil
 }
 
 // Run executes ONE allowlisted-style program with fixed argv (no
@@ -587,7 +684,13 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 	prog := strings.ToLower(filepath.Base(argv[0]))
 	prog = strings.TrimSuffix(prog, ".exe")
 	if deniedPrograms[prog] {
-		return "", fmt.Errorf("«%s» está en mi lista prohibida (destructivo o shell); te explico una forma segura si quieres", prog)
+		return "", fmt.Errorf("«%s» está prohibido por diseño (destructivo, shell o ejecuta código del árbol: builders/gestores/contenedores); ni con confirmación corre por mis manos", prog)
+	}
+	if !programAllowed(prog) {
+		return "", fmt.Errorf("«%s» no está en mi lista permitida de programas (git en lectura, echo, whoami, hostname, date, uname, id, pwd); lo demás no corre por mis manos ni con confirmación. El dueño puede ampliarla con CHASE_LOCAL_EXEC_ALLOW, salvo los prohibidos por diseño", prog)
+	}
+	if err := checkAllowedArgs(prog, argv); err != nil {
+		return "", err
 	}
 	// Arguments must not point at sensitive paths or outside roots.
 	for _, arg := range argv[1:] {
@@ -600,7 +703,13 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 			}
 		}
 	}
-	dir := h.Home
+	dir := ""
+	if len(h.Roots) > 0 {
+		dir = h.Roots[0]
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			dir = real
+		}
+	}
 	if cwd != "" {
 		if dir, err = h.Resolve(cwd); err != nil {
 			return "", err
@@ -616,11 +725,17 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 		ku := strings.ToUpper(k)
 		if strings.Contains(ku, "KEY") || strings.Contains(ku, "TOKEN") ||
 			strings.Contains(ku, "SECRET") || strings.Contains(ku, "PASSWORD") ||
-			strings.Contains(ku, "CREDENTIAL") {
+			strings.Contains(ku, "CREDENTIAL") || strings.Contains(ku, "AUTH") ||
+			strings.Contains(ku, "BEARER") || strings.Contains(ku, "SESSION") ||
+			strings.Contains(ku, "COOKIE") || strings.Contains(ku, "PRIVATE") ||
+			strings.HasPrefix(ku, "GIT_CONFIG") || ku == "GIT_EXTERNAL_DIFF" ||
+			ku == "GIT_PAGER" || ku == "PAGER" {
 			continue
 		}
 		cmd.Env = append(cmd.Env, kv)
 	}
+	// Pagers/external diff never execute under the hands.
+	cmd.Env = append(cmd.Env, "GIT_PAGER=cat", "PAGER=cat", "GIT_TERMINAL_PROMPT=0")
 	out, runErr := cmd.CombinedOutput()
 	text := strings.TrimSpace(string(out))
 	if r := []rune(text); len(r) > 6000 {
@@ -676,6 +791,6 @@ func (h *Hands) Describe() string {
 		"• Actuar pidiéndote confirmación antes: «crea carpeta Proyectos», «escribe en notas.txt: …», «copia a.txt a Documentos/b.txt», «abre la calculadora», «ejecuta git status».\n" +
 		"• Nunca borro de verdad: «manda a la papelera X» lo mueve a .chase-trash y se recupera.\n" +
 		"• Nunca toco claves ni credenciales, ni salgo de tus carpetas autorizadas: " + roots + "\n" +
-		"• Sin shell arbitrario: un programa por vez, sin tuberías, con tiempo límite y salida recortada.\n" +
+		"• Sin shell arbitrario y con lista permitida de programas (git en lectura, echo, whoami, hostname, date, uname, id, pwd): go, make, docker, npm y demás builders/gestores están prohibidos por diseño, ni con confirmación. Un programa por vez, sin tuberías, con tiempo límite y salida recortada.\n" +
 		"En el celular igual, dentro de las carpetas que la app puede ver. Dime qué quieres hacer en tu equipo y lo hago."
 }

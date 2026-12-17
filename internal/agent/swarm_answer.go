@@ -67,6 +67,36 @@ func swarmWorkers() int {
 	return 4
 }
 
+// declaredLimitsES/EN: límites reales de voz, OCR y correo,
+// declarados en la ayuda general y en el onboarding para que
+// nadie prometa de más. Salen del código vigente: voz/dictado
+// del dispositivo primero y sin TTS/transcripción local propia
+// (modelcmd auxLocalGap), PDF escaneado sin OCR inventado
+// (onboarding) y correo solo lectura que nunca envía
+// (mailcloud_answer).
+const declaredLimitsES = "Límites declarados, sin maquillaje:\n" +
+	"• Voz: la voz y el dictado de tu dispositivo van primero; todavía no tengo TTS ni transcripción local propios (API opcional si la configuras).\n" +
+	"• OCR/fotos: mi modelo local es solo texto y no finjo ver; un PDF escaneado te lo declaro y no invento su texto. OCR solo donde el equipo trae motor (p. ej. el teléfono); sin motor, la foto no sale del equipo y puedes pegarme o dictarme el texto.\n" +
+	"• Correo: solo lectura y solo si lo conectas; reviso y listo tus correos, pero nunca envío ni borro nada por mi cuenta."
+
+const declaredLimitsEN = "Declared limits, no makeup:\n" +
+	"• Voice: your device voice and dictation come first; I have no local TTS or transcription of my own yet (optional API if you configure one).\n" +
+	"• OCR/photos: my local model is text-only and I never pretend to see; scanned PDFs are declared, never invented. OCR only where the device ships an engine (e.g. the phone); without one the photo never leaves the device — paste or dictate the text.\n" +
+	"• Mail: read-only and only if you connect it; I list and read your mail, but I never send or delete anything on my own."
+
+// generalHelpRe: la ayuda general («/help», «ayuda», «qué
+// puedes hacer») también trae el enjambre y los límites
+// declarados; antes solo aparecían preguntando por swarm.
+var generalHelpRe = regexp.MustCompile(`(?i)^[¿¡]?(/help|/ayuda|ayuda|help|que puedes hacer|qué puedes hacer|para que sirves|para qué sirves|what can you do)[?.!]?$`)
+
+func swarmHelpSection() string {
+	return "🐝 En paralelo / subagentes / swarm: dime «en paralelo: cuánto es 2+2; convierte 5 kg a libras», «subagentes: revisa el costo; busca el riesgo» o «swarm: tarea 1; tarea 2» y despliego trabajadores a la vez (también se activa solo con listas o avalanchas). Lo consecuente (borrar, enviar, pagar, publicar) nunca corre dentro del enjambre: vuelve para tu confirmación una por una. Detalle completo: «¿qué es swarm?»."
+}
+
+func swarmHelpSectionEN() string {
+	return "🐝 Parallel / subagents / swarm: say «en paralelo: cuánto es 2+2; convierte 5 kg a libras», «subagentes: revisa el costo; busca el riesgo» or «swarm: tarea 1; tarea 2» and I fan workers out at once (it also triggers on its own with lists or avalanches). Consequential actions (delete, send, pay, publish) never run inside the swarm: they come back for your one-by-one confirmation. Full detail: «¿qué es swarm?»."
+}
+
 func swarmHelp() string {
 	return "🐝 En paralelo, subagentes y Swarm, en lenguaje natural y sin comandos:\n\n" +
 		"• Varias herramientas a la vez: «en paralelo: cuánto es 2+2; convierte 5 kg a libras; sha256 de hola» — las locales corren al mismo tiempo, a 0 tokens.\n" +
@@ -79,6 +109,29 @@ func swarmHelp() string {
 // swarmAnswer claims the parallel/subagent/swarm intents.
 func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
+	if generalHelpRe.MatchString(trimmed) {
+		en := strings.Contains(normLow(trimmed), "what can you do") || normLow(trimmed) == "help"
+		base := ""
+		if a.Router != nil {
+			ask := "/help"
+			if en {
+				ask = "help"
+			}
+			if res, ok := a.routeGuarded(ask); ok {
+				base = res.Answer
+			}
+		}
+		if en {
+			if base == "" {
+				base = "I'm Chase 🐶. Ask me in plain words."
+			}
+			return Reply{Text: base + "\n" + swarmHelpSectionEN() + "\n" + declaredLimitsEN, Route: "help"}, true
+		}
+		if base == "" {
+			base = "Soy Chase 🐶. Pregúntame en palabras normales."
+		}
+		return Reply{Text: base + "\n" + swarmHelpSection() + "\n" + declaredLimitsES, Route: "help"}, true
+	}
 	if m := swarmRecoveryRe.FindStringSubmatch(trimmed); m != nil {
 		tema := strings.TrimSpace(m[1])
 		text := "Estrategia de recuperación: si un subagente falla buscando " + tema + ", reintento con una alternativa distinta sin devolverte la tarea: primero memoria y notas locales, después búsqueda web con otra consulta, y si aun así falta evidencia declaro exactamente el dato que falta con fuente y fecha. El resto del enjambre sigue en paralelo y el fallo de uno no tumba los demás."

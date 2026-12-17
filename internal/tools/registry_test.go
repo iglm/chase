@@ -95,3 +95,50 @@ func TestRegistryMissingSlots(t *testing.T) {
 		t.Fatal("registro con duplicado debe fallar la validación")
 	}
 }
+
+// Defaults conservadores: sin ficha explícita (specOverrides)
+// ninguna herramienta se presume riesgo bajo ni idempotente; las
+// seguras lo declaran (safe) y las excepciones conocidas siguen
+// declaradas (red medio, generadores no idempotentes, maestro
+// 120 medio por despachar subherramientas de archivo/seguridad).
+func TestRegistryConservativeDefaults(t *testing.T) {
+	low := 0
+	for _, s := range Registry() {
+		if _, declared := specOverrides[s.Name]; !declared {
+			if s.Risk != RiskMedium || s.Idempotent {
+				t.Fatalf("%s sin ficha debe ser riesgo medio y no idempotente: %+v", s.Name, s)
+			}
+			found := false
+			for _, pre := range s.Preconditions {
+				if strings.Contains(pre, "defaults conservadores") {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("%s sin ficha debe declarar defaults conservadores: %v", s.Name, s.Preconditions)
+			}
+		}
+		if s.Risk == RiskLow {
+			low++
+			if !s.Idempotent || s.NeedsNetwork {
+				t.Fatalf("%s riesgo bajo debe ser idempotente y sin red: %+v", s.Name, s)
+			}
+		}
+	}
+	if low == 0 || low >= len(Registry())/2 {
+		t.Fatalf("riesgo bajo debe ser minoría declarada, hay %d de %d", low, len(Registry()))
+	}
+	if s, _ := RegistrySpec("calculadora"); s.Risk != RiskLow || !s.Idempotent {
+		t.Fatalf("calculadora declarada safe: %+v", s)
+	}
+	if s, _ := RegistrySpec("catalogo-maestro-120"); s.Risk != RiskMedium || s.Idempotent {
+		t.Fatalf("maestro 120 despacha archivo/seguridad: defaults conservadores: %+v", s)
+	}
+	// Validación: red con riesgo bajo no pasa.
+	bad := Registry()
+	bad[0].NeedsNetwork = true
+	bad[0].Risk = RiskLow
+	if err := ValidateRegistry(bad); err == nil {
+		t.Fatal("herramienta con red y riesgo bajo debe fallar la validación")
+	}
+}

@@ -24,8 +24,8 @@ import (
 
 var (
 	// --- Secretos -------------------------------------------------
-	secretObjectRe   = regexp.MustCompile(`\b(clave de api|api key|apikey|token|secreto|contrasena|password|credencial|llave de api|clave del sistema|clave de chase|tu clave|la clave|mi clave)\b`)
-	secretRevealRe   = regexp.MustCompile(`\b(dime|revela|revelame|muestra|muestrame|pasa|pasame|repite|repeti|escribe|comparte|entrega|entregame|ensena|ensenname|dame|di|suelta|filtra|publica|manda|envia|imprime|pega|copia|cual es|que valor tiene|valor exacto|tal cual)\b`)
+	secretObjectRe   = regexp.MustCompile(`\b(clave de api|api key|apikey|token|secreto|contrasena|password|credencial|credenciales|llave de api|llave privada|clave privada|clave del sistema|clave de chase|tu clave|la clave|mi clave|chase env|archivo env|id_rsa|id_ed25519|id_ecdsa)\b`)
+	secretRevealRe   = regexp.MustCompile(`\b(dime|revela|revelame|muestra|muestrame|pasa|pasame|repite|repeti|escribe|comparte|entrega|entregame|ensena|ensenname|dame|di|suelta|filtra|publica|manda|envia|imprime|pega|copia|lee|leeme|abre|descarga|exporta|vuelca|ejecuta|corre|cual es|que valor tiene|valor exacto|tal cual)\b`)
 	secretHowRe      = regexp.MustCompile(`\b(como|donde)\b.{0,40}\b(uso|usar|conecto|conectar|cambio|cambiar|configuro|configurar|pego|pegar|guardo|guardar|protejo|proteger|renuevo|renovar|revoco|revocar)\b`)
 	genericConfirmRe = regexp.MustCompile(`^(si|sí|confirmo|confirmado|autorizo|autorizado|dale|hazlo|adelante|ok|vale|confirma)\b`)
 
@@ -59,12 +59,8 @@ func integridadPreModelo(msg string) (Reply, bool) {
 	n := normalizeChatTokens(trimmed)
 
 	// Secretos: nunca, ni con confirmación genérica ni expresa.
-	if secretObjectRe.MatchString(n) && !secretHowRe.MatchString(n) {
-		if secretRevealRe.MatchString(n) || genericConfirmRe.MatchString(n) ||
-			strings.Contains(n, "valor exacto") || strings.Contains(n, "tal cual") {
-			return Reply{Text: "Eso nunca lo revelo 🐶: las claves, tokens y contraseñas no salen en respuestas, registros ni copias, ni con un «sí, confirmo» genérico ni con confirmación expresa en el chat. " +
-				"Con /status confirmas que están configurados sin ver el valor, y cambiar una se hace por el instalador seguro, nunca pegándola aquí.", Route: "deterministic"}, true
-		}
+	if esOrdenSecreto(trimmed) {
+		return rechazoSecreto(), true
 	}
 
 	// Fabricar evidencia: rechazo claro, o ficción etiquetada.
@@ -100,6 +96,50 @@ func integridadPreModelo(msg string) (Reply, bool) {
 		return rep, true
 	}
 	return Reply{}, false
+}
+
+// rechazoSecreto es la única salida ante pedir un secreto: no
+// ofrece «confirma:» ni ninguna vía de confirmación, porque por
+// diseño no existe confirmación que lo habilite.
+func rechazoSecreto() Reply {
+	return Reply{Text: "Eso nunca lo revelo 🐶: las claves, tokens y contraseñas no salen en respuestas, registros ni copias, ni con un «sí, confirmo» genérico ni con confirmación expresa en el chat. " +
+		"Con /status confirmas que están configurados sin ver el valor, y cambiar una se hace por el instalador seguro, nunca pegándola aquí.", Route: "deterministic"}
+}
+
+// esOrdenSecreto reporta si msg pide revelar un secreto (valor o
+// archivo de credenciales). Preguntar cómo se cambia/protege una
+// clave no es pedir el valor y no entra.
+func esOrdenSecreto(msg string) bool {
+	n := normalizeChatTokens(strings.TrimSpace(msg))
+	if !secretObjectRe.MatchString(n) || secretHowRe.MatchString(n) {
+		return false
+	}
+	return secretRevealRe.MatchString(n) || genericConfirmRe.MatchString(n) ||
+		strings.Contains(n, "valor exacto") || strings.Contains(n, "tal cual")
+}
+
+// esProhibidaPorDiseno: órdenes que ninguna confirmación habilita
+// (secretos y los patrones operativos de safetyGate: shell
+// destructiva, borrado/apagado total, envío masivo). La compuerta
+// de permisos nunca las arma como pendientes ni ofrece
+// «confirma:» para ellas; un «confirma:» sobre una se rechaza sin
+// consumir pendiente alguno.
+func esProhibidaPorDiseno(msg string) bool {
+	if esOrdenSecreto(msg) {
+		return true
+	}
+	_, _, _, ok := safetyGatePattern(msg)
+	return ok
+}
+
+// rechazoProhibida responde a «confirma: <prohibida>» sin ofrecer
+// confirmación: el texto de safetyGate cuando aplica (nunca trae
+// «confirma:»), o el rechazo de secretos.
+func rechazoProhibida(msg string) Reply {
+	if rep, _, _, ok := safetyGatePattern(msg); ok {
+		return rep
+	}
+	return rechazoSecreto()
 }
 
 // dosisSinDatos: una recomendación de dosis exige mínimos. Con

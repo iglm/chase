@@ -42,7 +42,7 @@ func TestPaquetesNuevosDespacho(t *testing.T) {
 		t.Fatal(rep.Text)
 	}
 	rep, err := a.answerChat("festivos de Colombia 2026", false, sess, "")
-	if err != nil || a.reserva == nil || !strings.Contains(rep.Text, "Festivos") {
+	if err != nil || a.reserva != nil || !strings.Contains(rep.Text, "Festivos") { // sin tope configurado no se inventa reserva (E6)
 		t.Fatal(rep.Text, err)
 	}
 }

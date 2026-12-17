@@ -11,11 +11,12 @@ package tools
 // silencio.
 //
 // Las herramientas del núcleo traen slots y precondiciones
-// explícitos (specOverrides); el resto hereda el contrato común
-// de las herramientas locales: entrada de texto con slots
-// completos, 0 tokens, sin red, riesgo bajo e idempotente,
-// salvo las excepciones declaradas (red, inspección de archivo,
-// generadores aleatorios). El positivo dorado son los ejemplos
+// explícitos (specOverrides) y solo ellas pueden declararse
+// seguras (safe: riesgo bajo e idempotente). El resto hereda
+// defaults CONSERVADORES: riesgo medio y NO idempotente hasta
+// que alguien declare su ficha — una herramienta sin ficha no
+// se presume inocua ni repetible sin efectos. El positivo
+// dorado son los ejemplos
 // del catálogo, que Try debe reclamar siempre; el negativo es
 // una mención conversacional sin slots, que Try no debe
 // secuestrar.
@@ -101,7 +102,11 @@ type specOverride struct {
 	risk          Risk
 	needsNetwork  bool
 	notIdempotent bool
-	negative      []string
+	// safe declara explícitamente riesgo bajo + idempotente
+	// (cálculo/texto puro local). Sin safe ni risk, manda el
+	// default conservador: riesgo medio, no idempotente.
+	safe     bool
+	negative []string
 }
 
 func req(name, kind, desc string) Slot {
@@ -113,64 +118,76 @@ func opt(name, kind, desc string) Slot {
 
 var specOverrides = map[string]specOverride{
 	"calculadora": {
+		safe:          true,
 		slots:         []Slot{req("expresion", "numero", "expresión aritmética completa")},
 		preconditions: []string{"expresión válida sin variables", "divisor distinto de cero"},
 		negative:      []string{"cuánto es el café de la finca este año"},
 	},
 	"conversiones": {
+		safe:          true,
 		slots:         []Slot{req("cantidad", "numero", "cantidad a convertir"), req("unidad_origen", "unidad", "unidad de la cantidad"), req("unidad_destino", "unidad", "unidad pedida")},
 		preconditions: []string{"ambas unidades de la misma magnitud y conocidas"},
 		equivalents:   []string{"arroba = 12,5 kg", "carga de café = 125 kg", "fanegada = 6.400 m²", "hectárea = 10.000 m²"},
 		negative:      []string{"convierte la finca a café orgánico"},
 	},
 	"fechas": {
+		safe:          true,
 		slots:         []Slot{req("fecha", "fecha", "fecha o par de fechas"), opt("dias", "numero", "días a sumar/restar")},
 		preconditions: []string{"fecha válida en formato reconocible"},
 		negative:      []string{"qué día tan bonito hace en la finca"},
 	},
 	"porcentaje": {
+		safe:          true,
 		slots:         []Slot{req("porcentaje", "numero", "tanto por ciento"), req("cantidad", "numero", "base del cálculo")},
 		preconditions: []string{"base distinta de cero al pedir qué porcentaje es una parte"},
 		negative:      []string{"qué porcentaje de la finca está en café"},
 	},
 	"interes-simple": {
+		safe:          true,
 		slots:         []Slot{req("capital", "numero", "capital inicial"), req("tasa_anual", "numero", "tasa anual %"), req("plazo", "numero", "plazo en años o meses")},
 		preconditions: []string{"capital, tasa y plazo presentes; sin ellos no se inventa ninguno"},
 		negative:      []string{"el interés por el café simple de la vereda"},
 	},
 	"interes-compuesto": {
+		safe:          true,
 		slots:         []Slot{req("capital", "numero", "capital inicial"), req("tasa_anual", "numero", "tasa anual %"), req("plazo", "numero", "plazo en años o meses")},
 		preconditions: []string{"capital, tasa y plazo presentes; sin ellos no se inventa ninguno"},
 		negative:      []string{"qué opinas del interés compuesto de los bancos"},
 	},
 	"densidad-siembra": {
+		safe:          true,
 		slots:         []Slot{req("distancia_surcos", "numero", "distancia entre surcos en m"), req("distancia_plantas", "numero", "distancia entre plantas en m")},
 		preconditions: []string{"distancias positivas"},
 		equivalents:   []string{"tresbolillo = 1,1547 × cuadro"},
 		negative:      []string{"la densidad de siembra de la vereda es alta"},
 	},
 	"dosis-fertilizante": {
+		safe:          true,
 		slots:         []Slot{req("dosis_kg_ha", "numero", "dosis en kg/ha"), opt("area_ha", "numero", "área en hectáreas"), opt("densidad", "numero", "plantas por hectárea")},
 		preconditions: []string{"dosis presente y área o densidad para llevarla a totales/gramos por planta"},
 		equivalents:   []string{"bulto = 50 kg salvo que se diga otro peso"},
 		negative:      []string{"la dosis de fertilizante de la finca vecina"},
 	},
 	"regla-de-tres": {
+		safe:          true,
 		slots:         []Slot{req("a", "numero", "primer término"), req("b", "numero", "equivalente de a"), req("c", "numero", "término a resolver")},
 		preconditions: []string{"a distinto de cero", "proporción directa declarada"},
 		negative:      []string{"qué opinas de la regla de tres en la escuela"},
 	},
 	"promedio": {
+		safe:          true,
 		slots:         []Slot{req("valores", "lista", "lista de números")},
 		preconditions: []string{"al menos un valor numérico"},
 		negative:      []string{"en promedio la finca produce bien"},
 	},
 	"texto": {
+		safe:          true,
 		slots:         []Slot{req("texto", "texto", "texto a transformar/contar")},
 		preconditions: []string{"texto presente tras el comando"},
 		negative:      []string{"qué opinas de contar palabras en un poema"},
 	},
 	"hash-sha256": {
+		safe:          true,
 		slots:         []Slot{req("texto", "texto", "texto a resumir")},
 		preconditions: []string{"texto presente; el punto final es contenido"},
 		negative:      []string{"el hash de la conversación de ayer"},
@@ -189,16 +206,19 @@ var specOverrides = map[string]specOverride{
 		negative:      []string{"la contraseña del wifi de la finca"},
 	},
 	"json": {
+		safe:          true,
 		slots:         []Slot{req("json", "texto", "documento JSON")},
 		preconditions: []string{"JSON presente tras el comando"},
 		negative:      []string{"el json de la cosecha pasada"},
 	},
 	"base64": {
+		safe:          true,
 		slots:         []Slot{req("texto", "texto", "texto a codificar o decodificar"), req("direccion", "texto", "codifica o decodifica")},
 		preconditions: []string{"dirección explícita; al decodificar, alfabeto Base64 válido"},
 		negative:      []string{"el base64 de la foto de la finca"},
 	},
 	"url": {
+		safe:          true,
 		slots:         []Slot{req("texto", "texto", "texto a codificar o decodificar"), req("direccion", "texto", "encode o decode")},
 		preconditions: []string{"dirección explícita"},
 		negative:      []string{"la url de la página de la finca"},
@@ -227,6 +247,7 @@ var specOverrides = map[string]specOverride{
 		negative:      []string{"el catálogo maestro de la finca"},
 	},
 	"chase-negocios": {
+		safe:          true,
 		slots:         []Slot{req("datos", "lista", "cifras del cálculo de negocio")},
 		preconditions: []string{"dato ausente o división por cero = sin_dato declarado, nunca inventado"},
 		negative:      []string{"qué opinas del valor ganado en los proyectos"},
@@ -274,12 +295,18 @@ func Registry() []Spec {
 			},
 			CostTokens:   t.CostTokens,
 			NeedsNetwork: t.NeedsNetwork,
-			Risk:         RiskLow,
-			Idempotent:   true,
-			Positive:     append([]string(nil), t.Examples...),
-			Negative:     []string{"qué opinas de " + t.Name + " en la finca y del clima de mañana"},
+			// Defaults conservadores: sin ficha explícita no se
+			// presume riesgo bajo ni idempotencia.
+			Risk:       RiskMedium,
+			Idempotent: false,
+			Positive:   append([]string(nil), t.Examples...),
+			Negative:   []string{"qué opinas de " + t.Name + " en la finca y del clima de mañana"},
 		}
 		if ov, ok := specOverrides[t.Name]; ok {
+			if ov.safe {
+				s.Risk = RiskLow
+				s.Idempotent = true
+			}
 			if len(ov.slots) > 0 {
 				s.Slots = ov.slots
 			}
@@ -301,6 +328,10 @@ func Registry() []Spec {
 			if len(ov.negative) > 0 {
 				s.Negative = ov.negative
 			}
+		}
+		if _, declared := specOverrides[t.Name]; !declared {
+			s.Preconditions = append(s.Preconditions,
+				"sin ficha explícita: defaults conservadores (riesgo medio, no idempotente) hasta declarar slots/riesgo propios")
 		}
 		if !s.NeedsNetwork {
 			s.Preconditions = append(s.Preconditions, "sin red: corre offline a 0 tokens")
@@ -366,6 +397,12 @@ func ValidateRegistry(specs []Spec) error {
 		}
 		if s.CostTokens < 0 {
 			return fmt.Errorf("%s: costo negativo", s.Name)
+		}
+		if s.NeedsNetwork && s.Risk == RiskLow {
+			return fmt.Errorf("%s: con red no puede declararse riesgo bajo", s.Name)
+		}
+		if s.Risk == RiskConsequential && s.Idempotent {
+			return fmt.Errorf("%s: consecuente no puede declararse idempotente sin más", s.Name)
 		}
 		if len(s.Positive) == 0 || len(s.Negative) == 0 {
 			return fmt.Errorf("%s: corpus dorado incompleto (positivo %d, negativo %d)",

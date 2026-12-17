@@ -263,3 +263,34 @@ func TestRFM(t *testing.T) {
 		t.Errorf("csv rfm: %v skipped=%d err=%v", txs2, skipped, err)
 	}
 }
+
+func TestParseNumberMilesColombianos(t *testing.T) {
+	cases := map[string]float64{
+		"9.500":     9500,
+		"2.000":     2000,
+		"$9.500":    9500,
+		"1.234.567": 1234567,
+		"1.234,56":  1234.56,
+		"9500":      9500,
+		"2,5":       2.5,
+		"0.500":     0.5,
+		"1234.56":   1234.56,
+	}
+	for in, want := range cases {
+		got, err := parseNumber(in)
+		if err != nil || got != want {
+			t.Errorf("parseNumber(%q) = %v,%v; esperaba %v", in, got, err, want)
+		}
+	}
+	kilos, err := parseNumber("2.100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	precio, err := parseNumber("9.500")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total := kilos * precio; total != 19950000 {
+		t.Errorf("2.100 kg x 9.500 = %v; esperaba 19950000", total)
+	}
+}

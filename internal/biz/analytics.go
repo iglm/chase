@@ -71,7 +71,9 @@ func Pareto(items []NamedAmount) ([]ParetoRow, error) {
 }
 
 // parseNumber acepta "1234.56", "1234,56" y "1.234,56" (miles con
-// punto y decimal con coma, formato común en Colombia).
+// punto y decimal con coma, formato común en Colombia). Un punto que
+// agrupa miles es miles: "9.500" y "$9.500" valen 9500, nunca 9,5;
+// "0.500" sigue siendo decimal.
 func parseNumber(s string) (float64, error) {
 	s = strings.TrimSpace(strings.Trim(s, "\"' $"))
 	if s == "" {
@@ -82,8 +84,37 @@ func parseNumber(s string) (float64, error) {
 		s = strings.Replace(s, ",", ".", 1)
 	} else if strings.Contains(s, ",") {
 		s = strings.Replace(s, ",", ".", 1)
+	} else if esMilesConPunto(s) {
+		s = strings.ReplaceAll(s, ".", "")
 	}
 	return strconv.ParseFloat(s, 64)
+}
+
+// esMilesConPunto reconoce miles con punto es-CO: primer grupo de
+// 1-3 dígitos sin cero inicial y grupos siguientes de tres
+// ("9.500", "1.234.567"). "0.500" no califica: es decimal.
+func esMilesConPunto(s string) bool {
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "-"), "+")
+	parts := strings.Split(s, ".")
+	if len(parts) < 2 || len(parts[0]) == 0 || len(parts[0]) > 3 || parts[0][0] == '0' {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+		for i := 0; i < len(p); i++ {
+			if p[i] < '0' || p[i] > '9' {
+				return false
+			}
+		}
+	}
+	for _, p := range parts[1:] {
+		if len(p) != 3 {
+			return false
+		}
+	}
+	return true
 }
 
 func readCSVRows(r io.Reader) ([][]string, error) {

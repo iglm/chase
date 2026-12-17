@@ -50,11 +50,12 @@ func TestConfirmaSinPendienteNoEjecuta(t *testing.T) {
 }
 
 func TestPendienteConfirmacionVence(t *testing.T) {
-	registerPendingConfirm("crea carpeta Efimera")
+	id := identidadConfirmacion(nil)
+	registerPendingConfirm(id, "crea carpeta Efimera")
 	pendingConfirms.Lock()
-	pendingConfirms.byHash[confirmKey("crea carpeta Efimera")] = time.Now().Add(-time.Minute)
+	pendingConfirms.byHash[confirmKey(id, "crea carpeta Efimera")] = time.Now().Add(-time.Minute)
 	pendingConfirms.Unlock()
-	if consumePendingConfirm("crea carpeta Efimera") {
+	if consumePendingConfirm(id, "crea carpeta Efimera") {
 		t.Fatal("pendiente vencido no debe valer")
 	}
 }

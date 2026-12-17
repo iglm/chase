@@ -108,3 +108,34 @@ func TestSwarmGateDebugUnitario(t *testing.T) {
 		t.Fatalf("debug partido en enjambre: %v", tasks)
 	}
 }
+
+func TestParseNumMilesColombianos(t *testing.T) {
+	cases := map[string]float64{
+		"9.500":     9500,
+		"2.000":     2000,
+		"$9.500":    9500,
+		"1.234.567": 1234567,
+		"1.234,56":  1234.56,
+		"9500":      9500,
+		"2,5":       2.5,
+		"0.500":     0.5,
+		"1234.56":   1234.56,
+	}
+	for in, want := range cases {
+		got, ok := parseNum(in)
+		if !ok || got != want {
+			t.Errorf("parseNum(%q) = %v,%v; esperaba %v", in, got, ok, want)
+		}
+	}
+	kilos, ok := parseNum("2.100")
+	if !ok {
+		t.Fatal("parseNum(2.100) falló")
+	}
+	precio, ok := parseNum("9.500")
+	if !ok {
+		t.Fatal("parseNum(9.500) falló")
+	}
+	if total := kilos * precio; total != 19950000 {
+		t.Errorf("2.100 kg x 9.500 = %v; esperaba 19950000", total)
+	}
+}

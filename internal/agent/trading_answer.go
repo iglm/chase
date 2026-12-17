@@ -96,11 +96,16 @@ func (a *Agent) tradingAnswer(msg string) (Reply, bool) {
 		if err != nil {
 			return det("🟡 Backtest no corrió: " + shortErr(err))
 		}
-		return det(fmt.Sprintf("📈 Backtest ema-rsi-ejemplo %s %s (%d velas públicas, 0 tokens, sin comisiones):\n"+
-			"operaciones=%d · win rate=%.1f%% · profit factor=%.2f · max drawdown=%.2f%% · expectancy=%.3f%% · neto=%.2f%%\n"+
-			"Pasado simulado, no promesa ni asesoría financiera. Tu estrategia propia: strategies/*.json (docs/TRADING.md).",
+		sharpe := "sin dato (≥2 operaciones con dispersión)"
+		if res.SharpeOK {
+			sharpe = fmt.Sprintf("%.2f", res.SharpePerTrade)
+		}
+		return det(fmt.Sprintf("📈 Backtest ema-rsi-ejemplo %s %s (%d velas públicas, 0 tokens, con costos):\n"+
+			"operaciones=%d · win rate neto=%.1f%% · profit factor neto=%.2f · max drawdown=%.2f%% · expectancy neta=%.3f%%/operación · equity compuesta neta=%.2f%% (bruta %.2f%%, costos totales %.2f%%) · Sharpe por operación=%s\n"+
+			"Supuestos: %s\n"+
+			"Pasado simulado, no promesa ni asesoría financiera. Tu estrategia propia: strategies/*.json con costs declarados (docs/TRADING.md).",
 			symbol, tf, len(candles), len(res.Trades), res.WinRate, res.ProfitFactor,
-			res.MaxDrawdownPct, res.ExpectancyPct, res.NetPct))
+			res.MaxDrawdownPct, res.ExpectancyPct, res.NetPct, res.GrossNetPct, res.TotalCostPct, sharpe, res.Assumptions))
 	default: // analiza / análisis técnico
 		symbol, tf := tradingSymbolTF(msg)
 		candles, err := a.tradingCandles(symbol, tf, 300)

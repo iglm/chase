@@ -257,6 +257,11 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
   multi-paso de finanzas, estadística y agro, catálogo maestro
   de **120 herramientas deterministas**, suite universal y
   suite avanzada Excel/PDF/repos. Todo local, sin shell.
+  Conteo real y verificable: `Catalog()` trae **116 entradas**;
+  una de ellas despacha el catálogo maestro de 120
+  subherramientas, así que hay **235 nombres invocables**
+  (115 + 120, sin solapes). Un test ata estas cifras al
+  catálogo real para que no se inflen en silencio.
 - **Datos, formatos y libros pesados**: CSV/TSV/JSON con
   números colombianos, ofimática, conversión con acta SHA-256,
   PDF con citas por página —mapa ToUnicode, nunca cita texto

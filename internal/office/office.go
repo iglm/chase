@@ -33,6 +33,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -207,6 +208,20 @@ type Info struct {
 	// column and numeric column, the category with the highest
 	// sum over all rows read (never just the kept sample).
 	Leaders []GroupLeader
+	// DirtyCells are the named non-numeric cells inside numeric
+	// columns, excluded from every total (DirtyCount is the true
+	// total when the named list is capped).
+	DirtyCells []DirtyCell
+	DirtyCount int
+	// CachedTotals are the excluded footer TOTAL values with
+	// their discrepancy against the recomputed sums.
+	CachedTotals []CachedTotal
+	// Products are the recomputed cantidad×precio aggregations;
+	// the cached total column is never the authority.
+	Products []ProductTotal
+	// GroupSums are the bounded group-by sums behind filter
+	// questions (Lote=Norte), over every row read.
+	GroupSums []GroupSum
 	// Geo carries GPX/KML measurements when Format is gpx or kml.
 	Geo *GeoInfo
 }
@@ -453,6 +468,27 @@ type sheetAgg struct {
 	checked  bool // first row seen
 	isHeader bool
 	stats    map[int]*ColumnStats
+	// Pregunta analysis (pregunta.go): data rows excluding header
+	// and cached footer totals, dirty-cell candidates, and the
+	// cantidad×precio product with its cached-total shadow.
+	dataRows     int
+	dirty        map[int][]DirtyCell
+	dirtyCount   map[int]int
+	cachedFooter []cachedFooterRow
+	qtyCol       int
+	priceCol     int
+	totalCol     int
+	virtualCol   int // derived cantidad×precio column, -1 = none
+	prodRows     int
+	prodSum      float64
+	cachedRows   int
+	cachedSum    float64
+}
+
+type cachedFooterRow struct {
+	row    int
+	label  string
+	values map[int]float64
 }
 
 // builder accumulates a Document under the limits.
@@ -534,7 +570,8 @@ func (b *builder) addSheet(name string) int {
 	b.sheets = append(b.sheets, Sheet{Name: name})
 	b.seenRows = append(b.seenRows, 0)
 	b.seenCols = append(b.seenCols, 0)
-	b.aggs = append(b.aggs, &sheetAgg{stats: map[int]*ColumnStats{}})
+	b.aggs = append(b.aggs, &sheetAgg{stats: map[int]*ColumnStats{},
+		qtyCol: -1, priceCol: -1, totalCol: -1, virtualCol: -1})
 	b.groups = append(b.groups, map[int]map[string]*groupAgg{})
 	b.groupOverflow = append(b.groupOverflow, map[int]bool{})
 	return len(b.sheets) - 1
@@ -574,39 +611,94 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 		}
 		if agg.isHeader {
 			agg.header = append([]string(nil), row...)
+			agg.detectProductCols()
 		}
 	}
-	if !(agg.isHeader && b.seenRows[sheetIdx] == 1) {
-		cols := len(row)
-		if cols > b.lim.MaxColumns {
-			cols = b.lim.MaxColumns
-		}
-		vals := make([]float64, cols)
-		isNum := make([]bool, cols)
-		for col := 0; col < cols; col++ {
-			v, ok := ParseNumber(row[col])
-			if !ok {
-				continue
-			}
-			vals[col], isNum[col] = v, true
-			st := agg.stats[col]
-			if st == nil {
-				st = &ColumnStats{Sheet: b.sheets[sheetIdx].Name, Column: col + 1, Min: v, Max: v}
-				if agg.isHeader && col < len(agg.header) {
-					st.Header = strings.TrimSpace(agg.header[col])
+	isHeaderRow := agg.isHeader && b.seenRows[sheetIdx] == 1
+	// Cached footer TOTAL row: recorded for its discrepancy and
+	// excluded from every aggregate, never summed a second time.
+	if !isHeaderRow {
+		if label, isFooter := agg.cachedTotalRow(row); isFooter {
+			values := map[int]float64{}
+			for col, cell := range row {
+				if v, ok := ParseNumber(cell); ok {
+					values[col] = v
 				}
-				agg.stats[col] = st
 			}
-			if v < st.Min {
-				st.Min = v
+			agg.cachedFooter = append(agg.cachedFooter, cachedFooterRow{
+				row: b.seenRows[sheetIdx], label: label, values: values})
+		} else if anyNonEmpty(row) {
+			agg.dataRows++
+			cols := len(row)
+			if cols > b.lim.MaxColumns {
+				cols = b.lim.MaxColumns
 			}
-			if v > st.Max {
-				st.Max = v
+			width := cols
+			if agg.virtualCol >= width {
+				width = agg.virtualCol + 1
 			}
-			st.Count++
-			st.Sum += v
+			vals := make([]float64, width)
+			isNum := make([]bool, width)
+			for col := 0; col < cols; col++ {
+				v, ok := ParseNumber(row[col])
+				if !ok {
+					if strings.TrimSpace(row[col]) != "" {
+						agg.recordDirty(b.sheets[sheetIdx].Name, b.seenRows[sheetIdx], col, row[col])
+					}
+					continue
+				}
+				vals[col], isNum[col] = v, true
+				st := agg.stats[col]
+				if st == nil {
+					st = &ColumnStats{Sheet: b.sheets[sheetIdx].Name, Column: col + 1, Min: v, Max: v}
+					if agg.isHeader && col < len(agg.header) {
+						st.Header = strings.TrimSpace(agg.header[col])
+						if col == agg.totalCol && agg.virtualCol >= 0 {
+							st.Header += " (cacheado, excluido)"
+						}
+					}
+					agg.stats[col] = st
+				}
+				if v < st.Min {
+					st.Min = v
+				}
+				if v > st.Max {
+					st.Max = v
+				}
+				st.Count++
+				st.Sum += v
+			}
+			// cantidad×precio recalculado: la autoridad es el
+			// producto fila a fila, no el total cacheado.
+			if agg.virtualCol >= 0 && agg.qtyCol < cols && agg.priceCol < cols &&
+				isNum[agg.qtyCol] && isNum[agg.priceCol] {
+				prod := vals[agg.qtyCol] * vals[agg.priceCol]
+				vals[agg.virtualCol], isNum[agg.virtualCol] = prod, true
+				agg.prodRows++
+				agg.prodSum += prod
+				st := agg.stats[agg.virtualCol]
+				if st == nil {
+					st = &ColumnStats{Sheet: b.sheets[sheetIdx].Name, Column: agg.virtualCol + 1,
+						Min: prod, Max: prod,
+						Header: strings.TrimSpace(agg.header[agg.qtyCol]) + " × " +
+							strings.TrimSpace(agg.header[agg.priceCol]) + " (recalculado)"}
+					agg.stats[agg.virtualCol] = st
+				}
+				if prod < st.Min {
+					st.Min = prod
+				}
+				if prod > st.Max {
+					st.Max = prod
+				}
+				st.Count++
+				st.Sum += prod
+			}
+			if agg.totalCol >= 0 && agg.totalCol < cols && isNum[agg.totalCol] {
+				agg.cachedRows++
+				agg.cachedSum += vals[agg.totalCol]
+			}
+			b.addGroups(sheetIdx, row, vals, isNum)
 		}
-		b.addGroups(sheetIdx, row, vals, isNum)
 	}
 	if len(b.queryTerms) > 0 && len(b.hits) < b.lim.MaxSearchHits {
 		for col, cell := range row {
@@ -692,6 +784,7 @@ func (b *builder) finish() Document {
 		b.note("leí %s filas completas en streaming para conteos, totales y búsqueda; en memoria guardé una muestra de %s filas (el resto no se cargó en RAM)",
 			formatES(float64(b.info.Rows), 0), formatES(float64(b.info.RowsKept), 0))
 	}
+	b.finishAnalysis()
 	b.info.Leaders = b.computeLeaders()
 	if b.timedOut {
 		b.note("se acabó el tiempo de lectura (%s) y paré ahí: lo de arriba es lo que alcancé a leer; súbelo con CHASE_OFFICE_TIMEOUT_SECONDS si quieres que siga más", b.lim.MaxDuration)
@@ -701,10 +794,11 @@ func (b *builder) finish() Document {
 
 // ParseNumber parses a cell as a number, accepting Colombian and
 // machine formats: "$ 1.234.567,89", "1,234.56", "1234,56", "12 %",
-// "(1.234)" for negatives. A single comma is a decimal comma and a
-// single dot a decimal point, so "1,234" reads 1.234 and "1.234"
-// reads 1.234 too — the genuinely ambiguous thousands-only forms are
-// not guessed.
+// "(1.234)" for negatives. Colombian convention wins for a lone dot
+// grouping thousands: "9.500" reads 9500 and "$9.500" reads 9500,
+// never 9.5. A single comma is a decimal comma ("1,234" reads
+// 1.234), and a dot that does not group by three stays a decimal
+// point ("0.500" reads 0.5, "1234.56" reads 1234.56).
 func ParseNumber(s string) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -738,6 +832,8 @@ func ParseNumber(s string) (float64, bool) {
 		} else {
 			s = strings.Replace(s, ",", ".", 1)
 		}
+	case esMilesConPunto(s): // 9.500 y 1.234.567: miles es-CO
+		s = strings.ReplaceAll(s, ".", "")
 	case strings.Count(s, ".") > 1: // 1.234.567
 		s = strings.ReplaceAll(s, ".", "")
 	}
@@ -749,6 +845,35 @@ func ParseNumber(s string) (float64, bool) {
 		v = -v
 	}
 	return v, true
+}
+
+// esMilesConPunto reports whether s groups thousands with dots the
+// Colombian way: a first group of 1-3 digits not starting with zero,
+// then one or more groups of exactly three digits ("9.500",
+// "12.345", "1.234.567"). "0.500" and "1234.567" do not qualify and
+// keep reading as decimals.
+func esMilesConPunto(s string) bool {
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "-"), "+")
+	parts := strings.Split(s, ".")
+	if len(parts) < 2 || len(parts[0]) == 0 || len(parts[0]) > 3 || parts[0][0] == '0' {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+		for i := 0; i < len(p); i++ {
+			if p[i] < '0' || p[i] > '9' {
+				return false
+			}
+		}
+	}
+	for _, p := range parts[1:] {
+		if len(p) != 3 {
+			return false
+		}
+	}
+	return true
 }
 
 // Search finds query (case- and accent-insensitive) in the kept
@@ -987,6 +1112,18 @@ func (i Info) FichaCompact() string {
 			leaderLabel(l.ValueHeader, l.ValueColumn), leaderLabel(l.GroupHeader, l.GroupColumn),
 			l.Leader, formatES(l.LeaderSum, -1))
 	}
+	for _, p := range i.Products {
+		if p.HasCached && math.Abs(p.Discrepancy) > discrepancyTol(p.Recomputed) {
+			fmt.Fprintf(&b, "\n- Ojo: total cacheado (%s) excluido; %s × %s recalculado suma %s; discrepancia %s.",
+				formatES(p.Cached, -1), p.QtyHeader, p.PriceHeader,
+				formatES(p.Recomputed, -1), formatES(p.Discrepancy, -1))
+		}
+	}
+	if i.DirtyCount > 0 && len(i.DirtyCells) > 0 {
+		dc := i.DirtyCells[0]
+		fmt.Fprintf(&b, "\n- Celdas sucias excluidas de los totales: %d (p. ej. %s (%s)=«%s»).",
+			i.DirtyCount, dc.Ref, leaderLabel(dc.Header, dc.Column), dc.Value)
+	}
 	if i.Words > 0 {
 		fmt.Fprintf(&b, "\nContenido: %s palabras de texto extraído.", formatES(float64(i.Words), 0))
 	}
@@ -1004,8 +1141,9 @@ func leaderLabel(header string, col int) string {
 
 // groupAgg accumulates one category's numeric sums in streaming.
 type groupAgg struct {
-	count int
-	sums  map[int]float64
+	count  int
+	sums   map[int]float64
+	counts map[int]int // numeric values seen per value column
 }
 
 const (
@@ -1019,12 +1157,20 @@ const (
 // bounded state is kept: past the caps the column is marked
 // overflow and computeLeaders claims nothing for it.
 func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []bool) {
-	cols := len(vals)
+	cols := len(row)
 	if cols > maxGroupColumns {
 		cols = maxGroupColumns
 	}
+	agg := b.aggs[sheetIdx]
 	for col := 0; col < cols; col++ {
-		if isNum[col] || b.groupOverflow[sheetIdx][col] {
+		if b.groupOverflow[sheetIdx][col] {
+			continue
+		}
+		// Numeric cells are values, not categories — except in a
+		// category column (Lote 3, código 104), where the number
+		// IS the filter key.
+		if col < len(isNum) && isNum[col] &&
+			!(agg.isHeader && col < len(agg.header) && isCategoryHeader(agg.header[col])) {
 			continue
 		}
 		key := strings.TrimSpace(row[col])
@@ -1044,7 +1190,7 @@ func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []
 				delete(b.groups[sheetIdx], col)
 				continue
 			}
-			ga = &groupAgg{sums: map[int]float64{}}
+			ga = &groupAgg{sums: map[int]float64{}, counts: map[int]int{}}
 			byKey[key] = ga
 			b.groupEntries++
 		}
@@ -1052,6 +1198,7 @@ func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []
 		for j := 0; j < len(vals); j++ {
 			if isNum[j] && j != col {
 				ga.sums[j] += vals[j]
+				ga.counts[j]++
 			}
 		}
 	}
@@ -1066,17 +1213,19 @@ func (b *builder) computeLeaders() []GroupLeader {
 	var out []GroupLeader
 	for i, sheet := range b.sheets {
 		agg := b.aggs[i]
-		dataRows := b.seenRows[i]
-		if agg.isHeader && dataRows > 0 {
-			dataRows--
-		}
+		dataRows := agg.dataRows
 		if dataRows < 2 {
 			continue
 		}
 		// Numeric value columns: majority-numeric, so IDs/dates
 		// rendered as text and stray numbers do not pose as totals.
+		// The cached total column never leads: the recomputed
+		// cantidad×precio column does.
 		var valueCols []int
 		for col, st := range agg.stats {
+			if col == agg.totalCol && agg.virtualCol >= 0 {
+				continue
+			}
 			if st.Count*2 >= dataRows {
 				valueCols = append(valueCols, col)
 			}
@@ -1135,16 +1284,23 @@ func (b *builder) computeLeaders() []GroupLeader {
 						continue // grouped sums exceed the column total
 					}
 				}
+				leaderCount := byKey[bestKey].counts[vc]
+				if leaderCount == 0 {
+					leaderCount = byKey[bestKey].count
+				}
 				l := GroupLeader{
 					Sheet: sheet.Name, GroupColumn: gc + 1, ValueColumn: vc + 1,
 					Leader: bestKey, LeaderSum: bestSum,
-					LeaderCount: byKey[bestKey].count, Groups: len(byKey), Tied: tied,
+					LeaderCount: leaderCount, Groups: len(byKey), Tied: tied,
 				}
 				if agg.isHeader {
 					if gc < len(agg.header) {
 						l.GroupHeader = strings.TrimSpace(agg.header[gc])
 					}
-					if vc < len(agg.header) {
+					if vc == agg.virtualCol {
+						l.ValueHeader = strings.TrimSpace(agg.header[agg.qtyCol]) + " × " +
+							strings.TrimSpace(agg.header[agg.priceCol]) + " (recalculado)"
+					} else if vc < len(agg.header) {
 						l.ValueHeader = strings.TrimSpace(agg.header[vc])
 					}
 				}

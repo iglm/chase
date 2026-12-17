@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.40.0] — Entregable actualizado
+
+Nota: [docs/version-0.40.0.md](docs/version-0.40.0.md)
+
 ## [0.38.0] — Entregables integrados
 
 Nota: [docs/version-0.38.0.md](docs/version-0.38.0.md)

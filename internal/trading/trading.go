@@ -50,16 +50,27 @@ type Rule struct {
 // "hybrid" may ask a model with the compressed snapshot, still
 // behind the risk veto.
 type Strategy struct {
-	Name          string   `json:"name"`
-	Symbols       []string `json:"symbols"`
-	Timeframe     string   `json:"timeframe"`
-	Mode          string   `json:"mode,omitempty"` // deterministic|hybrid
-	EntryLong     []Rule   `json:"entry_long"`
-	EntryShort    []Rule   `json:"entry_short,omitempty"`
-	ExitRules     []Rule   `json:"exit,omitempty"`
-	StopLossPct   float64  `json:"stop_loss_pct"`
-	TakeProfitPct float64  `json:"take_profit_pct"`
-	RiskPct       float64  `json:"risk_pct,omitempty"` // % equity risked per trade
+	Name          string      `json:"name"`
+	Symbols       []string    `json:"symbols"`
+	Timeframe     string      `json:"timeframe"`
+	Mode          string      `json:"mode,omitempty"` // deterministic|hybrid
+	EntryLong     []Rule      `json:"entry_long"`
+	EntryShort    []Rule      `json:"entry_short,omitempty"`
+	ExitRules     []Rule      `json:"exit,omitempty"`
+	StopLossPct   float64     `json:"stop_loss_pct"`
+	TakeProfitPct float64     `json:"take_profit_pct"`
+	RiskPct       float64     `json:"risk_pct,omitempty"` // % equity risked per trade
+	Costs         *PaperCosts `json:"costs,omitempty"`    // nil = DefaultPaperCosts conservadores declarados
+}
+
+// EffectiveCosts devuelve los costos que el backtest aplicará:
+// los declarados en la estrategia o, si no hay, los
+// conservadores por defecto. Nunca cero en silencio.
+func (s Strategy) EffectiveCosts() PaperCosts {
+	if s.Costs != nil {
+		return *s.Costs
+	}
+	return DefaultPaperCosts
 }
 
 // Validate checks a strategy fail-closed.
@@ -84,6 +95,11 @@ func (s Strategy) Validate() error {
 	}
 	if s.TakeProfitPct < 0 || s.RiskPct < 0 || s.RiskPct > 10 {
 		return fmt.Errorf("estrategia %s: take_profit_pct/risk_pct fuera de rango", s.Name)
+	}
+	if s.Costs != nil {
+		if err := s.Costs.Validate(); err != nil {
+			return fmt.Errorf("estrategia %s: %w", s.Name, err)
+		}
 	}
 	for _, rules := range [][]Rule{s.EntryLong, s.EntryShort, s.ExitRules} {
 		for _, r := range rules {
@@ -250,36 +266,50 @@ func EvaluateStrategy(s Strategy, candles []broker.Candle) Signal {
 
 // Trade is one closed simulated trade.
 type Trade struct {
-	Side       string
-	EntryTime  time.Time
-	ExitTime   time.Time
-	EntryPrice float64
-	ExitPrice  float64
-	PnLPct     float64
-	Reason     string // sl|tp|exit|end
+	Side        string
+	EntryTime   time.Time
+	ExitTime    time.Time
+	EntryPrice  float64
+	ExitPrice   float64
+	GrossPnLPct float64 // bruto, antes de costos
+	CostPct     float64 // costo ida y vuelta, % del nocional de entrada
+	PnLPct      float64 // neto tras costos declarados
+	Reason      string  // sl|tp|exit|end
 }
 
-// BacktestResult carries real metrics over the equity curve.
+// BacktestResult carries real metrics over the compounded
+// equity curve, net of declared costs.
 type BacktestResult struct {
 	Strategy       string
 	Trades         []Trade
 	WinRate        float64
 	ProfitFactor   float64
-	MaxDrawdownPct float64
-	ExpectancyPct  float64
-	NetPct         float64
-	EquityCurve    []float64 // % cumulative, starts 0
+	MaxDrawdownPct float64 // caída pico-valle de la equity compuesta, puntos %
+	ExpectancyPct  float64 // media del retorno neto % por operación
+	NetPct         float64 // equity compuesta final, % (no suma de %)
+	GrossNetPct    float64 // equity compuesta bruta, antes de costos
+	TotalCostPct   float64 // suma de costos por operación, % del nocional de cada entrada
+	SharpePerTrade float64 // ver SharpeNote; válido solo si SharpeOK
+	SharpeOK       bool
+	Costs          PaperCosts
+	Assumptions    string
+	EquityCurve    []float64 // % compuesta acumulada, empieza en 0
 }
 
 // Backtest simulates a strategy candle by candle: entry at the
 // close where rules fire, SL/TP checked intrabar (SL first when
 // both touch: pessimistic), exit rules at close. One position at
-// a time. Fees are not modelled; declared in docs.
+// a time. Costs ARE modelled: the strategy's declared costs or
+// DefaultPaperCosts (conservative, declared in Assumptions).
+// Equity compounds per trade; Sharpe is per-trade, rf=0, not
+// annualized (SharpeNote). Past simulation, not a promise.
 func Backtest(s Strategy, candles []broker.Candle) (BacktestResult, error) {
 	if err := s.Validate(); err != nil {
 		return BacktestResult{}, err
 	}
-	res := BacktestResult{Strategy: s.Name, EquityCurve: []float64{0}}
+	costs := s.EffectiveCosts()
+	res := BacktestResult{Strategy: s.Name, EquityCurve: []float64{0}, Costs: costs,
+		Assumptions: costs.Describe() + "; equity compuesta por operación (Π(1+r)−1, no suma de %); " + SharpeNote + "; una posición a la vez, SL antes que TP si ambos tocan (pesimista)."}
 	type pos struct {
 		side  string
 		entry float64
@@ -288,18 +318,23 @@ func Backtest(s Strategy, candles []broker.Candle) (BacktestResult, error) {
 		t     time.Time
 	}
 	var open *pos
-	equity := 0.0
+	factor, grossFactor := 1.0, 1.0
 	peak := 0.0
 	closeTrade := func(i int, price float64, reason string) {
-		pnl := (price - open.entry) / open.entry * 100
+		gross := (price - open.entry) / open.entry * 100
 		if open.side == "SELL" {
-			pnl = -pnl
+			gross = -gross
 		}
+		costPct := costs.RoundTripCostPct(open.entry, price)
+		pnl := gross - costPct
 		res.Trades = append(res.Trades, Trade{
 			Side: open.side, EntryTime: open.t, ExitTime: candles[i].Time,
-			EntryPrice: open.entry, ExitPrice: price, PnLPct: pnl, Reason: reason,
+			EntryPrice: open.entry, ExitPrice: price,
+			GrossPnLPct: gross, CostPct: costPct, PnLPct: pnl, Reason: reason,
 		})
-		equity += pnl
+		factor *= 1 + pnl/100
+		grossFactor *= 1 + gross/100
+		equity := (factor - 1) * 100
 		res.EquityCurve = append(res.EquityCurve, equity)
 		if equity > peak {
 			peak = equity
@@ -349,10 +384,15 @@ func Backtest(s Strategy, candles []broker.Candle) (BacktestResult, error) {
 	if open != nil && len(candles) > 0 {
 		closeTrade(len(candles)-1, candles[len(candles)-1].Close, "end")
 	}
-	res.NetPct = equity
+	res.NetPct = (factor - 1) * 100
+	res.GrossNetPct = (grossFactor - 1) * 100
 	if n := len(res.Trades); n > 0 {
-		wins, grossWin, grossLoss := 0, 0.0, 0.0
+		wins, grossWin, grossLoss, sumNet := 0, 0.0, 0.0, 0.0
+		var rets []float64
 		for _, t := range res.Trades {
+			rets = append(rets, t.PnLPct)
+			sumNet += t.PnLPct
+			res.TotalCostPct += t.CostPct
 			if t.PnLPct > 0 {
 				wins++
 				grossWin += t.PnLPct
@@ -361,7 +401,8 @@ func Backtest(s Strategy, candles []broker.Candle) (BacktestResult, error) {
 			}
 		}
 		res.WinRate = float64(wins) / float64(n) * 100
-		res.ExpectancyPct = equity / float64(n)
+		res.ExpectancyPct = sumNet / float64(n)
+		res.SharpePerTrade, res.SharpeOK = SharpePerTrade(rets)
 		if grossLoss > 0 {
 			res.ProfitFactor = grossWin / grossLoss
 		} else if grossWin > 0 {
@@ -422,10 +463,14 @@ func LoadCandlesCSV(r io.Reader) ([]broker.Candle, error) {
 // ---------- Paper trading (0 tokens, default mode) ----------
 
 // PaperAccount is a virtual account fed with real prices.
+// Costs are the declared conservative defaults: closing a paper
+// position pays spread/commission/slippage like the ledger.
 type PaperAccount struct {
-	Balance  float64
-	Position *PaperPosition
-	Trades   []Trade
+	Balance        float64
+	InitialBalance float64
+	Costs          PaperCosts
+	Position       *PaperPosition
+	Trades         []Trade
 }
 
 // PaperPosition is one open virtual position.
@@ -443,7 +488,7 @@ func NewPaperAccount(balance float64) *PaperAccount {
 	if balance <= 0 {
 		balance = 10000
 	}
-	return &PaperAccount{Balance: balance}
+	return &PaperAccount{Balance: balance, InitialBalance: balance, Costs: DefaultPaperCosts}
 }
 
 // Apply validates through the risk engine, then opens/closes the
@@ -496,13 +541,16 @@ func (p *PaperAccount) Mark(price float64) (string, bool) {
 	if hitTP && !hitSL {
 		exit, reason = pos.TP, "tp"
 	}
-	pnl := (exit - pos.Entry) * pos.Qty
-	if pos.Side == "SELL" {
-		pnl = -pnl
+	gross, costTotal, pnl, err := PaperTradePnL(pos.Side, pos.Qty, pos.Entry, exit, p.Costs)
+	if err != nil {
+		return "", false
 	}
 	p.Balance += pnl
+	notional := pos.Entry * pos.Qty
 	p.Trades = append(p.Trades, Trade{Side: pos.Side, EntryPrice: pos.Entry,
-		ExitPrice: exit, PnLPct: pnl / (pos.Entry * pos.Qty) * 100, Reason: reason})
+		ExitPrice: exit, GrossPnLPct: gross / notional * 100,
+		CostPct: costTotal / notional * 100, PnLPct: pnl / notional * 100, Reason: reason})
 	p.Position = nil
-	return fmt.Sprintf("paper: cierre %s @ %.4f PnL=%.2f saldo=%.2f", reason, exit, pnl, p.Balance), true
+	return fmt.Sprintf("paper: cierre %s @ %.4f PnL neto tras costos=%.2f (bruto %.2f, costos %.2f) saldo=%.2f. %s.",
+		reason, exit, pnl, gross, costTotal, p.Balance, p.Costs.Describe()), true
 }

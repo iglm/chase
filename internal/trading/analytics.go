@@ -524,9 +524,87 @@ func solveLinear(a [][]float64, b []float64) ([]float64, error) {
 // en real: medio spread + deslizamiento en contra en cada lado, y
 // comisión % del nocional en cada lado. Todo en %.
 type PaperCosts struct {
-	SpreadPct     float64
-	CommissionPct float64
-	SlippagePct   float64
+	SpreadPct     float64 `json:"spread_pct,omitempty"`
+	CommissionPct float64 `json:"commission_pct,omitempty"`
+	SlippagePct   float64 `json:"slippage_pct,omitempty"`
+}
+
+// DefaultPaperCosts son los costos conservadores declarados cuando
+// nadie declara otros: spread 0,10 %, comisión 0,05 % por lado y
+// deslizamiento 0,05 % por lado (≈0,30 % ida y vuelta sobre el
+// nocional). No son la tarifa de ningún bróker: son un suelo
+// pesimista para que ningún backtest/paper salga «gratis» en
+// silencio. Quien tenga tarifas reales las declara en la
+// estrategia (costs) o en el ledger.
+var DefaultPaperCosts = PaperCosts{SpreadPct: 0.10, CommissionPct: 0.05, SlippagePct: 0.05}
+
+// Validate exige costos finitos, no negativos y plausibles
+// (≤10 % por componente); un costo absurdo se rechaza, no se
+// aplica en silencio.
+func (c PaperCosts) Validate() error {
+	for name, v := range map[string]float64{
+		"spread_pct": c.SpreadPct, "commission_pct": c.CommissionPct, "slippage_pct": c.SlippagePct,
+	} {
+		if v < 0 || v > 10 || math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("costos: %s fuera de rango [0,10] %%: %v", name, v)
+		}
+	}
+	return nil
+}
+
+// RoundTripCostPct es el costo ida y vuelta en % del nocional de
+// entrada, con la salida a exit: (entrada+salida)/entrada por el
+// costo de cada lado (medio spread + deslizamiento + comisión).
+func (c PaperCosts) RoundTripCostPct(entry, exit float64) float64 {
+	if entry <= 0 || exit <= 0 {
+		return 0
+	}
+	perSide := c.SpreadPct/2 + c.SlippagePct + c.CommissionPct
+	return (entry + exit) / entry * perSide
+}
+
+// Describe declara los costos aplicados en una línea.
+func (c PaperCosts) Describe() string {
+	return fmt.Sprintf("costos declarados: spread %.3f%%, comisión %.3f%%/lado, deslizamiento %.3f%%/lado (≈%.3f%% ida y vuelta)",
+		c.SpreadPct, c.CommissionPct, c.SlippagePct, c.RoundTripCostPct(100, 100))
+}
+
+// SharpePerTrade es el Sharpe por operación: media/desviación
+// muestral de los retornos netos % por operación, tasa libre de
+// riesgo 0 y SIN anualizar (la frecuencia de operaciones no se
+// conoce; anualizar inventaría un dato). ok=false con menos de 2
+// operaciones o desviación cero: sin dato, nunca un 0 disfrazado.
+func SharpePerTrade(netPcts []float64) (float64, bool) {
+	if len(netPcts) < 2 {
+		return 0, false
+	}
+	var mean float64
+	for _, v := range netPcts {
+		mean += v
+	}
+	mean /= float64(len(netPcts))
+	var ss float64
+	for _, v := range netPcts {
+		ss += (v - mean) * (v - mean)
+	}
+	sd := math.Sqrt(ss / float64(len(netPcts)-1))
+	if sd == 0 {
+		return 0, false
+	}
+	return mean / sd, true
+}
+
+// SharpeNote declara la convención del Sharpe en cada salida.
+const SharpeNote = "Sharpe por operación (media/desviación muestral de retornos netos tras costos, tasa libre de riesgo 0, sin anualizar: la frecuencia no se conoce)"
+
+// CompoundedEquityPct compone retornos % por operación:
+// Π(1+r/100)−1, en %. Sumar % a secas infla la curva.
+func CompoundedEquityPct(netPcts []float64) float64 {
+	factor := 1.0
+	for _, v := range netPcts {
+		factor *= 1 + v/100
+	}
+	return (factor - 1) * 100
 }
 
 // PaperTradePnL calcula bruto, costos y neto de una operación
@@ -570,11 +648,12 @@ type PaperTradeRecord struct {
 // kill switch por pérdida diaria aplican igual que en el resto
 // del paquete. Nunca toca un bróker real.
 type PaperLedger struct {
-	Balance float64
-	Costs   PaperCosts
-	Risk    *RiskEngine
-	Trades  []PaperTradeRecord
-	open    *paperOpen
+	Balance        float64
+	InitialBalance float64
+	Costs          PaperCosts
+	Risk           *RiskEngine
+	Trades         []PaperTradeRecord
+	open           *paperOpen
 }
 
 type paperOpen struct {
@@ -584,14 +663,20 @@ type paperOpen struct {
 }
 
 // NewPaperLedger crea el registro con saldo virtual y costos.
+// Costos en cero = DefaultPaperCosts conservadores declarados:
+// operar en papel nunca sale gratis por omisión. Para modelar
+// otro escenario se declaran costos explícitos > 0.
 func NewPaperLedger(balance float64, costs PaperCosts, risk *RiskEngine) *PaperLedger {
 	if balance <= 0 {
 		balance = 10000
 	}
+	if costs == (PaperCosts{}) {
+		costs = DefaultPaperCosts
+	}
 	if risk == nil {
 		risk = NewRiskEngine(RiskConfig{Mode: "paper", ReadOnly: true})
 	}
-	return &PaperLedger{Balance: balance, Costs: costs, Risk: risk}
+	return &PaperLedger{Balance: balance, InitialBalance: balance, Costs: costs, Risk: risk}
 }
 
 // Open abre una posición paper validada por el motor de riesgo
@@ -654,8 +739,28 @@ func (l *PaperLedger) Summary() string {
 	if len(l.Trades) > 0 {
 		winRate = float64(wins) / float64(len(l.Trades)) * 100
 	}
-	return fmt.Sprintf("paper: %d operación(es) cerrada(s), acierto neto %.1f%%, PnL neto tras costos %.2f (costos totales %.2f), saldo virtual %.2f. Paper no garantiza resultados reales.",
-		len(l.Trades), winRate, net, costs, l.Balance)
+	initial := l.InitialBalance
+	if initial <= 0 {
+		initial = l.Balance - net
+	}
+	equityPct := 0.0
+	if initial > 0 {
+		equityPct = (l.Balance/initial - 1) * 100
+	}
+	var rets []float64
+	running := initial
+	for _, t := range l.Trades {
+		if running > 0 {
+			rets = append(rets, t.Net/running*100)
+		}
+		running += t.Net
+	}
+	sharpe := "Sharpe sin dato (se necesitan ≥2 operaciones con dispersión)"
+	if v, ok := SharpePerTrade(rets); ok {
+		sharpe = fmt.Sprintf("Sharpe por operación %.2f", v)
+	}
+	return fmt.Sprintf("paper: %d operación(es) cerrada(s), acierto neto %.1f%%, PnL neto tras costos %.2f (costos totales %.2f), saldo virtual %.2f, equity compuesta %.2f%% sobre el saldo inicial, %s. %s. %s. Paper no garantiza resultados reales.",
+		len(l.Trades), winRate, net, costs, l.Balance, equityPct, sharpe, l.Costs.Describe(), SharpeNote)
 }
 
 // ParsePricesCSV lee una columna de precios (o la última columna

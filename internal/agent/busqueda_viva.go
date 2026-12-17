@@ -32,6 +32,17 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	}
 	adult := adultSearchRe.MatchString(n)
 	live := liveSearchRe.MatchString(n)
+	// busca:/search: con dato actual (TRM, última versión, precio
+	// hoy) va a web, no a memoria; busca: de tema propio sigue
+	// siendo memoria documentada.
+	if strings.HasPrefix(n, "busca:") || strings.HasPrefix(n, "search:") {
+		rest := strings.TrimSpace(msg[strings.Index(msg, ":")+1:])
+		if currentInfoRe.MatchString(rest) || strings.Contains(normalizeChatTokens(rest), "ultima version") || strings.Contains(normalizeChatTokens(rest), "trm") {
+			live = true
+		} else {
+			return Reply{}, false
+		}
+	}
 	if !adult && !live {
 		return Reply{}, false
 	}

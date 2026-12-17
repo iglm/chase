@@ -93,3 +93,43 @@ func TestSwarmRecoveryStrategy(t *testing.T) {
 		t.Fatalf("rep=%+v ok=%v", rep, ok)
 	}
 }
+
+// La ayuda general trae el enjambre y los límites declarados de
+// voz/OCR/correo, sin perder la ayuda base del router.
+func TestGeneralHelpIncludesSwarmAndDeclaredLimits(t *testing.T) {
+	a := testAgent(t, nil)
+	for _, ask := range []string{"/help", "/ayuda", "ayuda", "¿qué puedes hacer?"} {
+		rep, err := a.Answer(ask, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"/status", "busca:", "en paralelo:", "subagentes:", "nunca corre dentro del enjambre",
+			"Límites declarados", "Voz:", "OCR/fotos:", "Correo:", "nunca envío"} {
+			if !strings.Contains(rep.Text, want) {
+				t.Fatalf("%q: ayuda general sin %q:\n%s", ask, want, rep.Text)
+			}
+		}
+	}
+	rep, err := a.Answer("what can you do", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"swarm:", "Declared limits", "Voice:", "OCR/photos:", "Mail:"} {
+		if !strings.Contains(rep.Text, want) {
+			t.Fatalf("help EN sin %q:\n%s", want, rep.Text)
+		}
+	}
+	// El onboarding declara los mismos límites en ES y EN.
+	for _, guide := range []string{onboardingGuide(""), onboardingGuide("~/Libros")} {
+		for _, want := range []string{"Límites declarados", "Voz:", "OCR/fotos:", "Correo:"} {
+			if !strings.Contains(guide, want) {
+				t.Fatalf("onboarding ES sin %q:\n%s", want, guide)
+			}
+		}
+	}
+	for _, guide := range []string{onboardingGuideEN(""), onboardingGuideEN("~/Books")} {
+		if !strings.Contains(guide, "Declared limits") {
+			t.Fatalf("onboarding EN sin límites:\n%s", guide)
+		}
+	}
+}

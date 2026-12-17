@@ -257,6 +257,11 @@ client stays old without knowing.
   finance, statistics and agriculture chaining, a master
   catalog of **120 deterministic tools**, universal and
   advanced Excel/PDF/repo suites. All local, no shell.
+  Real, verifiable count: `Catalog()` holds **116 entries**;
+  one of them dispatches the 120-tool master catalog, so
+  there are **235 callable names** (115 + 120, no overlaps).
+  A test ties these figures to the real catalog so they
+  cannot inflate silently.
 - **Data, formats and heavy books**: CSV/TSV/JSON with
   Colombian numbers, office files, SHA-256 conversion records,
   PDF with per-page citations —ToUnicode map, never cites

@@ -337,6 +337,18 @@ func TestParseNumberFormats(t *testing.T) {
 		"(1.234,50)":     -1234.50,
 		"12 %":           12,
 		"-42":            -42,
+		// Miles es-CO con un solo punto: nunca dividido por mil.
+		"9.500":     9500,
+		"2.000":     2000,
+		"$9.500":    9500,
+		"$ 9.500":   9500,
+		"1.234.567": 1234567,
+		"1.234,56":  1234.56,
+		"9500":      9500,
+		"2,5":       2.5,
+		"0.500":     0.5,
+		"-9.500":    -9500,
+		"(9.500)":   -9500,
 	}
 	for in, want := range cases {
 		got, ok := ParseNumber(in)
@@ -359,5 +371,19 @@ func TestInspectMatchesExtractInfo(t *testing.T) {
 	}
 	if info.Format != "csv" || info.Rows != 2 || !strings.Contains(info.Ficha(), "x.csv") {
 		t.Fatalf("inspect inesperado: %+v", info)
+	}
+}
+
+func TestParseNumberCuentaColombiana(t *testing.T) {
+	kilos, ok := ParseNumber("2.100")
+	if !ok || kilos != 2100 {
+		t.Fatalf("ParseNumber(%q) = %v,%v; esperaba 2100", "2.100", kilos, ok)
+	}
+	precio, ok := ParseNumber("9.500")
+	if !ok || precio != 9500 {
+		t.Fatalf("ParseNumber(%q) = %v,%v; esperaba 9500", "9.500", precio, ok)
+	}
+	if total := kilos * precio; total != 19950000 {
+		t.Errorf("2.100 kg x 9.500 = %v; esperaba 19950000", total)
 	}
 }

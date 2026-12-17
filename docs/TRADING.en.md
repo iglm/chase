@@ -142,9 +142,16 @@ No output is personalised investment advice.
   not full ARIMA** (no MA part, no automatic differencing) and
   every output says so. In chat: "línea base ar:" plus 21+
   prices.
-- **Paper record with costs:** spread, commission and slippage
-  subtract on each side, as they would for real; the existing
-  risk engine vetoes the same way (mandatory stop-loss, limits
-  and daily-loss kill switch). The historical backtest still
-  does not model fees and declares it; the paper record does
-  charge them.
+- **Paper record and backtest with declared costs:** spread,
+  commission and slippage subtract on each side, as they would
+  for real; the existing risk engine vetoes the same way
+  (mandatory stop-loss, limits and daily-loss kill switch).
+  With no declared costs the conservative defaults apply
+  (spread 0.10%, commission 0.05%/side, slippage 0.05%/side,
+  ≈0.30% round trip; not any broker's tariff) and every output
+  declares them; a strategy may declare its own under `costs`
+  in its JSON. Equity is **compounded** per trade (Π(1+r)−1,
+  not a sum of %) and **Sharpe is per trade** (mean/sample
+  stdev of net returns after costs, risk-free rate 0, not
+  annualized because trade frequency is unknown; under 2
+  trades or with no dispersion it is declared as no data).

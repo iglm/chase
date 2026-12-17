@@ -22,34 +22,147 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/iglm/chase/internal/office"
 )
 
-var heavyAnalyticalRe = regexp.MustCompile(`(?i)(\?|calcula|cuanto|cuánto|cual|cuál|dime|compara|cruza|verifica|recomienda|escenario|contradic|promedio|total|lider|líder|mayor|menor|frecuente|errores|media movil|media móvil|retorno|volatilidad|codigo de cierre|código de cierre|clave|vence|penalidad|produccion|producción|conclusion|conclusión|decision|decisión|conviene|resume|analiza|explica|que paso|qué pasó|hora|concentran)`)
+var heavyAnalyticalRe = regexp.MustCompile(`(?i)(\?|calcula|cuanto|cuánto|cual|cuál|dime|compara|cruza|verifica|recomienda|escenario|contradic|promedio|total|lider|líder|mayor|menor|frecuente|errores|media movil|media móvil|retorno|volatilidad|codigo de cierre|código de cierre|clave|vence|penalidad|produccion|producción|conclusion|conclusión|decision|decisión|conviene|resume|resumen|analiza|explica|que paso|qué pasó|hora|concentran|busca|encuentra|que dice|qué dice)`)
+
+// Herramienta nombrada no secuestrada: si el dueño nombra otra
+// herramienta («usa la calculadora…», «con el conversor…», «busca
+// en la web»), la ruta office/documento no roba el pedido. Nombrar
+// una herramienta como DATO («¿cuánto suma la herramienta
+// motosierra en ventas.xlsx?») no es invocar la herramienta.
+var namedToolRe = regexp.MustCompile(`(?i)\b(usa|usar|utiliza|utilizar|emplea|con|mediante|abre|abrir)\s+(la|el|tu|una|un)?\s*(calculadora|conversor|convertidor|buscador|navegador|excel|libreoffice|word|google)\b|\busa tu herramienta\b|\bherramienta de (calculo|cálculo|conversion|conversión|busqueda|búsqueda)\b`)
+
+func namedToolUse(msg string) bool {
+	return namedToolRe.MatchString(msg)
+}
+
+var webScopedRe = regexp.MustCompile(`(?i)\b(en la web|en internet|en google|en linea|en línea|busqueda web|búsqueda web)\b`)
+var webNegatedRe = regexp.MustCompile(`(?i)\b(no|nunca|sin)\s+(busques\s+|buscar\s+)?en\s+(la\s+web|internet|google)\b`)
+
+// webScopedSearch: búsqueda pedida EN LA WEB. «busca en ese pdf,
+// no en la web» no es web: es búsqueda en el documento.
+func webScopedSearch(msg string) bool {
+	return webScopedRe.MatchString(webNegatedRe.ReplaceAllString(msg, " "))
+}
+
+var docScopedRe = regexp.MustCompile(`(?i)\b(documento|pdf|archivo|docx|word|hilo|adjunto|ese|este|esa|esta)\b`)
+
+// typedFilePaths finds file paths typed into the chat, including
+// spaces and accents («informe café final.docx»), quoted or not.
+// Only paths that exist (after resolve) are returned.
+var typedPathRe = regexp.MustCompile(`(?i)(?:~|/|\./|[\p{L}0-9_.-]+/)[^\n"'<>]*?\.(?:xlsx|ods|docx|odt|csv|tsv|pdf|txt|md|json|html)\b|[\p{L}0-9_][\p{L}0-9_ .-]*?\.(?:xlsx|ods|docx|odt|csv|tsv|pdf|txt|md|json|html)\b`)
+var typedQuotedPathRe = regexp.MustCompile(`(?i)["'«]([^"'»]+?\.(?:xlsx|ods|docx|odt|csv|tsv|pdf|txt|md|json|html))["'»]`)
+
+func expandHome(p string) string {
+	if strings.HasPrefix(p, "~/") {
+		if h, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(h, p[2:])
+		}
+	}
+	return p
+}
+
+func typedFilePaths(msg string, resolve func(string) string) []string {
+	seen := map[string]bool{}
+	var out []string
+	try := func(cand string) {
+		cand = strings.Trim(strings.TrimSpace(cand), " ,;:()[]")
+		// «lee informe café.docx»: drop leading words until the
+		// remainder is a real file.
+		for cand != "" {
+			if p := resolve(expandHome(cand)); p != "" {
+				if !seen[p] {
+					seen[p] = true
+					out = append(out, p)
+				}
+				return
+			}
+			i := strings.Index(cand, " ")
+			if i < 0 {
+				return
+			}
+			cand = strings.TrimSpace(cand[i+1:])
+		}
+	}
+	for _, m := range typedQuotedPathRe.FindAllStringSubmatch(msg, -1) {
+		try(m[1])
+	}
+	for _, cand := range typedPathRe.FindAllString(msg, -1) {
+		try(cand)
+	}
+	return out
+}
+
+func existingPath(p string) string {
+	if st, err := os.Stat(p); err == nil && !st.IsDir() {
+		return p
+	}
+	return ""
+}
 
 func heavyPaths(msg string) []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, m := range dataPathRe.FindAllStringSubmatch(msg, -1) {
-		p := m[1]
-		if strings.HasPrefix(p, "~/") {
-			h, _ := os.UserHomeDir()
-			p = filepath.Join(h, p[2:])
-		}
-		ext := strings.ToLower(filepath.Ext(p))
-		switch ext {
-		case ".csv", ".tsv", ".txt", ".md", ".log", ".json":
+	add := func(p string) {
+		switch strings.ToLower(filepath.Ext(p)) {
+		case ".csv", ".tsv", ".txt", ".md", ".log", ".json",
+			".xlsx", ".ods", ".docx", ".odt":
 		default:
-			continue
+			return
 		}
-		if seen[p] {
-			continue
-		}
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+		if !seen[p] {
 			seen[p] = true
 			out = append(out, p)
 		}
 	}
+	for _, p := range typedFilePaths(msg, existingPath) {
+		add(p)
+	}
+	for _, m := range dataPathRe.FindAllStringSubmatch(msg, -1) {
+		if p := existingPath(expandHome(m[1])); p != "" {
+			add(p)
+		}
+	}
 	return out
+}
+
+// officeEvidence: XLSX/ODS/DOCX/ODT con pregunta se responde, no
+// solo se ficha — filtro por lote, kilos×precio recalculado,
+// cacheado excluido con discrepancia y celdas sucias nombradas
+// salen del agregador streaming de office a 0 tokens.
+func officeEvidence(path, msg string) (string, error) {
+	doc, err := office.NewReader(office.Limits{SearchQuery: msg}).Extract(path)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString(doc.FichaCompact())
+	b.WriteString("\n")
+	if ans, ok := doc.AnswerQuestion(msg); ok {
+		b.WriteString(ans)
+		b.WriteString("\n")
+	}
+	for _, n := range doc.Info.Notes {
+		b.WriteString("Nota: " + n + "\n")
+	}
+	if len(doc.Hits) > 0 {
+		b.WriteString("Filas que coinciden con la pregunta (buscadas en todo el archivo):\n")
+		for i, h := range doc.Hits {
+			if i >= 10 {
+				break
+			}
+			fmt.Fprintf(&b, "%s fila %d: %s\n", h.Sheet, h.Row, h.Text)
+		}
+	} else if frags := relevantFragments(doc.Text, msg, 6); len(frags) > 0 {
+		b.WriteString("Fragmentos relevantes en orden del documento:\n")
+		for _, f := range frags {
+			b.WriteString("• " + f + "\n")
+		}
+	}
+	return b.String(), nil
 }
 
 func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
@@ -62,6 +175,10 @@ func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
 	}
 	low := normLow(msg)
 	if strings.Contains(low, "convierte") || strings.Contains(low, "convertir") {
+		return Reply{}, false
+	}
+	// Herramienta nombrada o búsqueda web explícita: no secuestrar.
+	if namedToolUse(msg) || webScopedSearch(msg) {
 		return Reply{}, false
 	}
 	// Pure ficha requests stay deterministic metadata.
@@ -77,9 +194,12 @@ func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
 		ext := strings.ToLower(filepath.Ext(p))
 		var text string
 		var err error
-		if ext == ".csv" || ext == ".tsv" {
+		switch ext {
+		case ".csv", ".tsv":
 			text, err = csvEvidence(p, msg)
-		} else {
+		case ".xlsx", ".ods", ".docx", ".odt":
+			text, err = officeEvidence(p, msg)
+		default:
 			text, err = textEvidence(p, msg)
 		}
 		if err != nil {
@@ -166,12 +286,11 @@ func (s *numStats) add(v float64) {
 	s.prev, s.hasPrev = v, true
 }
 
+// parseNum lee una celda numérica es-CO: un punto que agrupa miles
+// es miles ("9.500" y "$9.500" valen 9500, nunca 9,5) y la coma es
+// decimal ("1.234,56" vale 1234.56). "0.500" sigue siendo decimal.
 func parseNum(s string) (float64, bool) {
-	s = strings.TrimSpace(s)
-	if v, err := strconv.ParseFloat(s, 64); err == nil {
-		return v, true
-	}
-	s = strings.Trim(s, "\"' $€")
+	s = strings.Trim(strings.TrimSpace(s), "\"' $€")
 	if s == "" {
 		return 0, false
 	}
@@ -179,9 +298,38 @@ func parseNum(s string) (float64, bool) {
 		s = strings.ReplaceAll(strings.ReplaceAll(s, ".", ""), ",", ".")
 	} else if strings.Contains(s, ",") {
 		s = strings.ReplaceAll(s, ",", ".")
+	} else if esMilesConPunto(s) {
+		s = strings.ReplaceAll(s, ".", "")
 	}
 	v, err := strconv.ParseFloat(s, 64)
 	return v, err == nil
+}
+
+// esMilesConPunto reconoce miles con punto es-CO: primer grupo de
+// 1-3 dígitos sin cero inicial y grupos siguientes de tres
+// ("9.500", "1.234.567"). "0.500" no califica: es decimal.
+func esMilesConPunto(s string) bool {
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "-"), "+")
+	parts := strings.Split(s, ".")
+	if len(parts) < 2 || len(parts[0]) == 0 || len(parts[0]) > 3 || parts[0][0] == '0' {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+		for i := 0; i < len(p); i++ {
+			if p[i] < '0' || p[i] > '9' {
+				return false
+			}
+		}
+	}
+	for _, p := range parts[1:] {
+		if len(p) != 3 {
+			return false
+		}
+	}
+	return true
 }
 
 func fmtNum(v float64) string {
@@ -192,8 +340,34 @@ func fmtNum(v float64) string {
 }
 
 type catAgg struct {
-	count int
-	sums  map[int]float64 // numeric col idx -> sum
+	count     int
+	sums      map[int]float64 // numeric col idx -> sum
+	prodSum   float64         // cantidad×precio recalculado del grupo
+	prodCount int
+}
+
+func csvHeaderHas(h string, words ...string) bool {
+	h = normLow(strings.TrimSpace(h))
+	for _, w := range words {
+		if strings.Contains(h, w) {
+			return true
+		}
+	}
+	return false
+}
+
+func csvIsCategoryHeader(h string) bool {
+	return csvHeaderHas(h, "lote", "finca", "parcela", "sector", "bloque", "ciudad",
+		"producto", "categoria", "cliente", "proveedor", "distrito", "vereda",
+		"municipio", "departamento", "zona", "region", "tipo", "estado", "nombre", "codigo")
+}
+
+func csvColLetters(col int) string {
+	s := ""
+	for n := col + 1; n > 0; n = (n - 1) / 26 {
+		s = string(rune('A'+(n-1)%26)) + s
+	}
+	return s
 }
 
 func csvEvidence(path, msg string) (string, error) {
@@ -221,13 +395,39 @@ func csvEvidence(path, msg string) (string, error) {
 	}
 	header = append([]string(nil), header...)
 	ncol := len(header)
+	// cantidad×precio: el producto recalculado manda; la columna
+	// Total cacheada se excluye como autoridad y su discrepancia
+	// se declara. La fila TOTAL cacheada no se suma dos veces.
+	qtyCol, priceCol, totalCol := -1, -1, -1
+	for i, h := range header {
+		switch {
+		case qtyCol < 0 && csvHeaderHas(h, "kilos", "kilogramos", "cantidad", "peso", "unidades", "volumen", "litros", "arrobas", "cargas"):
+			qtyCol = i
+		case priceCol < 0 && csvHeaderHas(h, "precio", "tarifa", "valor unitario", "costo unitario"):
+			priceCol = i
+		case totalCol < 0 && csvHeaderHas(h, "total", "importe", "monto", "subtotal"):
+			totalCol = i
+		}
+	}
+	hasProduct := qtyCol >= 0 && priceCol >= 0 && qtyCol != priceCol
 	nums := make([]*numStats, ncol)
 	numCount := make([]int, ncol)
 	cats := make([]map[string]*catAgg, ncol)
 	for i := range cats {
 		cats[i] = map[string]*catAgg{}
 	}
-	rows := 0
+	type dirtyCell struct{ ref, header, value string }
+	dirty := make([][]dirtyCell, ncol)
+	dirtyCount := make([]int, ncol)
+	rows, rowNum := 0, 1
+	prodSum, cachedSum := 0.0, 0.0
+	prodRows, cachedRows := 0, 0
+	type footer struct {
+		row    int
+		label  string
+		values map[int]float64
+	}
+	var footers []footer
 	for {
 		rec, err := r.Read()
 		if err == io.EOF {
@@ -235,6 +435,37 @@ func csvEvidence(path, msg string) (string, error) {
 		}
 		if err != nil {
 			continue
+		}
+		rowNum++
+		// Fila TOTAL/SUBTOTAL cacheada: fuera de los totales.
+		if rows >= 1 {
+			label, labelIdx, numeric, otherText := "", -1, 0, false
+			for i := 0; i < ncol && i < len(rec); i++ {
+				if strings.TrimSpace(rec[i]) != "" {
+					label, labelIdx = strings.TrimSpace(rec[i]), i
+					break
+				}
+			}
+			f := strings.Trim(normLow(label), " :.-")
+			if f == "total" || f == "totales" || f == "gran total" || f == "suma total" ||
+				f == "total general" || f == "subtotal" || strings.HasPrefix(f, "total ") {
+				values := map[int]float64{}
+				for i := 0; i < ncol && i < len(rec); i++ {
+					if i == labelIdx || strings.TrimSpace(rec[i]) == "" {
+						continue
+					}
+					if v, ok := parseNum(rec[i]); ok {
+						numeric++
+						values[i] = v
+					} else {
+						otherText = true
+					}
+				}
+				if numeric > 0 && !otherText {
+					footers = append(footers, footer{rowNum, label, values})
+					continue
+				}
+			}
 		}
 		rows++
 		vals := make([]float64, ncol)
@@ -247,10 +478,30 @@ func csvEvidence(path, msg string) (string, error) {
 					nums[i] = &numStats{}
 				}
 				nums[i].add(v)
+			} else if strings.TrimSpace(rec[i]) != "" {
+				dirtyCount[i]++
+				if len(dirty[i]) < 20 {
+					dirty[i] = append(dirty[i], dirtyCell{
+						csvColLetters(i) + strconv.Itoa(rowNum), header[i], strings.TrimSpace(rec[i])})
+				}
 			}
 		}
+		rowProd, hasRowProd := 0.0, false
+		if hasProduct && qtyCol < len(rec) && priceCol < len(rec) && isNum[qtyCol] && isNum[priceCol] {
+			rowProd, hasRowProd = vals[qtyCol]*vals[priceCol], true
+			prodSum += rowProd
+			prodRows++
+		}
+		if totalCol >= 0 && totalCol < len(rec) && isNum[totalCol] {
+			cachedSum += vals[totalCol]
+			cachedRows++
+		}
 		for i := 0; i < ncol && i < len(rec); i++ {
-			if isNum[i] || len(cats[i]) > 300 {
+			if len(cats[i]) > 300 {
+				continue
+			}
+			// Numérico en columna de categoría (Lote 3) sí es clave.
+			if isNum[i] && !csvIsCategoryHeader(header[i]) {
 				continue
 			}
 			key := strings.TrimSpace(rec[i])
@@ -263,6 +514,10 @@ func csvEvidence(path, msg string) (string, error) {
 				cats[i][key] = ca
 			}
 			ca.count++
+			if hasRowProd {
+				ca.prodSum += rowProd
+				ca.prodCount++
+			}
 			for j := 0; j < ncol; j++ {
 				if isNum[j] {
 					ca.sums[j] += vals[j]
@@ -300,6 +555,64 @@ func csvEvidence(path, msg string) (string, error) {
 		fmt.Fprintf(&b, "Columna %s: suma %s, promedio %s, mínimo %s, máximo %s, primero %s, último %s, media móvil últimos %d = %s, retorno total %s%%, volatilidad diaria %s%%.\n",
 			h, fmtNum(s.sum), fmtNum(s.sum/float64(s.count)), fmtNum(s.min), fmtNum(s.max), fmtNum(s.first), fmtNum(s.last), len(s.last30), fmtNum(sma), fmtNum(ret), fmtNum(vol))
 	}
+	if hasProduct {
+		fmt.Fprintf(&b, "%s×%s recalculado: suma %s (%d filas con ambos factores).\n",
+			header[qtyCol], header[priceCol], fmtNum(prodSum), prodRows)
+		if totalCol >= 0 && cachedRows > 0 {
+			disc := cachedSum - prodSum
+			if math.Abs(disc) > math.Max(0.01, math.Abs(prodSum)*0.001) {
+				fmt.Fprintf(&b, "Total cacheado en la columna %s=%s excluido como autoridad; discrepancia %s (cacheado − recalculado).\n",
+					header[totalCol], fmtNum(cachedSum), fmtNum(disc))
+			}
+		}
+	}
+	for _, ft := range footers {
+		cols := make([]int, 0, len(ft.values))
+		for c := range ft.values {
+			cols = append(cols, c)
+		}
+		sort.Ints(cols)
+		for _, c := range cols {
+			recomputed := 0.0
+			if c == totalCol && hasProduct {
+				recomputed = prodSum
+			} else if nums[c] != nil {
+				recomputed = nums[c].sum
+			}
+			disc := ft.values[c] - recomputed
+			if math.Abs(disc) > math.Max(0.01, math.Abs(recomputed)*0.001) {
+				fmt.Fprintf(&b, "Fila %s cacheada (fila %d) excluida de los totales: %s cacheado %s vs recalculado %s; discrepancia %s.\n",
+					ft.label, ft.row, header[c], fmtNum(ft.values[c]), fmtNum(recomputed), fmtNum(disc))
+			} else {
+				fmt.Fprintf(&b, "Fila %s cacheada (fila %d) excluida de los totales: %s cacheado %s coincide con lo recalculado.\n",
+					ft.label, ft.row, header[c], fmtNum(ft.values[c]))
+			}
+		}
+	}
+	{
+		var named []string
+		totalDirty := 0
+		for i := range header {
+			hinted := numCount[i] > 0 && csvHeaderHas(header[i], "kilos", "cantidad", "precio", "total", "monto", "importe", "peso", "valor", "unidades", "ventas", "costo")
+			if !isNumericCol[i] && !hinted {
+				continue
+			}
+			totalDirty += dirtyCount[i]
+			for _, dc := range dirty[i] {
+				if len(named) < 10 {
+					named = append(named, fmt.Sprintf("%s (%s)=«%s»", dc.ref, dc.header, dc.value))
+				}
+			}
+		}
+		if totalDirty > 0 {
+			extra := ""
+			if totalDirty > len(named) {
+				extra = fmt.Sprintf(" y %d más", totalDirty-len(named))
+			}
+			fmt.Fprintf(&b, "Celdas sucias excluidas de los totales (%d): %s%s.\n",
+				totalDirty, strings.Join(named, "; "), extra)
+		}
+	}
 	lowMsg := normLow(msg)
 	type mention struct {
 		col int
@@ -307,12 +620,34 @@ func csvEvidence(path, msg string) (string, error) {
 	}
 	var mentions []mention
 	for i, h := range header {
-		if isNumericCol[i] || len(cats[i]) == 0 || len(cats[i]) > 300 {
+		if (isNumericCol[i] && !csvIsCategoryHeader(h)) || len(cats[i]) == 0 || len(cats[i]) > 300 {
 			continue
+		}
+		if hasProduct {
+			type kv struct {
+				k string
+				v float64
+				n int
+			}
+			var list []kv
+			for k, ca := range cats[i] {
+				list = append(list, kv{k, ca.prodSum, ca.count})
+			}
+			sort.Slice(list, func(x, y int) bool { return list[x].v > list[y].v })
+			top := list
+			if len(top) > 3 {
+				top = top[:3]
+			}
+			var parts []string
+			for _, e := range top {
+				parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", e.k, fmtNum(e.v), e.n))
+			}
+			fmt.Fprintf(&b, "Suma de %s×%s recalculado por %s (líderes): %s.\n",
+				header[qtyCol], header[priceCol], h, strings.Join(parts, "; "))
 		}
 		// group-by leaders per numeric column
 		for j := range header {
-			if !isNumericCol[j] {
+			if !isNumericCol[j] || (hasProduct && j == totalCol) {
 				continue
 			}
 			type kv struct {
@@ -336,11 +671,20 @@ func csvEvidence(path, msg string) (string, error) {
 			fmt.Fprintf(&b, "Suma de %s por %s (líderes): %s.\n", header[j], h, strings.Join(parts, "; "))
 		}
 		for val, ca := range cats[i] {
-			if len([]rune(val)) >= 3 && strings.Contains(lowMsg, normLow(val)) {
+			mentioned := len([]rune(val)) >= 3 && strings.Contains(lowMsg, normLow(val))
+			if !mentioned {
+				// Valor corto tras su columna: «lote 3».
+				mentioned = strings.Contains(lowMsg, normLow(h)+" "+normLow(val)) ||
+					strings.Contains(lowMsg, normLow(h)+"="+normLow(val))
+			}
+			if mentioned {
 				mentions = append(mentions, mention{i, val})
 				var parts []string
+				if hasProduct && ca.prodCount > 0 {
+					parts = append(parts, fmt.Sprintf("%s×%s recalculado=%s", header[qtyCol], header[priceCol], fmtNum(ca.prodSum)))
+				}
 				for j := range header {
-					if isNumericCol[j] {
+					if isNumericCol[j] && !(hasProduct && j == totalCol) {
 						parts = append(parts, fmt.Sprintf("suma %s=%s, promedio %s=%s", header[j], fmtNum(ca.sums[j]), header[j], fmtNum(ca.sums[j]/float64(ca.count))))
 					}
 				}
@@ -352,10 +696,10 @@ func csvEvidence(path, msg string) (string, error) {
 	// existe en los datos: la evidencia declara 0 filas y suma 0,
 	// para que nadie declare un hueco falso ni invente el total.
 	for i, h := range header {
-		if isNumericCol[i] || len(cats[i]) == 0 {
+		if (isNumericCol[i] && !csvIsCategoryHeader(h)) || len(cats[i]) == 0 {
 			continue
 		}
-		re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(h) + `\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)`)
+		re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(h) + `\s*[:=]?\s+([A-ZÁÉÍÓÚÑ0-9][a-záéíóúñ0-9-]*(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)`)
 		m := re.FindStringSubmatch(msg)
 		if m == nil {
 			continue

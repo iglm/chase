@@ -74,8 +74,11 @@ func TestRunNoShell(t *testing.T) {
 	if _, err := h.Run("rm -rf x", ""); err == nil {
 		t.Fatal("rm must refuse")
 	}
-	out, err := h.Run("go version", "")
-	if err != nil || !strings.Contains(out, "go version") {
-		t.Fatalf("run: %v %q", err, out)
+	if _, err := h.Run("go version", ""); err == nil {
+		t.Fatal("go está prohibido por diseño (builder) y debió rechazarse")
+	}
+	out, err := h.Run("echo hola", "")
+	if err != nil || !strings.Contains(out, "hola") {
+		t.Fatalf("run permitido: %v %q", err, out)
 	}
 }

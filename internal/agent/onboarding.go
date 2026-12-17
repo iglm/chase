@@ -180,7 +180,7 @@ func onboardingGuide(remembered string) string {
 			"• «qué hay en mi carpeta»\n"+
 			"• «busca abonado en mi carpeta» (entiendo sinónimos: abonado encuentra fertilización)\n"+
 			"• «mi primera carpeta es ~/Otra» si quieres cambiarla, u «olvida mi carpeta» para borrarla de mi memoria.\n"+
-			"Todo se lee local, con citas por página/capítulo y 0 tokens de modelo.", remembered)
+			"Todo se lee local, con citas por página/capítulo y 0 tokens de modelo.\n"+declaredLimitsES, remembered)
 	}
 	return "🐶 Empezamos en 2 minutos, sin comandos y sin slash:\n\n" +
 		"Minuto 1 — dime tu primera carpeta en una frase normal, por ejemplo:\n" +
@@ -190,7 +190,7 @@ func onboardingGuide(remembered string) string {
 		"«busca abonado en mi carpeta» o «qué hay en mi carpeta».\n" +
 		"Te respondo con citas (archivo y página/capítulo/hoja), entiendo sinónimos comunes (abonado → fertilización) y cuesta 0 tokens.\n\n" +
 		"Si un PDF está escaneado te lo declaro (no invento texto ni hago OCR) y si un archivo falla, el resto sí se indexa y te digo cuál falló. " +
-		"El índice queda dentro de tu carpeta (.chase-library.json + memoria semántica .chase-library-semantic.bin); si tu carpeta es de solo lectura, lo guardo fuera, en mi carpeta de estado. Así la segunda vez no releo todo."
+		"El índice queda dentro de tu carpeta (.chase-library.json + memoria semántica .chase-library-semantic.bin); si tu carpeta es de solo lectura, lo guardo fuera, en mi carpeta de estado. Así la segunda vez no releo todo.\n\n" + declaredLimitsES
 }
 
 func onboardingGuideEN(remembered string) string {
@@ -198,7 +198,7 @@ func onboardingGuideEN(remembered string) string {
 		return fmt.Sprintf("🐶 Your first folder is already set: %s\n"+
 			"No commands — just ask, e.g. «what is in my folder» or «search fertilizer in my folder» "+
 			"(I understand common synonyms). Say «my first folder is ~/Other» to change it, or «forget my folder». "+
-			"Everything is read locally, with page/chapter citations, at 0 model tokens.", remembered)
+			"Everything is read locally, with page/chapter citations, at 0 model tokens.\n"+declaredLimitsEN, remembered)
 	}
 	return "🐶 We start in 2 minutes, no commands and no slashes:\n\n" +
 		"Minute 1 — tell me your first folder in a plain sentence, e.g.:\n" +
@@ -208,7 +208,7 @@ func onboardingGuideEN(remembered string) string {
 		"«search fertilizer in my folder» or «what is in my folder».\n" +
 		"I answer with citations (file and page/chapter/sheet), understand common synonyms, at 0 tokens. " +
 		"Scanned PDFs are declared, never invented; a broken file never blocks the rest. " +
-		"The index lives inside your folder, so the second time is fast."
+		"The index lives inside your folder, so the second time is fast.\n\n" + declaredLimitsEN
 }
 
 func looksEnglish(msg string) bool {

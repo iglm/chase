@@ -183,3 +183,82 @@ func TestRiskFromEnvDefaultsSafe(t *testing.T) {
 		t.Fatalf("defaults inseguros: %+v", cfg)
 	}
 }
+
+// E10: costos declarados + equity compuesta + Sharpe declarado.
+func TestBacktestCostsCompoundedSharpeDeclared(t *testing.T) {
+	res, err := Backtest(exampleStrategy(), waveCandles(600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Costs != DefaultPaperCosts {
+		t.Fatalf("sin costs declarados deben aplicar los conservadores: %+v", res.Costs)
+	}
+	for _, want := range []string{"costos declarados", "equity compuesta", "Sharpe por operación", "sin anualizar"} {
+		if !strings.Contains(res.Assumptions, want) {
+			t.Fatalf("Assumptions sin %q: %s", want, res.Assumptions)
+		}
+	}
+	var rets []float64
+	for _, tr := range res.Trades {
+		if tr.CostPct <= 0 || math.Abs(tr.PnLPct-(tr.GrossPnLPct-tr.CostPct)) > 1e-9 {
+			t.Fatalf("operación sin costo neto coherente: %+v", tr)
+		}
+		rets = append(rets, tr.PnLPct)
+	}
+	if math.Abs(res.NetPct-CompoundedEquityPct(rets)) > 1e-9 {
+		t.Fatalf("NetPct %v no es equity compuesta %v", res.NetPct, CompoundedEquityPct(rets))
+	}
+	if res.GrossNetPct <= res.NetPct || res.TotalCostPct <= 0 {
+		t.Fatalf("costos deben restar: bruto %v neto %v costos %v", res.GrossNetPct, res.NetPct, res.TotalCostPct)
+	}
+	if len(res.Trades) >= 2 && !res.SharpeOK {
+		t.Fatal("con ≥2 operaciones dispersas el Sharpe debe venir con dato")
+	}
+	// Costos declarados en la estrategia mandan sobre el default.
+	s2 := exampleStrategy()
+	zero := PaperCosts{}
+	s2.Costs = &zero
+	res2, err := Backtest(s2, waveCandles(600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res2.TotalCostPct != 0 || math.Abs(res2.NetPct-res2.GrossNetPct) > 1e-9 {
+		t.Fatalf("costos cero declarados explícitos: %+v", res2)
+	}
+	// Costo absurdo: validación cerrada.
+	bad := PaperCosts{SpreadPct: -1}
+	s2.Costs = &bad
+	if err := s2.Validate(); err == nil {
+		t.Fatal("costo negativo debe vetarse")
+	}
+	// Sharpe/equity: casos conocidos y sin dato honesto.
+	if v, ok := SharpePerTrade([]float64{1, 2, 3}); !ok || math.Abs(v-2) > 1e-9 {
+		t.Fatalf("Sharpe [1 2 3] = %v %v, esperado 2", v, ok)
+	}
+	if _, ok := SharpePerTrade([]float64{1}); ok {
+		t.Fatal("Sharpe con 1 operación debe ser sin dato")
+	}
+	if _, ok := SharpePerTrade([]float64{1, 1}); ok {
+		t.Fatal("Sharpe sin dispersión debe ser sin dato")
+	}
+	if got := CompoundedEquityPct([]float64{10, -10}); math.Abs(got-(-1)) > 1e-9 {
+		t.Fatalf("+10%% y -10%% compuestos = %v, esperado -1 (no 0)", got)
+	}
+}
+
+func TestPaperDefaultsConservativeCosts(t *testing.T) {
+	ledger := NewPaperLedger(10000, PaperCosts{}, nil)
+	if ledger.Costs != DefaultPaperCosts {
+		t.Fatalf("ledger sin costos debe usar defaults conservadores: %+v", ledger.Costs)
+	}
+	sum := ledger.Summary()
+	for _, want := range []string{"equity compuesta", "Sharpe sin dato", "costos declarados"} {
+		if !strings.Contains(sum, want) {
+			t.Fatalf("Summary sin %q: %s", want, sum)
+		}
+	}
+	p := NewPaperAccount(10000)
+	if p.Costs != DefaultPaperCosts {
+		t.Fatalf("PaperAccount sin costos conservadores: %+v", p.Costs)
+	}
+}

@@ -383,47 +383,85 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		return det("💾 Copia lista y verificada en "+path+" (cerebro, notas, agenda, automatizaciones, metas, planes y recordatorios; sin credenciales ni sesiones, con manifiesto SHA-256).", "daily")
 	}
 
-	// Office file by path: ficha first, 0 tokens.
-	if m := officePathRe.FindStringSubmatch(trimmed); m != nil {
-		path := strings.TrimSpace(m[1])
-		// "lee el archivo datos.csv" means the file in Chase's own
-		// space (cerebro first, then the state dir), not whatever
-		// directory the process happened to start in.
-		if _, err := os.Stat(path); err != nil && !filepath.IsAbs(path) {
-			for _, dir := range []string{a.Cerebro, filepath.Dir(a.LedgerPath)} {
-				if dir == "" {
-					continue
-				}
-				cand := filepath.Join(dir, path)
-				if _, err := os.Stat(cand); err == nil {
-					path = cand
-					break
+	// Office file typed by path (spaces/accents included): read
+	// it, answer the question, keep it in the thread. A named
+	// tool or a web search is never hijacked by this route; a
+	// typed PDF belongs to pdfAnswer and its allowed roots.
+	if !namedToolUse(trimmed) && !webScopedSearch(trimmed) {
+		resolve := func(p string) string {
+			if got := existingPath(p); got != "" {
+				return got
+			}
+			// "lee el archivo datos.csv" means the file in
+			// Chase's own space (cerebro first, then the state
+			// dir), not whatever directory the process started in.
+			if !filepath.IsAbs(p) {
+				for _, dir := range []string{a.Cerebro, filepath.Dir(a.LedgerPath)} {
+					if dir == "" {
+						continue
+					}
+					if got := existingPath(filepath.Join(dir, p)); got != "" {
+						return got
+					}
 				}
 			}
+			return ""
 		}
-		if _, err := os.Stat(path); err == nil {
-			doc, err := office.Extract(path)
+		for _, path := range typedFilePaths(trimmed, resolve) {
+			if strings.EqualFold(filepath.Ext(path), ".pdf") {
+				continue
+			}
+			doc, err := office.NewReader(office.Limits{SearchQuery: trimmed}).Extract(path)
 			if err != nil {
 				return det("📄 "+err.Error(), "office")
 			}
+			// Queda en el hilo: «busca en ese documento» y el
+			// resumen en orden resuelven sin volver a teclearlo.
+			var docText strings.Builder
+			docText.WriteString(doc.Text)
+			for _, sh := range doc.Sheets {
+				fmt.Fprintf(&docText, "\n[hoja %s]\n", sh.Name)
+				for _, row := range sh.Rows {
+					docText.WriteString(strings.Join(row, " | ") + "\n")
+				}
+			}
+			if a.Sessions == nil {
+				a.Sessions = session.New("")
+			}
+			a.Sessions.SetDocument(chatID, filepath.Base(path), strings.TrimSpace(docText.String()))
+
 			text := doc.FichaCompact()
+			if ans, ok := doc.AnswerQuestion(trimmed); ok {
+				text += "\n\n" + ans
+				return det(text, "office")
+			}
 			q := searchQueryIn(trimmed)
-			if q == "" && mentionsOwner(normLow(trimmed)) {
+			if q == "" {
+				q = trimmed
+			}
+			if mentionsOwner(normLow(trimmed)) && searchQueryIn(trimmed) == "" {
 				q = "Lucas Mateo"
 			}
-			if q != "" {
-				// Row-level evidence, not isolated cells.
-				frags := relevantFragments(doc.Text, q, 5)
-				if len(frags) == 0 {
-					for _, h := range doc.Search(q, 5) {
-						frags = append(frags, h.Text)
+			var frags []string
+			if summaryAskRe.MatchString(trimmed) {
+				frags = summaryFragments(doc.Text, 8)
+			}
+			if len(frags) == 0 {
+				// Row-level evidence, in document order.
+				frags = relevantFragments(doc.Text, q, 5)
+			}
+			if len(frags) == 0 && len(doc.Hits) > 0 {
+				for i, h := range doc.Hits {
+					if i >= 5 {
+						break
 					}
+					frags = append(frags, h.Text)
 				}
-				if len(frags) > 0 {
-					text += "\n🔎 Según el archivo:"
-					for _, f := range frags {
-						text += "\n• " + f
-					}
+			}
+			if len(frags) > 0 {
+				text += "\n🔎 Según el archivo:"
+				for _, f := range frags {
+					text += "\n• " + f
 				}
 			}
 			return det(text, "office")

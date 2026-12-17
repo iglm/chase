@@ -96,6 +96,7 @@ type Agent struct {
 	Plans             *plan.Store
 	LocalHands        *localhands.Hands // hands on this device; nil = from env
 	confirmedOnce     bool
+	confirmID         confirmIdentity // principal+canal+sesión del turno (compuerta)
 	executingGoal     bool
 	pendingLocalModel bool   // oferta de modelo local esperando «descárgalo»
 	pendingOffline    bool   // oferta de reserva offline esperando sí/no (M-315)
@@ -107,6 +108,7 @@ type Agent struct {
 	auditMu           *sync.Mutex  // puntero: CloneForParallelChat comparte la cadena
 	auditChain        *audit.Chain // cadena SHA-256 perezosa junto al ledger
 	reserva *budget.ReservaLedger
+	reservaMu *sync.Mutex
 	pendingThoughts   []string     // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
@@ -677,6 +679,13 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 	if a.turnDepth > 0 {
 		return a.answerInner(msg, strong, sess)
 	}
+	// Identidad de confirmación del turno desde el ID de chat
+	// (la sesión puede no existir aún en el primer turno).
+	if chat != "" {
+		prevConfirmID := a.confirmID
+		a.confirmID = identidadDesdeID(chat)
+		defer func() { a.confirmID = prevConfirmID }()
+	}
 	a.turnDepth++
 	rep, err := a.reservaTurno(msg, func() (Reply, error) { return a.answerInner(msg, strong, sess) })
 	a.turnDepth--
@@ -726,6 +735,17 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := integridadPreModelo(msg); ok {
 		return rep, nil
 	}
+	// Compuerta de permisos ANTES de paquetes nuevos y de toda
+	// ruta que actúa: ningún paquete la salta por fraseo, y un
+	// «confirma:» solo vale del mismo principal+canal+sesión que
+	// armó el pendiente (harvest.go). Secretos/prohibidas ya
+	// salieron rechazadas arriba, sin oferta de confirmación.
+	if rep, ok := a.permissionGate(msg, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.commanderAnswer(msg, sess); ok {
+		return rep, nil
+	}
 	if rep, ok := a.paquetesNuevosAnswer(msg, sess); ok {
 		return rep, nil
 	}
@@ -762,9 +782,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return rep, nil
 	}
 	if rep, ok := a.microbeAnswer(msg); ok {
-		return rep, nil
-	}
-	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := func() (Reply, bool) {
