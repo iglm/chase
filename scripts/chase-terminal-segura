@@ -1,0 +1,67 @@
+#!/bin/sh
+# D33: nucleo de permisos de la terminal integrada (diseno en
+# docs/D33-terminal-permisos.md). Solo lectura por defecto: allowlist sin
+# metacaracteres de shell; lo riesgoso exige confirmacion ligada a la
+# accion exacta (codigo = sha256(comando|carpeta|vencimiento), un uso).
+# uso: chase-terminal-segura clasificar "<comando>"
+#      chase-terminal-segura ejecutar "<comando>" [carpeta]
+#      chase-terminal-segura confirmar "<comando>" [carpeta]  -> imprime codigo
+#      chase-terminal-segura ejecutar-confirmado "<comando>" <codigo> [carpeta]
+# Historial: $CHASE_TERMINAL_LOG (def ~/.local/state/chase/terminal.log)
+set -eu
+LOG="${CHASE_TERMINAL_LOG:-$HOME/.local/state/chase/terminal.log}"
+registrar() { mkdir -p "$(dirname "$LOG")"; printf '%s carpeta=%s clase=%s comando=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$1" "$3" >> "$LOG"; }
+clasificar() {
+  c="$1"; primero=$(printf '%s' "$c" | awk '{print $1}')
+  case "$c" in
+    *'|'*|*';'*|*'&&'*|*'$('*|*'`'*|*'>'*|*'<'*) echo "riesgoso: metacaracteres de shell/redireccion"; return;;
+  esac
+  case " $c " in
+    *" rm "*|*" dd "*|*" mkfs"*|*" sudo "*|*" su "*|*" chmod "*|*" chown "*|*" kill "*|*" mv "*|*" cp "*|*" curl "*|*" wget "*|*" ssh "*|*" reboot"*|*" shutdown"*|*" apk "*|*" rc-service "*)
+      echo "riesgoso: $primero puede modificar/borrar/enviar"; return;;
+  esac
+  case "$primero" in
+    ls|pwd|cat|head|tail|grep|wc|du|df|date|echo|file|stat|find|which|id|uname|ps)
+      # find con -delete/-exec deja de ser lectura
+      case "$c" in *"-delete"*|*"-exec"*) echo "riesgoso: find con -delete/-exec";; *) echo "lectura";; esac;;
+    "") echo "riesgoso: comando vacio";;
+    *) echo "riesgoso: '$primero' no esta en la lista de solo lectura";;
+  esac
+}
+codigo() { # comando carpeta -> codigo ligado con vencimiento de 5 min (ventana)
+  ventana=$(( $(date +%s) / 300 ))
+  printf '%s|%s|%s' "$1" "$2" "$ventana" | sha256sum | cut -c1-12
+}
+cmd="${1:-}"; comando="${2:-}"; carpeta="${3:-$PWD}"
+case "$cmd" in
+clasificar) clasificar "$comando";;
+confirmar)
+  clase=$(clasificar "$comando")
+  echo "carpeta=$carpeta"; echo "clase=$clase"
+  echo "explicacion: se ejecutaria exactamente: $comando"
+  echo "codigo_confirmacion=$(codigo "$comando" "$carpeta") (ligado a comando+carpeta, vence en <=5 min, un solo uso en la UI)"
+  registrar confirmacion-solicitada "$carpeta" "$comando"
+  ;;
+ejecutar)
+  clase=$(clasificar "$comando")
+  if [ "$clase" != "lectura" ]; then
+    echo "BLOQUEADO ($clase). Pide confirmacion: chase-terminal-segura confirmar \"$comando\"" >&2
+    registrar bloqueado "$carpeta" "$comando"; exit 4
+  fi
+  registrar lectura "$carpeta" "$comando"
+  echo "carpeta=$carpeta" >&2
+  (cd "$carpeta" && timeout "${CHASE_TERMINAL_TIMEOUT:-15}" sh -c 'exec "$@"' _ $comando)
+  ;;
+ejecutar-confirmado)
+  dado="${3:?codigo}"; carpeta="${4:-$PWD}"
+  esperado=$(codigo "$comando" "$carpeta")
+  if [ "$dado" != "$esperado" ]; then
+    echo "RECHAZADO: codigo no ligado a este comando+carpeta o vencido" >&2
+    registrar confirmacion-rechazada "$carpeta" "$comando"; exit 4
+  fi
+  registrar confirmado "$carpeta" "$comando"
+  echo "carpeta=$carpeta" >&2
+  (cd "$carpeta" && timeout "${CHASE_TERMINAL_TIMEOUT:-15}" sh -c "$comando")
+  ;;
+*) echo "uso: chase-terminal-segura clasificar|ejecutar|confirmar|ejecutar-confirmado" >&2; exit 2;;
+esac

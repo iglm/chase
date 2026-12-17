@@ -1,0 +1,41 @@
+#!/bin/sh
+# D35: capa de automatizacion por accesibilidad del SO (nucleo + chequeo).
+# Orden obligado: arbol de accesibilidad > atajo de teclado > API local >
+# clic por coordenadas (ultimo recurso, con punto mostrado y verificacion).
+# uso: chase-accesibilidad estado
+#      chase-accesibilidad validar-plan <plan.tsv>
+# Plan TSV por linea: app <TAB> ruta(accesibilidad|atajo|api|clic) <TAB> accion <TAB> verificacion
+# Sin sesion grafica/AT-SPI no se ejecuta nada: se declara B-SESION.
+set -eu
+cmd="${1:-estado}"
+case "$cmd" in
+estado)
+  sesion="ninguna"; [ -n "${WAYLAND_DISPLAY:-}" ] && sesion="wayland"; [ -n "${DISPLAY:-}" ] && sesion="x11($DISPLAY)"
+  echo "sesion_grafica=$sesion"
+  for h in busctl gdbus xdotool ydotool wmctrl gsettings; do
+    command -v "$h" >/dev/null 2>&1 && echo "$h: presente" || echo "$h: ausente"
+  done
+  [ -n "${AT_SPI_BUS_ADDRESS:-}" ] && echo "at_spi: direccion presente" || echo "at_spi: sin AT_SPI_BUS_ADDRESS (arbol no confirmado)"
+  if [ "$sesion" = ninguna ]; then
+    echo "dictamen: B-SESION-GRAFICA en este entorno; la capa valida planes, no mueve el raton de nadie"
+  fi
+  echo "ajustes: letra grande/contraste/reducir movimiento van por gsettings (plantillas/linux/accesibilidad-gsettings.sh, no ejecutado aqui)"
+  ;;
+validar-plan)
+  plan="${2:?uso: validar-plan <plan.tsv>}"
+  awk -F'\t' '
+    /^#/ || NF==0 {next}
+    NF<4 {print "FALLA linea " NR ": faltan campos (app,ruta,accion,verificacion)"; mal=1; next}
+    $2 !~ /^(accesibilidad|atajo|api|clic)$/ {print "FALLA linea " NR ": ruta desconocida " $2; mal=1; next}
+    $4=="" {print "FALLA linea " NR ": accion sin verificacion (D35 exige verificar)"; mal=1; next}
+    $2=="clic" && $3 !~ /@/ {print "FALLA linea " NR ": clic sin punto declarado (accion@x,y)"; mal=1; next}
+    {ok++; rutas[$2]++}
+    END{
+      if(mal) exit 1
+      printf "plan_valido pasos=%d accesibilidad=%d atajo=%d api=%d clic=%d\n",ok,rutas["accesibilidad"],rutas["atajo"],rutas["api"],rutas["clic"]
+      if(rutas["clic"]>0) print "aviso: hay clics por coordenadas; cada uno debe mostrar el punto y verificar (ultimo recurso D35)"
+      print "nota: ejecutar el plan exige sesion grafica con AT-SPI en el equipo del dueno; aqui solo se valida"
+    }' "$plan"
+  ;;
+*) echo "uso: chase-accesibilidad estado|validar-plan" >&2; exit 2;;
+esac

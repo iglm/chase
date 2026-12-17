@@ -1,0 +1,20 @@
+#!/bin/sh
+# D61 (nucleo): dictado global -> texto corregido con vocabulario propio.
+# El atajo global lo registra el SO (plantillas/); este nucleo recibe el
+# audio/texto, transcribe con CHASE_STT_CMD local y aplica correcciones
+# de vocabulario (archivo TSV oido<TAB>correcto). Nada sale del equipo.
+# uso: chase-dictado <archivo> [vocabulario.tsv]
+#      CHASE_PEGAR_CMD opcional: recibe el texto final por stdin (pegar en
+#      la app activa lo hace la herramienta del dueno, p. ej. xdotool type)
+set -eu
+f="${1:?uso: chase-dictado <archivo> [vocabulario.tsv]}"
+vocab="${2:-${CHASE_VOCABULARIO:-}}"
+[ -n "${CHASE_STT_CMD:-}" ] || { echo "B-STT: sin CHASE_STT_CMD local no hay dictado; no se envia audio fuera" >&2; exit 3; }
+texto=$("$CHASE_STT_CMD" < "$f")
+if [ -n "$vocab" ] && [ -r "$vocab" ]; then
+  texto=$(printf '%s' "$texto" | awk -F'\t' '
+    NR==FNR { if($1!="" && $1!~/^#/) corr[$1]=$2; next }
+    { for(k in corr) gsub(k, corr[k]); print }' "$vocab" -)
+fi
+printf '%s\n' "$texto"
+if [ -n "${CHASE_PEGAR_CMD:-}" ]; then printf '%s' "$texto" | "$CHASE_PEGAR_CMD"; echo "pegado en app activa via CHASE_PEGAR_CMD" >&2; fi

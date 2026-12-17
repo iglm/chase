@@ -1,0 +1,48 @@
+#!/bin/sh
+# D62 (+D61 nucleo): bucle de voz manos libres como maquina de estados.
+# escucha -> transcribe -> responde -> habla, con barge-in (archivo
+# interrumpir corta el habla sin perder contexto) y silencio fisico
+# (archivo silencio impide capturar). STT/TTS/respuesta son comandos del
+# dueno por entorno; sin ellos se declara el bloqueo, no se finge voz.
+# uso: chase-bucle-voz <dir_estado> [max_turnos]
+#   CHASE_STT_CMD   lee audio/entrada por stdin, escribe texto
+#   CHASE_TTS_CMD   lee texto por stdin (habla); debe morir con SIGTERM
+#   CHASE_RESP_CMD  lee texto del usuario, escribe respuesta (def: eco llano)
+# Entrada de turnos: lineas en <dir_estado>/entrada.txt (una por turno,
+# en produccion las alimenta el capturador de microfono del SO).
+set -eu
+DIR="${1:?uso: chase-bucle-voz <dir_estado> [max_turnos]}"
+MAX="${2:-10}"; mkdir -p "$DIR"
+CTX="$DIR/contexto.txt"; touch "$CTX"
+estado() { echo "estado=$1" > "$DIR/estado.txt"; echo "[bucle] $1"; }
+[ -n "${CHASE_STT_CMD:-}" ] || { echo "B-STT: sin CHASE_STT_CMD local no hay transcripcion; bucle no fingido" >&2; exit 3; }
+[ -n "${CHASE_TTS_CMD:-}" ] || { echo "B-TTS: sin CHASE_TTS_CMD local no hay voz de salida" >&2; exit 3; }
+turno=0
+while IFS= read -r linea && [ "$turno" -lt "$MAX" ]; do
+  turno=$((turno+1))
+  if [ -e "$DIR/silencio" ]; then estado silencio-fisico; echo "[bucle] silencio fisico activo: no se captura"; continue; fi
+  estado escuchando
+  texto=$(printf '%s' "$linea" | "$CHASE_STT_CMD")
+  echo "usuario: $texto" >> "$CTX"
+  estado respondiendo
+  if [ -n "${CHASE_RESP_CMD:-}" ]; then resp=$(printf '%s\n' "$texto" | "$CHASE_RESP_CMD")
+  else resp="Entendido: $texto"; fi
+  echo "chase: $resp" >> "$CTX"
+  estado hablando
+  # setsid: el TTS va en su grupo para que el barge-in mate tambien sus hijos
+  if command -v setsid >/dev/null 2>&1; then printf '%s' "$resp" | setsid "$CHASE_TTS_CMD" &
+  else printf '%s' "$resp" | "$CHASE_TTS_CMD" & fi
+  tts_pid=$!
+  interrumpido=0
+  while kill -0 "$tts_pid" 2>/dev/null; do
+    if [ -e "$DIR/interrumpir" ]; then
+      kill -TERM "-$tts_pid" 2>/dev/null || kill "$tts_pid" 2>/dev/null || true
+      rm -f "$DIR/interrumpir"; interrumpido=1; break
+    fi
+    sleep 0.05 2>/dev/null || sleep 1
+  done
+  wait "$tts_pid" 2>/dev/null || true
+  [ "$interrumpido" -eq 1 ] && echo "[bucle] barge-in: habla cortada, contexto conservado ($(wc -l < "$CTX") lineas)"
+done < "$DIR/entrada.txt"
+estado en-espera
+echo "turnos=$turno contexto=$CTX"

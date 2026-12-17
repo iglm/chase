@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- D84/D61 macOS: LaunchAgent de bandeja/atajo global. PLANTILLA:
+     copiar a ~/Library/LaunchAgents/ lo hace el dueno; no ejecutada aqui.
+     Atajo global y "Abrir con" en macOS exigen app .app con
+     CFBundleDocumentTypes + NSServices (ver docs/D61-D84-D87-registros.md). -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.chase.bandeja</string>
+  <key>ProgramArguments</key>
+  <array><string>/Applications/Chase.app/Contents/MacOS/chase-bandeja</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><false/>
+</dict>
+</plist>
