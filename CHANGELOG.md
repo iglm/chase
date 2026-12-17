@@ -6,6 +6,22 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.3] — Nunca devolver la tarea: oro, documento e IA con más libertad
+
+Nota completa: [docs/version-0.22.3.md](docs/version-0.22.3.md)
+
+### Fixed
+- M-317 oro y mercados: la pregunta natural va sola a investigación web citada con precio actual y tendencia, sin pedirle al usuario que reformule el pedido.
+- M-318/M-319 documento en el hilo: un documento de Telegram se lee desde sus bytes, nunca como ruta temporal tratada como comando; la pregunta siguiente responde desde el contenido guardado acotado en el hilo.
+- M-320 más libertad de IA: lo local sigue primero, pero sin auxiliar de imagen/voz Chase entrega resultado local ahora en vez de devolver la tarea; presupuesto abierto 4000/1500 con el mismo tope diario duro.
+
+## [0.22.2] — Nunca devolver la tarea (primera publicación)
+
+Nota completa: [docs/version-0.22.2.md](docs/version-0.22.2.md)
+
+### Fixed
+- Primera publicación de M-317/M-318/M-319/M-320; v0.22.3 es el respaldo estable de la misma corrección.
+
 ## [0.22.1] — Diseño bacteriano + Negocios y trading analítico paper
 
 Nota completa: [docs/version-0.22.1.md](docs/version-0.22.1.md)

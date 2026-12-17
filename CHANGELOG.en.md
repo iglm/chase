@@ -6,6 +6,22 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.22.3] — Never hand the task back: gold, documents, and freer AI
+
+Full note: [docs/version-0.22.3.en.md](docs/version-0.22.3.en.md)
+
+### Fixed
+- M-317 gold and markets: the natural question goes straight to cited web research with current price and trend, without asking the user to rephrase the request.
+- M-318/M-319 document in the thread: a Telegram document is read from its bytes, never as a temporary path treated as a command; the follow-up question answers from the bounded content kept in the thread.
+- M-320 freer AI: local still comes first, but with no image/voice auxiliary Chase delivers a local result now instead of handing the task back; open budget 4000/1500 with the same hard daily cap.
+
+## [0.22.2] — Never hand the task back (first publication)
+
+Full note: [docs/version-0.22.2.en.md](docs/version-0.22.2.en.md)
+
+### Fixed
+- First publication of M-317/M-318/M-319/M-320; v0.22.3 is the stable backup release of the same fix.
+
 ## [0.22.1] — Bacterial design + Business and paper trading analytics
 
 Full note: [docs/version-0.22.1.en.md](docs/version-0.22.1.en.md)
