@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.37.0] - 2026-12-17
+
+- Tanda 2 cableada al binario y desktop local (perfil, diff, mini-app fertilizante, contraste WCAG, modo ligero); solo Linux en esta etapa, luego stack completo por orden de Lucas.
+
 ## [0.35.0] — 12 prioridades
 
 Nota: [docs/version-0.35.0.md](docs/version-0.35.0.md)
