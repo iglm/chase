@@ -457,9 +457,13 @@ the interface itself, graph, notes and settings. Guide:
 [docs/desktop-chats.en.md](docs/desktop-chats.en.md) ·
 [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md).
 
-## Two-way integration: API and CLI agent
+## Connect Chase to your platform (API or CLI)
 
 Chase plugs into multi-agent platforms through both doors.
+Intuitive step-by-step guide for the typical platform form
+(Display name, Base URL, API key, Model name, Fetch Models,
+Save agent; plus the Local CLI tab):
+[docs/conectar-plataforma.en.md](docs/conectar-plataforma.en.md).
 
 **OpenAI-compatible API** (`POST /v1/chat/completions`,
 `GET /v1/models`, models `chase` and `chase-strong`, SSE streaming
