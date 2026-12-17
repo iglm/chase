@@ -98,6 +98,11 @@ func (a *Agent) metaAnswer(msg string) (Reply, bool) {
 		return rep, true
 	}
 
+	// --- cambio fácil de proveedor/modelo en lenguaje natural ---
+	if rep, ok := a.proveedorAnswer(trim, low); ok {
+		return rep, true
+	}
+
 	// --- /model: catálogo vivo de la API y cambio de modelo ---
 	if rep, ok := a.modelAnswer(trim, low); ok {
 		return rep, true

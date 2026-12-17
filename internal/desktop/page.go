@@ -14,7 +14,7 @@ package desktop
 // replies that arrived while you were in another chat.
 const page = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chase Desktop</title><link rel="icon" href="/chase-foto.jpg"><style>
+<title>Chase Desktop</title><style>
 :root{--bg:#0e1411;--panel:#141c17;--panel2:#1a241d;--card:#1d2620;--line:#2b3d31;--txt:#eef3ee;--mut:#9fb3a4;--acc:#57b96e;--acc2:#245c36;--warn:#ffd54f;--bad:#e57373;--fs:16px}
 body.light{--bg:#f2f5f0;--panel:#ffffff;--panel2:#eef3ee;--card:#ffffff;--line:#cfdccf;--txt:#16211a;--mut:#5b6f60;--acc:#2e8b47;--acc2:#dff0e2}
 *{box-sizing:border-box}html,body{height:100%}body{font-family:system-ui,"Segoe UI",Arial,sans-serif;margin:0;background:var(--bg);color:var(--txt);font-size:var(--fs)}
@@ -23,7 +23,6 @@ button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible,text
 /* ---------- top bar ---------- */
 header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:30}
 header .brand{display:flex;align-items:center;gap:10px;margin-right:auto}
-header .brand img{width:44px;height:44px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--acc)}
 header .brand b{font-size:19px;display:block;line-height:1.1}
 header .brand small{color:var(--mut);font-size:12px}
 .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);color:var(--mut);
@@ -38,7 +37,10 @@ border-radius:999px;padding:5px 11px;font-size:12.5px}
 #wrap{flex:1;display:flex;min-height:0}
 aside{width:308px;flex:0 0 308px;background:var(--panel);border-right:1px solid var(--line);padding:14px 12px;
 display:flex;flex-direction:column;gap:12px;overflow-y:auto}
-#hero{width:100%;aspect-ratio:16/10;border-radius:18px;object-fit:cover;display:block;box-shadow:0 12px 34px rgba(0,0,0,.45),0 0 0 2px var(--acc)}
+.modelo-card{border:1px solid var(--line);background:var(--panel2);border-radius:15px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.modelo-card label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mut);font-weight:600}
+.modelo-card select{padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font:inherit;width:100%}
+.modelo-btns{display:flex;flex-wrap:wrap;gap:6px}
 aside .sub{color:var(--mut);font-size:12.5px;margin:0 4px;line-height:1.45}
 #buscar{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:15px}
 aside h2{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:6px 4px 2px}
@@ -212,7 +214,7 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 </style></head><body><div id="app">
 <header>
 <button id="menuBtn" class="tbtn" aria-label="Abrir menú">☰</button>
-<div class="brand"><img src="/chase-foto.jpg" alt="Chase, el Shih Tzu de la casa">
+<div class="brand">
 <div><b>Chase Desktop</b><small>Local en tu computador · lo frecuente cuesta 0 tokens</small></div></div>
 <span class="pill" id="salud"><span class="led"></span><span id="saludTxt">conectando…</span></span>
 <button class="tbtn primary" id="btnNuevo">＋ Nuevo chat</button>
@@ -232,7 +234,18 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 </header>
 <div id="wrap">
 <aside id="side">
-<img id="hero" src="/chase-foto.jpg" alt="Chase, el Shih Tzu verdadero de Lucas Mateo Tabares Franco, foto oficial">
+<div class="modelo-card" aria-label="Proveedor y modelo activos">
+<h2>Proveedor y modelo</h2>
+<p class="sub" id="modeloActivo">Cargando estado…</p>
+<label>Proveedor<select id="selProveedor" aria-label="Cambiar de proveedor"></select></label>
+<label>Modelo diario<select id="selModelo" aria-label="Cambiar de modelo"></select></label>
+<div class="modelo-btns">
+<button class="cbtn" id="btnCambiarProveedor">Cambiar proveedor</button>
+<button class="cbtn" id="btnCambiarModelo">Cambiar modelo</button>
+<button class="cbtn" id="btnProbarApi">Probar conexión</button>
+</div>
+<p class="sub" id="modeloMsg" role="status"></p>
+</div>
 <p class="sub">Habla normal, sin comandos. Los chats paralelos responden al tiempo, cada uno en lo suyo.</p>
 <input id="buscar" type="search" placeholder="🔎 Buscar chats y mensajes…" aria-label="Buscar chats">
 <div><h2>Chat principal</h2><div id="principal"></div></div>
@@ -729,6 +742,21 @@ async function salud(){try{const r=await fetch('/api/health');const j=await r.js
   $('salud').classList.remove('off');$('saludTxt').textContent='Chase '+(j.version||'')+' · local OK'}
  catch(e){$('salud').classList.add('off');$('saludTxt').textContent='sin conexión local'}}
 salud();setInterval(salud,20000);
+async function cargarModelo(conModelos){try{const j=await api('/api/modelo'+(conModelos?'?modelos=1':''));const e=j.estado;
+$('modeloActivo').textContent='Activo: '+e.provider+' · diario '+e.model_daily+(e.model_strong?' · fuerte '+e.model_strong:'')+(e.last_fallback?' · '+e.last_fallback:'');
+const sp=$('selProveedor');sp.innerHTML='';for(const o of e.options){const op=document.createElement('option');op.value=o.id;
+op.textContent=o.name+(o.current?' (activo)':o.configured?' (listo)':o.local?' (local)':' (falta '+o.key_env+')');op.selected=o.current;sp.appendChild(op)}
+if(j.modelos){const sm=$('selModelo');sm.innerHTML='';for(const id of j.modelos){const op=document.createElement('option');op.value=id;op.textContent=id;op.selected=id===e.model_daily;sm.appendChild(op)}}
+if(j.modelos_error)$('modeloMsg').textContent='No pude listar modelos de la API activa: '+j.modelos_error+' Puedes cambiar de proveedor arriba.';
+}catch(err){$('modeloActivo').textContent='No pude leer el estado del proveedor: '+err.message}}
+$('btnCambiarProveedor').onclick=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
+$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
+$('btnCambiarModelo').onclick=async()=>{const id=$('selModelo').value;if(!id){$('modeloMsg').textContent='Primero carga la lista de modelos con Probar conexión.';return}
+try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message}};
+$('btnProbarApi').onclick=async()=>{$('modeloMsg').textContent='Probando conexión (0 tokens)…';try{const j=await api('/api/modelo/probar',{method:'POST',body:'{}'});
+$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
+cargarModelo(true);
+
 /* ---------- graph (own canvas, no libraries) ---------- */
 let grafoData=null,grafoNodes=[],grafoSel=null,grafoScale=1,grafoOX=0,grafoOY=0,grafoDrag=null,grafoPan=null;
 const gc=$('grafoCanvas'),gx=gc.getContext('2d');

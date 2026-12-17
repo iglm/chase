@@ -764,6 +764,11 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		systemPrompt += "\nFormato pedido: " + profileIns
 	}
 	answer, inTok, outTok, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
+	if err != nil && a.Client.LastFallback == "" {
+		// Toda la cadena falló: aviso claro con salida en un toque,
+		// nunca un error pelado que deje a Lucas sin manera de cambiar.
+		err = fmt.Errorf("%w — dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas para salir de esta API en un toque; lo local sigue a 0 tokens", err)
+	}
 	if err != nil {
 		// Failed/truncated attempts were billed too: record the
 		// real usage the provider reported for them.
@@ -782,6 +787,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Ledger records accounting only, never the question text:
 	// questions must not contaminate memory or logs.
 	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
+	if a.Client.LastFallback != "" {
+		answer += "\n\n" + a.Client.LastFallback
+	}
 	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}, nil
 }
 

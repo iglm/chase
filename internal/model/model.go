@@ -80,6 +80,12 @@ type Client struct {
 	// LastUsed names the endpoint that answered last (model@host),
 	// never the key. Empty until a call succeeds.
 	LastUsed string
+	// LastFallback is a clear, key-free notice set when the last
+	// successful answer came from a fallback endpoint because an
+	// earlier one failed or was cooling down (M-328: fallback
+	// automático con aviso, nunca silencioso). Empty when the
+	// primary answered. Reset at the start of every AskMessages.
+	LastFallback string
 	// LastReasoning holds the reasoning the model returned on the
 	// last successful call (reasoning_content / reasoning field, or
 	// a <think> block lifted out of the content), kept separate
@@ -614,6 +620,7 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 // Callers record the totals even when err != nil.
 func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
 	c.LastReasoning = ""
+	c.LastFallback = ""
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
@@ -644,6 +651,11 @@ func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (a
 				c.LastUsed = ep.Model
 			} else {
 				c.LastUsed = ep.Model + "@" + host
+			}
+			if len(errs) > 0 {
+				c.LastFallback = "⚠️ Tu API/modelo principal falló (" + errs[0] +
+					") y respondí automáticamente con el respaldo " + c.LastUsed +
+					", sin perder tu mensaje. Si quieres cambiar de proveedor o modelo, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas."
 			}
 			return answer, spentIn, spentOut, nil
 		}

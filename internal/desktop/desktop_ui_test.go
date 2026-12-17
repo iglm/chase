@@ -29,7 +29,7 @@ func TestDesktopInterfazCompleta(t *testing.T) {
 		`id="btnFuerte"`, `id="cardGrid"`, `id="viewGrafo"`, `id="viewPanel"`,
 		"/api/chats/rename", "/api/chats/delete", "/api/connectors",
 		"/api/graph", "/api/health", "Acciones rápidas", "Chats paralelos",
-		`id="hero"`, "/chase-foto.jpg",
+		`id="selProveedor"`, `id="selModelo"`, "/api/modelo/probar",
 		// M-244: desktop realmente funcional, no solo botones.
 		`id="btnNotas"`, `id="btnPaleta"`, `id="btnExportar"`, `id="btnPanel"`,
 		`id="btnAjustes"`, `id="inspector"`, `id="dash"`, `id="viewNotas"`,
@@ -43,7 +43,7 @@ func TestDesktopInterfazCompleta(t *testing.T) {
 	}
 	// Nada de CDN ni fuentes externas: la interfaz es incrustada y
 	// funciona sin internet en loopback.
-	for _, banned := range []string{"cdn.", "googleapis", "unpkg", "jsdelivr"} {
+	for _, banned := range []string{"cdn.", "googleapis", "unpkg", "jsdelivr", "/chase-foto.jpg", `id="hero"`} {
 		if strings.Contains(body, banned) {
 			t.Fatalf("desktop depende de red externa: %q", banned)
 		}

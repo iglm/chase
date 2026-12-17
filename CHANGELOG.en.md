@@ -6,13 +6,17 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
-## [0.22.4] — Real official photo at startup/desktop/icons + local algorithms
+## [0.22.4] — Switch API/model in one tap + local algorithms
 
 Full note: [docs/version-0.22.4.en.md](docs/version-0.22.4.en.md)
 
 ### Added
-- M-328 Chase's true official photo (2025-06-15) in the terminal banner, desktop, Windows icon (.ico/.png/.syso in chase.exe) and Android adaptive icon, regenerable with `scripts/generar-icono.go` (pure stdlib).
-- M-328 `internal/algoritmos` from scratch (Aho-Corasick, Levenshtein, Dijkstra, LRU) wired in natural language at 0 tokens: term search in memory/file, shortest route with stretches, typo correction and execution. Guide: [docs/algoritmos-locales.en.md](docs/algoritmos-locales.en.md).
+- M-328 easy provider/model switching in natural language ("cambia de proveedor", "la API falló, cambia", "qué modelo estás usando", reply with the number) and a visible desktop selector with connection test; applies live and persists, keys by variable name only.
+- M-328 automatic fallback with a clear notice: if the main API fails, the configured/local backup answers and the reply says what failed and who answered.
+- M-328 `internal/algoritmos` from scratch (Aho-Corasick, Levenshtein, Dijkstra, LRU) in natural language at 0 tokens. Guides: [docs/cambiar-proveedor-modelo.en.md](docs/cambiar-proveedor-modelo.en.md), [docs/algoritmos-locales.en.md](docs/algoritmos-locales.en.md).
+
+### Changed
+- Sober startup, desktop and icons with no repeated photo spam; the official photo lives only in the repo/page.
 
 ## [0.22.3] — Never hand the task back: gold, documents, and freer AI
 

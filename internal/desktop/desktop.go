@@ -32,7 +32,6 @@ import (
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/session"
-	"github.com/iglm/chase/internal/ui"
 )
 
 // MainChatID is the desktop main chat's session id. It predates
@@ -68,7 +67,6 @@ func (s *Server) sessions() *session.Store {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
-	mux.HandleFunc("/chase-foto.jpg", s.photo)
 	mux.HandleFunc("/api/chat", s.chat)
 	mux.HandleFunc("/api/chats", s.chats)
 	mux.HandleFunc("/api/chats/new", s.newChat)
@@ -80,6 +78,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/connectors/test", s.connectorsTest)
 	mux.HandleFunc("/api/graph", s.graph)
 	mux.HandleFunc("/api/status", s.status)
+	mux.HandleFunc("/api/modelo", s.modeloEstado)
+	mux.HandleFunc("/api/modelo/proveedor", s.modeloProveedor)
+	mux.HandleFunc("/api/modelo/modelo", s.modeloModelo)
+	mux.HandleFunc("/api/modelo/probar", s.modeloProbar)
 	mux.HandleFunc("/api/notes", s.notes)
 	mux.HandleFunc("/api/notes/read", s.readNote)
 	mux.HandleFunc("/api/export", s.exportChat)
@@ -106,16 +108,6 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	fmt.Fprint(w, strings.ReplaceAll(page, "__TOKEN__", s.Token))
-}
-
-// photo serves the big colorful embedded photo of Chase for the
-// desktop hero. Loopback-only server; the photo is public branding,
-// no token needed so the <img> tag just works.
-func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Cache-Control", "public, max-age=86400")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(ui.PhotoJPEG)
 }
 
 // graph serves the knowledge graph of the cerebro (notes,
