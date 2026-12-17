@@ -171,7 +171,7 @@ func (a *Agent) memoryFallback(query, note string) Reply {
 	snips := a.Store.Search(query, 4000)
 	if len(snips) == 0 {
 		b.WriteString("En mi memoria tampoco tengo nada sobre: " + query +
-			". Pégame un enlace y lo leo de una, o pregúntame abierto y te respondo con el modelo.")
+			". No te invento el dato; en cuanto la búsqueda responda, lo traigo citado yo solo.")
 		return Reply{Text: b.String(), Route: "memory"}
 	}
 	b.WriteString("Esto sí lo tengo en la memoria:")
