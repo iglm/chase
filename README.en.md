@@ -32,6 +32,11 @@ talk to the model.*
 
 </div>
 
+## 🧪 Adversarial benchmark: 1,000/1,000
+
+On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (v0.28.0 publishing).
+
+
 
 <div align="center">
 
