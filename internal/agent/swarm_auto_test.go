@@ -44,6 +44,8 @@ func TestSwarmAutoNoHijack(t *testing.T) {
 		"el café y el plátano van bien",
 		"hola, ¿cómo estás?",
 		"anota comprar abono y cal",
+		"lee el archivo /tmp/seguimiento777.xlsx y dime qué dice",
+		"lee este archivo y dime cuánto suma",
 	} {
 		if tasks, _ := autoSwarmTasks(msg); len(tasks) >= 2 {
 			t.Fatalf("hijacked %q -> %v", msg, tasks)

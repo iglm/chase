@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.22.8] — Solo Chase, solo Linux: el archivo ya no se parte en enjambre
+
+Nota completa: [docs/version-0.22.8.md](docs/version-0.22.8.md)
+
+### Fixed
+- M-329 «lee el archivo X.xlsx y dime qué dice» ya no se parte en subagentes que no leen nada: un mensaje sobre un archivo/documento es una sola tarea y se lee de verdad. «Suma kilos en datos.csv» (sin «por») da el total directo a 0 tokens, sin sugerir otra frase. Etapa solo-Linux por orden de Lucas: APK/.exe/macOS/Termux/ISO se actualizan cuando él pruebe y diga perfecto.
+
 ## [0.22.7] — 500.000 filas sin cargar la tabla en RAM
 
 Nota completa: [docs/version-0.22.7.md](docs/version-0.22.7.md)

@@ -25,6 +25,11 @@ var (
 	autoJoinRe = regexp.MustCompile(`(?i)\s*(?:;|\by tambien\b|\by también\b|\bademas\b|\bademás\b|\btambien\b|\btambién\b|,\s*y\s+|\s+y\s+)\s*`)
 	// Intents that own their whole message and must not be split.
 	autoNoSplitRe = regexp.MustCompile(`(?i)^(anota|recuerda|recuerdame|recuérdame|programa|agenda|guarda|nota)\b`)
+	// A message about one file/document is ONE task even when it
+	// joins two verbs ("lee el archivo X.xlsx y dime qué dice"):
+	// splitting it sent each half to a subagent and nobody read
+	// the file (live failure, Lucas 2026-12-16, M-329).
+	autoFileRe = regexp.MustCompile(`(?i)(\.(csv|tsv|xlsx|ods|docx|odt|pdf|epub|json|md|txt|html)\b|\b(este|ese|el) (archivo|documento|excel)\b|\bsegun este documento\b|\bsegún este documento\b)`)
 )
 
 func taskLike(s string) bool {
@@ -40,7 +45,7 @@ func taskLike(s string) bool {
 // multi-part or deep, nil when it is ordinary single work.
 func autoSwarmTasks(msg string) ([]string, string) {
 	trimmed := strings.TrimSpace(msg)
-	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) {
+	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) {
 		return nil, ""
 	}
 	// 1) List / lines / semicolons: avalanche in a little queue.

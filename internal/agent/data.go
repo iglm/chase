@@ -109,6 +109,24 @@ func (a *Agent) dataAnswer(msg string) (Reply, bool) {
 			}
 			return det(strings.TrimSpace(b.String()), "data")
 		}
+		// Total without grouping: "suma kilos en datos.csv" must
+		// answer the total, not suggest another phrasing (M-329).
+		if mm := regexp.MustCompile(`(?i)(suma|promedio|cuenta|conteo)\s+(?:de\s+)?([\p{L}_ ]+?)(?:\s+en\s+|\s*$)`).FindStringSubmatch(msg); mm != nil {
+			col := strings.TrimSpace(mm[2])
+			st, err := table.Describe(col)
+			if err != nil {
+				return det("📊 "+err.Error()+" Columnas: "+strings.Join(table.Headers(), ", "), "data")
+			}
+			verb := normLow(mm[1])
+			val, label := st.Sum, "suma"
+			if verb == "promedio" {
+				val, label = st.Mean, "promedio"
+			}
+			if strings.HasPrefix(verb, "cuent") || verb == "conteo" {
+				return det(fmt.Sprintf("📊 %s: %d valores numéricos en %s (%d filas, 0 tokens).", filepath.Base(path), st.Count, col, table.NumRows()), "data")
+			}
+			return det(fmt.Sprintf("📊 %s: %s de %s = %g (%d valores, %d filas, 0 tokens).", filepath.Base(path), label, col, val, st.Count, table.NumRows()), "data")
+		}
 		if !(strings.Contains(low, "suma") || strings.Contains(low, "promedio") || strings.Contains(low, "analiza") || strings.Contains(low, "agrupa")) {
 			return Reply{}, false
 		}
