@@ -76,7 +76,7 @@ func TestEvidenceLoopSecondCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *calls != 2 || !strings.Contains(rep.Text, "42 kilos") || strings.Contains(rep.Text, "no verificados") {
+	if *calls != 2 || !strings.Contains(rep.Text, "42 kilos") || strings.Contains(rep.Text, "url no verificada") {
 		t.Fatalf("calls=%d rep=%+v", *calls, rep)
 	}
 	if rep.Input <= 100 {
@@ -109,7 +109,7 @@ func TestUnverifiedURLMarked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rep.Text, "inventado.invalid/fuente") || !strings.Contains(rep.Text, "no verificados") {
+	if !strings.Contains(rep.Text, "inventado.invalid/fuente") || !strings.Contains(rep.Text, "url no verificada") {
 		t.Fatalf("rep=%+v", rep)
 	}
 }

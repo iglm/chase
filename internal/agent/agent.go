@@ -815,10 +815,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	snips := a.Store.Search(query, 6000)
 	// M-01 fusion: «recuerda que…» notes answer open questions too.
 	snips = append(snips, a.notesSnippets(query)...)
-	if sk := skills.Match(a.Skills, msg); sk != nil {
-		// Progressive disclosure: only the matched skill body loads,
-		// capped, inside the same budget (Claude/OpenCode/OpenClaw idea).
-		snips = append([]memory.Snippet{{Path: "skill:" + sk.Name, Text: sk.BodyCapped(1500)}}, snips...)
+	if hits := skills.Search(a.Skills, msg, 3); len(hits) > 0 {
+		// Progressive disclosure: semantic index at 0 tokens, only
+		// the relevant skill bodies load, capped, inside the budget.
+		if bodies := skills.BodiesOnDemand(hits, 1500, 3000); bodies != "" {
+			snips = append([]memory.Snippet{{Path: "skill:" + hits[0].Skill.Name, Text: bodies}}, snips...)
+		}
 	}
 	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLineShort(), sess.Context())
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
@@ -852,6 +854,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Work behaviours ride the same call only for explicitly
 	// complex requests; ordinary chat keeps its previous prompt.
 	systemPrompt += workstyleComplexHint(msg)
+	systemPrompt += toolCatalogHint()
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
@@ -885,14 +888,24 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// lookup and at most two more bounded calls.
 	var evidenceAll string
 	var extraIn, extraOut int
-	answer, extraIn, extraOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
+	var toolObs string
+	answer, extraIn, extraOut, toolObs = a.toolLoop(msg, answer, systemPrompt, userPrompt, strong, maxOut, route)
+	var evIn, evOut int
+	answer, evIn, evOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
+	extraIn += evIn
+	extraOut += evOut
+	evidenceAll += toolObs
 	inTok += extraIn
 	outTok += extraOut
 	evText := evidenceAll
 	for _, s := range snips {
 		evText += "\n" + s.Path + " " + s.Text
 	}
-	answer = markUnverifiedURLs(answer, evText)
+	// Deterministic verifier before delivery: citations, figures,
+	// format and secret leakage against the evidence actually sent.
+	if vr := Verify(answer, VerifyEvidence{Text: evText}); !vr.OK {
+		answer = vr.Marked
+	}
 	if a.Client.LastFallback != "" {
 		answer += "\n\n" + a.Client.LastFallback
 	}

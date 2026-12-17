@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.24.0] — Fase 1: salto de agente
+
+Nota completa: [docs/version-0.24.0.md](docs/version-0.24.0.md)
+
+### Added
+- Bucle de herramientas JSON cerrado, índice semántico de skills y verificador determinista antes de entregar.
+
 ## [0.23.0] — Bucle de evidencia, notas fusionadas y degradación elegante
 
 Nota completa: [docs/version-0.23.0.md](docs/version-0.23.0.md)
