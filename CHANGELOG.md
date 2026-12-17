@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.29.0] — Conversación natural
+
+Nota: [docs/version-0.29.0.md](docs/version-0.29.0.md)
+
 ## [0.28.0] — Etapa 1 sellada
 
 Nota: [docs/version-0.28.0.md](docs/version-0.28.0.md)

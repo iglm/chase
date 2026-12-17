@@ -107,6 +107,23 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 		return Reply{}, false
 	}
 
+	// Intención con typos y forma «cómo»: «como te cambio de
+	// roveesor.de api?» (Lucas, 2026-12-17) acciona igual que la
+	// frase exacta: destino nombrado cambia en vivo; sin destino
+	// explica y ofrece la lista numerada con comandos exactos.
+	if target, ok := providerIntentFuzzy(trim); ok {
+		if target != "" {
+			id := target
+			if id == "local" {
+				id = "llamacpp"
+			}
+			if _, known := model.ProviderByID(id); known {
+				return det(a.applyProviderByID(id))
+			}
+		}
+		return det(a.providerHelpText())
+	}
+
 	switch plain {
 	case "que modelo estas usando", "qué modelo estás usando", "que modelo usas",
 		"cual modelo usas", "cuál modelo usas", "que proveedor usas",

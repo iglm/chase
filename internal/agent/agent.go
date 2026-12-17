@@ -954,16 +954,24 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			"Mientras tanto: /status, «busca: <tema>» y lo frecuente cuestan 0 tokens.")
 		return Reply{Text: b.String(), Route: "memory"}, nil
 	}
-	// Prompt autotranslator (0 extra tokens): a structured version
-	// of an unclear request rides in the same model call, so the
-	// owner never needs prompt engineering.
-	if r := promptfix.Improve(msg); len(r.Cambios) > 0 && r.Mejorado != "" {
-		systemPrompt += "\nPetición estructurada localmente (misma intención, sin datos inventados):\n" + r.Mejorado
+	// Conversación natural (Lucas, 2026-12-17): la charla va al
+	// modelo con personalidad e hilo, sin protocolo estructurado,
+	// sin catálogo de herramientas y sin plantillas de tarea.
+	conversational := isConversational(msg)
+	systemPrompt += a.selfConfigContext()
+	if conversational {
+		systemPrompt += conversationalHint
+	} else {
+		// Prompt autotranslator solo en tareas largas/complejas:
+		// inyectarlo en cada turno hacía que el modelo pequeño
+		// repitiera una línea del protocolo como respuesta.
+		if r := promptfix.Improve(msg); r.Mejorado != "" &&
+			(len([]rune(msg)) > 280 || workstyleComplexHint(msg) != "") {
+			systemPrompt += "\nPetición estructurada localmente (misma intención, sin datos inventados):\n" + r.Mejorado
+		}
+		systemPrompt += workstyleComplexHint(msg)
+		systemPrompt += toolCatalogHint()
 	}
-	// Work behaviours ride the same call only for explicitly
-	// complex requests; ordinary chat keeps its previous prompt.
-	systemPrompt += workstyleComplexHint(msg)
-	systemPrompt += toolCatalogHint()
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
@@ -1071,15 +1079,43 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Ledger records accounting only, never the question text:
 	// questions must not contaminate memory or logs.
 	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
+	// Guardia anti-protocolo: ninguna respuesta visible puede ser
+	// solo una frase del protocolo interno. Un reintento natural;
+	// si insiste, fallback conversacional propio.
+	if protocolOnlyAnswer(answer) || evasiveSelfAnswer(answer) {
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+			return a.Client.ManagedAskMessages(systemPrompt,
+				"Responde natural, directo y con personalidad a esto, sin protocolos, sin verificaciones y sin plantillas: "+msg,
+				strong, maxOut)
+		})
+		if in2+out2 > 0 {
+			in2, out2 = a.recordModel(route, est, ans2, in2, out2)
+			inTok += in2
+			outTok += out2
+		}
+		if err2 == nil && strings.TrimSpace(ans2) != "" && !protocolOnlyAnswer(ans2) && !evasiveSelfAnswer(ans2) {
+			answer = ans2
+		} else if _, isProv := providerIntentFuzzy(msg); isProv {
+			answer = a.providerHelpText()
+		} else if conversational {
+			answer = conversationalFallback(msg)
+		} else {
+			answer = "Te respondo directo 🐶: no logré una respuesta útil del modelo en este turno y no te dejo una plantilla. Repítemelo con otras palabras o dime «cambia de proveedor» y lo intento con otro."
+		}
+	}
 	// Bounded evidence loop: «me falta X» triggers a deterministic
 	// lookup and at most two more bounded calls.
 	var evidenceAll string
 	var extraIn, extraOut int
 	var toolObs string
-	answer, extraIn, extraOut, toolObs = a.toolLoop(msg, answer, systemPrompt, userPrompt, strong, maxOut, route)
+	if !conversational {
+		answer, extraIn, extraOut, toolObs = a.toolLoop(msg, answer, systemPrompt, userPrompt, strong, maxOut, route)
+	}
 	var evIn, evOut int
-	answer = honestyGuard(msg, answer)
-	answer, evIn, evOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
+	if !conversational {
+		answer = honestyGuard(msg, answer)
+		answer, evIn, evOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
+	}
 	extraIn += evIn
 	extraOut += evOut
 	evidenceAll += toolObs
@@ -1095,7 +1131,17 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// integración: el presupuesto en USD no se inventa). Visible:
 	// una línea en Pensamientos y el Informe de Mejoras; las notas
 	// de los roles nunca salen del proceso.
-	vr, visible := VerifyWithCritique(msg, answer, VerifyEvidence{Text: evText}, 0, 0, nil)
+	vr, visible := VerifyResult{OK: true, Marked: answer}, ""
+	if !conversational {
+		vr, visible = VerifyWithCritique(msg, answer, VerifyEvidence{Text: evText}, 0, 0, nil)
+	} else if v := Verify(answer, VerifyEvidence{Text: evText}); !v.OK {
+		// Charla: solo fuga de secretos se marca; sin informe.
+		for _, d := range v.Defects {
+			if d.Kind == "secreto" {
+				vr = v
+			}
+		}
+	}
 	if !vr.OK {
 		answer = vr.Marked
 		a.lastVerifyFailed = true // el próximo turno escala si hace falta

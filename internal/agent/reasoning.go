@@ -25,7 +25,7 @@ import (
 // for the trace block only: the answer body stays clean, the
 // thoughts live in their own clearly marked section.
 
-const reasoningMarker = "\n\n🧠 Pensamientos\n"
+const reasoningMarker = "\n\n🧠 Pensamientos: "
 
 const reasoningCapRunes = 1500
 
@@ -153,19 +153,25 @@ func (a *Agent) withReasoning(rep Reply) Reply {
 	if rep.Text == "" || !a.showReasoning() {
 		return rep
 	}
-	var b strings.Builder
-	b.WriteString(reasoningMarker)
-	b.WriteString("• Así lo pensé: " + reasoningRouteName(rep.Route) + ".")
+	// Una sola línea breve (Lucas, 2026-12-17): ruta, modelo y
+	// tokens sin bloque de tres líneas que tape la conversación.
+	// Se apaga con «oculta tu razonamiento» o CHASE_SHOW_REASONING=0.
+	parts := []string{reasoningRouteName(rep.Route)}
 	for _, line := range extra {
-		b.WriteString("\n" + line)
+		if s := strings.TrimSpace(strings.TrimPrefix(line, "•")); s != "" {
+			parts = append(parts, s)
+		}
 	}
 	if a.Client != nil && a.Client.LastUsed != "" &&
 		(rep.Route == "cheap" || rep.Route == "strong" || rep.Route == "model" || rep.Input+rep.Output > 0) {
-		b.WriteString("\n• Modelo: " + a.Client.LastUsed + ".")
+		parts = append(parts, a.Client.LastUsed)
 	}
 	if rep.Input+rep.Output > 0 {
-		b.WriteString("\n• Tokens del modelo: entrada " + strconv.Itoa(rep.Input) + ", salida " + strconv.Itoa(rep.Output) + ".")
+		parts = append(parts, strconv.Itoa(rep.Input)+"+"+strconv.Itoa(rep.Output)+" tokens")
 	}
+	var b strings.Builder
+	b.WriteString(reasoningMarker)
+	b.WriteString(strings.Join(parts, " · ") + ".")
 	// The model's internal reasoning (think/reasoning channel, often
 	// in English) is never shown: Pensamientos carries only Chase's
 	// own deterministic summary in Spanish (Ola 0 leak).

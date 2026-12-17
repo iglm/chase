@@ -205,6 +205,10 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 		return rep, true
 	}
 
+	if rep, ok := a.selfConfigAnswer(trim); ok {
+		return rep, true
+	}
+
 	// --- cambio fácil de proveedor/modelo en lenguaje natural ---
 	if rep, ok := a.proveedorAnswer(trim, low); ok {
 		return rep, true

@@ -51,7 +51,7 @@ func TestReasoningModelThoughtsNeverShown(t *testing.T) {
 	if strings.Contains(rep.Text, "Pensamiento del modelo:") ||
 		strings.Contains(rep.Text, "pienso con") ||
 		!strings.Contains(rep.Text, "modelo-x@ejemplo") ||
-		!strings.Contains(rep.Text, "entrada 10, salida 5") {
+		!strings.Contains(rep.Text, "10+5 tokens") {
 		t.Fatalf("model reasoning must never be shown: %q", rep.Text)
 	}
 	if strings.Contains(rep.Text, "sk-secreto") {
