@@ -99,12 +99,15 @@ func providerIntentFuzzy(msg string) (target string, ok bool) {
 	tm := providerTargetRe.FindString(n)
 	change := providerChangeRe.MatchString(n)
 	// Destino nombrado + verbo de cambio: «usa 7api», «pasame al local».
+	// Destino nombrado con orden explícita. Nada de «quiero» o
+	// «en» a secas: «quiero buscar en google» es búsqueda, no
+	// cambio de proveedor.
 	if tm != "" && change && (hasWord || strings.Contains(n, " a "+tm) ||
 		strings.Contains(n, "al "+tm) || strings.Contains(n, "el "+tm) ||
-		strings.Contains(n, "en "+tm) || strings.HasPrefix(n, "usa ") ||
-		strings.HasPrefix(n, "pon ") || strings.HasPrefix(n, "ponme ") ||
-		strings.HasPrefix(n, "quiero ") || strings.HasPrefix(n, "conectame ") ||
-		strings.HasPrefix(n, "dejame ") || strings.HasPrefix(n, "cambiame ")) {
+		strings.HasPrefix(n, "usa ") || strings.HasPrefix(n, "pon ") ||
+		strings.HasPrefix(n, "ponme "+tm) || strings.HasPrefix(n, "quiero usar "+tm) ||
+		strings.HasPrefix(n, "conectame ") || strings.HasPrefix(n, "dejame en "+tm) ||
+		strings.HasPrefix(n, "cambiame ")) {
 		return tm, true
 	}
 	if !hasWord || !change {

@@ -86,7 +86,9 @@ func TestProveedorAnswerNatural(t *testing.T) {
 	}
 	var groqBtn, mistralBtn bool
 	for _, btn := range rep.Buttons {
-		groqBtn = groqBtn || btn.Say == "usa el proveedor groq"
+		// Groq es el activo en este punto: su botón muestra estado.
+		groqBtn = groqBtn || btn.Say == "usa el proveedor groq" ||
+			strings.Contains(btn.Label, "Groq")
 		mistralBtn = mistralBtn || btn.Say == "usa el proveedor mistral"
 	}
 	if !groqBtn || mistralBtn {

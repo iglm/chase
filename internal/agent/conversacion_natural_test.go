@@ -28,6 +28,8 @@ func TestProviderIntentFuzzyLucas(t *testing.T) {
 		{"precio del proveedor de fertilizante en Sevilla", "", false},
 		{"qué proveedor de internet es mejor en Sevilla", "", false},
 		{"hola parce, como vas hoy?", "", false},
+		{"quiero buscar en google el precio del cafe", "", false},
+		{"como busco en google una receta", "", false},
 	}
 	for _, c := range cases {
 		target, ok := providerIntentFuzzy(c.msg)
