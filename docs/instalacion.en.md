@@ -33,6 +33,14 @@ binary and puts it in `~/.local/bin/chase`. On macOS, if Gatekeeper
 blocks it the first time: right-click → Open, or
 `xattr -d com.apple.quarantine ~/.local/share/chase/chase`.
 
+On **desktop Linux** the installer also creates a **Chase**
+launcher in your applications menu
+(`~/.local/share/applications/chase.desktop`, with icon): it
+opens Chase Desktop without a terminal. If `~/.local/bin` is
+not on your `PATH`, the installer warns you and prints the exact
+line for your shell (bash/zsh/fish) plus the full path to use
+meanwhile; it never edits your shell files on its own.
+
 ## Windows (PowerShell)
 
 ```powershell
@@ -50,14 +58,14 @@ Or manually: download `chase-windows-amd64.zip`, unzip and run
 `chase.exe setup`. If SmartScreen warns: "More info" → "Run anyway"
 (unsigned binary; verify the SHA-256).
 
-## Android with Termux
+## Android with Termux (one short command)
 
 1. Install Termux from F-Droid (not Play Store, outdated there).
-2. In Termux:
+2. In Termux, one short command (installs dependencies,
+   downloads Chase verifying its SHA-256, leaves you ready):
 
 ```bash
-pkg install curl tar
-curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh | sh
 chase setup
 ```
 
@@ -104,3 +112,21 @@ chase setup
 
 On Fedora/RHEL/Arch/Alpine use the `.tar.gz` for your architecture or
 the terminal installer: being static, it needs no native package.
+
+## iPhone (PWA, no store)
+
+Chase Desktop installs on the iPhone home screen from Safari
+(Share → Add to Home Screen), no App Store. Full guide and
+token security: [pwa-iphone.en.md](pwa-iphone.en.md).
+
+## Uninstall
+
+```bash
+sh ~/.local/share/chase/uninstall.sh
+```
+
+Removes the binary, the `PATH` link and the `.desktop`
+launcher. Your configuration (`~/.config/chase`) and cerebro
+are kept; to delete those too:
+`sh ~/.local/share/chase/uninstall.sh --purge` (asks you to type
+`BORRAR`). Same script on Termux.

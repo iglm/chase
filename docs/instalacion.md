@@ -33,6 +33,14 @@ correcto y lo deja en `~/.local/bin/chase`. En macOS, si Gatekeeper
 bloquea el binario la primera vez: clic derecho → Abrir, o
 `xattr -d com.apple.quarantine ~/.local/share/chase/chase`.
 
+En **Linux con escritorio** el instalador además crea el acceso
+directo **Chase** en tu menú de aplicaciones
+(`~/.local/share/applications/chase.desktop`, con icono): abre
+Chase Desktop sin terminal. Si `~/.local/bin` no está en tu
+`PATH`, el instalador lo avisa y te da la línea exacta para tu
+shell (bash/zsh/fish) y la ruta completa para usarlo mientras
+tanto; no edita tus archivos de shell por su cuenta.
+
 ## Windows (PowerShell)
 
 ```powershell
@@ -51,14 +59,14 @@ O manual: descarga `chase-windows-amd64.zip`, descomprime y ejecuta
 `chase.exe setup`. Si SmartScreen avisa: «Más información» → «Ejecutar
 de todas formas» (binario sin firma comercial; verifica el SHA-256).
 
-## Android con Termux
+## Android con Termux (un comando corto)
 
 1. Instala Termux desde F-Droid (no Play Store, versión vieja).
-2. En Termux:
+2. En Termux, un solo comando corto (instala dependencias,
+   descarga Chase verificando su SHA-256 y te deja listo):
 
 ```bash
-pkg install curl tar
-curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh | sh
 chase setup
 ```
 
@@ -105,3 +113,21 @@ chase setup
 
 En Fedora/RHEL/Arch/Alpine usa el `.tar.gz` de tu arquitectura o el
 instalador por terminal: al ser estático, no necesita paquete nativo.
+
+## iPhone (PWA, sin tienda)
+
+Chase Desktop se instala en la pantalla de inicio del iPhone
+desde Safari (Compartir → Añadir a pantalla de inicio), sin App
+Store. Guía completa y seguridad del token:
+[pwa-iphone.md](pwa-iphone.md).
+
+## Desinstalar
+
+```bash
+sh ~/.local/share/chase/uninstall.sh
+```
+
+Quita el binario, el enlace en `PATH` y el acceso directo
+`.desktop`. Tu configuración (`~/.config/chase`) y tu cerebro se
+conservan; para borrarlos también: `sh ~/.local/share/chase/uninstall.sh --purge`
+(pide escribir `BORRAR`). En Termux es el mismo script.

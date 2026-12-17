@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Chase — Chase</title>
+<link rel="stylesheet" href="assets/descargar.css">
+</head>
+<body>
+<p class="idioma"><a href="descargar.html">Español</a></p>
+<h1>Download Chase</h1>
+<p class="meta">Latest version: <strong id="meta-version">v0.41.0</strong> · published <span id="meta-fecha">December 17, 2026</span> · <span id="meta-fuente">fallback snapshot</span></p>
+<p>Chase is free and open source (MIT). Downloading asks for no account, no card, no sign-up: the button fetches the installer straight from GitHub.</p>
+<div class="aviso" id="sin-internet" style="display:none"><p><strong>Without internet there is no download</strong> — the installer lives on GitHub and this page does not carry it inside. If Chase is already installed, it does work offline with the local model; downloading and web search are what need a connection. Come back when you have internet: no card and no account are asked at any step.</p></div>
+<section id="recomendado">
+<h2 id="rec-titulo">For your device</h2>
+<a id="rec-boton" href="https://github.com/iglm/chase/releases/latest">⬇ Download Chase</a>
+<p id="rec-nota"></p>
+<p id="rec-alt"></p>
+</section>
+<h2>All platforms</h2>
+<table>
+<tr><th>Your device</th><th>File</th><th>Size</th><th>What you do</th></tr>
+<tr><td>Windows 10/11</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip">chase-windows-amd64.zip</a></td><td data-tam="windows"></td><td>Unzip and run <code>chase.exe setup</code>; then <code>chase.exe</code></td></tr>
+<tr><td>macOS Apple Silicon (M1/M2/M3/M4)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz">chase-macos-arm64.tar.gz</a></td><td data-tam="macosArm"></td><td>Unzip and <code>./chase setup</code></td></tr>
+<tr><td>macOS Intel</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz">chase-macos-amd64.tar.gz</a></td><td data-tam="macosIntel"></td><td>Unzip and <code>./chase setup</code></td></tr>
+<tr><td>Linux PC/server (x86_64)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz">chase-linux-amd64.tar.gz</a></td><td data-tam="linuxAmd64"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux Debian/Ubuntu (.deb)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb">chase-linux-amd64.deb</a></td><td data-tam="linuxAmd64Deb"></td><td><code>sudo apt install ./chase-linux-amd64.deb</code> and <code>chase setup</code></td></tr>
+<tr><td>Linux ARM64 / Raspberry Pi 64-bit</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.tar.gz">chase-linux-arm64.tar.gz</a></td><td data-tam="linuxArm64"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux ARM64 (.deb)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.deb">chase-linux-arm64.deb</a></td><td data-tam="linuxArm64Deb"></td><td><code>sudo apt install ./chase-linux-arm64.deb</code> and <code>chase setup</code></td></tr>
+<tr><td>Linux ARMv7</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-armv7.tar.gz">chase-linux-armv7.tar.gz</a></td><td data-tam="linuxArmv7"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux ARMv6 / Pi Zero</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-armv6.tar.gz">chase-linux-armv6.tar.gz</a></td><td data-tam="linuxArmv6"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux 32-bit (386)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-386.tar.gz">chase-linux-386.tar.gz</a></td><td data-tam="linux386"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux RISC-V</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz">chase-linux-riscv64.tar.gz</a></td><td data-tam="linuxRiscv"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux ppc64le</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz">chase-linux-ppc64le.tar.gz</a></td><td data-tam="linuxPpc"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Linux s390x</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz">chase-linux-s390x.tar.gz</a></td><td data-tam="linuxS390"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Android via Termux</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz">chase-termux-android-arm64.tar.gz</a></td><td data-tam="termux"></td><td>Install Termux, unzip inside it and run <code>chase setup</code></td></tr>
+<tr><td>Portable USB (Windows/Linux)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip">chase-usb-portable.zip</a></td><td data-tam="usb"></td><td>Unzip onto the USB stick and open the launcher</td></tr>
+<tr><td>USB mini operating system</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz">chaseusb.apkovl.tar.gz</a></td><td data-tam="usbOs"></td><td>Boot an x86_64 PC from the USB stick</td></tr>
+<tr><td>Verify your download</td><td><a href="https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></td><td data-tam="sha"></td><td>Compare your file's SHA-256 against this list</td></tr>
+</table>
+<h2>Android: the honest state today</h2><p><strong>There is no published APK yet</strong> (a stable signing keystore is still missing) and this page does not promise you one. The real way to run Chase on your phone today is <strong>Termux</strong> with the file above, or talking to your already-installed Chase over <strong>Telegram/WhatsApp</strong>. When the APK exists it will appear in the same release list and this page will show it.</p>
+<h2>iPhone/iPad</h2><p>There is no native iOS app. Talk to your Chase installed on another machine over Telegram or WhatsApp, or connect to its API.</p>
+<h2>If Windows or macOS blocks the installer</h2>
+<p>Chase binaries carry <strong>no commercial code signature</strong> (no Windows certificate, no Apple notarization: both cost yearly money and Chase is free), so your system may stop them the first time. That is an unsigned binary, not a virus. Before opening it, verify your file's SHA-256 matches <a href="https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> from the same release.</p>
+<ul>
+<li><strong>Windows (SmartScreen “Windows protected your PC”):</strong> click <em>More info</em> → <em>Run anyway</em>.</li>
+<li><strong>macOS (“cannot be opened because the developer cannot be verified”):</strong> right-click (or Control-click) <code>chase</code> → <em>Open</em> → <em>Open</em>. If it is still blocked, in Terminal: <code>xattr -d com.apple.quarantine ./chase</code>.</li>
+</ul>
+<h2>After downloading</h2><p><code>chase setup</code> → pick a model provider (or the local one, no key) → <code>chase</code> opens the chat. Once installed it updates itself when you type <code>/update</code> in the chat: never download again. Full history: <a href="https://github.com/iglm/chase/releases">all releases</a>.</p>
+<script>window.CHASE_I18N = {
+ datoVivo: "live data from GitHub", datoRespaldo: "fallback snapshot (no connection to GitHub)",
+ otrasOpciones: "Other options for your device:",
+ recTitulo: { windows:"We detected Windows", macos:"We detected macOS", linux:"We detected Linux",
+   android:"We detected Android", ios:"We detected iPhone/iPad", desconocido:"We could not detect your device" },
+ descargarPara: { windows:"Download Chase for Windows", macos:"Download Chase for macOS",
+   linux:"Download Chase for Linux", android:"Download Chase for Termux (Android)" },
+ androidNota: "Heads up: there is no published APK yet (signing key still missing). This is the Termux package; the other way is Telegram/WhatsApp to your installed Chase.",
+ macArchNota: "Your browser does not say whether your Mac is Apple Silicon or Intel: the button downloads Apple Silicon (M1 and later); if your Mac is Intel, use the other option below.",
+ windowsNota: "Windows may show SmartScreen because the binary has no commercial signature: More info → Run anyway. Details and SHA-256 check below.",
+ macosNota: "macOS may block it for lack of Apple notarization: right-click → Open. Details and SHA-256 check below.",
+ iosNota: "There is no native iOS app and no honest button to offer: talk to your Chase installed elsewhere over Telegram or WhatsApp, or use its API.",
+ desconocidoNota: "Pick your platform in the table below."
+};</script>
+<script src="assets/descargar.js"></script>
+</body>
+</html>

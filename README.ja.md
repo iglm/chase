@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | あなたの機器 | ダウンロード | すること |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解凍して`chase.exe setup`を実行；次に`chase.exe` |
-| 🤖 Android（電話） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | APKをインストールしてChaseを開く |
+| 🤖 Android（電話） | APK no publicado aún — Termux | APKをインストールしてChaseを開く |
 | 💾 ポータブルUSB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USBに解凍し、Telegram/Desktopランチャーを開く；ガイド：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USBミニOS | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 最小AlpineとコンソールのChaseでUSBからx86_64 PCを起動；ガイド：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/サーバ | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解凍（または`sudo apt install ./chase-linux-amd64.deb`）して`chase setup` |

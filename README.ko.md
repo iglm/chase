@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 당신의 장비 | 다운로드 | 무엇을 하는가 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 압축을 풀고 `chase.exe setup` 실행; 그다음 `chase.exe` |
-| 🤖 Android (전화) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | APK를 설치하고 Chase 열기 |
+| 🤖 Android (전화) | APK no publicado aún — Termux | APK를 설치하고 Chase 열기 |
 | 💾 휴대용 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB에 압축을 풀고 Telegram/Desktop 런처 열기; 안내: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 미니 운영체제 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 최소 Alpine과 콘솔 속 Chase로 USB에서 x86_64 PC 부팅; 안내: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/서버 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 압축 풀기(또는 `sudo apt install ./chase-linux-amd64.deb`)와 `chase setup` |

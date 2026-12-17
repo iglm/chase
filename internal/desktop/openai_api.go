@@ -325,6 +325,14 @@ func (s *Server) RunAPI(addr string) error {
 	} else {
 		fmt.Println("   Auth: Bearer " + AgentAPITokenEnv + " (el token no se imprime).")
 	}
+	if !loopback {
+		// PWA iPhone: la URL con token solo se imprime en la
+		// terminal del dueno, igual que en `chase desktop`.
+		// Abrirla en Safari y Anadir a pantalla de inicio.
+		fmt.Printf("   Desktop/PWA (iPhone): http://%s/?token=%s\n", ln.Addr(), s.Token)
+		fmt.Println("   Esa URL lleva tu token: no la compartas. Por HTTPS (Tailscale Serve/proxy) el service worker cachea el icono y avisa si Chase esta apagado.")
+		fmt.Println("   Si abres por un proxy/tailnet, declara ese host: CHASE_DESKTOP_ALLOW_HOSTS=<tu-host> (sin declararlo, el guard lo rechaza aun con token).")
+	}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	return serveGraceful(srv, ln)
 }

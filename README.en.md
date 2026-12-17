@@ -70,13 +70,14 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Your device | Download | Then |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Unzip and run `chase.exe setup`; then `chase.exe` |
-| 🤖 Android (phone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Install the APK and open Chase |
+| 🤖 Android (phone) | APK no publicado aún — Termux | Install the APK and open Chase |
 | 💾 Portable USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Extract to USB, open the Telegram/Desktop launcher; guide: [docs/usb-portable.en.md](docs/usb-portable.en.md) |
 | 🐶 Mini OS USB | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Boot an x86_64 PC from USB into minimal Alpine with Chase on console; guide: [docs/usb-mini-sistema-operativo.en.md](docs/usb-mini-sistema-operativo.en.md) |
 | 🐧 Linux PC/server | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Unzip (or `sudo apt install ./chase-linux-amd64.deb`) and `chase setup` |
 | 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz)** | Unzip and `./chase setup` |
 | 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz)** | Unzip and `./chase setup` |
-| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | Unzip in Termux and `chase setup` |
+| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | Or one short command in Termux: `curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh \| sh` then `chase setup` |
+| 📱 iPhone (PWA) | No store: Safari → Share → Add to Home Screen | Guide: [docs/pwa-iphone.en.md](docs/pwa-iphone.en.md) |
 | 🐧 Linux ARM64 / Raspberry Pi 64-bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.deb)** | Unpack or install the `.deb`, then `chase setup` |
 | 🐧 Linux ARMv7 / ARMv6 / 386 | **[ARMv7](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv7.tar.gz)** · **[ARMv6](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv6.tar.gz)** · **[386](https://github.com/iglm/chase/releases/latest/download/chase-linux-386.tar.gz)** | Old machines and small boards |
 | 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz)** | Servers and special architectures |
@@ -95,7 +96,7 @@ the key) → **`chase`** opens the chat · **`chase desktop`** the
 desktop one. Telegram and WhatsApp are optional, never required.
 Once installed, it updates itself with **`/update`**.
 
-Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md)
+Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md) · On Linux the installer creates the **Chase** launcher in your applications menu and warns if `~/.local/bin` is missing from your PATH; uninstall: `sh ~/.local/share/chase/uninstall.sh` (keeps your configuration and cerebro).
 
 🎬 **Prefer to watch it?** Interactive 30-video tutorial route, in learning order with a practice after each one: [Chase from zero — tutorial video playlist](docs/videos-tutoriales.en.md)
 
@@ -554,3 +555,4 @@ It wants to be the one that does the most work per token.**
 🐶 *Small, loyal and always attentive — without overspending.*
 
 </div>
+[Download Chase](docs/descargar.en.html) · [iPhone PWA](docs/pwa-iphone.en.md)

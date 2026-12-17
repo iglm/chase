@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Votre équipement | Télécharger | Ce que vous faites |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Décompressez et exécutez `chase.exe setup` ; puis `chase.exe` |
-| 🤖 Android (téléphone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Installez l'APK et ouvrez Chase |
+| 🤖 Android (téléphone) | APK no publicado aún — Termux | Installez l'APK et ouvrez Chase |
 | 💾 USB portable | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Décompressez sur la clé USB, ouvrez le lanceur Telegram/Desktop ; guide : [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB mini système d'exploitation | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Démarre un PC x86_64 depuis USB avec Alpine minimal et Chase en console ; guide : [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/serveur | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Décompressez (ou `sudo apt install ./chase-linux-amd64.deb`) et `chase setup` |

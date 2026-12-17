@@ -3,6 +3,8 @@
 set -eu
 REPO="iglm/chase"
 OS=$(uname -s); ARCH=$(uname -m)
+IS_TERMUX=0
+{ [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; } && IS_TERMUX=1
 case "$OS" in
   Linux)
     if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; then
@@ -52,5 +54,51 @@ cp -R "$TMP/extract/." "$DEST/"
 chmod +x "$DEST/chase"
 ln -sf "$DEST/chase" "$BIN_DIR/chase"
 echo "Chase instalado en $BIN_DIR/chase"
+# Linux con escritorio (no Termux, no macOS): acceso directo
+# .desktop para abrir Chase Desktop desde el menú de
+# aplicaciones, igual que el acceso directo de Windows.
+if [ "$OS" = Linux ] && [ "$IS_TERMUX" = 0 ]; then
+  DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+  APPS="$DATA_HOME/applications"
+  mkdir -p "$APPS"
+  ICON="utilities-terminal"
+  if [ -f "$DEST/chase.png" ]; then
+    ICON_DIR="$DATA_HOME/icons/hicolor/512x512/apps"
+    mkdir -p "$ICON_DIR"
+    cp "$DEST/chase.png" "$ICON_DIR/chase.png"
+    ICON="chase"
+  fi
+  cat > "$APPS/chase.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Chase
+GenericName=Agente liviano
+Comment=Chase, tu agente liviano: chat local, lo frecuente cuesta 0 tokens
+Exec="$BIN_DIR/chase" desktop
+Icon=$ICON
+Terminal=false
+Categories=Utility;Chat;
+Keywords=chase;agente;chat;ia;
+StartupNotify=true
+EOF
+  chmod +x "$APPS/chase.desktop" 2>/dev/null || true
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null || true
+  echo "Acceso directo creado: busca «Chase» en tu menú de aplicaciones (abre Chase Desktop)."
+fi
 echo "Siguiente paso: chase setup   (instalador guiado: API, Telegram, WhatsApp)"
-case ":$PATH:" in *":$BIN_DIR:"*) ;; *) echo "Agrega $BIN_DIR a tu PATH si 'chase' no se encuentra.";; esac
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *)
+    echo ""
+    echo "AVISO PATH: $BIN_DIR no está en tu PATH, así que «chase» a secas puede no encontrarse."
+    echo "Mientras tanto funciona con la ruta completa:  $BIN_DIR/chase setup"
+    case "${SHELL:-}" in
+      *fish) echo "Para arreglarlo en fish, corre:  fish_add_path $BIN_DIR" ;;
+      *zsh)  echo "Para arreglarlo, agrega esta línea a ~/.zshrc y abre una terminal nueva:"
+             echo "  export PATH=\"$BIN_DIR:\$PATH\"" ;;
+      *)     echo "Para arreglarlo, agrega esta línea a ~/.bashrc (o ~/.profile) y abre una terminal nueva:"
+             echo "  export PATH=\"$BIN_DIR:\$PATH\"" ;;
+    esac
+    ;;
+esac
+[ -f "$DEST/uninstall.sh" ] && echo "Desinstalar cuando quieras:  sh $DEST/uninstall.sh"

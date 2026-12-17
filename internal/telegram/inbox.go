@@ -55,8 +55,6 @@ func (b *Bot) processUpdate(u update) {
 	chatID := "0"
 	if u.Message != nil {
 		chatID = strconv.FormatInt(u.Message.Chat.ID, 10)
-	} else if u.CallbackQuery != nil && u.CallbackQuery.Message != nil {
-		chatID = strconv.FormatInt(u.CallbackQuery.Message.Chat.ID, 10)
 	}
 	msg, created, err := b.box.Enqueue("telegram", strconv.FormatInt(u.UpdateID, 10), chatID, string(raw))
 	if err != nil {

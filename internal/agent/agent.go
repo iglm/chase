@@ -198,23 +198,12 @@ func envOrTZ() string {
 	return "America/Bogota"
 }
 
-// ReplyButton is one tappable option a channel may render
-// (Telegram inline keyboard). Say is the plain phrase the tap
-// stands for, exactly as if the owner had typed it, so every
-// channel keeps working by text and no channel needs its own
-// switching logic. Text always stays complete without buttons.
-type ReplyButton struct {
-	Label string
-	Say   string
-}
-
 // Reply is one answer plus its accounting.
 type Reply struct {
-	Text    string
-	Route   string // deterministic | memory | gembridge | gembridge-fallback | cheap | strong
-	Input   int
-	Output  int
-	Buttons []ReplyButton // optional; channels without buttons ignore them
+	Text   string
+	Route  string // deterministic | memory | gembridge | gembridge-fallback | cheap | strong
+	Input  int
+	Output int
 }
 
 // providerName names the configured provider from its base URL host,

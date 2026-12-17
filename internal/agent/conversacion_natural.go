@@ -61,12 +61,8 @@ func normalizeChatTokens(msg string) string {
 
 var (
 	providerWordRe   = regexp.MustCompile(`\b(proveedor|proveedores|api)\b`)
-	providerChangeRe = regexp.MustCompile(`\b(cambia|cambiar|cambiarme|cambiame|cambio|pasame|pasate|pasa|usa|usar|pon|poner|ponme|quiero|necesito|como|donde|ayudame|explicame|conectame|conectate|conecta|dejame)\b`)
-	// Every public preset id/alias, longest first so
-	// «ollama-cloud» wins over «ollama». The silent legacy id
-	// stays recognised only if the owner types it himself; it
-	// is never suggested in help or lists.
-	providerTargetRe = regexp.MustCompile(`\b(ollama-cloud|openrouter|omnirouter|omniroute|huggingface|9router|litellm|lmstudio|llamacpp|localai|freellm|freelm|gpt4all|deepseek|mistral|together|openai|gemini|google|groq|xai|grok|ollama|vllm|jan|hf|local|7api)\b`)
+	providerChangeRe = regexp.MustCompile(`\b(cambia|cambiar|cambiarme|cambiame|cambio|pasame|pasate|pasa|usa|usar|pon|poner|quiero|necesito|como|donde|ayudame|explicame)\b`)
+	providerTargetRe = regexp.MustCompile(`\b(7api|openrouter|local|groq|gemini|deepseek|ollama|lmstudio|llamacpp)\b`)
 )
 
 // providerIntentFuzzy detecta «cómo te cambio de proveedor de
@@ -99,22 +95,16 @@ func providerIntentFuzzy(msg string) (target string, ok bool) {
 	tm := providerTargetRe.FindString(n)
 	change := providerChangeRe.MatchString(n)
 	// Destino nombrado + verbo de cambio: «usa 7api», «pasame al local».
-	// Destino nombrado con orden explícita. Nada de «quiero» o
-	// «en» a secas: «quiero buscar en google» es búsqueda, no
-	// cambio de proveedor.
 	if tm != "" && change && (hasWord || strings.Contains(n, " a "+tm) ||
 		strings.Contains(n, "al "+tm) || strings.Contains(n, "el "+tm) ||
-		strings.HasPrefix(n, "usa ") || strings.HasPrefix(n, "pon ") ||
-		strings.HasPrefix(n, "ponme "+tm) || strings.HasPrefix(n, "quiero usar "+tm) ||
-		strings.HasPrefix(n, "conectame ") || strings.HasPrefix(n, "dejame en "+tm) ||
-		strings.HasPrefix(n, "cambiame ")) {
+		strings.HasPrefix(n, "usa ") || strings.HasPrefix(n, "pon ")) {
 		return tm, true
 	}
 	if !hasWord || !change {
 		return "", false
 	}
 	// Pregunta de cómo / orden de cambio sobre proveedor o api.
-	if regexp.MustCompile(`\b(cambia|cambiar|cambiarme|cambiame|cambio|pasame|pasate|usa|usar|pon|ponme|quiero|necesito|conectame|conectate|dejame)\b`).MatchString(n) ||
+	if regexp.MustCompile(`\b(cambia|cambiar|cambiarme|cambiame|cambio|pasame|pasate|usa|usar|pon|quiero|necesito)\b`).MatchString(n) ||
 		strings.Contains(n, "como") {
 		return tm, true
 	}
@@ -130,7 +120,7 @@ func (a *Agent) providerHelpText() string {
 	b.WriteString(a.providerStatusText())
 	b.WriteString("\n\n")
 	b.WriteString(a.providerListText())
-	b.WriteString("\n\nAtajos exactos si los prefieres: «cambia a openrouter», «usa el proveedor groq» o «pasame al local» y cambio en vivo; " +
+	b.WriteString("\n\nAtajos exactos si los prefieres: «usa 7api», «cambia a openrouter» o «pasame al local» y cambio en vivo; " +
 		"`chase setup` para conectar una clave nueva; `/model` para cambiar solo el modelo dentro del mismo proveedor.")
 	return b.String()
 }

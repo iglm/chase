@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/canal"
 	"github.com/iglm/chase/internal/voice"
 )
 
@@ -490,6 +491,13 @@ func (ch *Channel) Handle(m Message) {
 			ch.handleVoice(m)
 			return agent.Reply{}, nil
 		})
+		return
+	}
+	// Bienvenida de 2 opciones (0 tokens): solo ante un saludo
+	// pelado de un número ya autorizado; una pregunta real con
+	// «hola» adelante sigue al agente sin interposición.
+	if !m.Forwarded && canal.EsSaludo(m.Text) {
+		_ = ch.sendReply(m.From, canal.Bienvenida)
 		return
 	}
 	if m.Forwarded {

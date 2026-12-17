@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | आपका उपकरण | डाउनलोड | आप क्या करते हैं |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | अनज़िप करें और `chase.exe setup` चलाएँ; फिर `chase.exe` |
-| 🤖 Android (फ़ोन) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | APK स्थापित करें और Chase खोलें |
+| 🤖 Android (फ़ोन) | APK no publicado aún — Termux | APK स्थापित करें और Chase खोलें |
 | 💾 पोर्टेबल USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB में अनज़िप करें, Telegram/Desktop लॉन्चर खोलें; मार्गदर्शिका: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB मिनी ऑपरेटिंग सिस्टम | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | न्यूनतम Alpine और कंसोल में Chase के साथ USB से x86_64 PC बूट करता है; मार्गदर्शिका: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/सर्वर | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | अनज़िप करें (या `sudo apt install ./chase-linux-amd64.deb`) और `chase setup` |

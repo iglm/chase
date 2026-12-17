@@ -14,6 +14,14 @@ package desktop
 // replies that arrived while you were in another chat.
 const page = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1411">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chase">
+<link rel="manifest" href="/manifest.webmanifest?token=__TOKEN__">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
 <title>Chase Desktop</title><style>
 :root{--bg:#0e1411;--panel:#141c17;--panel2:#1a241d;--card:#1d2620;--line:#2b3d31;--txt:#eef3ee;--mut:#9fb3a4;--acc:#57b96e;--acc2:#245c36;--warn:#ffd54f;--bad:#e57373;--fs:16px}
 body.light{--bg:#f2f5f0;--panel:#ffffff;--panel2:#eef3ee;--card:#ffffff;--line:#cfdccf;--txt:#16211a;--mut:#5b6f60;--acc:#2e8b47;--acc2:#dff0e2}
@@ -41,6 +49,21 @@ display:flex;flex-direction:column;gap:12px;overflow-y:auto}
 .modelo-card label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mut);font-weight:600}
 .modelo-card select{padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font:inherit;width:100%}
 .modelo-btns{display:flex;flex-wrap:wrap;gap:6px}
+.modelo-card details summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--mut);padding:2px 0}
+.modelo-card details summary:hover{color:var(--txt)}
+.modelo-card details[open] summary{margin-bottom:8px;color:var(--txt)}
+.modelo-card details label,.modelo-card details .modelo-btns{margin-top:8px}
+/* primer éxito: modo local sin clave, recomendado por defecto */
+#primerExito{border:1px solid var(--acc);background:var(--panel2);border-radius:18px;padding:16px 18px;margin:2px 0 12px}
+#primerExito h2{margin:0 0 6px;font-size:19px}
+#primerExito p{color:var(--mut);line-height:1.55;margin:6px 0}
+#primerExito .rec{font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:2px 9px;vertical-align:middle;margin-left:8px;white-space:nowrap}
+.primer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin:12px 0}
+.primer-grid button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:15px;padding:14px;line-height:1.4}
+.primer-grid button:hover{border-color:var(--acc);transform:translateY(-1px)}
+.primer-grid b{display:block;font-size:16px;margin-bottom:3px}.primer-grid span{color:var(--mut);font-size:12.5px}
+.primer-nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.primer-nav .sp{flex:1}
 aside .sub{color:var(--mut);font-size:12.5px;margin:0 4px;line-height:1.45}
 #buscar{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-size:15px}
 aside h2{font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:6px 4px 2px}
@@ -222,7 +245,6 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 <button class="tbtn" id="btnTools">🧰 Herramientas</button>
 <button class="tbtn" id="btnConn">🔌 Conectores</button>
 <button class="tbtn" id="btnStatus">📊 Estado</button>
-<button class="tbtn primary" id="btnModelo" title="Cambiar de proveedor o modelo en un toque, sin reiniciar">🧠 Proveedor/modelo</button>
 <button class="tbtn" id="btnNotas">📓 Notas</button>
 <button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)">⌘ Comandos</button>
 <button class="tbtn" id="btnExportar" title="Descargar este chat en Markdown">⬇ Exportar</button>
@@ -235,17 +257,22 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 </header>
 <div id="wrap">
 <aside id="side">
-<div class="modelo-card" id="modeloCard" aria-label="Proveedor y modelo activos">
-<h2>Proveedor y modelo</h2>
+<div class="modelo-card" aria-label="Proveedor y modelo activos">
+<details id="avanzadoProveedor">
+<summary>⚙️ Avanzado: proveedor y modelo (opcional)</summary>
+<p class="sub">Chase ya trabaja en modo local sin clave. Esto solo hace falta si quieres conectar un modelo externo.</p>
 <p class="sub" id="modeloActivo">Cargando estado…</p>
-<p class="sub">Toca un proveedor o un modelo y cambia de una, sin reiniciar ni botón extra.</p>
 <label>Proveedor<select id="selProveedor" aria-label="Cambiar de proveedor"></select></label>
 <label>Modelo diario<select id="selModelo" aria-label="Cambiar de modelo"></select></label>
 <div class="modelo-btns">
-<button class="cbtn" id="btnProbarApi">Probar conexión (0 tokens)</button>
+<button class="cbtn" id="btnCambiarProveedor">Cambiar proveedor</button>
+<button class="cbtn" id="btnCambiarModelo">Cambiar modelo</button>
+<button class="cbtn" id="btnProbarApi">Probar conexión</button>
 </div>
 <p class="sub" id="modeloMsg" role="status"></p>
+</details>
 </div>
+<button class="bigbtn" id="btnPrimerExito">🐶 Primer éxito sin clave</button>
 <p class="sub">Habla normal, sin comandos. Los chats paralelos responden al tiempo, cada uno en lo suyo.</p>
 <input id="buscar" type="search" placeholder="🔎 Buscar chats y mensajes…" aria-label="Buscar chats">
 <div><h2>Chat principal</h2><div id="principal"></div></div>
@@ -267,6 +294,36 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 <div id="estado">Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.</div>
 
 <section class="view show" id="viewChat">
+<div id="primerExito" aria-label="Primer éxito en modo local sin clave">
+<div id="primerPaso1">
+<h2>🐶 Empieza ya, sin clave<span class="rec">recomendado · por defecto</span></h2>
+<p>Este es el <b>modo local</b>: Chase responde en tu computador, a <b>0 tokens</b> y sin conectar
+ningún proveedor. Toca una y mira tu primer resultado al instante; conectar un modelo externo es
+opcional y queda en «Avanzado».</p>
+<div class="primer-grid">
+<button id="primerDosis"><b>🌱 Calcular una dosis</b><span>1.250 plantas a 80 g por planta, en kg y arrobas, verificada.</span></button>
+<button id="primerCuentas"><b>🧮 Hacer cuentas</b><span>14 sacos a $180.000, calculado aquí mismo, sin internet.</span></button>
+<button id="primerPreguntar"><b>💬 Preguntar algo</b><span>Escribe tu pregunta en lenguaje normal; lo local responde sin clave.</span></button>
+</div>
+<div class="primer-nav">
+<button class="cbtn" id="primerAvanzado">⚙️ Avanzado: conectar un proveedor</button>
+<span class="sp"></span>
+<button class="cbtn" id="primerSaltar">Saltar por ahora</button>
+</div>
+</div>
+<div id="primerPaso2" hidden>
+<h2>⚙️ Avanzado: proveedor y modelo</h2>
+<p>Conectar un proveedor es <b>opcional</b>: sirve para redactar y razonar con un modelo externo.
+El modo local sin clave sigue funcionando igual para dosis, cuentas y tus archivos. El selector
+vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para que no estorbe.</p>
+<div class="primer-nav">
+<button class="cbtn" id="primerAtras">← Atrás</button>
+<button class="cbtn" id="primerProveedor">Abrir el selector de proveedor</button>
+<span class="sp"></span>
+<button class="cbtn" id="primerSaltar2">Saltar por ahora</button>
+</div>
+</div>
+</div>
 <div id="dash" aria-label="Resumen vivo de Chase"></div>
 <div id="log" aria-live="polite"></div>
 <div id="cards">
@@ -598,6 +655,28 @@ CARDS.forEach(c=>{const b=document.createElement('button');b.className='card';
  b.innerHTML='<span class="tag">0 tokens</span><b>'+c[0]+' '+esc(c[1])+'</b><span>'+esc(c[2])+'</span>';
  b.onclick=()=>send(c[3]);$('cardGrid').appendChild(b)});
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q));
+/* ---------- primer éxito: local sin clave por defecto ---------- */
+function primerPaso(n){$('primerPaso1').hidden=n!==1;$('primerPaso2').hidden=n!==2}
+function cerrarPrimer(estado){$('primerExito').style.display='none';
+ try{localStorage.setItem('chase-primer-exito',estado)}catch(e){}}
+function abrirPrimer(){show('chat');$('primerExito').style.display='block';primerPaso(1);
+ $('primerExito').scrollIntoView({behavior:'smooth',block:'start'})}
+try{if(localStorage.getItem('chase-primer-exito'))$('primerExito').style.display='none'}catch(e){}
+$('btnPrimerExito').onclick=abrirPrimer;
+$('primerDosis').onclick=()=>{cerrarPrimer('hecho');
+ send('1250 plantas a 80 gramos por planta, ¿cuántas arrobas son?')};
+$('primerCuentas').onclick=()=>{cerrarPrimer('hecho');send('cuánto es 14 * 180000')};
+$('primerPreguntar').onclick=()=>{cerrarPrimer('hecho');show('chat');
+ if(!m.value)m.value='¿Cuánto es el 15% de 200?';cuenta();m.focus();m.select();
+ toast('Escribe tu pregunta y envía: lo local responde sin clave y a 0 tokens.')};
+$('primerAvanzado').onclick=()=>primerPaso(2);
+$('primerAtras').onclick=()=>primerPaso(1);
+const saltarPrimer=()=>{cerrarPrimer('omitido');
+ toast('Listo: sigues en modo local sin clave. Puedes reabrirlo con «Primer éxito sin clave».')};
+$('primerSaltar').onclick=saltarPrimer;$('primerSaltar2').onclick=saltarPrimer;
+$('primerProveedor').onclick=()=>{const d=$('avanzadoProveedor');d.open=true;
+ if(window.innerWidth<=820)$('side').classList.add('open');
+ d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
 /* ---------- composer ---------- */
 function cuenta(){$('cuenta').textContent=m.value.length.toLocaleString('es-CO')+' caracteres';
  m.style.height='auto';m.style.height=Math.min(190,m.scrollHeight)+'px'}
@@ -744,20 +823,15 @@ async function salud(){try{const r=await fetch('/api/health');const j=await r.js
 salud();setInterval(salud,20000);
 async function cargarModelo(conModelos){try{const j=await api('/api/modelo'+(conModelos?'?modelos=1':''));const e=j.estado;
 $('modeloActivo').textContent='Activo: '+e.provider+' · diario '+e.model_daily+(e.model_strong?' · fuerte '+e.model_strong:'')+(e.last_fallback?' · '+e.last_fallback:'');
-$('btnModelo').textContent='🧠 '+e.provider+' · '+e.model_daily;
 const sp=$('selProveedor');sp.innerHTML='';for(const o of e.options){const op=document.createElement('option');op.value=o.id;
 op.textContent=o.name+(o.current?' (activo)':o.configured?' (listo)':o.local?' (local)':' (falta '+o.key_env+')');op.selected=o.current;sp.appendChild(op)}
 if(j.modelos){const sm=$('selModelo');sm.innerHTML='';for(const id of j.modelos){const op=document.createElement('option');op.value=id;op.textContent=id;op.selected=id===e.model_daily;sm.appendChild(op)}}
 if(j.modelos_error)$('modeloMsg').textContent='No pude listar modelos de la API activa: '+j.modelos_error+' Puedes cambiar de proveedor arriba.';
 }catch(err){$('modeloActivo').textContent='No pude leer el estado del proveedor: '+err.message}}
-/* Cambio en 1 paso: elegir en el selector aplica de una.
-   El botón del header deja el selector a un toque, también
-   en pantalla angosta donde el lateral va escondido. */
-$('btnModelo').onclick=()=>{$('side').classList.add('open');$('modeloCard').scrollIntoView({block:'start'});$('selProveedor').focus()};
-$('selProveedor').onchange=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
-$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message;await cargarModelo(false)}};
-$('selModelo').onchange=async()=>{const id=$('selModelo').value;if(!id)return;
-$('modeloMsg').textContent='Cambiando modelo…';try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message;await cargarModelo(false)}};
+$('btnCambiarProveedor').onclick=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
+$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
+$('btnCambiarModelo').onclick=async()=>{const id=$('selModelo').value;if(!id){$('modeloMsg').textContent='Primero carga la lista de modelos con Probar conexión.';return}
+try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message}};
 $('btnProbarApi').onclick=async()=>{$('modeloMsg').textContent='Probando conexión (0 tokens)…';try{const j=await api('/api/modelo/probar',{method:'POST',body:'{}'});
 $('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
 cargarModelo(true);
@@ -1024,4 +1098,12 @@ aplicarPrefs();cargarStatus();setInterval(cargarStatus,30000);
 
 loadList().then(()=>openChat(active));cuenta();
 setInterval(()=>{if(!$('buscar').value)loadList()},15000);
+</script>
+<script>
+// PWA: registra el service worker solo en contexto seguro
+// (HTTPS o localhost); en HTTP de LAN el acceso a pantalla de
+// inicio funciona igual, sin cache offline.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('/sw.js').catch(function(){});
+}
 </script></body></html>`

@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 你的设备 | 下载 | 你要做什么 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解压并运行 `chase.exe setup`；然后 `chase.exe` |
-| 🤖 Android（手机） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | 安装 APK 并打开 Chase |
+| 🤖 Android（手机） | APK no publicado aún — Termux | 安装 APK 并打开 Chase |
 | 💾 便携 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | 解压到 USB，打开 Telegram/Desktop 启动器；指南：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 迷你操作系统 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 用最小 Alpine 和控制台中的 Chase 从 USB 启动 x86_64 电脑；指南：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux 电脑/服务器 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解压（或 `sudo apt install ./chase-linux-amd64.deb`）并 `chase setup` |

@@ -30,9 +30,6 @@ func TestDesktopInterfazCompleta(t *testing.T) {
 		"/api/chats/rename", "/api/chats/delete", "/api/connectors",
 		"/api/graph", "/api/health", "Acciones rápidas", "Chats paralelos",
 		`id="selProveedor"`, `id="selModelo"`, "/api/modelo/probar",
-		// M-346: selector visible en el header y cambio en 1 paso.
-		`id="btnModelo"`, "selProveedor').onchange", "selModelo').onchange",
-		"cambia de una",
 		// M-244: desktop realmente funcional, no solo botones.
 		`id="btnNotas"`, `id="btnPaleta"`, `id="btnExportar"`, `id="btnPanel"`,
 		`id="btnAjustes"`, `id="inspector"`, `id="dash"`, `id="viewNotas"`,
@@ -50,10 +47,6 @@ func TestDesktopInterfazCompleta(t *testing.T) {
 		if strings.Contains(body, banned) {
 			t.Fatalf("desktop depende de red externa: %q", banned)
 		}
-	}
-	if strings.Contains(body, `id="btnCambiarProveedor"`) ||
-		strings.Contains(body, `id="btnCambiarModelo"`) {
-		t.Fatal("desktop sigue pidiendo el segundo paso para cambiar")
 	}
 	if strings.Contains(body, "__TOKEN__") {
 		t.Fatal("token sin sustituir en la página")

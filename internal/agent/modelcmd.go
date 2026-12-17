@@ -84,42 +84,28 @@ func modelLine(i int, m model.ModelInfo, current string) string {
 
 func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
-	// «... por favor» no cambia la orden.
-	low = strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(
-		strings.Trim(low, "¿?¡!., "), " por favor"), " porfa"))
 
 	arg := ""
 	switch {
-	case low == "/model" || low == "/models" || low == "que modelos hay" ||
-		low == "modelos disponibles" || low == "lista los modelos" || low == "lista modelos" ||
-		low == "muestrame los modelos" || low == "que otros modelos hay" ||
-		low == "que modelos tienes" || low == "modelos" || low == "ver modelos":
+	case low == "/model" || low == "/models" || low == "que modelos hay" || low == "qué modelos hay" ||
+		low == "modelos disponibles" || low == "lista los modelos" || low == "lista modelos":
 		// arg vacío = listar
 	case strings.HasPrefix(low, "/model ") || strings.HasPrefix(low, "/models "):
 		arg = strings.TrimSpace(trim[strings.Index(trim, " ")+1:])
 	case strings.HasPrefix(low, "cambia el modelo a ") || strings.HasPrefix(low, "cambiar el modelo a ") ||
-		strings.HasPrefix(low, "cambiame el modelo a ") || strings.HasPrefix(low, "cambia al modelo ") ||
-		strings.HasPrefix(low, "usa el modelo ") || strings.HasPrefix(low, "pon el modelo ") ||
-		strings.HasPrefix(low, "ponme el modelo ") || strings.HasPrefix(low, "quiero usar el modelo ") ||
-		strings.HasPrefix(low, "quiero el modelo "):
-		// El destino va tras el último « a » o tras «modelo », lo
-		// que quede más a la derecha; se corta sobre low (sin
-		// acentos, mismo largo en bytes para estas frases) y el
-		// ID se lee de trim para no perder mayúsculas.
-		cut := strings.LastIndex(low, "modelo ") + len("modelo ")
-		if i := strings.LastIndex(low, " a "); i+3 > cut {
-			cut = i + 3
+		strings.HasPrefix(low, "usa el modelo ") || strings.HasPrefix(low, "pon el modelo "):
+		arg = strings.TrimSpace(trim[strings.LastIndex(low, " a ")+3:])
+		if strings.HasPrefix(low, "usa el modelo ") {
+			arg = strings.TrimSpace(trim[len("usa el modelo "):])
 		}
-		if cut <= len(trim) {
-			arg = strings.TrimSpace(trim[cut:])
-			arg = strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(arg, " por favor"), " porfa"))
+		if strings.HasPrefix(low, "pon el modelo ") {
+			arg = strings.TrimSpace(trim[len("pon el modelo "):])
 		}
 	case low == "modelos auxiliares" || low == "modelos por clase" || low == "/model auxiliares" || low == "/model aux":
 		arg = "auxiliares"
 	case low == "auxiliares locales" || low == "modelos auxiliares locales" || low == "/model auxiliares locales" || low == "auxiliares en local":
 		arg = "auxiliares-locales"
-	case low == "modelo actual" || low == "que modelo usas" || low == "/model actual" ||
-		low == "cual es tu modelo" || low == "que modelo tienes puesto":
+	case low == "modelo actual" || low == "que modelo usas" || low == "qué modelo usas" || low == "/model actual":
 		arg = "actual"
 	default:
 		return Reply{}, false
@@ -231,19 +217,8 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if len(shown) > n {
 		fmt.Fprintf(&b, "… y %d más. Filtra con /model <palabra> (ej.: /model flash, /model deepseek, /model free).\n", len(shown)-n)
 	}
-	b.WriteString("\nPrecios tal como los lista tu API (por 1M de tokens); si tu API no publica el de un modelo, la línea lo dice, nunca lo invento. /model baratos ordena del más barato al más caro.\nPara cambiar y seguir trabajando: /model <número> (diario) o /model fuerte <número> (en Telegram también puedes tocar el botón del modelo). También vale el ID exacto. Queda guardado, sin reiniciar. 0 tokens.")
-	// Botones para los primeros modelos listados: tocar equivale
-	// a responder /model <número> de esta misma lista.
-	var buttons []ReplyButton
-	for i := 0; i < n && i < 10; i++ {
-		label := fmt.Sprintf("%d) %s", i+1, shown[i].ID)
-		if r := []rune(label); len(r) > 40 {
-			label = string(r[:39]) + "…"
-		}
-		buttons = append(buttons, ReplyButton{Label: label, Say: fmt.Sprintf("/model %d", i+1)})
-	}
-	buttons = append(buttons, ReplyButton{Label: "🔀 Cambiar proveedor", Say: "cambia de proveedor"})
-	return Reply{Text: b.String(), Route: "tool", Buttons: buttons}, true
+	b.WriteString("\nPrecios tal como los lista tu API (por 1M de tokens); si tu API no publica el de un modelo, la línea lo dice, nunca lo invento. /model baratos ordena del más barato al más caro.\nPara cambiar y seguir trabajando: /model <número> (diario) o /model fuerte <número>. También vale el ID exacto. Queda guardado, sin reiniciar. 0 tokens.")
+	return det(b.String())
 }
 
 // resolveModelSel turns a number (last shown list) or an exact ID

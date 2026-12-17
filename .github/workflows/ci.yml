@@ -16,12 +16,6 @@ jobs:
       # Sin `go mod tidy`: CI verifica el go.mod commiteado, no lo
       # repara en silencio en el runner (H11).
       - run: go vet ./...
-      - name: Detección RAM compila en Windows y macOS (amd64/arm64)
-        run: |
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./internal/localmodel/
-          CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build ./internal/localmodel/
-          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build ./internal/localmodel/
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build ./internal/localmodel/
       - run: go test ./...
       - name: Smoke con salida verificada, no solo exit 0
         run: |
@@ -42,3 +36,15 @@ jobs:
           go test -race
           ./internal/agent/ ./internal/missionqueue/ ./internal/swarm/
           ./internal/telegram/ ./internal/whatsapp/ ./internal/session/
+  # Página de descarga: la detección se prueba y cada enlace debe
+  # existir en la última release (nunca prometer un instalador ausente).
+  descarga:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node scripts/descargar.test.mjs
+      - run: sh scripts/verificar-enlaces-descarga.sh

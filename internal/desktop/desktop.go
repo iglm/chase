@@ -75,6 +75,28 @@ func loopbackHost(authority string) bool {
 	return host == "127.0.0.1" || host == "::1" || host == "localhost"
 }
 
+// allowedDesktopHost reports whether authority's host is one
+// the owner declared theirs in CHASE_DESKTOP_ALLOW_HOSTS
+// (comma-separated hostnames, no scheme/port): their HTTPS
+// proxy or tailnet name for the iPhone PWA. Empty (default) =
+// nobody, the loopback-only rule stands untouched.
+func allowedDesktopHost(authority string) bool {
+	host := authority
+	if h, _, err := net.SplitHostPort(authority); err == nil {
+		host = h
+	}
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	if host == "" {
+		return false
+	}
+	for _, want := range strings.Split(os.Getenv("CHASE_DESKTOP_ALLOW_HOSTS"), ",") {
+		if strings.Trim(strings.ToLower(strings.TrimSpace(want)), "[]") == host {
+			return true
+		}
+	}
+	return false
+}
+
 // guard rejects any request whose Host is not loopback, and any
 // cross-origin request (Origin present and not loopback). It wraps
 // the whole mux: page, API and health alike.
@@ -89,7 +111,19 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if !loopbackHost(r.Host) {
+		// PWA (iPhone): icono y service worker son publicos y sin
+		// secretos. El resto sigue con la regla de siempre (C1):
+		// Host no-loopback se rechaza AUN con token. La unica
+		// excepcion es el host que el dueno declara suyo en
+		// CHASE_DESKTOP_ALLOW_HOSTS (su proxy HTTPS / tailnet
+		// para la PWA) Y con token valido; sin declarar, cerrado.
+		if r.URL.Path == "/icon.png" || r.URL.Path == "/sw.js" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		allowed := allowedDesktopHost(r.Host) &&
+			(s.tokenOK(r.URL.Query().Get("token")) || s.tokenOK(r.Header.Get("X-Chase-Token")))
+		if !loopbackHost(r.Host) && !allowed {
 			http.Error(w, "host no local", http.StatusForbidden)
 			return
 		}
@@ -98,7 +132,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			if i := strings.Index(authority, "/"); i >= 0 {
 				authority = authority[:i]
 			}
-			if !loopbackHost(authority) {
+			if !loopbackHost(authority) && !(allowed && allowedDesktopHost(authority)) {
 				http.Error(w, "origen no local", http.StatusForbidden)
 				return
 			}
@@ -122,6 +156,9 @@ func (s *Server) sessions() *session.Store {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.index)
+	mux.HandleFunc("/manifest.webmanifest", s.manifest)
+	mux.HandleFunc("/sw.js", s.serviceWorker)
+	mux.HandleFunc("/icon.png", s.icon)
 	mux.HandleFunc("/api/chat", s.chat)
 	mux.HandleFunc("/api/chats", s.chats)
 	mux.HandleFunc("/api/chats/new", s.newChat)

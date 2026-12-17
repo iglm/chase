@@ -27,7 +27,7 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH="$arch" GOARM="$goarm" go build -trimpath -ldflags="-s -w -X github.com/iglm/chase/internal/buildinfo.Version=${TAG#v}" -o dist/chase/chase ./cmd/chase
             cp README.md README.en.md LICENSE dist/chase/
             cp -r examples dist/chase/
-            cp scripts/install.sh dist/chase/ 2>/dev/null || true
+            cp scripts/install.sh scripts/uninstall.sh scripts/termux.sh assets/icon/chase.png dist/chase/ 2>/dev/null || true
             tar -czf "dist/chase-${label}.tar.gz" -C dist chase
           }
           build linux-amd64 amd64
