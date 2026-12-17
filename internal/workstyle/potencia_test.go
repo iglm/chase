@@ -8,7 +8,7 @@ import (
 func TestPotenciaPlenaReglaCompleta(t *testing.T) {
 	p := PotenciaPlena()
 	for _, want := range []string{
-		"Potencia plena real", "sin límites artificiales", "Herramientas locales",
+		"Potencia plena real", "ni límites artificiales", "Herramientas locales",
 		"0 tokens", "streaming", "fallback automático", "Nunca devuelvo la tarea",
 		"Una tarea dominante", "evidencia", "Frenos reales",
 	} {
