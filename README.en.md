@@ -457,6 +457,37 @@ the interface itself, graph, notes and settings. Guide:
 [docs/desktop-chats.en.md](docs/desktop-chats.en.md) ·
 [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md).
 
+## Two-way integration: API and CLI agent
+
+Chase plugs into multi-agent platforms through both doors.
+
+**OpenAI-compatible API** (`POST /v1/chat/completions`,
+`GET /v1/models`, models `chase` and `chase-strong`, SSE streaming
+with `"stream": true`). Session via the `X-Chase-Session` header
+or the body's `user` field. With no token it answers loopback
+only; for another machine or platform set the token and address:
+
+```bash
+export CHASE_AGENT_API_TOKEN="your-secret-token"
+export CHASE_API_ADDR="0.0.0.0:8765"
+chase api
+curl http://127.0.0.1:8765/v1/chat/completions \
+  -H "Authorization: Bearer $CHASE_AGENT_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"chase","user":"my-platform","messages":[{"role":"user","content":"hi, what can you do?"}]}'
+```
+
+**CLI agent** with persistent multi-turn JSON Lines (one line in,
+one line out, process stays alive between turns):
+
+```bash
+chase agent
+{"message":"hi","session":"my-platform"}
+{"reply":"...","route":"cheap","input":10,"output":5,"session":"cli:my-platform"}
+```
+
+And the classic one-shot: `chase "your message"`.
+
 ## Status and honest limits
 
 Full verifiable picture: [docs/ESTADO.en.md](docs/ESTADO.en.md) ·

@@ -1,0 +1,105 @@
+package desktop
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func oaCall(t *testing.T, s *Server, method, path, body, bearer, remote string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Host = "127.0.0.1:8765"
+	req.RemoteAddr = remote
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	s.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestOpenAIAPIChatModelsYUsage(t *testing.T) {
+	s := newTestServer(t)
+	s.AgentAPIToken = "token-de-prueba"
+	body := `{"model":"chase","user":"plataforma-1","messages":[{"role":"user","content":"convierte 2 cargas a kilos"}]}`
+	rec := oaCall(t, s, "POST", "/v1/chat/completions", body, "token-de-prueba", "203.0.113.9:40000")
+	if rec.Code != 200 {
+		t.Fatalf("chat: %d %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		ID      string `json:"id"`
+		Object  string `json:"object"`
+		Model   string `json:"model"`
+		Choices []struct {
+			Message struct {
+				Role    string `json:"role"`
+				Content string `json:"content"`
+			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
+		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+			TotalTokens      int `json:"total_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Object != "chat.completion" || resp.Model != "chase" ||
+		len(resp.Choices) != 1 || !strings.Contains(resp.Choices[0].Message.Content, "250") ||
+		resp.Choices[0].FinishReason != "stop" || !strings.HasPrefix(resp.ID, "chatcmpl-") {
+		t.Fatalf("respuesta no OpenAI: %+v", resp)
+	}
+	// Segundo turno misma sesión (user): hilo persistente.
+	rec = oaCall(t, s, "POST", "/v1/chat/completions",
+		`{"model":"chase","user":"plataforma-1","messages":[{"role":"user","content":"¿de qué hablamos?"}]}`,
+		"token-de-prueba", "203.0.113.9:40000")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "cargas") {
+		t.Fatalf("hilo por user no persistió: %d %s", rec.Code, rec.Body.String())
+	}
+	// Models.
+	rec = oaCall(t, s, "GET", "/v1/models", "", "token-de-prueba", "203.0.113.9:40000")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"chase-strong"`) {
+		t.Fatalf("models: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestOpenAIAPIAuth(t *testing.T) {
+	s := newTestServer(t)
+	s.AgentAPIToken = "token-de-prueba"
+	body := `{"messages":[{"role":"user","content":"hola"}]}`
+	if rec := oaCall(t, s, "POST", "/v1/chat/completions", body, "", "127.0.0.1:40000"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("sin bearer con token configurado: %d", rec.Code)
+	}
+	if rec := oaCall(t, s, "POST", "/v1/chat/completions", body, "otro", "127.0.0.1:40000"); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("bearer malo: %d", rec.Code)
+	}
+	// Sin token configurado: loopback sí, remoto no.
+	s.AgentAPIToken = ""
+	if rec := oaCall(t, s, "GET", "/v1/models", "", "", "127.0.0.1:40000"); rec.Code != 200 {
+		t.Fatalf("loopback sin token: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := oaCall(t, s, "GET", "/v1/models", "", "", "203.0.113.9:40000"); rec.Code != http.StatusForbidden {
+		t.Fatalf("remoto sin token: %d", rec.Code)
+	}
+}
+
+func TestOpenAIAPIStreamingSSE(t *testing.T) {
+	s := newTestServer(t)
+	s.AgentAPIToken = ""
+	rec := oaCall(t, s, "POST", "/v1/chat/completions",
+		`{"model":"chase","stream":true,"messages":[{"role":"user","content":"convierte 2 cargas a kilos"}]}`,
+		"", "127.0.0.1:40000")
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("stream: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	out := rec.Body.String()
+	if !strings.Contains(out, "chat.completion.chunk") || !strings.Contains(out, "250") ||
+		!strings.HasSuffix(strings.TrimSpace(out), "data: [DONE]") {
+		t.Fatalf("SSE incompleto: %s", out)
+	}
+}

@@ -43,9 +43,12 @@ const MainChatID = "desktop:local"
 const parallelPrefix = "desktop:chat:"
 
 type Server struct {
-	Agent   *agent.Agent
-	Token   string
-	started time.Time
+	Agent *agent.Agent
+	Token string
+	// AgentAPIToken is the Bearer token for the OpenAI-compatible
+	// /v1 API (CHASE_AGENT_API_TOKEN). Empty = loopback only.
+	AgentAPIToken string
+	started       time.Time
 }
 
 func New(a *agent.Agent) *Server {
@@ -55,7 +58,8 @@ func New(a *agent.Agent) *Server {
 		// token predecible (hallazgo B1).
 		panic("desktop: sin aleatoriedad para el token: " + err.Error())
 	}
-	return &Server{Agent: a, Token: hex.EncodeToString(b), started: time.Now()}
+	return &Server{Agent: a, Token: hex.EncodeToString(b),
+		AgentAPIToken: agentTokenFromEnv(), started: time.Now()}
 }
 
 // loopbackHost reports whether a Host/Origin authority names this
@@ -76,6 +80,13 @@ func loopbackHost(authority string) bool {
 // the whole mux: page, API and health alike.
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The /v1 agent API with a Bearer token configured is meant
+		// for other platforms/machines: its own auth decides, the
+		// loopback Host guard would only break legitimate callers.
+		if strings.HasPrefix(r.URL.Path, "/v1/") && s.AgentAPIToken != "" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if !loopbackHost(r.Host) {
 			http.Error(w, "host no local", http.StatusForbidden)
 			return
@@ -127,6 +138,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/notes", s.notes)
 	mux.HandleFunc("/api/notes/read", s.readNote)
 	mux.HandleFunc("/api/export", s.exportChat)
+	mux.HandleFunc("/v1/chat/completions", s.openAIChat)
+	mux.HandleFunc("/v1/models", s.openAIModels)
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)

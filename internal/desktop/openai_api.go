@@ -1,0 +1,288 @@
+package desktop
+
+// OpenAI-compatible agent API: POST /v1/chat/completions and
+// GET /v1/models, so any multi-agent platform that speaks the
+// OpenAI shape can plug Chase in as one more agent. Auth: Bearer
+// token from CHASE_AGENT_API_TOKEN; with no token configured the
+// API answers loopback callers only. The desktop UI keeps its own
+// token and loopback guard untouched.
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+// AgentAPITokenEnv names the env var holding the Bearer token for
+// the OpenAI-compatible API. Empty = loopback only.
+const AgentAPITokenEnv = "CHASE_AGENT_API_TOKEN"
+
+func agentTokenFromEnv() string {
+	return strings.TrimSpace(os.Getenv(AgentAPITokenEnv))
+}
+
+func isLoopbackRemote(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
+}
+
+// agentAuthed enforces the API auth rule: token configured ->
+// exact Bearer required (any origin); no token -> loopback only.
+func (s *Server) agentAuthed(w http.ResponseWriter, r *http.Request) bool {
+	if s.AgentAPIToken == "" {
+		if isLoopbackRemote(r.RemoteAddr) && loopbackHost(r.Host) {
+			return true
+		}
+		writeAPIError(w, http.StatusForbidden,
+			"sin CHASE_AGENT_API_TOKEN la API solo responde en loopback", "permission_error")
+		return false
+	}
+	got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if subtle.ConstantTimeCompare([]byte(got), []byte(s.AgentAPIToken)) != 1 {
+		writeAPIError(w, http.StatusUnauthorized,
+			"token Bearer inválido o ausente", "authentication_error")
+		return false
+	}
+	return true
+}
+
+func writeAPIError(w http.ResponseWriter, code int, msg, typ string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"error": map[string]any{"message": msg, "type": typ, "code": code},
+	})
+}
+
+func (s *Server) openAIModels(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeAPIError(w, http.StatusMethodNotAllowed, "method", "invalid_request_error")
+		return
+	}
+	if !s.agentAuthed(w, r) {
+		return
+	}
+	now := time.Now().Unix()
+	writeJSON(w, map[string]any{
+		"object": "list",
+		"data": []map[string]any{
+			{"id": "chase", "object": "model", "created": now, "owned_by": "chase"},
+			{"id": "chase-strong", "object": "model", "created": now, "owned_by": "chase"},
+		},
+	})
+}
+
+type oaMessage struct {
+	Role    string          `json:"role"`
+	Content json.RawMessage `json:"content"`
+}
+
+// text flattens OpenAI content: plain string or parts array.
+func (m oaMessage) text() string {
+	var s string
+	if json.Unmarshal(m.Content, &s) == nil {
+		return s
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(m.Content, &parts) == nil {
+		var out []string
+		for _, p := range parts {
+			if p.Text != "" {
+				out = append(out, p.Text)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	return ""
+}
+
+type oaRequest struct {
+	Model    string      `json:"model"`
+	Messages []oaMessage `json:"messages"`
+	Stream   bool        `json:"stream"`
+	User     string      `json:"user"`
+	Session  string      `json:"session"`
+}
+
+// sanitizeSession keeps a caller-chosen session id safe as a
+// session-store key: letters, digits and -_.: only, bounded.
+func sanitizeSession(id string) string {
+	id = strings.TrimSpace(id)
+	var b strings.Builder
+	for _, r := range id {
+		if b.Len() >= 80 {
+			break
+		}
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9',
+			r == '-', r == '_', r == '.', r == ':':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('-')
+		}
+	}
+	return b.String()
+}
+
+func (s *Server) openAIChat(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeAPIError(w, http.StatusMethodNotAllowed, "method", "invalid_request_error")
+		return
+	}
+	if !s.agentAuthed(w, r) {
+		return
+	}
+	var req oaRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<20)).Decode(&req); err != nil {
+		writeAPIError(w, http.StatusBadRequest, "JSON inválido", "invalid_request_error")
+		return
+	}
+	// Last user message is the turn; system + earlier history only
+	// seed a fresh session, so stateless clients that resend the
+	// whole transcript do not duplicate context turn after turn.
+	lastUser, prompt := -1, ""
+	for i, m := range req.Messages {
+		if m.Role == "user" && strings.TrimSpace(m.text()) != "" {
+			lastUser, prompt = i, m.text()
+		}
+	}
+	if lastUser < 0 {
+		writeAPIError(w, http.StatusBadRequest, "falta un mensaje user", "invalid_request_error")
+		return
+	}
+	sessionID := sanitizeSession(r.Header.Get("X-Chase-Session"))
+	if sessionID == "" {
+		sessionID = sanitizeSession(req.Session)
+	}
+	if sessionID == "" {
+		sessionID = sanitizeSession(req.User)
+	}
+	if sessionID == "" {
+		sessionID = "default"
+	}
+	chatID := "api:" + sessionID
+	s.sessions().Ensure(chatID, "", "canal")
+	if sess := s.sessions().Get(chatID); sess != nil && len(sess.Turns) == 0 && lastUser > 0 {
+		var seed []string
+		for _, m := range req.Messages[:lastUser] {
+			if t := strings.TrimSpace(m.text()); t != "" {
+				seed = append(seed, m.Role+": "+t)
+			}
+		}
+		if len(seed) > 0 {
+			prompt = "Contexto previo de esta conversación:\n" +
+				strings.Join(seed, "\n") + "\n\nMensaje actual: " + prompt
+		}
+	}
+	model := strings.TrimSpace(req.Model)
+	strong := model == "chase-strong"
+	if model == "" {
+		model = "chase"
+	}
+	rep, err := s.Agent.CloneForParallelChat().AnswerInSession(chatID, prompt, strong)
+	if err != nil {
+		writeAPIError(w, http.StatusInternalServerError, err.Error(), "server_error")
+		return
+	}
+	idBytes := make([]byte, 8)
+	_, _ = rand.Read(idBytes)
+	id := "chatcmpl-" + hex.EncodeToString(idBytes)
+	created := time.Now().Unix()
+	if req.Stream {
+		s.streamChat(w, id, created, model, rep.Text)
+		return
+	}
+	writeJSON(w, map[string]any{
+		"id": id, "object": "chat.completion", "created": created, "model": model,
+		"choices": []map[string]any{{
+			"index":         0,
+			"message":       map[string]any{"role": "assistant", "content": rep.Text},
+			"finish_reason": "stop",
+		}},
+		"usage": map[string]any{
+			"prompt_tokens": rep.Input, "completion_tokens": rep.Output,
+			"total_tokens": rep.Input + rep.Output,
+		},
+		"chase_route": rep.Route, "chase_session": sessionID,
+	})
+}
+
+// streamChat emits the finished answer as SSE deltas (word-sized
+// chunks) in the OpenAI chunk shape, ending with [DONE]. The
+// answer is computed whole first: Chase verifies before sending,
+// so streaming here is transport, not token-by-token generation.
+func (s *Server) streamChat(w http.ResponseWriter, id string, created int64, model, text string) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeAPIError(w, http.StatusInternalServerError, "streaming no soportado", "server_error")
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	chunk := func(delta map[string]any, finish any) {
+		payload := map[string]any{
+			"id": id, "object": "chat.completion.chunk", "created": created, "model": model,
+			"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": finish}},
+		}
+		b, _ := json.Marshal(payload)
+		fmt.Fprintf(w, "data: %s\n\n", b)
+		flusher.Flush()
+	}
+	chunk(map[string]any{"role": "assistant"}, nil)
+	for _, word := range strings.SplitAfter(text, " ") {
+		if word != "" {
+			chunk(map[string]any{"content": word}, nil)
+		}
+	}
+	chunk(map[string]any{}, "stop")
+	fmt.Fprint(w, "data: [DONE]\n\n")
+	flusher.Flush()
+}
+
+// RunAPI serves only the HTTP handler (desktop UI + /v1 API) on
+// addr (CHASE_API_ADDR, default 127.0.0.1:8765). Binding beyond
+// loopback requires CHASE_AGENT_API_TOKEN: an open agent API on a
+// network without a token is never served.
+func (s *Server) RunAPI(addr string) error {
+	if addr == "" {
+		addr = os.Getenv("CHASE_API_ADDR")
+	}
+	if addr == "" {
+		addr = "127.0.0.1:8765"
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("dirección inválida %q: %w", addr, err)
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	loopback := host == "localhost" || (ip != nil && ip.IsLoopback())
+	if !loopback && s.AgentAPIToken == "" {
+		return fmt.Errorf("para escuchar fuera de loopback (%s) define %s primero", addr, AgentAPITokenEnv)
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Chase API en http://%s/v1 (OpenAI-compatible: /v1/chat/completions, /v1/models)\n", ln.Addr())
+	if s.AgentAPIToken == "" {
+		fmt.Println("   Sin token: solo loopback. Define " + AgentAPITokenEnv + " para conectar otra plataforma.")
+	} else {
+		fmt.Println("   Auth: Bearer " + AgentAPITokenEnv + " (el token no se imprime).")
+	}
+	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	return srv.Serve(ln)
+}

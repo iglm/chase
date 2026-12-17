@@ -69,7 +69,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -251,7 +251,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -494,6 +494,24 @@ func main() {
 		if err := bot.Run(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "telegram:", err)
 			os.Exit(2)
+		}
+		return
+	}
+	if mode == "agent" || mode == "agente" {
+		// CLI-agent door: JSON Lines stdin/stdout, multi-turn.
+		out := bufio.NewWriter(os.Stdout)
+		if err := runAgentJSONL(a, *strong, os.Stdin, out); err != nil {
+			fmt.Fprintln(os.Stderr, "agent:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if mode == "api" {
+		// OpenAI-compatible API server (CHASE_API_ADDR,
+		// CHASE_AGENT_API_TOKEN). No browser, no desktop UI open.
+		if err := desktop.New(a).RunAPI(""); err != nil {
+			fmt.Fprintln(os.Stderr, "api:", err)
+			os.Exit(1)
 		}
 		return
 	}

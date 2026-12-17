@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.31.0] — Doble vía API + CLI
+
+Nota: [docs/version-0.31.0.md](docs/version-0.31.0.md)
+
 ## [0.30.0] — Raíz: modelo primero
 
 Nota: [docs/version-0.30.0.md](docs/version-0.30.0.md)
