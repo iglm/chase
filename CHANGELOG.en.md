@@ -6,6 +6,13 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.23.0] — Evidence loop, merged notes and graceful degradation
+
+Full note: [docs/version-0.23.0.en.md](docs/version-0.23.0.en.md)
+
+### Added
+- Bounded evidence loop after "me falta X", citation verification, notes vault in open questions, plain degradation without a model, Spanish resistance battery and bilingual license matrix.
+
 ## [0.22.9] — Full audit and repair across six fronts
 
 Full note: [docs/version-0.22.9.en.md](docs/version-0.22.9.en.md)

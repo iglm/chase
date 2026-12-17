@@ -6,6 +6,13 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.23.0] — Bucle de evidencia, notas fusionadas y degradación elegante
+
+Nota completa: [docs/version-0.23.0.md](docs/version-0.23.0.md)
+
+### Added
+- Bucle acotado de evidencia tras «me falta X», verificación de citas, bóveda de notas en la pregunta abierta, degradación llana sin modelo, batería de resistencia en español y matriz de licencias bilingüe.
+
 ## [0.22.9] — Auditoría completa y reparación en seis frentes
 
 Nota completa: [docs/version-0.22.9.md](docs/version-0.22.9.md)

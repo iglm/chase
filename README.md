@@ -133,13 +133,61 @@ instalado se actualiza con `/update` —checksum SHA-256
 verificado, respaldo de la versión anterior y, sin checksum,
 no instala— para que ningún cliente se quede viejo sin saberlo.
 
+## Qué es Chase y qué no es
+
+| Chase sí es | Chase no es |
+|---|---|
+| Un agente personal en un solo binario Go, local primero | Un servicio en la nube ni una cuenta que crear |
+| Manos deterministas a 0 tokens y modelo solo para lenguaje y juicio | Un modelo de lenguaje propio ni un revendedor de APIs |
+| Memoria cerebro en Markdown que el dueño puede leer y editar | Una caja negra que guarda tus datos en un servidor ajeno |
+| Autonomía con frenos: lo consecuente pide confirmación | Un piloto automático que paga, publica o borra solo |
+| Completo sin GemBridge, sin Telegram y sin WhatsApp | Dependiente de un servidor, de GemBridge o de Gemini |
+| Código abierto MIT, instalable en equipos humildes | Una tienda de plugins ni un instalador con telemetría |
+
+## Filosofía (no negociable)
+
+1. **Eficiencia de tokens como filosofía de vida y de trabajo**:
+   lo determinista se hace local a 0 tokens y el modelo entra solo
+   para lenguaje y juicio, con presupuesto duro y ledger.
+2. **Open source indispensable**: MIT, documentación bilingüe.
+3. **Bajos recursos primero**: PC viejos, poca RAM, USB y Termux
+   primero, escalando a equipos potentes.
+4. **Accesible al público general**: lenguaje natural y elección
+   simple entre modelo local o API propia.
+5. **Sin fricción entre capas**: agente en Go, ChaseOS Alpine hoy
+   y nativo por etapas, con contratos explícitos entre piezas.
+6. **Autonomía con frenos**: pagos, publicación, borrados y firmas
+   piden autorización previa; los secretos nunca van en repos ni
+   en el chat.
+7. **Honestidad técnica**: hechos, supuestos y desconocidos se
+   separan, y nada se anuncia sin prueba verificable.
+
+## Presupuesto y frenos
+
+- Tope por turno y por día, ledger JSONL que nunca guarda el texto
+  de tus preguntas y fallo cerrado: sin presupuesto, respuesta
+  determinista o negativa declarada, nunca gasto silencioso.
+- El costo se estima y se declara antes de las labores caras; el
+  costo que el proveedor reporta queda registrado.
+- Sin shell arbitrario, allowlist que falla cerrado, anti-SSRF,
+  estado atómico 0600 y confirmación atada a la orden exacta para
+  lo destructivo o consecuente.
+- Licencias de cada pieza, qué se redistribuye y qué no:
+  [docs/licencias.md](docs/licencias.md).
+
 ## Evidencia, no humo
 
 ![Tokens: Chase frente a Hermes](docs/assets/tokens-chase-vs-hermes.svg)
 
-- Misma labor medida: **Chase 772 tokens frente a 15.565 de
-  Hermes** ([docs/chase-vs-hermes.md](docs/chase-vs-hermes.md)).
-- Batería de **1.000 pruebas offline en 1.000/1.000**
+- Misma labor medida el 2026-12-15: **Chase 772 tokens frente a
+  15.565 de Hermes**. Alcance honesto: una sola labor, una corrida
+  por agente y modelos distintos; mide el contexto que cada uno
+  carga por turno, no una superioridad general
+  ([docs/chase-vs-hermes.md](docs/chase-vs-hermes.md)).
+- Batería de **1.000 pruebas offline en 1.000/1.000** el
+  2026-12-15. Alcance honesto: es la misma batería que se usó para
+  corregir (729 → 1.000), sin conjunto de reserva, y no corre en
+  CI; prueba esas 1.000 labores deterministas, no todo Chase
   ([docs/pruebas-1000.md](docs/pruebas-1000.md)).
 - Benchmark profesional con fallas documentadas, no escondidas
   ([docs/benchmark-profesional.md](docs/benchmark-profesional.md)).

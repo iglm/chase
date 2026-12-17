@@ -813,6 +813,8 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		query = sess.Expand(msg)
 	}
 	snips := a.Store.Search(query, 6000)
+	// M-01 fusion: «recuerda que…» notes answer open questions too.
+	snips = append(snips, a.notesSnippets(query)...)
 	if sk := skills.Match(a.Skills, msg); sk != nil {
 		// Progressive disclosure: only the matched skill body loads,
 		// capped, inside the same budget (Claude/OpenCode/OpenClaw idea).
@@ -857,18 +859,17 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
 		return a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
 	})
-	if err != nil && a.Client.LastFallback == "" {
-		// Toda la cadena falló: aviso claro con salida en un toque,
-		// nunca un error pelado que deje a Lucas sin manera de cambiar.
-		err = fmt.Errorf("%w — dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas para salir de esta API en un toque; lo local sigue a 0 tokens", err)
-	}
 	if err != nil {
 		// Failed/truncated attempts were billed too: record the
-		// real usage the provider reported for them.
+		// real usage the provider reported for them. Then degrade
+		// elegantly: plain reply, one safe next step, local routes
+		// at 0 tokens, memory fragments if any — never a bare error.
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
 		}
-		return Reply{Route: "model", Input: inTok, Output: outTok}, fmt.Errorf("modelo: %w", err)
+		rep := degradationReply(err, snips)
+		rep.Input, rep.Output = inTok, outTok
+		return rep, nil
 	}
 	if strings.TrimSpace(answer) == "" {
 		answer = "El modelo no devolvió respuesta esta vez 🐶 y no te invento una; lo frecuente y «busca: <tema>» siguen a 0 tokens mientras tanto."
@@ -880,6 +881,18 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Ledger records accounting only, never the question text:
 	// questions must not contaminate memory or logs.
 	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
+	// Bounded evidence loop: «me falta X» triggers a deterministic
+	// lookup and at most two more bounded calls.
+	var evidenceAll string
+	var extraIn, extraOut int
+	answer, extraIn, extraOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
+	inTok += extraIn
+	outTok += extraOut
+	evText := evidenceAll
+	for _, s := range snips {
+		evText += "\n" + s.Path + " " + s.Text
+	}
+	answer = markUnverifiedURLs(answer, evText)
 	if a.Client.LastFallback != "" {
 		answer += "\n\n" + a.Client.LastFallback
 	}

@@ -81,13 +81,14 @@ func TestEstimatedUsageWhenProviderSilent(t *testing.T) {
 }
 
 // A truncated attempt was billed: its usage is recorded even
-// though the turn ends in error, and the turn still counts.
+// though the turn degrades elegantly, and the turn still counts.
 func TestFailedAttemptUsageRecorded(t *testing.T) {
 	a := usageAgent(t, func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"cortada"},"finish_reason":"length"}],"usage":{"prompt_tokens":900,"completion_tokens":500}}`)
 	})
-	if _, err := a.Answer("explícame la fotosíntesis en detalle", false); err == nil {
-		t.Fatal("debió fallar por truncamiento")
+	rep, err := a.Answer("explícame la fotosíntesis en detalle", false)
+	if err != nil || rep.Route != "model" {
+		t.Fatalf("debió degradar con elegancia: %+v %v", rep, err)
 	}
 	report, _ := a.Ledger.Report14(time.Now())
 	if report.ModelCalls != 1 || report.Total() != 1400 || report.Turns != 1 || report.ModelTurns != 1 {
