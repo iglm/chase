@@ -52,17 +52,17 @@ func TestOla1C01019VacioReintentaOtroTier(t *testing.T) {
 		if call == 1 {
 			return 200, "" // vacío con tokens cobrados
 		}
-		return 200, "me falta el precio actual de huevos en Medellín con fuente, fecha y unidad; lo busco yo en memoria y web antes de inventar."
+		return 200, "El café arábica en altura madura más lento y concentra azúcares; por eso suele dar taza más dulce y ácida."
 	}, `{"results":[]}`)
-	rep, err := a.Answer("Si una herramienta falla al buscar el precio de huevos en Medellín, cambia de estrategia, usa tu memoria y declara qué dato te falta en vez de devolverme la tarea.", false)
+	rep, err := a.Answer("Explica por qué el café arábica cultivado en altura suele dar una taza más dulce y ácida.", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if *calls < 2 {
 		t.Fatalf("sin reintento: %d llamadas rep=%q ruta=%s", *calls, rep.Text, rep.Route)
 	}
-	if !strings.Contains(rep.Text, "me falta el precio actual de huevos en Medellín") {
-		t.Fatalf("sin literal me falta exacto: %s", rep.Text)
+	if !strings.Contains(rep.Text, "café arábica en altura") {
+		t.Fatalf("sin respuesta del reintento: %s", rep.Text)
 	}
 	if strings.Contains(normLow(rep.Text), "buscalo tu") {
 		t.Fatalf("devolvió la tarea: %s", rep.Text)

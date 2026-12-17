@@ -723,28 +723,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.permissionGate(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.metaAnswerSess(msg, sess); ok {
-		return rep, nil
-	}
-	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
-		return rep, nil
-	}
-	if rep, ok := a.usageReportAnswer(msg); ok {
-		return rep, nil
-	}
-	if rep, ok := a.budgetPrivacyAnswer(msg, sess); ok {
-		return rep, nil
-	}
-	if rep, ok := a.documentAnswer(msg, strong, sess); ok {
-		return rep, nil
-	}
-	if rep, ok := a.pdfAnswer(msg, strong, sess); ok {
-		return rep, nil
-	}
-	if rep, ok := a.longTextAnswer(msg, strong); ok {
-		return rep, nil
-	}
-	if rep, ok := a.connectorsAnswer(msg); ok {
+	if rep, ok := codeSnippetAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := spanishTaskAnswer(msg); ok {
@@ -784,6 +763,30 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return rep, nil
 	}
 	if rep, ok := chainedCalcAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.metaAnswerSess(msg, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.doctorHeartbeatAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.usageReportAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.budgetPrivacyAnswer(msg, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.documentAnswer(msg, strong, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.pdfAnswer(msg, strong, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := a.longTextAnswer(msg, strong); ok {
+		return rep, nil
+	}
+	if rep, ok := a.connectorsAnswer(msg); ok {
 		return rep, nil
 	}
 	// Batería pesada: archivo + pregunta analítica agrega en Go

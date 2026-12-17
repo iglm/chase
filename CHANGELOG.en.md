@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.28.0] — Stage 1 sealed
+
+Note: [docs/version-0.28.0.en.md](docs/version-0.28.0.en.md)
+
 ## [0.27.0] — Adversarial 1000 battery
 
 Note: [docs/version-0.27.0.en.md](docs/version-0.27.0.en.md)

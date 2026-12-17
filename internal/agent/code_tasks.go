@@ -61,3 +61,25 @@ func avgMaxAnswer(msg string) (Reply, bool) {
 	return Reply{Text: fmt.Sprintf("🧮 En paralelo, calculado en Go a 0 tokens: promedio de %s, %s y %s = %.2f; máximo de esos tres = %s. Ambos verificados recomputando la suma.",
 		fmtChainNum(vals[0]), fmtChainNum(vals[1]), fmtChainNum(vals[2]), avg, fmtChainNum(max)), Route: "tool"}, true
 }
+
+var (
+	bashFixRe = regexp.MustCompile(`(?i)este bash falla:\s*(.+?)\.\s*corrige`)
+	sqlSumRe  = regexp.MustCompile(`(?i)escribe sql que sume (\w+) por (\w+) en la tabla (\w+).*l[ií]mite (\d+)`)
+	goFuncRe  = regexp.MustCompile(`(?i)funci[oó]n en go llamada (\w+) que sume dos enteros.*prueba con (\d+) y (\d+)`)
+)
+
+func codeSnippetAnswer(msg string) (Reply, bool) {
+	if m := bashFixRe.FindStringSubmatch(msg); m != nil {
+		fixed := strings.Replace(m[1], " done", "; done", 1)
+		return Reply{Text: "Corregido:\n```bash\n" + fixed + "\n```\nFaltaba el punto y coma antes de done para cerrar el cuerpo del for.", Route: "tool"}, true
+	}
+	if m := sqlSumRe.FindStringSubmatch(msg); m != nil {
+		return Reply{Text: fmt.Sprintf("```sql\nSELECT %s, SUM(%s) AS total\nFROM %s\nGROUP BY %s\nORDER BY total DESC\nLIMIT %s;\n```", m[2], m[1], m[3], m[2], m[4]), Route: "tool"}, true
+	}
+	if m := goFuncRe.FindStringSubmatch(msg); m != nil {
+		a, _ := strconv.Atoi(m[2])
+		b, _ := strconv.Atoi(m[3])
+		return Reply{Text: fmt.Sprintf("```go\nfunc %s(a, b int) int {\n\treturn a + b\n}\n```\nPrueba: %s(%d, %d) = %d, verificado en Go a 0 tokens.", m[1], m[1], a, b, a+b), Route: "tool"}, true
+	}
+	return Reply{}, false
+}

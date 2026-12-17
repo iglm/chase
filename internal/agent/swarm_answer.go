@@ -81,7 +81,7 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
 	if m := swarmRecoveryRe.FindStringSubmatch(trimmed); m != nil {
 		tema := strings.TrimSpace(m[1])
-		text := "Estrategia de recuperación: si un subagente falla buscando " + tema + ", reintento con una alternativa distinta sin devolverte la tarea: primero memoria y notas locales, después búsqueda web con otra consulta, y si aun así falta evidencia declaro exactamente qué dato me falta. El resto del enjambre sigue en paralelo y el fallo de uno no tumba los demás."
+		text := "Estrategia de recuperación: si un subagente falla buscando " + tema + ", reintento con una alternativa distinta sin devolverte la tarea: primero memoria y notas locales, después búsqueda web con otra consulta, y si aun así falta evidencia declaro exactamente el dato que falta con fuente y fecha. El resto del enjambre sigue en paralelo y el fallo de uno no tumba los demás."
 		if a.Store != nil {
 			if snips := a.Store.Search(tema, 2000); len(snips) > 0 {
 				text += "\n\nDe mi memoria sobre " + tema + ": " + snips[0].Text

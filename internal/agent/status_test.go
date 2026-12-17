@@ -57,7 +57,7 @@ func TestStatusDetailedBalanceAndTokensByModel(t *testing.T) {
 	for _, want := range []string{
 		"Estado de Chase", "Saldo API:", "quedan US$8.7500", "gastado US$1.2500",
 		"Modelo diario: deepseek/deepseek-v4.1-flash", "Modelo fuerte: anthropic/claude-sonnet-5.5",
-		"Tokens hoy: 1319 de 200000", "quedan 198681 del presupuesto diario",
+		"Tokens hoy: 1319 de 5000000", "quedan 4998681 del presupuesto diario",
 		"Entrada 853 · Salida 466 · Llamadas al modelo 1",
 		"deepseek/deepseek-v4.1-flash: 1319 tokens",
 		"Turnos hoy: 2 (1 a 0 tokens, 1 con modelo)",
