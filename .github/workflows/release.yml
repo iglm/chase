@@ -237,10 +237,15 @@ jobs:
           else
             NOTES_ARG="--notes Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256"
           fi
-          # Sin --clobber: si la release ya existe se falla ruidoso.
-          # Reponer assets de un tag publicado es decisión humana,
-          # no un fallback que mezcla binarios de dos commits.
           ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt"; [ -f Chase.apk ] && ASSETS="$ASSETS Chase.apk Chase.apk.sha256"
-          gh release create "$TAG" $ASSETS \
-            --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
-            $NOTES_ARG
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # La release Linux del mismo tag ya existe: se completan
+            # los instaladores de las demás plataformas sobre ella
+            # (autorizado por Lucas 2026-12-17), sin crear otra.
+            gh release upload "$TAG" $ASSETS --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Chase $TAG"
+          else
+            gh release create "$TAG" $ASSETS \
+              --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
+              $NOTES_ARG
+          fi
