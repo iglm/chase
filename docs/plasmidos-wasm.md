@@ -31,3 +31,24 @@ herramientas offline que viajan como `.wasm` portable entre
 Linux, Windows, macOS, Android y navegador, sin darle al módulo
 todo el computador y sin convertir a Chase en un contenedor
 pesado. Código: `internal/wasmplasmid/`.
+
+## Plataforma Fase 0 (0.45.0)
+
+- Manifiesto firmado opcional (ed25519): firma presente que no
+  verifica se corta; el huésped puede exigirla.
+- Límites declarados por plásmido (memoria, tiempo, entrada,
+  salida): puede pedir menos que el techo del huésped, nunca más.
+- ABI de bytes: `procesar(ptr,len) -> i64` empaquetado con
+  memoria exportada y `alloc` opcional; entra el material crudo
+  local y sale un resultado pequeño y estructurado, con tope.
+- Caché de módulos compilados (wazero) y caché de resultados por
+  hash `SHA-256(plásmido@versión ‖ export ‖ entrada)` con TTL.
+- Auditoría local JSONL a 0 tokens: permisos, hashes de entrada
+  y salida, duración y tokens evitados estimados (bytes/4,
+  estimación declarada, no facturación medida).
+- Registro local con índice `plasmids.json`, lockfile
+  `chase.lock` (versión y hash exactos) y revocación: una versión
+  revocada no corre y se declara.
+- Descubrimiento en lenguaje natural: «plásmidos instalados»,
+  «instala el plásmido de <carpeta>», «corre el plásmido <nombre>
+  con <texto>». Sin red ni secretos en la caja, siempre.

@@ -14,3 +14,16 @@ secrets; numbers in, numbers out, 16 MiB memory cap, 5 MiB
 module cap, 5 s timeout, local, 0 tokens. Say «plásmido wasm»
 to run the embedded demo, add(19, 23) = 42. Code:
 `internal/wasmplasmid/`.
+
+## Phase 0 platform (0.45.0)
+
+Optional ed25519-signed manifest (a present-but-invalid signature
+is cut; the host may require one), per-plasmid declared limits
+(memory, time, input, output — less than the host ceiling, never
+more), bytes ABI `procesar(ptr,len) -> packed i64`, compiled
+module cache, hash result cache with TTL, local JSONL audit with
+declared avoided-token estimates, local registry with
+`plasmids.json` index, `chase.lock` lockfile and revocation, and
+natural-language discovery («plásmidos instalados», «instala el
+plásmido de <folder>», «corre el plásmido <name> con <text>»).
+No network and no secrets inside the box, ever.

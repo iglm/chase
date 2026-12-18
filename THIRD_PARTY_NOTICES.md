@@ -4,9 +4,6 @@ Chase/ChaseOS own code: MIT, Copyright (c) 2026 Lucas Mateo Tabares Franco.
 Gate and verdicts: docs/licencias-monetizacion.md (ES) /
 docs/licensing-monetization.en.md (EN). Reviewed 2026-12-16.
 
-Bundled in the Chase core:
-- wazero v1.10.1 (github.com/tetratelabs/wazero, fork iglm/wazero) — Apache-2.0, pure-Go WebAssembly runtime for Wasm skill plasmids.
-
 Redistributed or downloaded by Chase at the user's request:
 - Qwen2.5-0.5B/1.5B-Instruct GGUF weights — Apache-2.0, Alibaba Cloud /
   Qwen team, via Hugging Face. Qwen2.5-3B is Qwen Research

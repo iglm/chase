@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.45.0] — Plataforma de plásmidos Wasm Fase 0
+
+Nota: [docs/version-0.45.0.md](docs/version-0.45.0.md)
+
 ## [0.44.0] — Plásmidos Wasm en el núcleo (wazero)
 
 Nota: [docs/version-0.44.0.md](docs/version-0.44.0.md)

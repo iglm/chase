@@ -45,6 +45,16 @@ type Manifest struct {
 	Version      string   `json:"version"`
 	SHA256       string   `json:"sha256"`
 	Capabilities []string `json:"capabilities"`
+	// Entradas/Salidas declare the typed boundary (Fase 0).
+	Entradas []string `json:"entradas,omitempty"`
+	Salidas  []string `json:"salidas,omitempty"`
+	// Limites caps memory/time/output for this plasmid; zero
+	// values fall back to host defaults, never above them.
+	Limites Limites `json:"limites,omitempty"`
+	// Firma/ClavePublica: optional ed25519 signature (hex) over
+	// the canonical manifest without the signature itself.
+	Firma        string `json:"firma,omitempty"`
+	ClavePublica string `json:"clave_publica,omitempty"`
 }
 
 // Validate applies restriction-modification: size, hash and

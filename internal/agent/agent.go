@@ -853,10 +853,13 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.safetyGateCRISPR(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.wasmAnswer(msg); ok {
+	if rep, ok := a.microbeAnswer(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.microbeAnswer(msg); ok {
+	if rep, ok := a.wasmRegistryAnswer(msg); ok {
+		return rep, nil
+	}
+	if rep, ok := a.wasmAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := func() (Reply, bool) {
