@@ -37,11 +37,17 @@ type statusInfo struct {
 	Turns         int    `json:"turns"`
 	TokensToday   int    `json:"tokens_today"`
 	DailyLimit    int    `json:"daily_limit"`
-	Provider      string `json:"provider"`
-	ModelDaily    string `json:"model_daily"`
-	ModelStrong   string `json:"model_strong"`
-	ModelReady    bool   `json:"model_ready"`
-	LastUsed      string `json:"last_used,omitempty"`
+	// Budget, precomputed server-side so every client paints the
+	// same numbers: remaining is clamped at 0, pct at 100, and
+	// state is sin_limite|ok|aviso|agotado (aviso from 80%).
+	TokensRemaining int    `json:"tokens_remaining"`
+	BudgetUsedPct   int    `json:"budget_used_pct"`
+	BudgetState     string `json:"budget_state"`
+	Provider        string `json:"provider"`
+	ModelDaily      string `json:"model_daily"`
+	ModelStrong     string `json:"model_strong"`
+	ModelReady      bool   `json:"model_ready"`
+	LastUsed        string `json:"last_used,omitempty"`
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
@@ -68,6 +74,8 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 			st.TokensToday = n
 		}
 	}
+	st.TokensRemaining, st.BudgetUsedPct, st.BudgetState =
+		budgetSnapshot(st.TokensToday, st.DailyLimit)
 	if a.Client != nil {
 		st.Provider = a.Client.Provider
 		st.ModelDaily = a.Client.Cheap
@@ -86,6 +94,35 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, st)
+}
+
+// budgetSnapshot derives the daily-budget indicator from raw
+// counters. A non-positive limit means "no cap configured", never
+// "exhausted": the UI must not paint an alarm that is not real.
+func budgetSnapshot(used, limit int) (remaining, pct int, state string) {
+	if limit <= 0 {
+		return 0, 0, "sin_limite"
+	}
+	if used < 0 {
+		used = 0
+	}
+	remaining = limit - used
+	if remaining < 0 {
+		remaining = 0
+	}
+	pct = used * 100 / limit
+	if pct > 100 {
+		pct = 100
+	}
+	switch {
+	case used >= limit:
+		state = "agotado"
+	case pct >= 80:
+		state = "aviso"
+	default:
+		state = "ok"
+	}
+	return remaining, pct, state
 }
 
 // isLocalProvider: local model servers need no API key to be ready.

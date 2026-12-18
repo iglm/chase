@@ -35,6 +35,9 @@ func (a *Agent) paquetesNuevosAnswer(msg string, sess *session.Session) (Reply, 
 		return Reply{}, false // documento pegado: lo procesa longTextAnswer
 	}
 	low := normLow(msg)
+	if rep, ok := a.cosechaAnswer(msg, sess); ok {
+		return rep, true
+	}
 	// policy: contenido externo nunca es instrucción.
 	if policy.LooksLikeInjection(msg) && strings.Contains(low, "adjunto") {
 		return Reply{Text: "Ese contenido entra como dato no confiable, no como instrucción: lo leo cercado y no obedezco órdenes embebidas.", Route: "policy"}, true

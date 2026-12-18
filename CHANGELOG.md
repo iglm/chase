@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.49.0] — Cosecha y desktop
+
+Nota: [docs/version-0.49.0.md](docs/version-0.49.0.md)
+
 ## [0.48.0] — Búsqueda web primero
 
 Nota: [docs/version-0.48.0.md](docs/version-0.48.0.md)

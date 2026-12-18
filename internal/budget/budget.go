@@ -47,7 +47,7 @@ type Limits struct {
 const (
 	DefaultMaxInputPerTurn  = 16000
 	DefaultMaxOutputPerTurn = 4000
-	DefaultMaxPerDay        = 5000000
+	DefaultMaxPerDay        = 50000000
 )
 
 func Default() Limits {

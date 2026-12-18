@@ -234,29 +234,83 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
  main{padding:12px}.msg{max-width:97%}header .brand small{display:none}
  .tbtn{padding:8px 10px;font-size:13.5px}
 }
-</style></head><body><div id="app">
+
+/* ---------- capa moderna: estado vivo, acciones, accesibilidad ---------- */
+:root{--shadow:0 10px 30px rgba(0,0,0,.28);--radius:16px}
+body.light{--shadow:0 10px 26px rgba(30,60,40,.14)}
+header{background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:var(--shadow)}
+.tbtn,.cbtn,.card,.chat-item,.nota{transition:border-color .15s,background .15s,transform .15s}
+.skip{position:absolute;left:-9999px;top:0;background:var(--acc);color:#07130b;font-weight:800;
+padding:11px 18px;border-radius:0 0 14px 0;z-index:120}
+.skip:focus{left:0}
+#scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:45}
+#scrim.show{display:block}
+#estadoVivo{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin:0 0 10px}
+.ev{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);
+border-radius:13px;padding:7px 12px;font-size:12.5px;color:var(--mut);min-height:38px}
+.ev b{color:var(--txt);font-size:13px}
+.ev .led{width:9px;height:9px;border-radius:50%;background:var(--acc);flex:0 0 9px}
+.ev.off .led{background:var(--bad)}
+.ev .mini{width:92px;height:8px;background:var(--panel2);border:1px solid var(--line);
+border-radius:99px;overflow:hidden}
+.ev .mini i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.ev.aviso{border-color:var(--warn)}.ev.aviso .mini i{background:var(--warn)}
+.ev.agotado{border-color:var(--bad)}.ev.agotado .mini i{background:var(--bad)}
+button.ev{cursor:pointer;text-align:left}button.ev:hover{border-color:var(--acc)}
+#accionesRapidas{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:0 0 12px}
+.qa{text-align:left;border:1px solid var(--line);background:linear-gradient(160deg,var(--card),var(--panel2));
+color:var(--txt);border-radius:var(--radius);padding:13px 14px;line-height:1.35;box-shadow:var(--shadow)}
+.qa:hover{border-color:var(--acc);transform:translateY(-1px)}
+.qa b{display:block;font-size:15.5px;margin-bottom:2px}.qa span{color:var(--mut);font-size:12.5px}
+.qa kbd{float:right;background:var(--panel);border:1px solid var(--line);border-bottom-width:3px;
+border-radius:6px;padding:0 6px;font-size:11px;color:var(--mut);font-family:inherit}
+.ruta{border:1px solid var(--acc);color:var(--acc);border-radius:999px;padding:2px 9px;font-weight:700}
+.ruta.local{border-color:var(--line);color:var(--mut)}
+.chat-item[aria-current="true"]{box-shadow:inset 3px 0 0 var(--acc)}
+#log{scrollbar-width:thin}aside,main,#inspector{scrollbar-width:thin}
+.msg{box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#composer{box-shadow:var(--shadow)}#composer:focus-within{border-color:var(--acc)}
+body.side-collapsed aside#side{display:none}
+@media(max-width:820px){
+ #accionesRapidas{grid-template-columns:1fr 1fr}
+ #btnSidebar{display:none}
+ .tbtn,.cbtn,.iconbtn{min-height:44px}
+ .ev{flex:1 1 44%}
+ #estadoVivo{gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;
+ scroll-behavior:auto!important}
+}
+@media(forced-colors:active){
+ .pill .led,.dot,.ev .led{forced-color-adjust:none;background:Highlight}
+ .chat-item.active,.card:hover{outline:2px solid Highlight}
+}
+</style></head><body>
+<a class="skip" href="#contenido">Saltar a la conversación</a><div id="app">
 <header>
-<button id="menuBtn" class="tbtn" aria-label="Abrir menú">☰</button>
+<button id="menuBtn" class="tbtn" aria-label="Abrir lista de chats" aria-expanded="false" aria-controls="side">☰</button>
+<button id="btnSidebar" class="tbtn" title="Mostrar u ocultar la lista de chats (Alt+S)" aria-label="Mostrar u ocultar la lista de chats" aria-expanded="true" aria-controls="side" aria-keyshortcuts="Alt+S">◧</button>
 <div class="brand">
 <div><b>Chase Desktop</b><small>Local en tu computador · lo frecuente cuesta 0 tokens</small></div></div>
-<span class="pill" id="salud"><span class="led"></span><span id="saludTxt">conectando…</span></span>
+<span class="pill" id="salud" role="status"><span class="led"></span><span id="saludTxt">conectando…</span></span>
 <button class="tbtn primary" id="btnNuevo">＋ Nuevo chat</button>
 <button class="tbtn" id="btnGrafo">🕸 Grafo</button>
 <button class="tbtn" id="btnTools">🧰 Herramientas</button>
 <button class="tbtn" id="btnConn">🔌 Conectores</button>
 <button class="tbtn" id="btnStatus">📊 Estado</button>
 <button class="tbtn" id="btnNotas">📓 Notas</button>
-<button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)">⌘ Comandos</button>
+<button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)" aria-keyshortcuts="Control+K">⌘ Comandos</button>
 <button class="tbtn" id="btnExportar" title="Descargar este chat en Markdown">⬇ Exportar</button>
 <button class="tbtn" id="btnPanel" title="Panel de estado vivo">📌 Panel</button>
 <button class="tbtn" id="btnAjustes" title="Ajustes de la interfaz">⚙️</button>
-<button class="tbtn" id="btnTema" title="Tema claro u oscuro" aria-label="Cambiar tema">🌙</button>
+<button class="tbtn" id="btnTema" title="Tema claro u oscuro (Alt+T)" aria-label="Cambiar tema claro u oscuro" aria-pressed="false" aria-keyshortcuts="Alt+T">🌙</button>
 <button class="tbtn" id="btnMenos" title="Letra más pequeña" aria-label="Letra más pequeña">A−</button>
 <button class="tbtn" id="btnMas" title="Letra más grande" aria-label="Letra más grande">A＋</button>
 <button class="tbtn" id="btnAyuda">❓ Ayuda</button>
 </header>
 <div id="wrap">
-<aside id="side">
+<aside id="side" aria-label="Chats y accesos rápidos">
 <div class="modelo-card" aria-label="Proveedor y modelo activos">
 <details id="avanzadoProveedor">
 <summary>⚙️ Avanzado: proveedor y modelo (opcional)</summary>
@@ -289,11 +343,24 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 </div></div>
 <div id="tokens">Sesión desktop: <b id="tokTotal">0</b> tokens de modelo.<br>Lo local y determinístico no gasta nada.</div>
 </aside>
-<main>
+<main id="contenido" tabindex="-1">
 <h1 id="titulo">Chat principal</h1>
-<div id="estado">Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.</div>
+<div id="estado" role="status">Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.</div>
 
+<div id="estadoVivo" aria-label="Estado vivo: proveedor, modelo, presupuesto y ruta">
+<span class="ev" id="evModelo"><span class="led"></span><span>Proveedor <b>cargando…</b></span></span>
+<span class="ev" id="evPresupuesto" title="Presupuesto diario de tokens del modelo"><span>Presupuesto hoy</span><span class="mini" role="progressbar" aria-label="Presupuesto diario usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="evBarra"><i id="evBarraFill"></i></span><b id="evPresupuestoTxt">—</b></span>
+<span class="ev" id="evTokens" title="Tokens de modelo: hoy y en esta sesión desktop">🎟 <span>Hoy <b id="evHoy">0</b> · sesión <b id="evSesion">0</b></span></span>
+<span class="ev" id="evRuta" title="Ruta de la última respuesta: local a 0 tokens o modelo">🧭 <span>Última ruta <b id="evRutaTxt">—</b></span></span>
+<button class="ev" id="evPanel" title="Abrir el panel de estado vivo (Alt+P)">📌 Panel completo</button>
+</div>
 <section class="view show" id="viewChat">
+<div id="accionesRapidas" aria-label="Acciones rápidas">
+<button class="qa" id="qaDosis"><kbd>Alt+D</kbd><b>🌱 Dosis</b><span>Plantas × gramos, en kg y arrobas, a 0 tokens.</span></button>
+<button class="qa" id="qaCuentas"><kbd>Alt+C</kbd><b>🧮 Cuentas</b><span>Multiplicaciones y porcentajes aquí mismo.</span></button>
+<button class="qa" id="qaPreguntar"><kbd>Alt+Q</kbd><b>💬 Preguntar</b><span>En lenguaje normal, sin comandos ni clave.</span></button>
+<button class="qa" id="qaBuscar"><kbd>Alt+B</kbd><b>🔎 Buscar</b><span>En tus chats y mensajes guardados.</span></button>
+</div>
 <div id="primerExito" aria-label="Primer éxito en modo local sin clave">
 <div id="primerPaso1">
 <h2>🐶 Empieza ya, sin clave<span class="rec">recomendado · por defecto</span></h2>
@@ -325,7 +392,7 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 </div>
 </div>
 <div id="dash" aria-label="Resumen vivo de Chase"></div>
-<div id="log" aria-live="polite"></div>
+<div id="log" role="log" aria-label="Conversación" aria-live="polite"></div>
 <div id="cards">
 <h3>⚡ Acciones rápidas · tocan y Chase trabaja a 0 tokens</h3>
 <div class="grid" id="cardGrid"></div>
@@ -333,8 +400,8 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div id="slash" role="listbox" aria-label="Plantillas rápidas"></div>
 <div id="composer">
 <div id="chips"></div>
-<input type="file" id="archivo" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.py,.go,.js,.html,.css" hidden>
-<textarea id="m" placeholder="Escríbele a Chase… (Enter envía · Shift+Enter baja de línea)" aria-label="Mensaje para Chase"></textarea>
+<input type="file" id="archivo" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.py,.go,.js,.ts,.html,.css,.yaml,.yml,.toml,.xml,.sh,.sql,.ini,.cfg" hidden>
+<textarea id="m" placeholder="Escríbele a Chase… (Enter envía · Shift+Enter baja de línea · arrastra o pega un archivo de texto)" aria-label="Mensaje para Chase"></textarea>
 <div class="crow">
 <button class="cbtn" id="btnAdjuntar" title="Adjuntar un archivo de texto (o arrástralo a la ventana)">📎 Adjuntar</button>
 <button class="cbtn" id="btnPlantillas" title="Plantillas de mensajes útiles">💡 Plantillas</button>
@@ -428,7 +495,8 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <p class="sub">El panel lee el estado real de este Chase en tu computador. Nunca muestra claves.</p>
 </aside>
 </div></div>
-<div id="drop">📎 Suelta el archivo de texto y Chase lo adjunta al mensaje</div>
+<div id="scrim" aria-hidden="true"></div>
+<div id="drop" aria-hidden="true">📎 Suelta el archivo de texto y Chase lo adjunta al mensaje</div>
 
 <dialog id="ayuda"><h2>🐶 Chase Desktop, sin enredos</h2>
 <p><b>Habla normal.</b> No necesitas comandos: escribe como le hablarías a una persona. Lo frecuente
@@ -440,7 +508,7 @@ estado y saldo, tema claro/oscuro y tamaño de letra.</p>
 puedes renombrar ✏️ o borrar 🗑 cada chat paralelo. Los canales (Telegram, WhatsApp, terminal) aquí
 son solo visualización.</p>
 <p><b>Atajos:</b> <kbd>Enter</kbd> envía · <kbd>Shift</kbd>+<kbd>Enter</kbd> baja de línea ·
-<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra un archivo de texto para adjuntarlo.</p>
+<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel · <kbd>Alt</kbd>+<kbd>D</kbd> dosis · <kbd>Alt</kbd>+<kbd>C</kbd> cuentas · <kbd>Alt</kbd>+<kbd>Q</kbd> preguntar · <kbd>Alt</kbd>+<kbd>B</kbd> buscar · <kbd>Alt</kbd>+<kbd>S</kbd> lista de chats · <kbd>Alt</kbd>+<kbd>T</kbd> tema · <kbd>Ctrl</kbd>+<kbd>/</kbd> esta ayuda · <kbd>Esc</kbd> cierra paneles. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra o pega un archivo de texto para adjuntarlo. La tira superior muestra proveedor, modelo, presupuesto del día, tokens y la ruta de la última respuesta.</p>
 <p><b>Privacidad:</b> esta pantalla solo escucha en tu propio computador (127.0.0.1) y pide un token
 secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Entendido, a trabajar</button></form>
@@ -528,7 +596,7 @@ function show(v){view=v;
  if(v==='chat'){const c=chats[active];$('titulo').textContent=c?c.title:'Chat principal';
   $('estado').textContent=(c&&c.readonly)?'Canal, solo visualización: aquí ves el hilo; para hablar usa ese canal o un chat paralelo.'
   :'Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.'}
- if(window.innerWidth<=820)$('side').classList.remove('open')}
+ if(window.innerWidth<=820&&typeof cerrarSideMovil==='function')cerrarSideMovil()}
 /* ---------- sidebar ---------- */
 function item(c){
  const row=document.createElement('div');row.className='chat-row';
@@ -536,21 +604,23 @@ function item(c){
  let mark='';if(pending[c.id])mark='<span class="spin" title="Respondiendo"></span>';
  else if(unread[c.id])mark='<span class="dot" title="Novedades sin leer"></span>';
  const hint=c.kind==='canal'?'Conversación del canal, solo visualización':(c.preview||'');
+ if(c.id===active)b.setAttribute('aria-current','true');
+ b.setAttribute('aria-label','Abrir chat '+c.title+(unread[c.id]?' (novedades sin leer)':''));
  b.innerHTML='<span class="t">'+esc(c.title)+(hint?'<span class="hint">'+esc(hint)+'</span>':'')+'</span>'+mark;
  b.onclick=()=>{show('chat');openChat(c.id)};
  row.appendChild(b);
  if(c.kind==='paralelo'){
   const pin=document.createElement('button');pin.className='iconbtn'+(pins.has(c.id)?' pin':'');
-  pin.textContent=pins.has(c.id)?'⭐':'☆';pin.title=pins.has(c.id)?'Desfijar chat':'Fijar chat arriba';
+  pin.textContent=pins.has(c.id)?'⭐':'☆';pin.title=pins.has(c.id)?'Desfijar chat':'Fijar chat arriba';pin.setAttribute('aria-label',pin.title+' '+c.title);pin.setAttribute('aria-pressed',pins.has(c.id)?'true':'false');
   pin.onclick=ev=>{ev.stopPropagation();pins.has(c.id)?pins.delete(c.id):pins.add(c.id);
    try{localStorage.setItem('chase-pins',JSON.stringify(Array.from(pins)))}catch(e){}loadList()};
   row.appendChild(pin);
-  const rn=document.createElement('button');rn.className='iconbtn';rn.textContent='✏️';rn.title='Renombrar chat';
+  const rn=document.createElement('button');rn.className='iconbtn';rn.textContent='✏️';rn.title='Renombrar chat';rn.setAttribute('aria-label','Renombrar chat '+c.title);
   rn.onclick=async ev=>{ev.stopPropagation();const t=prompt('Nombre del chat:',c.title);if(!t||!t.trim())return;
    try{await api('/api/chats/rename',{method:'POST',body:JSON.stringify({id:c.id,title:t.trim()})});
    toast('Chat renombrado.');loadList();if(active===c.id)$('titulo').textContent=t.trim()}
    catch(e){toast('No pude renombrar: '+e)}};
-  const del=document.createElement('button');del.className='iconbtn';del.textContent='🗑';del.title='Borrar chat paralelo';
+  const del=document.createElement('button');del.className='iconbtn';del.textContent='🗑';del.title='Borrar chat paralelo';del.setAttribute('aria-label','Borrar chat '+c.title);
   del.onclick=async ev=>{ev.stopPropagation();
    if(!confirm('¿Borrar el chat «'+c.title+'»? Se borra su hilo de esta pantalla.'))return;
    try{await api('/api/chats/delete',{method:'POST',body:JSON.stringify({id:c.id})});
@@ -576,7 +646,11 @@ function syncComposer(){const ro=!!(chats[active]&&chats[active].readonly);
 function add(t,cls,meta){const d=document.createElement('div');d.className='msg '+cls;
  const body=document.createElement('div');body.innerHTML=cls==='chase'?md(t):esc(t);d.appendChild(body);
  const bar=document.createElement('div');bar.className='meta';
- if(meta){const s=document.createElement('span');s.textContent=meta;bar.appendChild(s)}
+ if(meta){const rm=String(meta).match(/^ruta (\S+)\s*·?\s*(.*)$/);
+  if(rm){const rb=document.createElement('span');rb.className='ruta'+(/local|determin|0/.test(rm[1])?' local':'');
+   rb.textContent='🧭 '+rm[1];rb.title='Ruta de esta respuesta';bar.appendChild(rb);
+   if(rm[2]){const s=document.createElement('span');s.textContent='🎟 '+rm[2];bar.appendChild(s)}}
+  else{const s=document.createElement('span');s.textContent=meta;bar.appendChild(s)}}
  const cp=document.createElement('button');cp.className='copybtn';cp.textContent='📋 Copiar';
  cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copiado.'),
   ()=>toast('El navegador no dejó copiar.'))};
@@ -627,6 +701,8 @@ async function send(q){q=(q||'').trim();
    body:JSON.stringify({chat_id:id,message:q,strong:fuerte})});
   const meta='ruta '+j.route+' · '+(j.input||0)+'+'+(j.output||0)+' tokens';
   tokSesion+=(j.input||0)+(j.output||0);$('tokTotal').textContent=tokSesion.toLocaleString('es-CO');
+  $('evSesion').textContent=tokSesion.toLocaleString('es-CO');
+  $('evRutaTxt').textContent=(j.route||'—')+' · '+((j.input||0)+(j.output||0))+' tokens';
   if(active===id){wait.remove();add(j.text||'Sin respuesta','chase',meta)}
   else{wait.remove();unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:j.text,cls:'chase',meta:meta});
    toast('Chase respondió en otro chat.')}
@@ -678,7 +754,7 @@ $('primerProveedor').onclick=()=>{const d=$('avanzadoProveedor');d.open=true;
  if(window.innerWidth<=820)$('side').classList.add('open');
  d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
 /* ---------- composer ---------- */
-function cuenta(){$('cuenta').textContent=m.value.length.toLocaleString('es-CO')+' caracteres';
+function cuenta(){$('cuenta').textContent=m.value.length.toLocaleString('es-CO')+' caracteres · ~'+Math.ceil(m.value.length/4).toLocaleString('es-CO')+' tokens aprox.';
  m.style.height='auto';m.style.height=Math.min(190,m.scrollHeight)+'px'}
 m.addEventListener('input',cuenta);
 m.addEventListener('keydown',e=>{const enviar=prefs.enter
@@ -800,10 +876,15 @@ let connT;$('panelFiltro').addEventListener('input',()=>{clearTimeout(connT);con
 $('panelFiltro').addEventListener('keydown',e=>{if(e.key==='Enter')abrirPanel()});
 $('panelVolver').onclick=()=>show('chat');
 /* theme + font size, remembered on this computer */
-function tema(light){document.body.classList.toggle('light',light);
- $('btnTema').textContent=light?'☀️':'🌙';try{localStorage.setItem('chase-tema',light?'claro':'oscuro')}catch(e){}}
+function tema(light,guardar){document.body.classList.toggle('light',light);
+ $('btnTema').textContent=light?'☀️':'🌙';
+ $('btnTema').setAttribute('aria-pressed',light?'true':'false');
+ const tc=document.querySelector('meta[name="theme-color"]');
+ if(tc)tc.setAttribute('content',light?'#f2f5f0':'#0e1411');
+ if(guardar!==false){try{localStorage.setItem('chase-tema',light?'claro':'oscuro')}catch(e){}}}
 $('btnTema').onclick=()=>tema(!document.body.classList.contains('light'));
-try{tema(localStorage.getItem('chase-tema')==='claro')}catch(e){}
+try{const t0=localStorage.getItem('chase-tema');
+ tema(t0?t0==='claro':window.matchMedia('(prefers-color-scheme: light)').matches,false)}catch(e){}
 let fs=16;try{fs=parseInt(localStorage.getItem('chase-fs')||'16',10)||16}catch(e){}
 function aplicarFs(){fs=Math.max(13,Math.min(22,fs));
  document.documentElement.style.setProperty('--fs',fs+'px');
@@ -816,7 +897,16 @@ document.addEventListener('keydown',e=>{
  if(e.altKey&&e.key.toLowerCase()==='o'){e.preventDefault();abrirNotas()}
  if(e.altKey&&e.key.toLowerCase()==='p'){e.preventDefault();togglePanel()}
  if(e.altKey&&e.key.toLowerCase()==='n'){e.preventDefault();nuevoChat()}
- if(e.altKey&&e.key.toLowerCase()==='g'){e.preventDefault();abrirGrafo()}});
+ if(e.altKey&&e.key.toLowerCase()==='g'){e.preventDefault();abrirGrafo()}
+ if(e.altKey&&e.key.toLowerCase()==='d'){e.preventDefault();$('qaDosis').click()}
+ if(e.altKey&&e.key.toLowerCase()==='c'){e.preventDefault();$('qaCuentas').click()}
+ if(e.altKey&&e.key.toLowerCase()==='q'){e.preventDefault();$('qaPreguntar').click()}
+ if(e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();$('qaBuscar').click()}
+ if(e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();toggleSidebar()}
+ if(e.altKey&&e.key.toLowerCase()==='t'){e.preventDefault();$('btnTema').click()}
+ if((e.ctrlKey||e.metaKey)&&e.key==='/'){e.preventDefault();$('ayuda').showModal()}
+ if(e.key==='Escape'){cerrarSideMovil();
+  if($('inspector').classList.contains('show'))togglePanel()}});
 async function salud(){try{const r=await fetch('/api/health');const j=await r.json();
   $('salud').classList.remove('off');$('saludTxt').textContent='Chase '+(j.version||'')+' · local OK'}
  catch(e){$('salud').classList.add('off');$('saludTxt').textContent='sin conexión local'}}
@@ -918,6 +1008,21 @@ function statHTML(b,span){return '<div class="stat"><b>'+esc(String(b))+'</b><sp
 function kv(k,v){return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(String(v==null||v===''?'—':v))+'</b></div>'}
 async function cargarStatus(){try{statusCache=await api('/api/status')}catch(e){return}
  const st=statusCache;
+ const pctEv=(st.budget_used_pct!=null)?st.budget_used_pct:
+  (st.daily_limit?Math.min(100,Math.round(100*st.tokens_today/st.daily_limit)):0);
+ const estadoEv=st.budget_state||(st.daily_limit?(pctEv>=100?'agotado':pctEv>=80?'aviso':'ok'):'sin_limite');
+ $('evModelo').classList.toggle('off',!st.model_ready);
+ $('evModelo').querySelector('span:last-child').innerHTML='Proveedor <b>'+
+  esc(st.provider||'local')+'</b> · modelo <b>'+esc(st.model_daily||'sin modelo externo')+'</b>'+
+  (st.model_ready?' · listo':' · sin clave (modo local)');
+ $('evPresupuesto').className='ev'+(estadoEv==='aviso'||estadoEv==='agotado'?' '+estadoEv:'');
+ $('evBarraFill').style.width=pctEv+'%';
+ $('evBarra').setAttribute('aria-valuenow',String(pctEv));
+ $('evPresupuestoTxt').textContent=st.daily_limit?
+  fmtN(st.tokens_today)+' / '+fmtN(st.daily_limit)+' ('+pctEv+'% · quedan '+
+  fmtN(st.tokens_remaining!=null?st.tokens_remaining:Math.max(0,st.daily_limit-st.tokens_today))+')'
+  :'sin límite diario';
+ $('evHoy').textContent=fmtN(st.tokens_today);
  $('dash').innerHTML=
   statHTML(fmtN(st.notes),'📓 notas en tu cerebro')+
   statHTML(fmtN(st.tokens_today),'🎟 tokens de modelo hoy')+
@@ -996,7 +1101,7 @@ function pintarChips(){const c=$('chips');c.innerHTML='';
  c.classList.toggle('show',adjuntos.length>0);
  adjuntos.forEach((a,i)=>{const d=document.createElement('span');d.className='chip';
   d.innerHTML='📎 '+esc(a.nombre)+' ('+Math.max(1,Math.round(a.texto.length/102.4)/10)+' KB)';
-  const x=document.createElement('button');x.textContent='✕';x.title='Quitar adjunto';
+  const x=document.createElement('button');x.textContent='✕';x.title='Quitar adjunto';x.setAttribute('aria-label','Quitar adjunto '+a.nombre);
   x.onclick=()=>{adjuntos.splice(i,1);pintarChips()};d.appendChild(x);c.appendChild(d)})}
 async function adjuntarArchivos(files){let ok=0;
  for(const f of files){if(f.size>2*1024*1024){toast('«'+f.name+'» pasa de 2 MB: no lo adjunto.');continue}
@@ -1008,11 +1113,14 @@ async function adjuntarArchivos(files){let ok=0;
 $('btnAdjuntar').onclick=()=>$('archivo').click();
 $('archivo').addEventListener('change',e=>{adjuntarArchivos(e.target.files);e.target.value=''});
 let dragN=0;
-window.addEventListener('dragenter',e=>{e.preventDefault();dragN++;$('drop').classList.add('show')});
-window.addEventListener('dragleave',e=>{dragN--;if(dragN<=0)$('drop').classList.remove('show')});
-window.addEventListener('dragover',e=>e.preventDefault());
-window.addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').classList.remove('show');
- if(e.dataTransfer&&e.dataTransfer.files.length)adjuntarArchivos(e.dataTransfer.files)});
+const traeArchivos=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files');
+window.addEventListener('dragenter',e=>{if(!traeArchivos(e))return;e.preventDefault();dragN++;$('drop').classList.add('show')});
+window.addEventListener('dragleave',e=>{if(!traeArchivos(e))return;dragN--;if(dragN<=0){dragN=0;$('drop').classList.remove('show')}});
+window.addEventListener('dragover',e=>{if(traeArchivos(e))e.preventDefault()});
+window.addEventListener('drop',e=>{if(!traeArchivos(e))return;e.preventDefault();dragN=0;$('drop').classList.remove('show');
+ show('chat');adjuntarArchivos(e.dataTransfer.files)});
+document.addEventListener('paste',e=>{const fs=e.clipboardData&&e.clipboardData.files;
+ if(fs&&fs.length){e.preventDefault();show('chat');adjuntarArchivos(fs)}});
 /* ---------- plantillas / menú slash ---------- */
 const PLANTILLAS=[
  ['📋 Resumir','Resume esto en viñetas claras y dime la acción siguiente:\n'],
@@ -1048,6 +1156,9 @@ function comandos(){const base=[
  ['📈','Trading opcional (paper)','',()=>send('estado trading')],
  ['📊','Gráfico de barras de ejemplo','',()=>send('grafica de barras: Café=120, Plátano=80, Maíz=45')],
  ['⬇','Exportar este chat (Markdown)','',()=>$('btnExportar').click()],
+ ['🌱','Calcular una dosis','Alt+D',()=>$('qaDosis').click()],
+ ['🧮','Hacer cuentas','Alt+C',()=>$('qaCuentas').click()],
+ ['🔎','Buscar en chats','Alt+B',()=>$('qaBuscar').click()],
  ['📎','Adjuntar archivo de texto','',()=>$('archivo').click()],
  ['⚙️','Ajustes de la interfaz','',()=>$('ajustes').showModal()],
  ['❓','Ayuda','',()=>$('ayuda').showModal()]];
@@ -1094,6 +1205,37 @@ $('setEnter').onchange=e=>{prefs.enter=e.target.checked;aplicarPrefs();
 $('setCards').onchange=e=>{prefs.cards=e.target.checked;aplicarPrefs()};
 $('setMas').onclick=()=>{fs++;aplicarFs();$('setFs').textContent=fs};
 $('setMenos').onclick=()=>{fs--;aplicarFs();$('setFs').textContent=fs};
+/* ---------- acciones rápidas dosis/cuentas/preguntar/buscar ---------- */
+$('qaDosis').onclick=()=>{show('chat');
+ if(!m.value)m.value='1250 plantas a 80 gramos por planta, ¿cuántas arrobas son?';
+ cuenta();m.focus();m.select();
+ toast('Ajusta plantas y gramos, y envía: se calcula local, a 0 tokens.')};
+$('qaCuentas').onclick=()=>{show('chat');
+ if(!m.value)m.value='cuánto es 14 * 180000';
+ cuenta();m.focus();m.select();
+ toast('Escribe la cuenta y envía: se resuelve aquí mismo.')};
+$('qaPreguntar').onclick=()=>{show('chat');m.focus();
+ if(!m.value)toast('Pregunta en lenguaje normal; lo local responde sin clave.')};
+$('qaBuscar').onclick=()=>{if(window.innerWidth<=820)abrirSideMovil();
+ else document.body.classList.remove('side-collapsed');
+ const b=$('buscar');b.focus();b.select()};
+$('evPanel').onclick=()=>togglePanel();
+/* ---------- sidebar: colapsable en escritorio, cajón en móvil ---------- */
+function abrirSideMovil(){$('side').classList.add('open');$('scrim').classList.add('show');
+ $('menuBtn').setAttribute('aria-expanded','true')}
+function cerrarSideMovil(){$('side').classList.remove('open');$('scrim').classList.remove('show');
+ $('menuBtn').setAttribute('aria-expanded','false')}
+function toggleSidebar(){if(window.innerWidth<=820){
+  $('side').classList.contains('open')?cerrarSideMovil():abrirSideMovil();return}
+ const col=document.body.classList.toggle('side-collapsed');
+ $('btnSidebar').setAttribute('aria-expanded',col?'false':'true');
+ try{localStorage.setItem('chase-sidebar',col?'oculta':'visible')}catch(e){}}
+$('btnSidebar').onclick=toggleSidebar;
+$('menuBtn').onclick=()=>$('side').classList.contains('open')?cerrarSideMovil():abrirSideMovil();
+$('scrim').onclick=cerrarSideMovil;
+try{if(localStorage.getItem('chase-sidebar')==='oculta'&&window.innerWidth>820){
+ document.body.classList.add('side-collapsed');
+ $('btnSidebar').setAttribute('aria-expanded','false')}}catch(e){}
 aplicarPrefs();cargarStatus();setInterval(cargarStatus,30000);
 
 loadList().then(()=>openChat(active));cuenta();

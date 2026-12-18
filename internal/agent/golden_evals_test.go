@@ -91,7 +91,7 @@ func TestGoldenEvals(t *testing.T) {
 			return 200, `{"herramienta":"calcular","args":{"expresion":"` + strings.Repeat("1+", call) + `1"}}`
 		}, searchHit)
 		rep, _ := a.Answer("¿qué opinas del cálculo zxqwkj en general?", false)
-		if *calls > 7 || rep.Text == "" {
+		if *calls > 25 || rep.Text == "" {
 			t.Fatalf("calls=%d rep=%+v", *calls, rep)
 		}
 	})

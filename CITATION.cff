@@ -1,9 +1,0 @@
-cff-version: 1.2.0
-message: "Si usas Chase, cita este proyecto."
-title: Chase
-authors:
-  - family-names: Tabares Franco
-    given-names: Lucas Mateo
-license: MIT
-repository-code: https://github.com/iglm/chase
-url: https://chase.lucasmateo.cloud

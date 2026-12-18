@@ -278,7 +278,7 @@ func TestTopeDeclaradoYLevantablePorElDueno(t *testing.T) {
 	t.Setenv("CHASE_BUDGET_DAY", "")
 	t.Setenv("CHASE_BUDGET_INPUT", "")
 	t.Setenv("CHASE_BUDGET_OUTPUT", "")
-	if DefaultMaxPerDay != 5000000 {
+	if DefaultMaxPerDay != 50000000 {
 		t.Fatalf("la constante declarada cambió sin actualizar este marcador: %d", DefaultMaxPerDay)
 	}
 	if d := Default(); d.MaxPerDay != DefaultMaxPerDay {

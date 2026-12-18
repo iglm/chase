@@ -28,8 +28,8 @@ import (
 	"github.com/iglm/chase/internal/tools"
 )
 
-const toolLoopMaxSteps = 4
-const toolObsMaxRunes = 4000
+const toolLoopMaxSteps = 20
+const toolObsMaxRunes = 16000
 
 // toolCatalogHint is the compact read-only index riding the open
 // call's system prompt. Keep it short: token efficiency is law.
@@ -190,7 +190,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 	return "", "PERMISSION_DENIED: herramienta fuera del catálogo cerrado de lectura"
 }
 
-// toolLoop drives at most 4 tool steps after the first answer.
+// toolLoop drives at most 20 tool steps after the first answer.
 // Returns final answer, extra recorded spend and all observations
 // (for citation verification).
 func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bool, maxOut int, route string) (string, int, int, string) {
@@ -265,7 +265,7 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 		userPrompt = user
 	}
 	if _, ok, _ := parseToolCall(answer); ok {
-		answer += "\n\n(Alcancé el máximo de 4 pasos de herramienta; queda declarado lo que falte.)"
+		answer += "\n\n(Alcancé el máximo de 20 pasos de herramienta; queda declarado lo que falte.)"
 	}
 	return answer, extraIn, extraOut, observations
 }
