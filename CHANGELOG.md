@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.52.0] — Termina tareas: prueba modelos de verdad y filita con plazo
+
+Nota: [docs/version-0.52.0.md](docs/version-0.52.0.md)
+
 ## [0.51.0] — Experto en plataformas
 
 Nota: [docs/version-0.51.0.md](docs/version-0.51.0.md)

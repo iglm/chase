@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -171,6 +172,22 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 		return
 	}
 	current := cf.current
+	// Anti-duplicado: la misma petición ya en curso o en filita
+	// no se encola otra vez (una misión repetida no secuestra).
+	if text && job.Msg != "" {
+		if cf.currentJob.Msg == job.Msg {
+			f.mu.Unlock()
+			f.deliver(job.Chat, Reply{Text: "🐶 Eso ya lo ando haciendo: «" + current + "». No lo encolo dos veces; te entrego el resultado al terminar, con plazo y mensaje final siempre.", Route: "filita"})
+			return
+		}
+		for i, q := range cf.queue {
+			if q.Msg == job.Msg {
+				f.mu.Unlock()
+				f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Eso ya está en tu filita en el puesto %d, no lo duplico. Al terminar lo anterior lo resuelvo y te entrego el final.", i+1), Route: "filita"})
+				return
+			}
+		}
+	}
 	// Resolver de una sin parar el proceso: herramienta local
 	// determinista (0 tokens), corta y no consecuente. Como una
 	// persona que responde el dato rápido sin soltar la misión.
@@ -267,19 +284,69 @@ func (f *Filita) work(chat string, job filitaJob) {
 	}
 }
 
-func (f *Filita) runOne(chat string, job filitaJob) (rep Reply, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			rep, err = Reply{}, fmt.Errorf("fallo interno recuperado: %v", r)
+// filitaTimeout: ninguna misión es eterna. Plazo duro por misión
+// (CHASE_FILITA_TIMEOUT_SECONDS, defecto 300 s): al vencer hay
+// mensaje final declarado y la filita sigue con lo siguiente.
+// Latido a los 60 s para que nunca parezca silencio.
+func filitaTimeout() time.Duration {
+	if v := os.Getenv("CHASE_FILITA_TIMEOUT_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return time.Duration(n) * time.Second
 		}
-	}()
-	if job.run != nil {
-		return job.run()
 	}
-	f.mu.Lock()
-	cl := f.chatLocked(chat).agent
-	f.mu.Unlock()
-	return f.runText(cl, job.Session, job.Msg, job.Strong)
+	return 300 * time.Second
+}
+
+func (f *Filita) runOne(chat string, job filitaJob) (rep Reply, err error) {
+	type result struct {
+		rep Reply
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- result{Reply{}, fmt.Errorf("fallo interno recuperado: %v", r)}
+			}
+		}()
+		if job.run != nil {
+			r, e := job.run()
+			done <- result{r, e}
+			return
+		}
+		f.mu.Lock()
+		cl := f.chatLocked(chat).agent
+		f.mu.Unlock()
+		r, e := f.runText(cl, job.Session, job.Msg, job.Strong)
+		done <- result{r, e}
+	}()
+	timeout := filitaTimeout()
+	heartbeat := time.NewTimer(60 * time.Second)
+	defer heartbeat.Stop()
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	for {
+		select {
+		case res := <-done:
+			if res.err == nil && strings.TrimSpace(res.rep.Text) == "" {
+				// Final siempre: nunca silencio como resultado.
+				res.rep = Reply{Text: "🐶 Terminé «" + job.Label + "» pero no salió respuesta útil; lo declaro en vez de dejarte esperando. Repítemelo y lo intento de otra forma.", Route: "filita-final"}
+			}
+			return res.rep, res.err
+		case <-heartbeat.C:
+			f.deliver(chat, Reply{Text: "🐶 Sigo en «" + job.Label + "» (latido: no estoy trabado en silencio). Tiene plazo de " + timeout.String() + " y mensaje final siempre; lo de tu filita sigue detrás en orden.", Route: "filita"})
+		case <-deadline.C:
+			// Desbloquear el chat: clon fresco para lo siguiente,
+			// la goroutine vencida ya no manda sobre la filita.
+			f.mu.Lock()
+			if cf := f.chats[chat]; cf != nil {
+				cf.agent = f.base.CloneForParallelChat()
+				cf.agent.wireRouterInfo()
+			}
+			f.mu.Unlock()
+			return Reply{Text: "🐶 «" + job.Label + "» venció su plazo de " + timeout.String() + " sin terminar, así que lo cierro declarado en vez de dejarlo eterno en la filita. Sigo con lo siguiente de tu fila; si quieres, repítemelo y lo ataco por partes.", Route: "filita-final"}, nil
+		}
+	}
 }
 
 // Status describes the chat's filita in plain language, 0 tokens.

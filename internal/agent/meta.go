@@ -214,6 +214,11 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 		return rep, true
 	}
 
+	// --- probar modelos EJECUTA pruebas reales, nunca lista ---
+	if rep, ok := a.probarModelosAnswer(trim); ok {
+		return rep, true
+	}
+
 	// --- /model: catálogo vivo de la API y cambio de modelo ---
 	if rep, ok := a.modelAnswer(trim, low); ok {
 		return rep, true
