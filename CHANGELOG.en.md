@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.44.0] — Wasm plasmids in the core (wazero)
+
+Note: [docs/version-0.44.0.en.md](docs/version-0.44.0.en.md)
+
 ## [0.43.0] — Backend P2
 
 Note: [docs/version-0.43.0.en.md](docs/version-0.43.0.en.md)
