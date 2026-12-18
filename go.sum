@@ -1,2 +1,4 @@
 github.com/iglm/lectura-web-universal v0.1.1 h1:Eb5T/qg2vBi8CpYIVgU7G80Q3I7lt0PBU5xHP8TOl48=
 github.com/iglm/lectura-web-universal v0.1.1/go.mod h1:Jo8QUalL59rXPNR8XKcOwcPx0l48x3khm77H+P83+70=
+github.com/tetratelabs/wazero v1.10.1 h1:2DugeJf6VVk58KTPszlNfeeN8AhhpwcZqkJj2wwFuH8=
+github.com/tetratelabs/wazero v1.10.1/go.mod h1:DRm5twOQ5Gr1AoEdSi0CLjDQF1J9ZAuyqFIjl1KKfQU=
