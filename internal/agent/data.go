@@ -5,6 +5,7 @@ import (
 	"github.com/iglm/chase/internal/bookread"
 	"github.com/iglm/chase/internal/convert"
 	"github.com/iglm/chase/internal/datatable"
+	"github.com/iglm/chase/internal/decimalx"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -100,11 +101,13 @@ func (a *Agent) dataAnswer(msg string) (Reply, bool) {
 				return det("📊 "+err.Error()+" Columnas: "+strings.Join(table.Headers(), ", "), "data")
 			}
 			var b strings.Builder
-			fmt.Fprintf(&b, "📊 Plan: %s → agrupar por %s → %s de %s (%d filas, 0 tokens)\n", filepath.Base(path), mm[3], mm[1], mm[2], table.NumRows())
+			fmt.Fprintf(&b, "📊 Plan: %s → agrupar por %s → %s de %s (%d filas de datos sin contar encabezado, 0 tokens)\n", filepath.Base(path), mm[3], mm[1], mm[2], table.NumRows())
 			for _, r := range out.Rows {
 				vals := []string{}
 				for _, v := range r {
-					vals = append(vals, v.Display())
+					// Totales exactos es-CO (0,3 / 20.050.000),
+					// nunca float sucio.
+					vals = append(vals, v.DisplayES())
 				}
 				b.WriteString("• " + strings.Join(vals, " | ") + "\n")
 			}
@@ -124,14 +127,20 @@ func (a *Agent) dataAnswer(msg string) (Reply, bool) {
 				val, label = st.Mean, "promedio"
 			}
 			if strings.HasPrefix(verb, "cuent") || verb == "conteo" {
-				return det(fmt.Sprintf("📊 %s: %d valores numéricos en %s (%d filas, 0 tokens).", filepath.Base(path), st.Count, col, table.NumRows()), "data")
+				return det(fmt.Sprintf("📊 %s: %d valores numéricos en %s (%d filas de datos sin contar encabezado, 0 tokens).", filepath.Base(path), st.Count, col, table.NumRows()), "data")
 			}
-			return det(fmt.Sprintf("📊 %s: %s de %s = %s (%d valores, %d filas, 0 tokens).", filepath.Base(path), label, col, strconv.FormatFloat(val, 'f', -1, 64), st.Count, table.NumRows()), "data")
+			shown := strconv.FormatFloat(val, 'f', -1, 64)
+			if label == "suma" && st.SumExact != "" {
+				shown = st.SumExact // total exacto es-CO
+			} else if d, err := decimalx.ParsePlain(shown); err == nil {
+				shown = d.FormatES()
+			}
+			return det(fmt.Sprintf("📊 %s: %s de %s = %s (%d valores, %d filas de datos sin contar encabezado, 0 tokens).", filepath.Base(path), label, col, shown, st.Count, table.NumRows()), "data")
 		}
 		if !(strings.Contains(low, "suma") || strings.Contains(low, "promedio") || strings.Contains(low, "analiza") || strings.Contains(low, "agrupa")) {
 			return Reply{}, false
 		}
-		return det(fmt.Sprintf("📊 %s: %d filas, columnas %s. Prueba «suma <columna> por <columna> en %s».", filepath.Base(path), table.NumRows(), strings.Join(table.Headers(), ", "), filepath.Base(path)), "data")
+		return det(fmt.Sprintf("📊 %s: %d filas de datos sin contar encabezado, columnas %s. Prueba «suma <columna> por <columna> en %s».", filepath.Base(path), table.NumRows(), strings.Join(table.Headers(), ", "), filepath.Base(path)), "data")
 	}
 	return Reply{}, false
 }

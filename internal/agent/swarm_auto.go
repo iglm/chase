@@ -23,6 +23,12 @@ var (
 	autoVerbRe = regexp.MustCompile(`\b(cuanto|cuánto|convierte|calcula|revisa|busca|propon|propón|analiza|compara|evalua|evalúa|investiga|resume|explica|dime|haz|hazme|crea|genera|escribe|traduce|verifica|audita|planifica|disena|diseña|lista|enumera|sha256|conviert|pasa|transforma|estima|proyecta|simula|clasifica|ordena|extrae|lee|descarga|instala|actualiza|mejora|corrige|arregla|prepara|organiza|documenta|publica|borra|envia|envía|anota|recuerda|programa)\b`)
 	autoDeepRe = regexp.MustCompile(`\b(analiza a fondo|analisis completo|análisis completo|evalua a fondo|evalúa a fondo|audita|auditoria completa|auditoría completa|compara|plan completo|estrategia completa|investiga a fondo|revision completa|revisión completa|revisa todo|estudia a fondo|decide entre|pros y contras)\b`)
 	autoJoinRe = regexp.MustCompile(`(?i)\s*(?:;|\by tambien\b|\by también\b|\bademas\b|\bademás\b|\btambien\b|\btambién\b|,\s*y\s+|\s+y\s+)\s*`)
+	// Explicit dependency connectors between two asks in one
+	// sentence. The comma/semicolon before the connector is
+	// part of the split, never of a subtask.
+	autoDependencySplitRe = regexp.MustCompile(`(?i)\s*[,;]?\s+(?:después|despues|luego|enseguida|a continuación|a continuacion)\s+`)
+	autoPrimeroRe         = regexp.MustCompile(`(?i)^primero\s+`)
+	autoTemporalHeadRe    = regexp.MustCompile(`^(de|del|el|la|los|las|un|una)\s+`)
 	// Intents that own their whole message and must not be split.
 	autoNoSplitRe = regexp.MustCompile(`(?i)^(anota|recuerda|recuerdame|recuérdame|programa|agenda|guarda|nota)\b`)
 	// A message about one file/document is ONE task even when it
@@ -80,6 +86,32 @@ func autoSwarmTasks(msg string) ([]string, string) {
 	trimmed := strings.TrimSpace(msg)
 	if trimmed == "" || autoNoSplitRe.MatchString(trimmed) || autoFileRe.MatchString(trimmed) || isDebugCode(trimmed) || planStepRe.MatchString(trimmed) || swarmGateBlocked(trimmed) {
 		return nil, ""
+	}
+	// 0) Before the compound-question guard: explicit dependency Explicit dependency in one sentence: "primero revisa
+	// el repo, después corrige el bug" / "calcula el costo,
+	// luego propón la salida". Split at the connector so the
+	// parts enter as ordered subtasks; swarmAnswer then runs
+	// them sequentially in that declared order, each with its
+	// predecessors' results — never as blind independents.
+	// "después de…" (a time reference, not a second task) and
+	// pieces that are not actionable never split.
+	if pieces := autoDependencySplitRe.Split(trimmed, -1); len(pieces) >= 2 && len(pieces) <= 12 {
+		var clean []string
+		all := true
+		for _, p := range pieces {
+			p = strings.TrimSpace(strings.Trim(p, " ."))
+			p = strings.TrimSpace(autoPrimeroRe.ReplaceAllString(p, ""))
+			// A piece opening with de/del/article is a time
+			// reference ("después del almuerzo…"), not a task.
+			if p == "" || autoTemporalHeadRe.MatchString(normLow(p)) || !taskLike(p) {
+				all = false
+				break
+			}
+			clean = append(clean, p)
+		}
+		if all && len(clean) >= 2 {
+			return clean, "dependencia explícita entre partes: en serie en el orden declarado"
+		}
 	}
 	// One compound question (single ?, calculation/conversion chain) is ONE task.
 	if strings.Count(trimmed, "?") <= 1 && !strings.Contains(trimmed, "\n") && !strings.Contains(trimmed, ";") {

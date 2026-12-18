@@ -74,6 +74,9 @@ func (a *Agent) paquetesNuevosAnswer(msg string, sess *session.Session) (Reply, 
 	// verificación bloqueante, y router2 los secuestraba — el plan
 	// caía en «aclarar» por no traer dosis kg/ha, y la dosis por
 	// planta se leía como conversión del primer número a arrobas.
+	if rep, ok := a.dosisEquipoAnswer(msg, sess); ok {
+		return rep, true
+	}
 	if rep, ok := coffeePlannerAnswer(msg); ok {
 		return rep, true
 	}

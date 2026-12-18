@@ -42,6 +42,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/iglm/chase/internal/decimalx"
 )
 
 // Errors returned by this package. Wrap-check with errors.Is.
@@ -169,23 +171,36 @@ func (l Limits) withDefaults() Limits {
 // ColumnStats aggregates the numeric cells of one column. Column is
 // 1-based; Header is the first-row label when there is one.
 type ColumnStats struct {
-	Sheet   string
-	Column  int
-	Header  string
-	Count   int
-	Sum     float64
-	Average float64
-	Min     float64
-	Max     float64
+	Sheet  string
+	Column int
+	Header string
+	Count  int
+	Sum    float64
+	// SumExact is the exact decimal total in es-CO format
+	// ("20.050.000", "0,01"), accumulated from the original cell
+	// text with decimalx — never float64. Empty when a cell was
+	// numeric only as float (Inf/NaN spellings); display falls
+	// back to Sum then. MinExact/MaxExact likewise.
+	SumExact string
+	Average  float64
+	Min      float64
+	MinExact string
+	Max      float64
+	MaxExact string
 }
 
 // SheetInfo describes one sheet/table without its cell data.
 type SheetInfo struct {
-	Name    string
-	Rows    int // rows seen, including any not kept due to limits
-	Columns int // widest row seen
-	Header  []string
-	Numeric []ColumnStats
+	Name string
+	Rows int // rows seen, including header/footer and any not kept due to limits
+	// DataRows counts only data rows: header, cached TOTAL footer
+	// and empty rows excluded. This is the "filas de datos" figure
+	// answers must quote; Rows is the raw read count.
+	DataRows  int
+	HasHeader bool
+	Columns   int // widest row seen
+	Header    []string
+	Numeric   []ColumnStats
 }
 
 // Info is the cheap ficha data: what the file is, how big, what
@@ -196,6 +211,7 @@ type Info struct {
 	SizeBytes  int64
 	Sheets     []SheetInfo
 	Rows       int // total rows read across sheets (all of them, streaming)
+	DataRows   int // data rows across sheets, header/footer/empty excluded
 	RowsKept   int // rows kept in memory as sample
 	ZipEntries int // entries in the ZIP container (xlsx/docx/ods/odt), 0 otherwise
 	Columns    int // widest sheet
@@ -235,9 +251,11 @@ type GroupLeader struct {
 	ValueHeader string
 	Leader      string
 	LeaderSum   float64
-	LeaderCount int
-	Groups      int
-	Tied        int // other groups with the same winning sum
+	// LeaderSumExact is the winning sum as exact es-CO decimal.
+	LeaderSumExact string
+	LeaderCount    int
+	Groups         int
+	Tied           int // other groups with the same winning sum
 }
 
 // Sheet is one extracted table. Rows are kept up to Limits.MaxRows;
@@ -483,12 +501,21 @@ type sheetAgg struct {
 	prodSum      float64
 	cachedRows   int
 	cachedSum    float64
+	// Exact decimal shadows of every total above (decimalx, from
+	// cell text): money totals never accumulate in float64.
+	exactStats      map[int]decimalx.Decimal
+	exactCounts     map[int]int
+	prodExact       decimalx.Decimal
+	prodExactRows   int
+	cachedExact     decimalx.Decimal
+	cachedExactRows int
 }
 
 type cachedFooterRow struct {
-	row    int
-	label  string
-	values map[int]float64
+	row         int
+	label       string
+	values      map[int]float64
+	valuesExact map[int]decimalx.Decimal
 }
 
 // builder accumulates a Document under the limits.
@@ -571,6 +598,7 @@ func (b *builder) addSheet(name string) int {
 	b.seenRows = append(b.seenRows, 0)
 	b.seenCols = append(b.seenCols, 0)
 	b.aggs = append(b.aggs, &sheetAgg{stats: map[int]*ColumnStats{},
+		exactStats: map[int]decimalx.Decimal{}, exactCounts: map[int]int{},
 		qtyCol: -1, priceCol: -1, totalCol: -1, virtualCol: -1})
 	b.groups = append(b.groups, map[int]map[string]*groupAgg{})
 	b.groupOverflow = append(b.groupOverflow, map[int]bool{})
@@ -620,13 +648,17 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 	if !isHeaderRow {
 		if label, isFooter := agg.cachedTotalRow(row); isFooter {
 			values := map[int]float64{}
+			valuesExact := map[int]decimalx.Decimal{}
 			for col, cell := range row {
 				if v, ok := ParseNumber(cell); ok {
 					values[col] = v
+					if d, ok := ParseDecimal(cell); ok {
+						valuesExact[col] = d
+					}
 				}
 			}
 			agg.cachedFooter = append(agg.cachedFooter, cachedFooterRow{
-				row: b.seenRows[sheetIdx], label: label, values: values})
+				row: b.seenRows[sheetIdx], label: label, values: values, valuesExact: valuesExact})
 		} else if anyNonEmpty(row) {
 			agg.dataRows++
 			cols := len(row)
@@ -639,6 +671,8 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 			}
 			vals := make([]float64, width)
 			isNum := make([]bool, width)
+			valsExact := make([]decimalx.Decimal, width)
+			isExact := make([]bool, width)
 			for col := 0; col < cols; col++ {
 				v, ok := ParseNumber(row[col])
 				if !ok {
@@ -648,6 +682,11 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 					continue
 				}
 				vals[col], isNum[col] = v, true
+				if d, ok := ParseDecimal(row[col]); ok {
+					valsExact[col], isExact[col] = d, true
+					agg.exactStats[col] = agg.exactStats[col].Add(d)
+					agg.exactCounts[col]++
+				}
 				st := agg.stats[col]
 				if st == nil {
 					st = &ColumnStats{Sheet: b.sheets[sheetIdx].Name, Column: col + 1, Min: v, Max: v}
@@ -661,9 +700,19 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 				}
 				if v < st.Min {
 					st.Min = v
+					if isExact[col] {
+						st.MinExact = valsExact[col].FormatES()
+					}
 				}
 				if v > st.Max {
 					st.Max = v
+					if isExact[col] {
+						st.MaxExact = valsExact[col].FormatES()
+					}
+				}
+				if st.Count == 0 && isExact[col] {
+					st.MinExact = valsExact[col].FormatES()
+					st.MaxExact = valsExact[col].FormatES()
 				}
 				st.Count++
 				st.Sum += v
@@ -674,6 +723,16 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 				isNum[agg.qtyCol] && isNum[agg.priceCol] {
 				prod := vals[agg.qtyCol] * vals[agg.priceCol]
 				vals[agg.virtualCol], isNum[agg.virtualCol] = prod, true
+				if isExact[agg.qtyCol] && isExact[agg.priceCol] {
+					// 0,1×0,1 exacto: el producto nace del texto
+					// de las celdas, no del float.
+					pd := valsExact[agg.qtyCol].Mul(valsExact[agg.priceCol])
+					valsExact[agg.virtualCol], isExact[agg.virtualCol] = pd, true
+					agg.prodExact = agg.prodExact.Add(pd)
+					agg.exactStats[agg.virtualCol] = agg.exactStats[agg.virtualCol].Add(pd)
+					agg.exactCounts[agg.virtualCol]++
+					agg.prodExactRows++
+				}
 				agg.prodRows++
 				agg.prodSum += prod
 				st := agg.stats[agg.virtualCol]
@@ -686,9 +745,19 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 				}
 				if prod < st.Min {
 					st.Min = prod
+					if isExact[agg.virtualCol] {
+						st.MinExact = valsExact[agg.virtualCol].FormatES()
+					}
 				}
 				if prod > st.Max {
 					st.Max = prod
+					if isExact[agg.virtualCol] {
+						st.MaxExact = valsExact[agg.virtualCol].FormatES()
+					}
+				}
+				if st.Count == 0 && isExact[agg.virtualCol] {
+					st.MinExact = valsExact[agg.virtualCol].FormatES()
+					st.MaxExact = valsExact[agg.virtualCol].FormatES()
 				}
 				st.Count++
 				st.Sum += prod
@@ -696,8 +765,12 @@ func (b *builder) addRow(sheetIdx int, row []string) {
 			if agg.totalCol >= 0 && agg.totalCol < cols && isNum[agg.totalCol] {
 				agg.cachedRows++
 				agg.cachedSum += vals[agg.totalCol]
+				if isExact[agg.totalCol] {
+					agg.cachedExact = agg.cachedExact.Add(valsExact[agg.totalCol])
+					agg.cachedExactRows++
+				}
 			}
-			b.addGroups(sheetIdx, row, vals, isNum)
+			b.addGroups(sheetIdx, row, vals, isNum, valsExact, isExact)
 		}
 	}
 	if len(b.queryTerms) > 0 && len(b.hits) < b.lim.MaxSearchHits {
@@ -754,8 +827,9 @@ func (b *builder) finish() Document {
 	b.info.Characters = utf8.RuneCountInString(text)
 
 	for i, sheet := range b.sheets {
-		si := SheetInfo{Name: sheet.Name, Rows: b.seenRows[i], Columns: b.seenCols[i]}
 		agg := b.aggs[i]
+		si := SheetInfo{Name: sheet.Name, Rows: b.seenRows[i], DataRows: agg.dataRows,
+			HasHeader: agg.isHeader, Columns: b.seenCols[i]}
 		if agg.isHeader {
 			si.Header = append([]string(nil), agg.header...)
 		} else if len(sheet.Rows) > 0 {
@@ -770,11 +844,15 @@ func (b *builder) finish() Document {
 			st := *agg.stats[col]
 			if st.Count > 0 {
 				st.Average = st.Sum / float64(st.Count)
+				if d, ok := agg.exactStats[col]; ok && agg.exactCounts[col] == st.Count {
+					st.SumExact = d.FormatES()
+				}
 				si.Numeric = append(si.Numeric, st)
 			}
 		}
 		b.info.Sheets = append(b.info.Sheets, si)
 		b.info.Rows += si.Rows
+		b.info.DataRows += si.DataRows
 		b.info.RowsKept += len(sheet.Rows)
 		if si.Columns > b.info.Columns {
 			b.info.Columns = si.Columns
@@ -800,9 +878,41 @@ func (b *builder) finish() Document {
 // 1.234), and a dot that does not group by three stays a decimal
 // point ("0.500" reads 0.5, "1234.56" reads 1234.56).
 func ParseNumber(s string) (float64, bool) {
+	plain, ok := normalizeNumber(s)
+	if !ok {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(plain, 64)
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+// ParseDecimal is ParseNumber's exact twin: same Colombian
+// reading of the cell, but the value is a decimalx.Decimal built
+// from the cell text, so totals and cantidad×precio products
+// accumulate exactly (0,1×0,1 = 0,01, never float noise).
+// ok=false for float-only spellings (Inf/NaN) ParseNumber accepts.
+func ParseDecimal(s string) (decimalx.Decimal, bool) {
+	plain, ok := normalizeNumber(s)
+	if !ok {
+		return decimalx.Decimal{}, false
+	}
+	d, err := decimalx.ParsePlain(plain)
+	if err != nil {
+		return decimalx.Decimal{}, false
+	}
+	return d, true
+}
+
+// normalizeNumber rewrites a cell to a plain machine decimal
+// ("-1234.56"), applying the Colombian rules documented on
+// ParseNumber. ok=false when the cell is not numeric at all.
+func normalizeNumber(s string) (string, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return 0, false
+		return "", false
 	}
 	neg := false
 	if strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") {
@@ -814,7 +924,7 @@ func ParseNumber(s string) (float64, bool) {
 	s = strings.ReplaceAll(s, " ", "")
 	s = strings.ReplaceAll(s, "\u00a0", "")
 	if s == "" {
-		return 0, false
+		return "", false
 	}
 	lastDot := strings.LastIndex(s, ".")
 	lastComma := strings.LastIndex(s, ",")
@@ -837,14 +947,25 @@ func ParseNumber(s string) (float64, bool) {
 	case strings.Count(s, ".") > 1: // 1.234.567
 		s = strings.ReplaceAll(s, ".", "")
 	}
-	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
-		return 0, false
-	}
 	if neg {
-		v = -v
+		if strings.HasPrefix(s, "-") {
+			s = s[1:]
+		} else {
+			s = "-" + s
+		}
 	}
-	return v, true
+	return s, true
+}
+
+// exactOr renders an exact es-CO total when one was accumulated,
+// else the float total the Colombian way. Display code must use
+// this for totals so money never prints float noise or rounds
+// silently to two decimals.
+func exactOr(exact string, v float64) string {
+	if exact != "" {
+		return exact
+	}
+	return formatES(v, -1)
 }
 
 // esMilesConPunto reports whether s groups thousands with dots the
@@ -949,10 +1070,12 @@ func (i Info) Ficha() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Archivo: %s (%s, %s)", i.Name, strings.ToUpper(i.Format), humanBytes(i.SizeBytes))
 	if len(i.Sheets) > 0 {
-		fmt.Fprintf(&b, "\nHojas/tablas: %d · filas totales: %s · columnas (máx.): %d",
-			len(i.Sheets), formatES(float64(i.Rows), 0), i.Columns)
+		fmt.Fprintf(&b, "\nHojas/tablas: %d · %s filas de datos (sin contar encabezado; %s filas leídas en total) · columnas (máx.): %d",
+			len(i.Sheets), formatES(float64(i.DataRows), 0), formatES(float64(i.Rows), 0), i.Columns)
 		for _, s := range i.Sheets {
-			fmt.Fprintf(&b, "\n- %s: %s filas × %d columnas", s.Name, formatES(float64(s.Rows), 0), s.Columns)
+			fmt.Fprintf(&b, "\n- %s: %s filas de datos × %d columnas (%s filas leídas%s)", s.Name,
+				formatES(float64(s.DataRows), 0), s.Columns, formatES(float64(s.Rows), 0),
+				headerNote(s))
 			if len(s.Header) > 0 && anyNonEmpty(s.Header) {
 				fmt.Fprintf(&b, "\n  Columnas: %s", strings.Join(trimmed(s.Header), " | "))
 			}
@@ -962,15 +1085,15 @@ func (i Info) Ficha() string {
 					label = fmt.Sprintf("columna %d", st.Column)
 				}
 				fmt.Fprintf(&b, "\n  %s: %d valores numéricos, total %s, promedio %s, mín. %s, máx. %s",
-					label, st.Count, formatES(st.Sum, -1), formatES(st.Average, -1),
-					formatES(st.Min, -1), formatES(st.Max, -1))
+					label, st.Count, exactOr(st.SumExact, st.Sum), formatES(st.Average, -1),
+					exactOr(st.MinExact, st.Min), exactOr(st.MaxExact, st.Max))
 			}
 		}
 	}
 	for _, l := range i.Leaders {
 		fmt.Fprintf(&b, "\nLíder en %s por %s: %s con %s (%d filas, %d grupos)",
 			leaderLabel(l.ValueHeader, l.ValueColumn), leaderLabel(l.GroupHeader, l.GroupColumn),
-			l.Leader, formatES(l.LeaderSum, -1), l.LeaderCount, l.Groups)
+			l.Leader, exactOr(l.LeaderSumExact, l.LeaderSum), l.LeaderCount, l.Groups)
 		if l.Tied > 0 {
 			fmt.Fprintf(&b, " — empate con %d grupo(s) más", l.Tied)
 		}
@@ -1083,13 +1206,15 @@ func (i Info) FichaCompact() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Archivo: %s (%s, %s)", i.Name, strings.ToUpper(i.Format), humanBytes(i.SizeBytes))
 	if len(i.Sheets) > 0 {
-		fmt.Fprintf(&b, "\nHojas: %d · filas totales: %s · columnas (máx.): %d", len(i.Sheets), formatES(float64(i.Rows), 0), i.Columns)
+		fmt.Fprintf(&b, "\nHojas: %d · %s filas de datos (sin contar encabezado; %s filas leídas en total) · columnas (máx.): %d",
+			len(i.Sheets), formatES(float64(i.DataRows), 0), formatES(float64(i.Rows), 0), i.Columns)
 		for idx, s := range i.Sheets {
 			if idx >= 6 {
 				fmt.Fprintf(&b, "\n- … y %d hojas más", len(i.Sheets)-6)
 				break
 			}
-			fmt.Fprintf(&b, "\n- %s: %s filas × %d columnas", s.Name, formatES(float64(s.Rows), 0), s.Columns)
+			fmt.Fprintf(&b, "\n- %s: %s filas de datos × %d columnas (%s filas leídas%s)", s.Name,
+				formatES(float64(s.DataRows), 0), s.Columns, formatES(float64(s.Rows), 0), headerNote(s))
 			if len(s.Header) > 0 && anyNonEmpty(s.Header) {
 				cols := trimmed(s.Header)
 				shown := cols
@@ -1108,15 +1233,15 @@ func (i Info) FichaCompact() string {
 			fmt.Fprintf(&b, "\n- … y %d líderes más por grupo", len(i.Leaders)-6)
 			break
 		}
-		fmt.Fprintf(&b, "\n- Líder en %s por %s: %s con %s",
+		fmt.Fprintf(&b, "\n- Líder en %s por %s: %s con %s (%d filas, %d grupos)",
 			leaderLabel(l.ValueHeader, l.ValueColumn), leaderLabel(l.GroupHeader, l.GroupColumn),
-			l.Leader, formatES(l.LeaderSum, -1))
+			l.Leader, exactOr(l.LeaderSumExact, l.LeaderSum), l.LeaderCount, l.Groups)
 	}
 	for _, p := range i.Products {
 		if p.HasCached && math.Abs(p.Discrepancy) > discrepancyTol(p.Recomputed) {
 			fmt.Fprintf(&b, "\n- Ojo: total cacheado (%s) excluido; %s × %s recalculado suma %s; discrepancia %s.",
-				formatES(p.Cached, -1), p.QtyHeader, p.PriceHeader,
-				formatES(p.Recomputed, -1), formatES(p.Discrepancy, -1))
+				exactOr(p.CachedExact, p.Cached), p.QtyHeader, p.PriceHeader,
+				exactOr(p.RecomputedExact, p.Recomputed), exactOr(p.DiscrepancyExact, p.Discrepancy))
 		}
 	}
 	if i.DirtyCount > 0 && len(i.DirtyCells) > 0 {
@@ -1132,6 +1257,14 @@ func (i Info) FichaCompact() string {
 
 func (d Document) FichaCompact() string { return d.Info.FichaCompact() }
 
+// headerNote clarifies the raw read count against data rows.
+func headerNote(s SheetInfo) string {
+	if s.HasHeader {
+		return ", con encabezado"
+	}
+	return ", sin encabezado detectado"
+}
+
 func leaderLabel(header string, col int) string {
 	if strings.TrimSpace(header) != "" {
 		return header
@@ -1141,9 +1274,11 @@ func leaderLabel(header string, col int) string {
 
 // groupAgg accumulates one category's numeric sums in streaming.
 type groupAgg struct {
-	count  int
-	sums   map[int]float64
-	counts map[int]int // numeric values seen per value column
+	count       int
+	sums        map[int]float64
+	sumsExact   map[int]decimalx.Decimal
+	countsExact map[int]int
+	counts      map[int]int // numeric values seen per value column
 }
 
 const (
@@ -1156,7 +1291,7 @@ const (
 // addGroups folds one data row into the per-category sums. Only
 // bounded state is kept: past the caps the column is marked
 // overflow and computeLeaders claims nothing for it.
-func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []bool) {
+func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []bool, valsExact []decimalx.Decimal, isExact []bool) {
 	cols := len(row)
 	if cols > maxGroupColumns {
 		cols = maxGroupColumns
@@ -1190,7 +1325,8 @@ func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []
 				delete(b.groups[sheetIdx], col)
 				continue
 			}
-			ga = &groupAgg{sums: map[int]float64{}, counts: map[int]int{}}
+			ga = &groupAgg{sums: map[int]float64{}, sumsExact: map[int]decimalx.Decimal{},
+				countsExact: map[int]int{}, counts: map[int]int{}}
 			byKey[key] = ga
 			b.groupEntries++
 		}
@@ -1198,6 +1334,10 @@ func (b *builder) addGroups(sheetIdx int, row []string, vals []float64, isNum []
 		for j := 0; j < len(vals); j++ {
 			if isNum[j] && j != col {
 				ga.sums[j] += vals[j]
+				if j < len(isExact) && isExact[j] {
+					ga.sumsExact[j] = ga.sumsExact[j].Add(valsExact[j])
+					ga.countsExact[j]++
+				}
 				ga.counts[j]++
 			}
 		}
@@ -1236,9 +1376,21 @@ func (b *builder) computeLeaders() []GroupLeader {
 			groupCols = append(groupCols, col)
 		}
 		sort.Ints(groupCols)
+		for gc := range b.groupOverflow[i] {
+			if b.groupOverflow[i][gc] {
+				hdr := ""
+				if agg.isHeader && gc < len(agg.header) {
+					hdr = strings.TrimSpace(agg.header[gc])
+				}
+				b.note("líder por %s no verificable: más de %d grupos distintos en esa columna; no afirmo un ganador sin verificarlo sobre todas las filas",
+					leaderLabel(hdr, gc+1), maxGroupKeys)
+			}
+		}
 		for _, gc := range groupCols {
 			byKey := b.groups[i][gc]
-			if len(byKey) < 2 || b.groupOverflow[i][gc] {
+			// Un solo grupo también tiene líder verificable (él
+			// mismo); sin grupos no hay nada que afirmar.
+			if len(byKey) < 1 || b.groupOverflow[i][gc] {
 				continue
 			}
 			for _, vc := range valueCols {
@@ -1252,13 +1404,36 @@ func (b *builder) computeLeaders() []GroupLeader {
 					keys = append(keys, k)
 				}
 				sort.Strings(keys)
+				// Exact winner when every group's sum accumulated
+				// exactly: two groups a float-noise apart still
+				// rank by their real decimal totals, and a tie is
+				// a real tie.
+				allExact := true
+				for _, k := range keys {
+					if byKey[k].countsExact[vc] != byKey[k].counts[vc] || byKey[k].counts[vc] == 0 {
+						allExact = false
+						break
+					}
+				}
 				bestKey, bestSum, tied := "", 0.0, 0
+				var bestExact decimalx.Decimal
 				first := true
 				for _, k := range keys {
 					sum := byKey[k].sums[vc]
-					if first || sum > bestSum {
+					cmp := 0
+					if allExact && !first {
+						cmp = byKey[k].sumsExact[vc].Cmp(bestExact)
+					} else if !first {
+						if sum > bestSum {
+							cmp = 1
+						} else if sum < bestSum {
+							cmp = -1
+						}
+					}
+					if first || cmp > 0 {
 						bestKey, bestSum, tied, first = k, sum, 0, false
-					} else if sum == bestSum {
+						bestExact = byKey[k].sumsExact[vc]
+					} else if cmp == 0 {
 						tied++
 					}
 				}
@@ -1292,6 +1467,9 @@ func (b *builder) computeLeaders() []GroupLeader {
 					Sheet: sheet.Name, GroupColumn: gc + 1, ValueColumn: vc + 1,
 					Leader: bestKey, LeaderSum: bestSum,
 					LeaderCount: leaderCount, Groups: len(byKey), Tied: tied,
+				}
+				if allExact {
+					l.LeaderSumExact = bestExact.FormatES()
 				}
 				if agg.isHeader {
 					if gc < len(agg.header) {

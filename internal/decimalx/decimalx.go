@@ -106,13 +106,22 @@ func (d Decimal) String() string {
 	return s
 }
 
+// coefOrZero hace seguro el valor cero de Decimal (coef nil):
+// un acumulador declarado sin inicializar suma desde 0, no panica.
+func (d Decimal) coefOrZero() *big.Int {
+	if d.coef == nil {
+		return big.NewInt(0)
+	}
+	return d.coef
+}
+
 func align(a, b Decimal) (*big.Int, *big.Int, int) {
 	scale := a.scale
 	if b.scale > scale {
 		scale = b.scale
 	}
-	ca := new(big.Int).Mul(a.coef, pow10(scale-a.scale))
-	cb := new(big.Int).Mul(b.coef, pow10(scale-b.scale))
+	ca := new(big.Int).Mul(a.coefOrZero(), pow10(scale-a.scale))
+	cb := new(big.Int).Mul(b.coefOrZero(), pow10(scale-b.scale))
 	return ca, cb, scale
 }
 func pow10(n int) *big.Int { return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(n)), nil) }
@@ -122,7 +131,67 @@ func (d Decimal) Add(o Decimal) Decimal {
 	return Decimal{new(big.Int).Add(a, b), s}.norm()
 }
 func (d Decimal) Mul(o Decimal) Decimal {
-	return Decimal{new(big.Int).Mul(d.coef, o.coef), d.scale + o.scale}.norm()
+	return Decimal{new(big.Int).Mul(d.coefOrZero(), o.coefOrZero()), d.scale + o.scale}.norm()
+}
+func (d Decimal) Sub(o Decimal) Decimal {
+	a, b, s := align(d, o)
+	return Decimal{new(big.Int).Sub(a, b), s}.norm()
+}
+func (d Decimal) IsZero() bool { return d.coefOrZero().Sign() == 0 }
+
+// FormatES renders the exact value Colombian-style: '.' thousands,
+// ',' decimal, no rounding ever (0,1×0,1 = "0,01"; un total de
+// 20050000 = "20.050.000"). Trailing zeros are trimmed by norm.
+func (d Decimal) FormatES() string {
+	plain := d.String() // "-1234.56" exacto, sin agrupar
+	neg := strings.HasPrefix(plain, "-")
+	plain = strings.TrimPrefix(plain, "-")
+	intPart, frac, _ := strings.Cut(plain, ".")
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	for i := 0; i < len(intPart); i++ {
+		if i > 0 && (len(intPart)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteByte(intPart[i])
+	}
+	if frac != "" {
+		b.WriteByte(',')
+		b.WriteString(frac)
+	}
+	return b.String()
+}
+
+var rePlain = regexp.MustCompile(`^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$`)
+
+// ParsePlain parses a machine decimal ("1234.56", "-0.1", "1.23e7",
+// as XLSX cells and normalized parsers produce it) exactly: the
+// exponent only shifts the scale, never through float64.
+func ParsePlain(s string) (Decimal, error) {
+	s = strings.TrimSpace(s)
+	m := rePlain.FindStringSubmatch(s)
+	if m == nil || (m[2] == "" && m[3] == "") {
+		return Decimal{}, fmt.Errorf("numero plano no reconocido: %q", s)
+	}
+	digits := m[2] + m[3]
+	scale := len(m[3])
+	if m[4] != "" {
+		exp, err := strconv.Atoi(m[4])
+		if err != nil || exp > 9999 || exp < -9999 {
+			return Decimal{}, fmt.Errorf("exponente fuera de rango: %q", s)
+		}
+		scale -= exp
+	}
+	if scale < 0 {
+		digits += strings.Repeat("0", -scale)
+		scale = 0
+	}
+	if digits == "" {
+		digits = "0"
+	}
+	return makeDecimal(digits, scale, m[1] == "-")
 }
 func (d Decimal) Cmp(o Decimal) int {
 	a, b, _ := align(d, o)

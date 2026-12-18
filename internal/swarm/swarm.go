@@ -21,6 +21,7 @@ package swarm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -86,20 +87,144 @@ type Result struct {
 	Duration time.Duration
 }
 
-// OK reports whether the job finished without error.
+// Output classes that are a failure even with Err == nil: the
+// worker returned, but produced nothing the owner can use. The
+// class is what lets Render name a concrete cause instead of
+// printing a nil error.
+const (
+	outOK      = ""
+	outEmpty   = "vacia"
+	outNoModel = "sin-modelo"
+	outEvasive = "evasiva"
+)
+
+// noModelPhrases: the subagent itself declares it has no model
+// configured, so the subtask was never actually worked. Specific
+// on purpose: a real deterministic result may mention working
+// "sin modelo" in passing and must stay OK.
+var noModelPhrases = []string{
+	"no tengo modelo configurado",
+	"no hay modelo configurado",
+	"sin modelo configurado",
+	"no hay modelo conectado",
+	"no tengo un modelo configurado",
+	"no model is configured",
+	"no model configured",
+}
+
+// evasivePhrases: refusals/deflections returned instead of the
+// subtask's result.
+var evasivePhrases = []string{
+	"no despliego otro enjambre",
+	"objetivo esta vacio",
+	"falta la entrada",
+	"no tengo herramientas para",
+	"no puedo completar esta subtarea",
+	"no pude completar esta subtarea",
+	"como modelo de lenguaje",
+}
+
+var accentFold = strings.NewReplacer(
+	"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
+)
+
+func foldLow(s string) string {
+	return accentFold.Replace(strings.ToLower(strings.TrimSpace(s)))
+}
+
+func containsAny(s string, phrases []string) bool {
+	for _, p := range phrases {
+		if strings.Contains(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// classifyOutput names why an output is unusable, or outOK.
+func classifyOutput(out string) string {
+	low := foldLow(out)
+	if low == "" {
+		return outEmpty
+	}
+	if containsAny(low, noModelPhrases) {
+		return outNoModel
+	}
+	if containsAny(low, evasivePhrases) {
+		return outEvasive
+	}
+	return outOK
+}
+
+// OK reports whether the job produced a usable result: no error
+// and an output that is neither empty, evasive nor a no-model
+// declaration.
 func (r Result) OK() bool {
 	if r.Err != nil {
 		return false
 	}
-	out := strings.TrimSpace(r.Output)
-	if out == "" {
-		return false
+	return classifyOutput(r.Output) == outOK
+}
+
+// FailureCause is the concrete, human cause of a failed result:
+// plazo agotado, sin modelo, salida evasiva, salida vacía, or the
+// worker's own error text. It is "" for an OK result and NEVER
+// empty (nor "<nil>") for a failed one, even when Err is nil and
+// only the output gives the failure away.
+func (r Result) FailureCause() string {
+	if r.OK() {
+		return ""
 	}
-	low := strings.ToLower(out)
-	if strings.Contains(low, "no despliego otro enjambre") || strings.Contains(low, "objetivo está vacío") || strings.Contains(low, "objetivo esta vacio") || strings.Contains(low, "falta la entrada") {
-		return false
+	// Plazo/cancelación primero: es la causa raíz aunque la
+	// salida haya quedado vacía o a medias.
+	if r.Err != nil && (errors.Is(r.Err, context.DeadlineExceeded) ||
+		containsAny(foldLow(r.Err.Error()), []string{"deadline exceeded", "plazo agotado", "timeout", "tiempo agotado"})) {
+		cause := "plazo agotado: la subtarea no terminó dentro del tiempo asignado"
+		if r.Duration > 0 {
+			cause += fmt.Sprintf(" (corrió %s)", roundDur(r.Duration))
+		}
+		return cause + "; pídela sola o parte la subtarea en pedazos más cortos"
 	}
-	return true
+	if r.Err != nil && errors.Is(r.Err, context.Canceled) {
+		return "cancelada antes de terminar: no produjo resultado"
+	}
+	switch classifyOutput(r.Output) {
+	case outNoModel:
+		return "sin modelo: el subagente no tiene modelo configurado y no resolvió la subtarea; conecta uno con `chase setup` (API o modelo local) o pídela sola para resolverla en local"
+	case outEvasive:
+		cause := "salida evasiva: el subagente devolvió una negativa o un desvío en vez del resultado de la subtarea"
+		if msg := errText(r.Err); msg != "" {
+			cause += " (" + msg + ")"
+		}
+		return cause
+	case outEmpty:
+		if msg := errText(r.Err); msg != "" {
+			if containsAny(foldLow(msg), noModelPhrases) {
+				return "sin modelo: " + msg
+			}
+			return msg
+		}
+		return "salida vacía: el trabajador terminó sin producir texto, así que no hay resultado que sintetizar; pídela sola o revisa que haya modelo configurado"
+	}
+	// Salida aprovechable pero con error: manda el error real.
+	if msg := errText(r.Err); msg != "" {
+		return msg
+	}
+	return "fallo sin detalle del trabajador y sin salida aprovechable; pídela sola para ver el error completo"
+}
+
+// errText is the error's own text, or "" when there is none worth
+// printing. A nil error, an empty message or a literal "<nil>"
+// must never reach the owner.
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := strings.TrimSpace(err.Error())
+	if msg == "" || msg == "<nil>" {
+		return ""
+	}
+	return msg
 }
 
 // Options bounds the swarm. Zero values get safe defaults.
@@ -107,6 +232,12 @@ type Options struct {
 	Workers int           // concurrent jobs; default 4, hard cap 32 (machine bound)
 	Timeout time.Duration // per job; default 90s
 	MaxJobs int           // jobs accepted; default 64, hard cap 256
+	// Sequential runs jobs strictly one by one IN DECLARED ORDER
+	// (job i finishes before i+1 starts), for subtasks with an
+	// explicit dependency on an earlier result. Workers:1 alone
+	// does not guarantee that order: goroutines race for the
+	// single semaphore slot.
+	Sequential bool
 }
 
 func (o Options) normalized() Options {
@@ -134,16 +265,54 @@ func (o Options) normalized() Options {
 func Run(ctx context.Context, jobs []Job, opts Options) []Result {
 	opts = opts.normalized()
 	results := make([]Result, len(jobs))
-	sem := make(chan struct{}, opts.Workers)
-	var wg sync.WaitGroup
-	for i, job := range jobs {
+	// runOne executes one accepted job and stamps its result. A
+	// job that blows its plazo and returns nothing usable gets
+	// the deadline as its error, so the cause is plazo, not a
+	// mysterious empty output with a nil error.
+	runOne := func(i int, job Job) {
+		start := time.Now()
+		jctx, cancel := context.WithTimeout(ctx, opts.Timeout)
+		defer cancel()
+		out, err := runSafe(jctx, job)
+		if err == nil && classifyOutput(out) != outOK && jctx.Err() != nil {
+			err = jctx.Err()
+		}
+		results[i].Output = out
+		results[i].Err = err
+		results[i].Duration = time.Since(start)
+	}
+	accept := func(i int, job Job) bool {
 		results[i] = Result{Index: i, ID: job.ID, Title: job.Title, Role: job.Role}
 		if i >= opts.MaxJobs {
 			results[i].Err = fmt.Errorf("fuera del tope de %d trabajos del enjambre; no se ejecutó", opts.MaxJobs)
-			continue
+			return false
 		}
 		if job.Run == nil {
 			results[i].Err = fmt.Errorf("trabajo sin función que ejecutar")
+			return false
+		}
+		return true
+	}
+	if opts.Sequential {
+		// Declared order, one at a time, inline: job i+1 only
+		// starts after i finished, so a dependent subtask can
+		// read its predecessors' real results.
+		for i, job := range jobs {
+			if !accept(i, job) {
+				continue
+			}
+			if ctx.Err() != nil {
+				results[i].Err = ctx.Err()
+				continue
+			}
+			runOne(i, job)
+		}
+		return results
+	}
+	sem := make(chan struct{}, opts.Workers)
+	var wg sync.WaitGroup
+	for i, job := range jobs {
+		if !accept(i, job) {
 			continue
 		}
 		wg.Add(1)
@@ -156,13 +325,7 @@ func Run(ctx context.Context, jobs []Job, opts Options) []Result {
 				results[i].Err = ctx.Err()
 				return
 			}
-			start := time.Now()
-			jctx, cancel := context.WithTimeout(ctx, opts.Timeout)
-			defer cancel()
-			out, err := runSafe(jctx, job)
-			results[i].Output = out
-			results[i].Err = err
-			results[i].Duration = time.Since(start)
+			runOne(i, job)
 		}(i, job)
 	}
 	wg.Wait()
@@ -266,10 +429,25 @@ func normalizeVote(s string) string {
 // counts and parallel-vs-serial time, then each worker's real
 // output in order, failures declared in place.
 func Render(title string, results []Result) string {
+	return RenderOrdered(title, results, false)
+}
+
+// RenderOrdered is Render for a sequential run: the header says
+// serie/orden declarado instead of claiming parallelism that
+// never happened. A failure always renders its concrete
+// FailureCause (plazo, sin modelo, evasiva, salida vacía or the
+// real error) — never a nil error — and keeps whatever output
+// the worker did return visible under the cause.
+func RenderOrdered(title string, results []Result, sequential bool) string {
 	s := Summarize(results)
 	var b strings.Builder
-	fmt.Fprintf(&b, "🐝 %s: %d trabajos en paralelo, %d bien, %d con fallo. Tiempo del enjambre %s (uno por uno habrían sido %s).\n",
-		title, s.Total, s.OK, s.Failed, roundDur(s.Wall), roundDur(s.Serial))
+	if sequential {
+		fmt.Fprintf(&b, "🐝 %s: %d trabajos en serie en el orden declarado (dependencias explícitas, nada en paralelo ciego), %d bien, %d con fallo. Tiempo total %s.\n",
+			title, s.Total, s.OK, s.Failed, roundDur(s.Serial))
+	} else {
+		fmt.Fprintf(&b, "🐝 %s: %d trabajos en paralelo, %d bien, %d con fallo. Tiempo del enjambre %s (uno por uno habrían sido %s).\n",
+			title, s.Total, s.OK, s.Failed, roundDur(s.Wall), roundDur(s.Serial))
+	}
 	for _, r := range results {
 		head := r.Title
 		if head == "" {
@@ -284,10 +462,21 @@ func Render(title string, results []Result) string {
 			b.WriteString(strings.TrimSpace(r.Output))
 			b.WriteString("\n")
 		} else {
-			fmt.Fprintf(&b, "⚠️ No salió: %v\n", r.Err)
+			fmt.Fprintf(&b, "⚠️ No salió: %s\n", r.FailureCause())
+			if out := strings.TrimSpace(r.Output); out != "" {
+				fmt.Fprintf(&b, "Salida recibida: %s\n", truncateRunes(out, 400))
+			}
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+func truncateRunes(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
 }
 
 func roundDur(d time.Duration) string {

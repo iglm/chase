@@ -405,24 +405,38 @@ func spreadsheetGeoAnswer(msg string) (Reply, bool) {
 	fmt.Fprintf(&b, "📊 %s agregado en Go a 0 tokens, en streaming fila por fila (totales y líder sobre TODAS las filas, sin cargar la tabla en RAM):\n",
 		filepath.Base(path))
 	for _, sh := range doc.Info.Sheets {
-		fmt.Fprintf(&b, "- %s: %s filas × %d columnas\n", sh.Name, fmtPlanNum(float64(sh.Rows)), sh.Columns)
+		fmt.Fprintf(&b, "- %s: %s filas de datos sin contar encabezado (%s filas leídas) × %d columnas\n",
+			sh.Name, fmtPlanNum(float64(sh.DataRows)), fmtPlanNum(float64(sh.Rows)), sh.Columns)
 		for _, st := range sh.Numeric {
 			label := st.Header
 			if label == "" {
 				label = fmt.Sprintf("columna %d", st.Column)
 			}
+			total, mn, mx := fmtPlanNum(st.Sum), fmtPlanNum(st.Min), fmtPlanNum(st.Max)
+			if st.SumExact != "" {
+				total = st.SumExact
+			}
+			if st.MinExact != "" {
+				mn = st.MinExact
+			}
+			if st.MaxExact != "" {
+				mx = st.MaxExact
+			}
 			fmt.Fprintf(&b, "  %s: total %s, promedio %s, mín. %s, máx. %s (%d valores)\n",
-				label, fmtPlanNum(st.Sum), fmtPlanNum(st.Average),
-				fmtPlanNum(st.Min), fmtPlanNum(st.Max), st.Count)
+				label, total, fmtPlanNum(st.Average), mn, mx, st.Count)
 		}
 	}
 	if len(doc.Info.Leaders) == 0 {
 		b.WriteString("Líder por grupo: no hay una columna de categorías con sumas verificables en este archivo (o hay demasiadas categorías distintas); no te invento un líder.\n")
 	}
 	for _, l := range doc.Info.Leaders {
+		leaderSum := fmtPlanNum(l.LeaderSum)
+		if l.LeaderSumExact != "" {
+			leaderSum = l.LeaderSumExact
+		}
 		fmt.Fprintf(&b, "🏆 Líder en %s por %s: %s con %s (%d filas, %d grupos",
 			leaderOrCol(l.ValueHeader, l.ValueColumn), leaderOrCol(l.GroupHeader, l.GroupColumn),
-			l.Leader, fmtPlanNum(l.LeaderSum), l.LeaderCount, l.Groups)
+			l.Leader, leaderSum, l.LeaderCount, l.Groups)
 		if l.Tied > 0 {
 			fmt.Fprintf(&b, ", empate con %d más", l.Tied)
 		}

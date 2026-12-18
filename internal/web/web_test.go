@@ -105,3 +105,72 @@ func TestDefaultSearchNoProvider(t *testing.T) {
 		t.Fatalf("default search: %+v %s %v", res, provider, err)
 	}
 }
+
+// Segundo motor sin clave: DDG vacío no termina la búsqueda; Bing
+// HTML responde antes que Wikipedia y el registro de intentos lo
+// muestra en orden (motor, consulta, conteo).
+func TestBingSegundoMotorTrasDDG(t *testing.T) {
+	ddg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<html><body>sin resultados</body></html>`)
+	}))
+	defer ddg.Close()
+	wrapped := "https://www.bing.com/ck/a?!&&p=x&u=a1" +
+		"aHR0cHM6Ly9leGFtcGxlLmNvbS9mbGFtbWEtYg" // https://example.com/flamma-b
+	bing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("q") != "flamma precio" {
+			t.Errorf("bing q=%q", r.URL.Query().Get("q"))
+		}
+		io.WriteString(w, `<ol id="b_results">
+<li class="b_algo"><h2><a href="https://example.com/flamma-a">Flamma <strong>500</strong> tienda A</a></h2>
+<div class="b_caption"><p>Flamma 500 a $45.900 con envío gratis.</p></div></li>
+<li class="b_algo"><h2><a href="`+wrapped+`">Flamma tienda B</a></h2>
+<div class="b_caption"><p>Flamma a $62.500 en vitrina.</p></div></li>
+<li class="b_algo"><h2><a href="https://www.bing.com/search?q=flamma">interno</a></h2>
+<div class="b_caption"><p>no debe salir</p></div></li>
+</ol>`)
+	}))
+	defer bing.Close()
+	c := &Client{Timeout: 5 * time.Second, MaxResults: 5,
+		DDGURL: ddg.URL + "/lite/", BingURL: bing.URL + "/search"}
+	if got := strings.Join(c.SearchProviders(), ","); got != "duckduckgo,bing,wikipedia" {
+		t.Fatalf("cadena=%s", got)
+	}
+	res, provider, intentos, err := c.SearchWithAttempts(context.Background(), "flamma precio")
+	if err != nil || provider != "bing" || len(res) != 2 {
+		t.Fatalf("bing: %+v %s %v", res, provider, err)
+	}
+	if res[0].URL != "https://example.com/flamma-a" || res[1].URL != "https://example.com/flamma-b" {
+		t.Fatalf("urls sin desenvolver o internas: %+v", res)
+	}
+	if !strings.Contains(res[0].Snippet, "envío gratis") || strings.Contains(res[0].Title, "<") {
+		t.Fatalf("fragmento/título: %+v", res[0])
+	}
+	if len(intentos) != 2 || intentos[0].Provider != "duckduckgo" || intentos[0].Results != 0 ||
+		intentos[1].Provider != "bing" || intentos[1].Results != 2 || intentos[1].Query != "flamma precio" {
+		t.Fatalf("intentos=%+v", intentos)
+	}
+}
+
+// DDG y Bing vacíos: Wikipedia sigue siendo el último recurso y los
+// tres intentos quedan registrados.
+func TestBingVacioCaeAWikipedia(t *testing.T) {
+	vacio := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<html><body>nada</body></html>`)
+	}))
+	defer vacio.Close()
+	wiki := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `["cafe",["Café"],["planta"],["https://es.wikipedia.org/wiki/Café"]]`)
+	}))
+	defer wiki.Close()
+	c := &Client{Timeout: 5 * time.Second, MaxResults: 5,
+		DDGURL: vacio.URL + "/lite/", BingURL: vacio.URL + "/search", WikiURL: wiki.URL + "/w/api.php"}
+	res, provider, intentos, err := c.SearchWithAttempts(context.Background(), "cafe")
+	if err != nil || provider != "wikipedia" || len(res) != 1 {
+		t.Fatalf("wiki: %+v %s %v", res, provider, err)
+	}
+	if len(intentos) != 3 || intentos[1].Provider != "bing" || intentos[1].Results != 0 ||
+		intentos[2].Provider != "wikipedia" || intentos[2].Results != 1 {
+		t.Fatalf("intentos=%+v", intentos)
+	}
+}

@@ -36,6 +36,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/iglm/chase/internal/decimalx"
 )
 
 // Sentinel errors; wrap-check with errors.Is. Messages are in Spanish
@@ -154,6 +156,10 @@ type Value struct {
 	Bool bool
 	Time time.Time
 	Text string
+	// Exact is the normalized plain decimal ("0.1") a numeric cell
+	// was parsed from, when known. Money sums accumulate it in
+	// decimalx so 0,1+0,1+0,1 totals 0,3, never float noise.
+	Exact string
 }
 
 // Null returns an empty/missing value.
@@ -202,6 +208,24 @@ func (v Value) Display() string {
 	default:
 		return v.Text
 	}
+}
+
+// DisplayES renders the value for the owner, Colombian-style:
+// numbers grouped with '.' and decimal ',' — from the exact
+// decimal text when present, so a total never prints float noise.
+// Display() stays the machine form for exports.
+func (v Value) DisplayES() string {
+	if v.Kind == KindNumber && v.Exact != "" {
+		if d, err := decimalx.ParsePlain(v.Exact); err == nil {
+			return d.FormatES()
+		}
+	}
+	if v.Kind == KindNumber {
+		if d, err := decimalx.ParsePlain(formatNumber(v.Num)); err == nil {
+			return d.FormatES()
+		}
+	}
+	return v.Display()
 }
 
 func formatNumber(f float64) string {

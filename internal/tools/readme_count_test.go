@@ -13,19 +13,16 @@ import (
 // obliga a actualizar README.md y README.en.md en el mismo
 // movimiento; ninguna cifra se infla en silencio.
 func TestReadmeToolCountMatchesCatalog(t *testing.T) {
-	cat := Catalog()
-	master := MasterCatalog120()
-	names := map[string]bool{}
-	for _, tl := range cat {
-		names[tl.Name] = true
+	// La misma fuente que citan ayuda y status: ToolCounts().
+	c := ToolCounts()
+	cat, master, overlap, callable := Catalog(), MasterCatalog120(), c.Overlaps, c.Named
+	if c.Entries != len(cat) || c.Master != len(master) {
+		t.Fatalf("ToolCounts no sale del catálogo real: %+v vs Catalog=%d maestro=%d", c, len(cat), len(master))
 	}
-	overlap := 0
-	for _, m := range master {
-		if names[m.Name] {
-			overlap++
-		}
+	if line := CountLineES(); !strings.Contains(line, fmt.Sprintf("%d herramientas nombradas", callable)) ||
+		!strings.Contains(line, fmt.Sprintf("%d entradas", len(cat))) {
+		t.Fatalf("línea de conteo de ayuda/status no es la honesta: %q", line)
 	}
-	callable := len(cat) - 1 + len(master) - overlap // el maestro es 1 entrada que despacha 120
 	for _, path := range []string{"../../README.md", "../../README.en.md"} {
 		b, err := os.ReadFile(path)
 		if err != nil {

@@ -48,7 +48,18 @@ var (
 	swarmRecoveryRe = regexp.MustCompile(`(?i)subagente falla buscando ([^,?.]+)`)
 	// Consequential verbs: inside a swarm these never run. The
 	// owner confirms them one by one in a normal turn.
-	swarmDependencyRe    = regexp.MustCompile(`\b(luego|despues|con eso|con ese resultado|primero|si resulta|a partir de eso|enseguida)\b`)
+	// Explicit dependency between subtasks (matched on normLow,
+	// accents already stripped): these must NOT run as blind
+	// independents in parallel. They run sequentially in the
+	// declared order and each one receives the real results of
+	// its predecessors.
+	swarmDependencyRe = regexp.MustCompile(`\b(despues|luego|depende|dependen|dependiendo|dependencia|enseguida|a continuacion|con eso|con ese resultado|con el resultado|resultado anterior|a partir de eso|de lo anterior|segun lo que salga|si resulta|una vez que|cuando termine|primero)\b`)
+	// Code/git subtasks: strong signals only, so farm prose
+	// ("rama de café", "programa de fertilización") never lands
+	// here. Without a model these get a deterministic, helpful
+	// degradation (plan + missing setup) instead of a dead swarm.
+	swarmCodeRe          = regexp.MustCompile(`\b(codigo|funcion|script|bug|compila|compilar|compilacion|depura|depurar|debug|refactor|refactoriza|git|github|repo|repositorio|commit|branch|merge|pull request|diff|python|golang|javascript|typescript|rust|sql|bash|pruebas unitarias|unit tests?|en go)\b|\.(go|py|js|ts|java|rs|c|cpp|sh|sql)\b`)
+	swarmGitRe           = regexp.MustCompile(`\b(git|github|repo|repositorio|commit|branch|merge|pull request|diff)\b`)
 	swarmConsequentialRe = regexp.MustCompile(`\b(borra|borrar|elimina|eliminar|envia|enviar|manda|mandar|paga|pagar|compra|comprar|publica|publicar|vende|vender|transfiere|transferir|apaga|apagar|reinicia|instala|instalar|ejecuta|ejecutar|firma|firmar|radica|radicar)\b`)
 )
 
@@ -106,6 +117,55 @@ func swarmHelp() string {
 		"Reglas de la casa: tandas de 12 subtareas en filita hasta acabar, 4 trabajadores a la vez (CHASE_SWARM_WORKERS, tope 8), un subagente no despliega otro enjambre, lo consecuente (borrar, enviar, pagar, publicar) nunca corre dentro del enjambre y vuelve para tu confirmación una por una, y el gasto de modelo de todo el enjambre cae en el mismo presupuesto diario."
 }
 
+// codeGitDegradation is the deterministic, 0-token answer for a
+// code/git subtask when no model is configured: a concrete plan,
+// the exact setup that is missing, and copyable commands —
+// declared as NOT executed. It never fakes running code or git,
+// and it beats a dead swarm of no-model evasions.
+func codeGitDegradation(sub string) string {
+	low := normLow(sub)
+	var b strings.Builder
+	// Wording avoids the swarm's no-model failure phrases on
+	// purpose: this degradation IS the usable result, not an
+	// evasion, and must render as such.
+	b.WriteString("🛠️ Degradación servicial sin modelo (determinista, 0 tokens): todavía no conectaste un modelo, así que NO ejecuté código ni git ni toqué ningún archivo o repositorio; no finjo la ejecución. Esto sí te dejo listo:\n")
+	if swarmGitRe.MatchString(low) {
+		b.WriteString("Plan git, en orden:\n" +
+			"1. Estado real antes de tocar nada: `git status --short` y rama actual con `git branch --show-current`.\n" +
+			"2. Alcance del cambio: `git diff --stat` (y `git diff` para el detalle) y últimos commits con `git log --oneline -5`.\n" +
+			"3. Decidir qué archivos entran y cuáles no; nada de `git add .` a ciegas si hay archivos ajenos.\n" +
+			"4. Commit/push/merge solo con tu confirmación una por una en un turno normal: son consecuentes y nunca corren dentro del enjambre.\n")
+	} else {
+		b.WriteString("Plan de código, en orden:\n" +
+			"1. Reproducir primero: comando o entrada exacta que dispara el problema y salida esperada vs. obtenida.\n" +
+			"2. Localizar el archivo y la función responsables antes de cambiar nada.\n" +
+			"3. Cambio mínimo que resuelve la causa, sin reescribir de más.\n" +
+			"4. Verificar con la prueba del proyecto" + codeTestHint(low) + " y declarar el resultado real, no el deseado.\n")
+	}
+	b.WriteString("Qué falta para ejecutarlo de verdad (setup):\n" +
+		"• Un modelo conectado: corre `chase setup` (API, p. ej. OpenRouter, o modelo local); con eso esta misma subtarea corre con subagente y herramientas.\n" +
+		"• La ruta del repositorio o del archivo y, si hay error, el mensaje exacto pegado aquí; con eso sigo en local en lo determinista que aplique (leer, calcular, verificar) sin inventar el resto.")
+	return b.String()
+}
+
+// codeTestHint names the usual verification command when the
+// subtask itself names the language; silent otherwise.
+func codeTestHint(low string) string {
+	switch {
+	case strings.Contains(low, "golang") || strings.Contains(low, "en go") || strings.Contains(low, ".go"):
+		return " (`go vet ./...` y `go test ./...`)"
+	case strings.Contains(low, "python") || strings.Contains(low, ".py"):
+		return " (`python -m pytest`)"
+	case strings.Contains(low, "javascript") || strings.Contains(low, "typescript") || strings.Contains(low, ".js") || strings.Contains(low, ".ts"):
+		return " (`npm test`)"
+	case strings.Contains(low, "rust") || strings.Contains(low, ".rs"):
+		return " (`cargo test`)"
+	case strings.Contains(low, "bash") || strings.Contains(low, ".sh"):
+		return " (`bash -n` para sintaxis y correrlo con entrada de prueba)"
+	}
+	return ""
+}
+
 // swarmAnswer claims the parallel/subagent/swarm intents.
 func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
@@ -125,12 +185,12 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 			if base == "" {
 				base = "I'm Chase 🐶. Ask me in plain words."
 			}
-			return Reply{Text: base + "\n" + swarmHelpSectionEN() + "\n" + declaredLimitsEN, Route: "help"}, true
+			return Reply{Text: base + "\n" + tools.CountLineEN() + "\n" + swarmHelpSectionEN() + "\n" + declaredLimitsEN, Route: "help"}, true
 		}
 		if base == "" {
 			base = "Soy Chase 🐶. Pregúntame en palabras normales."
 		}
-		return Reply{Text: base + "\n" + swarmHelpSection() + "\n" + declaredLimitsES, Route: "help"}, true
+		return Reply{Text: base + "\n" + tools.CountLineES() + "\n" + swarmHelpSection() + "\n" + declaredLimitsES, Route: "help"}, true
 	}
 	if m := swarmRecoveryRe.FindStringSubmatch(trimmed); m != nil {
 		tema := strings.TrimSpace(m[1])
@@ -198,12 +258,23 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 	}
 	var modelUsed atomic.Int32
 	modelSem := make(chan struct{}, swarmModelConc)
-	dependent := false
-	for _, sub := range subtasks {
-		if swarmDependencyRe.MatchString(normLow(sub)) {
-			dependent = true
+	// Explicit dependency («después», «luego», «depende»…) means
+	// declared order + sequential execution with predecessors'
+	// results in hand, never blind parallel independents. The
+	// deep-task fan-out embeds the original wording in every
+	// role subtask, so a dependency word inside the task itself
+	// is not a dependency between subtasks.
+	// The auto splitter strips the connector itself, so its
+	// declared reason is also a dependency signal.
+	dependent := strings.Contains(autoReason, "dependencia explícita")
+	if !strings.Contains(autoReason, "tarea profunda") {
+		for _, sub := range subtasks {
+			if swarmDependencyRe.MatchString(normLow(sub)) {
+				dependent = true
+			}
 		}
 	}
+	noModel := a.Client == nil || !a.Client.Available()
 
 	type outcome struct {
 		text       string
@@ -220,30 +291,56 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 			Title: sub,
 			Role:  role,
 			Run: func(ctx context.Context) (string, error) {
+				guard := func(msg string) (string, error) {
+					outcomes[i] = outcome{text: msg, route: "swarm-guard"}
+					return msg, nil
+				}
 				if swarmConsequentialRe.MatchString(normLow(sub)) {
-					outcomes[i] = outcome{route: "swarm-guard"}
-					return "⏸️ No la ejecuté dentro del enjambre: es una acción consecuente y necesita tu confirmación una por una, en un turno normal. Pídemela sola y la revisamos.", nil
+					return guard("⏸️ No la ejecuté dentro del enjambre: es una acción consecuente y necesita tu confirmación una por una, en un turno normal. Pídemela sola y la revisamos.")
 				}
 				// Parallel local tools first: 0 tokens, no model.
 				if out, ok := tools.TryIn(sub, a.Cerebro); ok {
 					outcomes[i] = outcome{text: out, route: "tool"}
 					return out, nil
 				}
+				// Code/git without a model: deterministic helpful
+				// degradation (plan + missing setup, no fake
+				// execution) instead of a dead no-model swarm.
+				if noModel && swarmCodeRe.MatchString(normLow(sub)) {
+					deg := codeGitDegradation(sub)
+					outcomes[i] = outcome{text: deg, route: "swarm-degraded"}
+					return deg, nil
+				}
 				if len([]rune(sub)) > 2000 {
-					outcomes[i] = outcome{route: "swarm-guard"}
-					return "⏸️ Subtarea demasiado larga para el enjambre (tope 2000 caracteres): pártela o pídemela sola.", nil
+					return guard("⏸️ Subtarea demasiado larga para el enjambre (tope 2000 caracteres): pártela o pídemela sola.")
 				}
 				if int(modelUsed.Add(1)) > modelSlots {
-					outcomes[i] = outcome{route: "swarm-guard"}
-					return "⏸️ Retenida por presupuesto: el presupuesto diario no cubre otro subagente con modelo por adelantado. Pídemela sola o mañana.", nil
+					return guard("⏸️ Retenida por presupuesto: el presupuesto diario no cubre otro subagente con modelo por adelantado. Pídemela sola o mañana.")
 				}
 				modelSem <- struct{}{}
 				defer func() { <-modelSem }()
 				// Subagent: a clone with its own per-turn state,
 				// shared stores/ledger, role hint riding the task.
+				// In a dependent chain (sequential, declared
+				// order) it also receives its predecessors' real
+				// results: sequential guarantees they are already
+				// written when this job starts.
+				task := swarm.RoleHint(role) + "\nSubtarea: " + sub
+				if dependent && i > 0 {
+					var prev []string
+					for j := 0; j < i; j++ {
+						if t := strings.TrimSpace(outcomes[j].text); t != "" {
+							prev = append(prev, fmt.Sprintf("%d. %s\nResultado: %s", j+1, subtasks[j], truncateRunesAgent(t, 1200)))
+						}
+					}
+					if len(prev) > 0 {
+						task = swarm.RoleHint(role) + fmt.Sprintf("\nOrden declarado: eres la subtarea %d de %d y dependes de las anteriores, que ya corrieron en serie. Usa sus resultados reales de abajo; no los reinventes ni decidas como si no existieran.\nResultados anteriores:\n%s\nSubtarea: %s",
+							i+1, len(subtasks), strings.Join(prev, "\n"), sub)
+					}
+				}
 				clone := a.CloneForParallelChat()
 				clone.swarmDepth = a.swarmDepth + 1
-				rep, err := clone.Answer(swarm.RoleHint(role)+"\nSubtarea: "+sub, strong)
+				rep, err := clone.Answer(task, strong)
 				outcomes[i] = outcome{text: rep.Text, route: rep.Route, input: rep.Input, out: rep.Output}
 				if err != nil {
 					return rep.Text, err
@@ -252,27 +349,42 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 			},
 		}
 	}
-	workers := swarmWorkers()
-	if dependent {
-		workers = 1 // subtareas dependientes: en serie, no en paralelo ciego
-	}
+	// Dependent subtasks run sequentially in the declared order
+	// (Options.Sequential guarantees it; Workers:1 alone would
+	// race for the slot), each receiving its predecessors'
+	// results. Independents fan out in parallel as before.
 	results := swarm.Run(context.Background(), jobs, swarm.Options{
-		Workers: workers, Timeout: swarmTimeout, MaxJobs: swarmMaxSubtasks,
+		Workers: swarmWorkers(), Timeout: swarmTimeout, MaxJobs: swarmMaxSubtasks,
+		Sequential: dependent,
 	})
-	text := swarm.Render("Enjambre Chase", results)
+	text := swarm.RenderOrdered("Enjambre Chase", results, dependent)
+	if dependent {
+		order := make([]string, len(subtasks))
+		for i := range subtasks {
+			order[i] = itoa(i + 1)
+		}
+		text = "🔗 Dependencia explícita detectada en tus subtareas («después», «luego», «depende» o similar): no corren como independientes en paralelo ciego. Orden declarado: " +
+			strings.Join(order, " → ") + "; cada una corre en serie y recibe el resultado real de las anteriores.\n" + text
+	}
 	if calcs := deterministicCalcs(msg); len(calcs) > 0 {
 		text = "🧮 Cálculo determinista en Go (0 tokens): " + strings.Join(calcs, "; ") + ".\n" + text
 	}
 	if autoReason != "" {
-		text = "🐝 Despliego automáticamente " + itoa(len(subtasks)) + " subagentes en paralelo (" + autoReason + "), sin que tengas que pedirlo.\n" + text
+		how := "en paralelo"
+		if dependent {
+			how = "en serie en el orden declarado, por la dependencia explícita"
+		}
+		text = "🐝 Despliego automáticamente " + itoa(len(subtasks)) + " subagentes " + how + " (" + autoReason + "), sin que tengas que pedirlo.\n" + text
 	}
-	toolCount, modelCount, guardCount, inTok, outTok := 0, 0, 0, 0, 0
+	toolCount, modelCount, guardCount, degradedCount, inTok, outTok := 0, 0, 0, 0, 0, 0
 	for _, oc := range outcomes {
 		switch oc.route {
 		case "tool":
 			toolCount++
 		case "swarm-guard":
 			guardCount++
+		case "swarm-degraded":
+			degradedCount++
 		case "":
 		default:
 			modelCount++
@@ -280,10 +392,14 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 		inTok += oc.input
 		outTok += oc.out
 	}
-	text += fmt.Sprintf("\n\nResumen honesto: %d subtareas con herramienta local a 0 tokens, %d con subagente/modelo, %d retenidas por consecuentes. Tokens del enjambre: %d entrada + %d salida, en el mismo presupuesto diario.",
-		toolCount, modelCount, guardCount, inTok, outTok)
+	text += fmt.Sprintf("\n\nResumen honesto: %d subtareas con herramienta local a 0 tokens, %d con subagente/modelo, %d retenidas por consecuentes.",
+		toolCount, modelCount, guardCount)
+	if degradedCount > 0 {
+		text += fmt.Sprintf(" %d con degradación determinista de código/git sin modelo (plan y setup que falta, sin fingir ejecución).", degradedCount)
+	}
+	text += fmt.Sprintf(" Tokens del enjambre: %d entrada + %d salida, en el mismo presupuesto diario.", inTok, outTok)
 	if dependent {
-		text += " Detecté lenguaje de dependencia entre subtareas, así que corrieron en serie para no decidir sobre resultados que aún no existían."
+		text += " Corrieron en serie en el orden declarado, cada una con el resultado de las anteriores, para no decidir sobre resultados que aún no existían."
 	}
 	if extra > 0 {
 		text += fmt.Sprintf(" Dejé fuera %d subtareas por el tope de %d; pídemelas en otra tanda.", extra, swarmMaxSubtasks)
@@ -292,6 +408,14 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func truncateRunesAgent(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	return string(r[:max]) + "…"
+}
 
 // deterministicCalcs extracts arithmetic embedded in a mixed
 // request and evaluates it in Go at 0 tokens BEFORE the swarm

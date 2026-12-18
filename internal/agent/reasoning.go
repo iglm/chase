@@ -156,7 +156,14 @@ func (a *Agent) withReasoning(rep Reply) Reply {
 	// Una sola línea breve (Lucas, 2026-12-17): ruta, modelo y
 	// tokens sin bloque de tres líneas que tape la conversación.
 	// Se apaga con «oculta tu razonamiento» o CHASE_SHOW_REASONING=0.
-	parts := []string{reasoningRouteName(rep.Route)}
+	routeName := reasoningRouteName(rep.Route)
+	// Pie veraz (equipo 2026-12-18): la ruta web solo afirma
+	// citas si la respuesta trae enlaces reales; búsqueda vacía
+	// se declara como vacía, nunca como citada.
+	if rep.Route == "web" && !strings.Contains(rep.Text, "http://") && !strings.Contains(rep.Text, "https://") {
+		routeName = "busqué en la web y no hubo resultados verificables que citar"
+	}
+	parts := []string{routeName}
 	for _, line := range extra {
 		if s := strings.TrimSpace(strings.TrimPrefix(line, "•")); s != "" {
 			parts = append(parts, s)

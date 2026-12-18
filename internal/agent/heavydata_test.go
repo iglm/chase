@@ -24,7 +24,7 @@ func TestHeavyCSV500kEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"9000725476", "Cali=45114914096", "café=45276226875"} {
+	for _, want := range []string{"9.000.725.476", "Cali=45.114.914.096", "café=45.276.226.875", "filas de datos (sin contar encabezado)"} {
 		if !strings.Contains(ev, want) {
 			t.Fatalf("evidencia sin %q:\n%s", want, ev)
 		}
@@ -33,7 +33,7 @@ func TestHeavyCSV500kEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(ev2, "promedio cantidad=25.54") {
+	if !strings.Contains(ev2, "promedio cantidad=25,54") {
 		t.Fatalf("promedio cacao no exacto:\n%s", ev2)
 	}
 }
@@ -44,7 +44,7 @@ func TestHeavySeriesEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"media móvil últimos 30 = 102.35", "retorno total -2.01%"} {
+	for _, want := range []string{"media móvil últimos 30 = 102,35", "retorno total -2,01%"} {
 		if !strings.Contains(ev, want) {
 			t.Fatalf("serie sin %q:\n%s", want, ev)
 		}

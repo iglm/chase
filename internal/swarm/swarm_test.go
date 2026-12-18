@@ -176,3 +176,81 @@ func TestRolesRotateWithHints(t *testing.T) {
 		}
 	}
 }
+
+// A failed result with Err == nil (empty/evasive/no-model output)
+// renders its concrete cause, never "<nil>".
+func TestRenderNeverNilConcreteCause(t *testing.T) {
+	results := []Result{
+		{Index: 0, Title: "vacía", Output: "  ", Err: nil},
+		{Index: 1, Title: "evasiva", Output: "Soy un subagente: no despliego otro enjambre adentro.", Err: nil},
+		{Index: 2, Title: "sin modelo", Output: "Eso es una pregunta abierta y ahora mismo no tengo modelo configurado.", Err: nil},
+		{Index: 3, Title: "plazo", Output: "", Err: context.DeadlineExceeded, Duration: 2 * time.Second},
+		{Index: 4, Title: "error vacío", Output: "", Err: errors.New("<nil>")},
+		{Index: 5, Title: "bien", Output: "cálculo local, sin modelo: 42", Err: nil},
+	}
+	wantCause := []string{"salida vacía", "salida evasiva", "sin modelo", "plazo agotado", "salida vacía", ""}
+	for i, want := range wantCause {
+		if got := results[i].FailureCause(); !strings.Contains(got, want) || (want == "" && got != "") {
+			t.Fatalf("result %d cause = %q, want containing %q", i, got, want)
+		}
+	}
+	if !results[5].OK() {
+		t.Fatal("deterministic result mentioning 'sin modelo' in passing must stay OK")
+	}
+	rendered := Render("Prueba", results)
+	if strings.Contains(rendered, "<nil>") {
+		t.Fatalf("render leaked <nil>:\n%s", rendered)
+	}
+	for _, want := range []string{"salida vacía", "salida evasiva", "sin modelo", "plazo agotado", "Salida recibida:", "chase setup"} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("render missing %q:\n%s", want, rendered)
+		}
+	}
+}
+
+// Sequential means declared order even when the first job is the
+// slowest: job i+1 starts only after i finished (Workers:1 with
+// racing goroutines would not guarantee this).
+func TestSequentialDeclaredOrder(t *testing.T) {
+	var done []int
+	mk := func(i int, d time.Duration) Job {
+		return Job{Title: fmt.Sprintf("paso %d", i), Run: func(ctx context.Context) (string, error) {
+			if len(done) != i {
+				return "", fmt.Errorf("paso %d arrancó con %d predecesores terminados", i, len(done))
+			}
+			time.Sleep(d)
+			done = append(done, i)
+			return fmt.Sprintf("hecho %d", i), nil
+		}}
+	}
+	jobs := []Job{mk(0, 60*time.Millisecond), mk(1, time.Millisecond), mk(2, time.Millisecond)}
+	results := Run(context.Background(), jobs, Options{Workers: 4, Sequential: true})
+	for i, r := range results {
+		if !r.OK() {
+			t.Fatalf("result %d failed: %s", i, r.FailureCause())
+		}
+	}
+	if len(done) != 3 || done[0] != 0 || done[1] != 1 || done[2] != 2 {
+		t.Fatalf("execution order = %v, want [0 1 2]", done)
+	}
+	rendered := RenderOrdered("Prueba", results, true)
+	if !strings.Contains(rendered, "en serie en el orden declarado") || strings.Contains(rendered, "trabajos en paralelo") {
+		t.Fatalf("sequential render must not claim parallelism:\n%s", rendered)
+	}
+}
+
+// A job that blows its plazo and returns ("", nil) is stamped
+// with the deadline: cause is plazo, never empty-with-nil.
+func TestDeadlineEmptyOutputCausePlazo(t *testing.T) {
+	jobs := []Job{{Title: "eterna", Run: func(ctx context.Context) (string, error) {
+		<-ctx.Done()
+		return "", nil
+	}}}
+	results := Run(context.Background(), jobs, Options{Workers: 1, Timeout: 30 * time.Millisecond})
+	if results[0].OK() || !strings.Contains(results[0].FailureCause(), "plazo agotado") {
+		t.Fatalf("cause = %q err = %v", results[0].FailureCause(), results[0].Err)
+	}
+	if rendered := Render("Prueba", results); strings.Contains(rendered, "<nil>") {
+		t.Fatalf("render leaked <nil>:\n%s", rendered)
+	}
+}

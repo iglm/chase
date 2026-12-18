@@ -73,6 +73,60 @@ func Catalog() []Tool {
 	return out
 }
 
+// Counts is the honest tool count, computed from the real
+// catalogs — never a hard-coded figure. Catalog() holds Entries
+// entries; one of them (catalogo-maestro-120) dispatches the
+// Master sub-tools by name, so the callable named tools are
+// Named = Entries - 1 + Master - Overlaps (today 235 named over
+// 116 entries). Help and status quote this, and
+// readme_count_test.go pins README to the same numbers.
+type Counts struct {
+	Entries  int // len(Catalog())
+	Master   int // len(MasterCatalog120())
+	Overlaps int // master names already present in Catalog()
+	Named    int // callable named tools: Entries-1+Master-Overlaps
+}
+
+// ToolCounts computes Counts from the live catalogs.
+func ToolCounts() Counts {
+	cat := Catalog()
+	master := MasterCatalog120()
+	names := make(map[string]bool, len(cat))
+	for _, t := range cat {
+		names[t.Name] = true
+	}
+	overlaps := 0
+	for _, m := range master {
+		if names[m.Name] {
+			overlaps++
+		}
+	}
+	return Counts{
+		Entries:  len(cat),
+		Master:   len(master),
+		Overlaps: overlaps,
+		Named:    len(cat) - 1 + len(master) - overlaps,
+	}
+}
+
+// CountLineES is the one-line honest count for help/status.
+func CountLineES() string {
+	c := ToolCounts()
+	return "🧰 " + itoa(c.Named) + " herramientas nombradas invocables (" +
+		itoa(c.Entries) + " entradas en el catálogo; el maestro despacha " +
+		itoa(c.Master) + " por nombre), locales a 0 tokens."
+}
+
+// CountLineEN is CountLineES in English.
+func CountLineEN() string {
+	c := ToolCounts()
+	return "🧰 " + itoa(c.Named) + " callable named tools (" +
+		itoa(c.Entries) + " catalog entries; the master dispatches " +
+		itoa(c.Master) + " by name), local at 0 tokens."
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
 var catalog = []Tool{
 	{
 		Name:        "calculadora",

@@ -32,8 +32,10 @@ func Infer(s string) Value {
 	if b, ok := boolTokens[lower]; ok {
 		return BoolValue(b)
 	}
-	if f, ok := ParseColombianNumber(trimmed); ok {
-		return Number(f)
+	if f, plain, ok := parseColombianExact(trimmed); ok {
+		v := Number(f)
+		v.Exact = plain // exact decimal text, for money totals
+		return v
 	}
 	if t, ok := ParseDate(trimmed); ok {
 		return DateValue(t)
@@ -48,9 +50,17 @@ func Infer(s string) Value {
 // with leading zeros ("00123"), broken groupings ("12.34.56"),
 // NaN/Inf spellings and anything with letters other than COP/e.
 func ParseColombianNumber(s string) (float64, bool) {
+	f, _, ok := parseColombianExact(s)
+	return f, ok
+}
+
+// parseColombianExact is ParseColombianNumber plus the normalized
+// plain decimal ("-1234.56") the float came from, so sums can
+// accumulate exactly in decimalx instead of float64.
+func parseColombianExact(s string) (float64, string, bool) {
 	s = strings.TrimSpace(strings.ReplaceAll(s, "\u00a0", " "))
 	if s == "" {
-		return 0, false
+		return 0, "", false
 	}
 	neg := false
 	if strings.HasPrefix(s, "(") && strings.HasSuffix(s, ")") && len(s) > 2 {
@@ -70,7 +80,7 @@ func ParseColombianNumber(s string) (float64, bool) {
 		}
 	}
 	if strings.Contains(s, "%") {
-		return 0, false
+		return 0, "", false
 	}
 	// Sign: leading +/-, or a trailing minus (accounting style).
 	if strings.HasPrefix(s, "+") || strings.HasPrefix(s, "-") {
@@ -87,18 +97,18 @@ func ParseColombianNumber(s string) (float64, bool) {
 		s = strings.TrimSpace(s[:len(s)-1])
 	}
 	if s == "" {
-		return 0, false
+		return 0, "", false
 	}
 	// Spaces as thousands separators must group by three:
 	// "1 234 567,89" yes, "1 2" no.
 	if strings.Contains(s, " ") {
 		parts := strings.Fields(s)
 		if len(parts) < 2 || len(parts[0]) > 3 || !allDigits(parts[0]) {
-			return 0, false
+			return 0, "", false
 		}
 		for _, p := range parts[1 : len(parts)-1] {
 			if len(p) != 3 || !allDigits(p) {
-				return 0, false
+				return 0, "", false
 			}
 		}
 		last := parts[len(parts)-1]
@@ -107,7 +117,7 @@ func ParseColombianNumber(s string) (float64, bool) {
 			intPart = last[:i]
 		}
 		if len(intPart) != 3 || !allDigits(intPart) {
-			return 0, false
+			return 0, "", false
 		}
 		s = strings.Join(parts, "")
 	}
@@ -115,39 +125,44 @@ func ParseColombianNumber(s string) (float64, bool) {
 	if i := strings.IndexAny(s, "eE"); i >= 0 {
 		mantissa, exp := s[:i], s[i+1:]
 		if strings.ContainsAny(exp, "eE.,") || exp == "" {
-			return 0, false
+			return 0, "", false
 		}
 		expVal, err := strconv.Atoi(exp)
 		if err != nil || expVal > 308 || expVal < -308 {
-			return 0, false
+			return 0, "", false
 		}
 		m, ok := parsePlainDecimal(mantissa)
 		if !ok {
-			return 0, false
+			return 0, "", false
 		}
 		f := m * math.Pow10(expVal)
 		if neg {
 			f = -f
 		}
 		if math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
+			return 0, "", false
 		}
 		if f == 0 {
 			f = 0
 		}
-		return f, true
+		plain := strings.Replace(mantissa, ",", ".", 1) + "e" + exp
+		if neg {
+			plain = "-" + plain
+		}
+		return f, plain, true
 	}
-	f, ok := parseGroupedDecimal(s)
+	f, plain, ok := parseGroupedDecimal(s)
 	if !ok {
-		return 0, false
+		return 0, "", false
 	}
 	if neg {
 		f = -f
+		plain = "-" + plain
 	}
 	if f == 0 {
 		f = 0
 	}
-	return f, true
+	return f, plain, true
 }
 
 func allDigits(s string) bool {
@@ -197,10 +212,10 @@ func parsePlainDecimal(s string) (float64, bool) {
 
 // parseGroupedDecimal is the heart of the Colombian rules; see the
 // package documentation for the disambiguation table.
-func parseGroupedDecimal(s string) (float64, bool) {
+func parseGroupedDecimal(s string) (float64, string, bool) {
 	for _, r := range s {
 		if !(r >= '0' && r <= '9' || r == '.' || r == ',') {
-			return 0, false
+			return 0, "", false
 		}
 	}
 	dots := strings.Count(s, ".")
@@ -219,25 +234,25 @@ func parseGroupedDecimal(s string) (float64, bool) {
 		i := strings.LastIndexByte(s, decSep)
 		intPart, frac := s[:i], s[i+1:]
 		if !allDigits(frac) {
-			return 0, false
+			return 0, "", false
 		}
 		digits, ok := ungroup(intPart, thouSep)
 		if !ok {
-			return 0, false
+			return 0, "", false
 		}
 		intDigits, fracDigits, hasFrac = digits, frac, true
 	case commas > 1:
 		// Only English thousands grouping uses several commas.
 		digits, ok := ungroup(s, ',')
 		if !ok {
-			return 0, false
+			return 0, "", false
 		}
 		intDigits = digits
 	case commas == 1:
 		// Decimal comma: "1,234" = 1.234.
 		intPart, frac, _ := strings.Cut(s, ",")
 		if !allDigits(frac) || (intPart != "" && !allDigits(intPart)) {
-			return 0, false
+			return 0, "", false
 		}
 		if intPart == "" {
 			intPart = "0"
@@ -247,13 +262,13 @@ func parseGroupedDecimal(s string) (float64, bool) {
 		// Thousands dots: "1.234.567" = 1234567; "12.34.56" is broken.
 		digits, ok := ungroup(s, '.')
 		if !ok {
-			return 0, false
+			return 0, "", false
 		}
 		intDigits = digits
 	case dots == 1:
 		intPart, frac, _ := strings.Cut(s, ".")
 		if !allDigits(frac) || (intPart != "" && !allDigits(intPart)) {
-			return 0, false
+			return 0, "", false
 		}
 		if intPart == "" {
 			intPart = "0"
@@ -268,7 +283,7 @@ func parseGroupedDecimal(s string) (float64, bool) {
 		}
 	default:
 		if !allDigits(s) {
-			return 0, false
+			return 0, "", false
 		}
 		intDigits = s
 	}
@@ -276,7 +291,7 @@ func parseGroupedDecimal(s string) (float64, bool) {
 	// Leading zeros mark a code (farm code, ID, lot), not a quantity.
 	// "0" and "0,5" are quantities; "00123" and "00,5" are not.
 	if len(intDigits) > 1 && intDigits[0] == '0' {
-		return 0, false
+		return 0, "", false
 	}
 	normalized := intDigits
 	if hasFrac {
@@ -284,9 +299,9 @@ func parseGroupedDecimal(s string) (float64, bool) {
 	}
 	f, err := strconv.ParseFloat(normalized, 64)
 	if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
-		return 0, false
+		return 0, "", false
 	}
-	return f, true
+	return f, normalized, true
 }
 
 // ungroup validates thousands grouping ("1.234.567") and returns the

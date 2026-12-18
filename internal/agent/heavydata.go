@@ -23,6 +23,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/iglm/chase/internal/decimalx"
 	"github.com/iglm/chase/internal/office"
 )
 
@@ -254,6 +255,10 @@ func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
 type numStats struct {
 	count         int
 	sum, min, max float64
+	// Exact decimal shadow of sum (decimalx from cell text);
+	// exactN counts cells that parsed exactly.
+	sumExact      decimalx.Decimal
+	exactN        int
 	first, last   float64
 	last30        []float64
 	retSum, retSq float64
@@ -262,7 +267,11 @@ type numStats struct {
 	hasPrev       bool
 }
 
-func (s *numStats) add(v float64) {
+func (s *numStats) add(v float64, d decimalx.Decimal, exact bool) {
+	if exact {
+		s.sumExact = s.sumExact.Add(d)
+		s.exactN++
+	}
 	if s.count == 0 {
 		s.min, s.max, s.first = v, v, v
 	}
@@ -334,18 +343,51 @@ func esMilesConPunto(s string) bool {
 	return true
 }
 
-func fmtNum(v float64) string {
-	if v == math.Trunc(v) && math.Abs(v) < 1e15 {
-		return strconv.FormatInt(int64(v), 10)
+// parseDecimalCell is parseNum's exact twin (same es-CO reading
+// via office.ParseDecimal): totals accumulate from cell text in
+// decimalx, so 0,1×0,1 = 0,01 and no total prints float noise.
+func parseDecimalCell(s string) (decimalx.Decimal, bool) {
+	s = strings.Trim(strings.TrimSpace(s), "\"' €")
+	if s == "" {
+		return decimalx.Decimal{}, false
 	}
-	return strconv.FormatFloat(v, 'f', 2, 64)
+	return office.ParseDecimal(s)
+}
+
+// fmtNum renders a derived float (promedio, volatilidad) es-CO:
+// '.' thousands, ',' decimal, two decimals trimmed. Totals do
+// NOT go through here — they print their exact decimal.
+func fmtNum(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 2, 64)
+	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	if s == "-0" || s == "" {
+		s = "0"
+	}
+	if d, err := decimalx.ParsePlain(s); err == nil {
+		return d.FormatES()
+	}
+	return s
+}
+
+// exactTotal prints an exact decimal total when every contributing
+// cell parsed exactly (n == total), else the float fallback es-CO.
+func exactTotal(d decimalx.Decimal, n, total int, fallback float64) string {
+	if total > 0 && n == total {
+		return d.FormatES()
+	}
+	return fmtNum(fallback)
 }
 
 type catAgg struct {
-	count     int
-	sums      map[int]float64 // numeric col idx -> sum
-	prodSum   float64         // cantidad×precio recalculado del grupo
-	prodCount int
+	count       int
+	sums        map[int]float64 // numeric col idx -> sum
+	sumsExact   map[int]decimalx.Decimal
+	counts      map[int]int
+	countsExact map[int]int
+	prodSum     float64 // cantidad×precio recalculado del grupo
+	prodExact   decimalx.Decimal
+	prodCount   int
+	prodExactN  int
 }
 
 func csvHeaderHas(h string, words ...string) bool {
@@ -415,6 +457,7 @@ func csvEvidence(path, msg string) (string, error) {
 	nums := make([]*numStats, ncol)
 	numCount := make([]int, ncol)
 	cats := make([]map[string]*catAgg, ncol)
+	catsOverflow := make([]bool, ncol)
 	for i := range cats {
 		cats[i] = map[string]*catAgg{}
 	}
@@ -423,11 +466,14 @@ func csvEvidence(path, msg string) (string, error) {
 	dirtyCount := make([]int, ncol)
 	rows, rowNum := 0, 1
 	prodSum, cachedSum := 0.0, 0.0
+	var prodExact, cachedExact decimalx.Decimal
 	prodRows, cachedRows := 0, 0
+	prodExactRows, cachedExactRows := 0, 0
 	type footer struct {
-		row    int
-		label  string
-		values map[int]float64
+		row         int
+		label       string
+		values      map[int]float64
+		valuesExact map[int]decimalx.Decimal
 	}
 	var footers []footer
 	for {
@@ -439,6 +485,17 @@ func csvEvidence(path, msg string) (string, error) {
 			continue
 		}
 		rowNum++
+		// Fila vacía: no es fila de datos.
+		empty := true
+		for _, c := range rec {
+			if strings.TrimSpace(c) != "" {
+				empty = false
+				break
+			}
+		}
+		if empty {
+			continue
+		}
 		// Fila TOTAL/SUBTOTAL cacheada: fuera de los totales.
 		if rows >= 1 {
 			label, labelIdx, numeric, otherText := "", -1, 0, false
@@ -452,6 +509,7 @@ func csvEvidence(path, msg string) (string, error) {
 			if f == "total" || f == "totales" || f == "gran total" || f == "suma total" ||
 				f == "total general" || f == "subtotal" || strings.HasPrefix(f, "total ") {
 				values := map[int]float64{}
+				valuesExact := map[int]decimalx.Decimal{}
 				for i := 0; i < ncol && i < len(rec); i++ {
 					if i == labelIdx || strings.TrimSpace(rec[i]) == "" {
 						continue
@@ -459,12 +517,15 @@ func csvEvidence(path, msg string) (string, error) {
 					if v, ok := parseNum(rec[i]); ok {
 						numeric++
 						values[i] = v
+						if d, ok := parseDecimalCell(rec[i]); ok {
+							valuesExact[i] = d
+						}
 					} else {
 						otherText = true
 					}
 				}
 				if numeric > 0 && !otherText {
-					footers = append(footers, footer{rowNum, label, values})
+					footers = append(footers, footer{rowNum, label, values, valuesExact})
 					continue
 				}
 			}
@@ -472,6 +533,8 @@ func csvEvidence(path, msg string) (string, error) {
 		rows++
 		vals := make([]float64, ncol)
 		isNum := make([]bool, ncol)
+		valsExact := make([]decimalx.Decimal, ncol)
+		isExact := make([]bool, ncol)
 		for i := 0; i < ncol && i < len(rec); i++ {
 			if v, ok := parseNum(rec[i]); ok {
 				vals[i], isNum[i] = v, true
@@ -479,7 +542,9 @@ func csvEvidence(path, msg string) (string, error) {
 				if nums[i] == nil {
 					nums[i] = &numStats{}
 				}
-				nums[i].add(v)
+				d, exact := parseDecimalCell(rec[i])
+				valsExact[i], isExact[i] = d, exact
+				nums[i].add(v, d, exact)
 			} else if strings.TrimSpace(rec[i]) != "" {
 				dirtyCount[i]++
 				if len(dirty[i]) < 20 {
@@ -489,17 +554,29 @@ func csvEvidence(path, msg string) (string, error) {
 			}
 		}
 		rowProd, hasRowProd := 0.0, false
+		var rowProdExact decimalx.Decimal
+		rowProdIsExact := false
 		if hasProduct && qtyCol < len(rec) && priceCol < len(rec) && isNum[qtyCol] && isNum[priceCol] {
 			rowProd, hasRowProd = vals[qtyCol]*vals[priceCol], true
 			prodSum += rowProd
 			prodRows++
+			if isExact[qtyCol] && isExact[priceCol] {
+				rowProdExact = valsExact[qtyCol].Mul(valsExact[priceCol])
+				rowProdIsExact = true
+				prodExact = prodExact.Add(rowProdExact)
+				prodExactRows++
+			}
 		}
 		if totalCol >= 0 && totalCol < len(rec) && isNum[totalCol] {
 			cachedSum += vals[totalCol]
 			cachedRows++
+			if isExact[totalCol] {
+				cachedExact = cachedExact.Add(valsExact[totalCol])
+				cachedExactRows++
+			}
 		}
 		for i := 0; i < ncol && i < len(rec); i++ {
-			if len(cats[i]) > 300 {
+			if catsOverflow[i] {
 				continue
 			}
 			// Numérico en columna de categoría (Lote 3) sí es clave.
@@ -512,17 +589,34 @@ func csvEvidence(path, msg string) (string, error) {
 			}
 			ca := cats[i][key]
 			if ca == nil {
-				ca = &catAgg{sums: map[int]float64{}}
+				if len(cats[i]) >= 300 {
+					// Demasiados grupos: el líder de esta columna
+					// deja de ser verificable y se declara, no se
+					// afirma con los primeros 300.
+					catsOverflow[i] = true
+					continue
+				}
+				ca = &catAgg{sums: map[int]float64{}, sumsExact: map[int]decimalx.Decimal{},
+					counts: map[int]int{}, countsExact: map[int]int{}}
 				cats[i][key] = ca
 			}
 			ca.count++
 			if hasRowProd {
 				ca.prodSum += rowProd
 				ca.prodCount++
+				if rowProdIsExact {
+					ca.prodExact = ca.prodExact.Add(rowProdExact)
+					ca.prodExactN++
+				}
 			}
 			for j := 0; j < ncol; j++ {
 				if isNum[j] {
 					ca.sums[j] += vals[j]
+					ca.counts[j]++
+					if isExact[j] {
+						ca.sumsExact[j] = ca.sumsExact[j].Add(valsExact[j])
+						ca.countsExact[j]++
+					}
 				}
 			}
 		}
@@ -532,7 +626,12 @@ func csvEvidence(path, msg string) (string, error) {
 		isNumericCol[i] = rows > 0 && numCount[i]*2 >= rows
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Archivo %s: %d filas de datos, columnas %s.\n", filepath.Base(path), rows, strings.Join(header, ", "))
+	fmt.Fprintf(&b, "Archivo %s: %d filas de datos (sin contar encabezado), columnas %s.\n", filepath.Base(path), rows, strings.Join(header, ", "))
+	for i, h := range header {
+		if catsOverflow[i] && !(isNumericCol[i] && !csvIsCategoryHeader(h)) {
+			fmt.Fprintf(&b, "Líder por %s no verificable: más de 300 grupos distintos en esa columna; no afirmo un ganador sin verificarlo sobre todas las filas.\n", h)
+		}
+	}
 	for i, h := range header {
 		if !isNumericCol[i] || nums[i] == nil {
 			continue
@@ -555,16 +654,20 @@ func csvEvidence(path, msg string) (string, error) {
 			ret = (s.last/s.first - 1) * 100
 		}
 		fmt.Fprintf(&b, "Columna %s: suma %s, promedio %s, mínimo %s, máximo %s, primero %s, último %s, media móvil últimos %d = %s, retorno total %s%%, volatilidad diaria %s%%.\n",
-			h, fmtNum(s.sum), fmtNum(s.sum/float64(s.count)), fmtNum(s.min), fmtNum(s.max), fmtNum(s.first), fmtNum(s.last), len(s.last30), fmtNum(sma), fmtNum(ret), fmtNum(vol))
+			h, exactTotal(s.sumExact, s.exactN, s.count, s.sum), fmtNum(s.sum/float64(s.count)), fmtNum(s.min), fmtNum(s.max), fmtNum(s.first), fmtNum(s.last), len(s.last30), fmtNum(sma), fmtNum(ret), fmtNum(vol))
 	}
 	if hasProduct {
 		fmt.Fprintf(&b, "%s×%s recalculado: suma %s (%d filas con ambos factores).\n",
-			header[qtyCol], header[priceCol], fmtNum(prodSum), prodRows)
+			header[qtyCol], header[priceCol], exactTotal(prodExact, prodExactRows, prodRows, prodSum), prodRows)
 		if totalCol >= 0 && cachedRows > 0 {
 			disc := cachedSum - prodSum
 			if math.Abs(disc) > math.Max(0.01, math.Abs(prodSum)*0.001) {
+				discShown := fmtNum(disc)
+				if cachedExactRows == cachedRows && prodExactRows == prodRows {
+					discShown = cachedExact.Sub(prodExact).FormatES()
+				}
 				fmt.Fprintf(&b, "Total cacheado en la columna %s=%s excluido como autoridad; discrepancia %s (cacheado − recalculado).\n",
-					header[totalCol], fmtNum(cachedSum), fmtNum(disc))
+					header[totalCol], exactTotal(cachedExact, cachedExactRows, cachedRows, cachedSum), discShown)
 			}
 		}
 	}
@@ -582,12 +685,23 @@ func csvEvidence(path, msg string) (string, error) {
 				recomputed = nums[c].sum
 			}
 			disc := ft.values[c] - recomputed
+			cachedShown, recomputedShown, discShown := fmtNum(ft.values[c]), fmtNum(recomputed), fmtNum(disc)
+			if d, ok := ft.valuesExact[c]; ok {
+				cachedShown = d.FormatES()
+				if c == totalCol && hasProduct && prodExactRows == prodRows && prodRows > 0 {
+					recomputedShown = prodExact.FormatES()
+					discShown = d.Sub(prodExact).FormatES()
+				} else if nums[c] != nil && nums[c].exactN == nums[c].count && nums[c].count > 0 {
+					recomputedShown = nums[c].sumExact.FormatES()
+					discShown = d.Sub(nums[c].sumExact).FormatES()
+				}
+			}
 			if math.Abs(disc) > math.Max(0.01, math.Abs(recomputed)*0.001) {
 				fmt.Fprintf(&b, "Fila %s cacheada (fila %d) excluida de los totales: %s cacheado %s vs recalculado %s; discrepancia %s.\n",
-					ft.label, ft.row, header[c], fmtNum(ft.values[c]), fmtNum(recomputed), fmtNum(disc))
+					ft.label, ft.row, header[c], cachedShown, recomputedShown, discShown)
 			} else {
 				fmt.Fprintf(&b, "Fila %s cacheada (fila %d) excluida de los totales: %s cacheado %s coincide con lo recalculado.\n",
-					ft.label, ft.row, header[c], fmtNum(ft.values[c]))
+					ft.label, ft.row, header[c], cachedShown)
 			}
 		}
 	}
@@ -622,27 +736,42 @@ func csvEvidence(path, msg string) (string, error) {
 	}
 	var mentions []mention
 	for i, h := range header {
-		if (isNumericCol[i] && !csvIsCategoryHeader(h)) || len(cats[i]) == 0 || len(cats[i]) > 300 {
-			continue
+		if (isNumericCol[i] && !csvIsCategoryHeader(h)) || len(cats[i]) == 0 || catsOverflow[i] {
+			continue // desborde ya declarado arriba; sin líder afirmado
 		}
 		if hasProduct {
 			type kv struct {
-				k string
-				v float64
-				n int
+				k     string
+				v     float64
+				exact decimalx.Decimal
+				shown string
+				n     int
 			}
 			var list []kv
+			allExact := true
 			for k, ca := range cats[i] {
-				list = append(list, kv{k, ca.prodSum, ca.count})
+				if ca.prodExactN != ca.prodCount {
+					allExact = false
+				}
+				list = append(list, kv{k, ca.prodSum, ca.prodExact,
+					exactTotal(ca.prodExact, ca.prodExactN, ca.prodCount, ca.prodSum), ca.count})
 			}
-			sort.Slice(list, func(x, y int) bool { return list[x].v > list[y].v })
+			sort.Slice(list, func(x, y int) bool {
+				if allExact {
+					if c := list[x].exact.Cmp(list[y].exact); c != 0 {
+						return c > 0
+					}
+					return list[x].k < list[y].k
+				}
+				return list[x].v > list[y].v
+			})
 			top := list
 			if len(top) > 3 {
 				top = top[:3]
 			}
 			var parts []string
 			for _, e := range top {
-				parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", e.k, fmtNum(e.v), e.n))
+				parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", e.k, e.shown, e.n))
 			}
 			fmt.Fprintf(&b, "Suma de %s×%s recalculado por %s (líderes): %s.\n",
 				header[qtyCol], header[priceCol], h, strings.Join(parts, "; "))
@@ -653,22 +782,37 @@ func csvEvidence(path, msg string) (string, error) {
 				continue
 			}
 			type kv struct {
-				k string
-				v float64
-				n int
+				k     string
+				v     float64
+				exact decimalx.Decimal
+				shown string
+				n     int
 			}
 			var list []kv
+			allExact := true
 			for k, ca := range cats[i] {
-				list = append(list, kv{k, ca.sums[j], ca.count})
+				if ca.countsExact[j] != ca.counts[j] {
+					allExact = false
+				}
+				list = append(list, kv{k, ca.sums[j], ca.sumsExact[j],
+					exactTotal(ca.sumsExact[j], ca.countsExact[j], ca.counts[j], ca.sums[j]), ca.count})
 			}
-			sort.Slice(list, func(x, y int) bool { return list[x].v > list[y].v })
+			sort.Slice(list, func(x, y int) bool {
+				if allExact {
+					if c := list[x].exact.Cmp(list[y].exact); c != 0 {
+						return c > 0
+					}
+					return list[x].k < list[y].k
+				}
+				return list[x].v > list[y].v
+			})
 			top := list
 			if len(top) > 3 {
 				top = top[:3]
 			}
 			var parts []string
 			for _, e := range top {
-				parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", e.k, fmtNum(e.v), e.n))
+				parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", e.k, e.shown, e.n))
 			}
 			fmt.Fprintf(&b, "Suma de %s por %s (líderes): %s.\n", header[j], h, strings.Join(parts, "; "))
 		}
@@ -683,11 +827,14 @@ func csvEvidence(path, msg string) (string, error) {
 				mentions = append(mentions, mention{i, val})
 				var parts []string
 				if hasProduct && ca.prodCount > 0 {
-					parts = append(parts, fmt.Sprintf("%s×%s recalculado=%s", header[qtyCol], header[priceCol], fmtNum(ca.prodSum)))
+					parts = append(parts, fmt.Sprintf("%s×%s recalculado=%s", header[qtyCol], header[priceCol],
+						exactTotal(ca.prodExact, ca.prodExactN, ca.prodCount, ca.prodSum)))
 				}
 				for j := range header {
 					if isNumericCol[j] && !(hasProduct && j == totalCol) {
-						parts = append(parts, fmt.Sprintf("suma %s=%s, promedio %s=%s", header[j], fmtNum(ca.sums[j]), header[j], fmtNum(ca.sums[j]/float64(ca.count))))
+						parts = append(parts, fmt.Sprintf("suma %s=%s, promedio %s=%s", header[j],
+							exactTotal(ca.sumsExact[j], ca.countsExact[j], ca.counts[j], ca.sums[j]),
+							header[j], fmtNum(ca.sums[j]/float64(ca.count))))
 					}
 				}
 				fmt.Fprintf(&b, "Filtro %s=%s: %d filas; %s.\n", h, val, ca.count, strings.Join(parts, "; "))
@@ -698,8 +845,8 @@ func csvEvidence(path, msg string) (string, error) {
 	// existe en los datos: la evidencia declara 0 filas y suma 0,
 	// para que nadie declare un hueco falso ni invente el total.
 	for i, h := range header {
-		if (isNumericCol[i] && !csvIsCategoryHeader(h)) || len(cats[i]) == 0 {
-			continue
+		if (isNumericCol[i] && !csvIsCategoryHeader(h)) || len(cats[i]) == 0 || catsOverflow[i] {
+			continue // con desborde, «ausente» no es verificable
 		}
 		re := regexp.MustCompile(`(?i)` + regexp.QuoteMeta(h) + `\s*[:=]?\s+([A-ZÁÉÍÓÚÑ0-9][a-záéíóúñ0-9-]*(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)?)`)
 		m := re.FindStringSubmatch(msg)
@@ -731,11 +878,12 @@ func csvEvidence(path, msg string) (string, error) {
 				if mentions[x].col == mentions[y].col {
 					continue
 				}
-				n, sums := csvCross(path, delim, mentions[x].col, mentions[x].val, mentions[y].col, mentions[y].val, ncol)
+				n, sums, sumsExact, counts, countsExact := csvCross(path, delim, mentions[x].col, mentions[x].val, mentions[y].col, mentions[y].val, ncol)
 				var parts []string
 				for j := range header {
 					if isNumericCol[j] {
-						parts = append(parts, fmt.Sprintf("suma %s=%s", header[j], fmtNum(sums[j])))
+						parts = append(parts, fmt.Sprintf("suma %s=%s", header[j],
+							exactTotal(sumsExact[j], countsExact[j], counts[j], sums[j])))
 					}
 				}
 				fmt.Fprintf(&b, "Cruce %s=%s y %s=%s: %d filas; %s.\n", header[mentions[x].col], mentions[x].val, header[mentions[y].col], mentions[y].val, n, strings.Join(parts, "; "))
@@ -745,12 +893,15 @@ func csvEvidence(path, msg string) (string, error) {
 	return b.String(), nil
 }
 
-func csvCross(path string, delim rune, c1 int, v1 string, c2 int, v2 string, ncol int) (int, map[int]float64) {
+func csvCross(path string, delim rune, c1 int, v1 string, c2 int, v2 string, ncol int) (int, map[int]float64, map[int]decimalx.Decimal, map[int]int, map[int]int) {
 	sums := map[int]float64{}
+	sumsExact := map[int]decimalx.Decimal{}
+	counts := map[int]int{}
+	countsExact := map[int]int{}
 	n := 0
 	f, err := os.Open(path)
 	if err != nil {
-		return 0, sums
+		return 0, sums, sumsExact, counts, countsExact
 	}
 	defer f.Close()
 	r := csv.NewReader(bufio.NewReaderSize(f, 1<<20))
@@ -759,7 +910,7 @@ func csvCross(path string, delim rune, c1 int, v1 string, c2 int, v2 string, nco
 	r.LazyQuotes = true
 	r.ReuseRecord = true
 	if _, err := r.Read(); err != nil {
-		return 0, sums
+		return 0, sums, sumsExact, counts, countsExact
 	}
 	for {
 		rec, err := r.Read()
@@ -774,11 +925,16 @@ func csvCross(path string, delim rune, c1 int, v1 string, c2 int, v2 string, nco
 			for j := 0; j < ncol && j < len(rec); j++ {
 				if v, ok := parseNum(rec[j]); ok {
 					sums[j] += v
+					counts[j]++
+					if d, ok := parseDecimalCell(rec[j]); ok {
+						sumsExact[j] = sumsExact[j].Add(d)
+						countsExact[j]++
+					}
 				}
 			}
 		}
 	}
-	return n, sums
+	return n, sums, sumsExact, counts, countsExact
 }
 
 // --- Text / log streaming grep ---

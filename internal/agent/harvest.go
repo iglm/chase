@@ -76,11 +76,14 @@ func classifyPermission(msg string) string {
 // when that exact order was asked about first and is still fresh.
 // Before this, any single message could self-grant the brake by
 // carrying its own "confirma:" prefix — including text pasted from
-// a web page. The store is process-wide because desktop clones the
-// agent per chat request, so the key binds principal + canal +
-// sesión + the exact normalised order: a confirmation armed in one
-// chat/channel can never be spent from another, not even by the
-// same principal in a different session. One use, five minutes.
+// a web page. The key binds principal + canal + sesión + the exact
+// normalised order: a confirmation armed in one chat/channel can
+// never be spent from another, not even by the same principal in a
+// different session. One use, five minutes. The pending entry also
+// persists in the state file next to the ledger (principal, canal,
+// sesión, hash, expiry; never the order text), so a «confirma:» in
+// a new invocation spends it only on an exact identity+hash match
+// (consecuente_pruebas.go); the in-memory map is its process cache.
 // Órdenes prohibidas por diseño (secretos, shell destructiva,
 // borrado total, envío masivo) nunca se arman ni se confirman:
 // no existe «confirma:» que las habilite.
@@ -183,6 +186,9 @@ func confirmableOrder(msg string) bool {
 	if fileTxUndoRe.MatchString(msg) {
 		return true
 	}
+	if esOrdenCorredorPruebas(msg) {
+		return true
+	}
 	if permissionFor(classifyPermission(msg)) == "ask" {
 		return true
 	}
@@ -232,12 +238,21 @@ func (a *Agent) permissionGate(msg string, sess *session.Session) (Reply, bool) 
 	if id.canal == "" {
 		id = identidadConfirmacion(sess)
 	}
-	if rest, ok := cutAny(trimmed, "confirma:", "confirm:"); ok {
+	rest, esConfirma := cutAny(trimmed, "confirma:", "confirm:")
+	if !esConfirma && len(trimmed) > len("confirma ") &&
+		strings.EqualFold(trimmed[:len("confirma")], "confirma") && trimmed[len("confirma")] == ' ' {
+		// «confirma <orden>» sin dos puntos vale igual, pero solo
+		// sobre una orden confirmable: «confirma la cita» es charla.
+		if r := strings.TrimSpace(trimmed[len("confirma "):]); confirmableOrder(r) {
+			rest, esConfirma = r, true
+		}
+	}
+	if esConfirma {
 		rest = strings.TrimSpace(rest)
 		if esProhibidaPorDiseno(rest) {
 			return rechazoProhibida(rest), true
 		}
-		if a.confirmedOnce || !consumePendingConfirm(id, rest) {
+		if a.confirmedOnce || !a.consumePendingConfirmPersistido(id, rest) {
 			return Reply{Text: "✋ No tengo esa orden esperando confirmación en este chat (o ya venció). Pídela primero sin «confirma:» aquí mismo y, si te pregunto, repítela igual con «confirma:».",
 				Route: "permission"}, true
 		}
@@ -259,7 +274,7 @@ func (a *Agent) permissionGate(msg string, sess *session.Session) (Reply, bool) 
 		return Reply{}, false
 	}
 	if !a.confirmedOnce && confirmableOrder(trimmed) {
-		registerPendingConfirm(id, trimmed)
+		a.registerPendingConfirmPersistido(id, trimmed)
 	}
 	action := classifyPermission(trimmed)
 	if a.confirmedOnce && permissionFor(action) == "ask" {

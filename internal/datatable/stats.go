@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"sort"
+
+	"github.com/iglm/chase/internal/decimalx"
 )
 
 // Stats describes one numeric column. Quartiles use linear
@@ -12,11 +14,14 @@ import (
 // divides by n. Outliers counts points outside
 // [Q1-1.5*IQR, Q3+1.5*IQR].
 type Stats struct {
-	Column           string
-	Count            int // numeric values used
-	Nulls            int
-	NonNumeric       int // non-null cells that are not numbers
-	Sum              float64
+	Column     string
+	Count      int // numeric values used
+	Nulls      int
+	NonNumeric int // non-null cells that are not numbers
+	Sum        float64
+	// SumExact is the exact es-CO total ("0,3", "20.050.000")
+	// when every numeric cell carried its exact decimal text.
+	SumExact         string
 	Mean             float64
 	Median           float64
 	Q1, Q3, IQR      float64
@@ -96,6 +101,23 @@ func (t *Table) Describe(column string) (*Stats, error) {
 	st.IQR = st.Q3 - st.Q1
 	for _, v := range vals {
 		st.Sum += v
+	}
+	// Exact total from the cells' decimal text, when complete.
+	if idx, err := t.ColumnIndex(column); err == nil {
+		var acc decimalx.Decimal
+		exactN := 0
+		for _, row := range t.Rows {
+			cell := row[idx]
+			if cell.Kind == KindNumber && cell.Exact != "" {
+				if d, err := decimalx.ParsePlain(cell.Exact); err == nil {
+					acc = acc.Add(d)
+					exactN++
+				}
+			}
+		}
+		if exactN == len(vals) && exactN > 0 {
+			st.SumExact = acc.FormatES()
+		}
 	}
 	if math.IsInf(st.Sum, 0) || math.IsNaN(st.Sum) {
 		return nil, fmt.Errorf("%w: sumando la columna %q", ErrOverflow, column)

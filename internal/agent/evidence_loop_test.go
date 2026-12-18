@@ -55,7 +55,7 @@ func loopAgent(t *testing.T, modelFn func(call int, prompt string) (int, string)
 		Store: store, Ledger: budget.NewLedger(dir + "/l.jsonl"),
 		Limits: budget.Default(), Router: &router.Router{Store: store},
 		Client: &model.Client{BaseURL: modelSrv.URL, APIKey: "test", Cheap: "deepseek-v4.1-flash"},
-		Web:    &web.Client{SearXNGURL: search.URL, MaxResults: 5, Timeout: 2 * time.Second},
+		Web:    &web.Client{SearXNGURL: search.URL, MaxResults: 5, Timeout: 2 * time.Second, NoDefaultSearch: true},
 		Notes:  &notes.Store{Path: dir + "/notes.json"},
 	}
 	return a, calls

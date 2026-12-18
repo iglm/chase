@@ -37,7 +37,7 @@ func searchCaptureAgent(t *testing.T, fail bool) (*Agent, *[]string) {
 	a := &Agent{
 		Store: store, Ledger: budget.NewLedger(t.TempDir() + "/l.jsonl"),
 		Limits: budget.Default(), Router: &router.Router{Store: store},
-		Web: &web.Client{SearXNGURL: search.URL, MaxResults: 5, Timeout: 2 * time.Second},
+		Web: &web.Client{SearXNGURL: search.URL, MaxResults: 5, Timeout: 2 * time.Second, NoDefaultSearch: true},
 	}
 	return a, queries
 }

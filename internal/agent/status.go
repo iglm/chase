@@ -16,6 +16,7 @@ import (
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/model"
+	"github.com/iglm/chase/internal/tools"
 )
 
 func money(v float64, currency string) string {
@@ -102,9 +103,9 @@ func (a *Agent) detailedStatus(lang string) string {
 
 	var b strings.Builder
 	if en {
-		fmt.Fprintf(&b, "🐶 Chase status\n• Version: %s\n", buildinfo.Version)
+		fmt.Fprintf(&b, "🐶 Chase status\n• Version: %s\n• %s\n", buildinfo.Version, tools.CountLineEN())
 	} else {
-		fmt.Fprintf(&b, "🐶 Estado de Chase\n• Versión: %s\n", buildinfo.Version)
+		fmt.Fprintf(&b, "🐶 Estado de Chase\n• Versión: %s\n• %s\n", buildinfo.Version, tools.CountLineES())
 	}
 
 	// Provider + models + live balance.

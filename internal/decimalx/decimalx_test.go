@@ -66,3 +66,41 @@ func TestSerialExcel(t *testing.T) {
 		t.Fatalf("1904: %v", f1904)
 	}
 }
+
+// Dinero exacto (prueba máxima de datos): 0,1×0,1 no es float
+// sucio, el total sale es-CO agrupado y el cero sin inicializar
+// acumula sin panicar.
+func TestExactoFormatoES(t *testing.T) {
+	a, err := ParsePlain("0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := a.Mul(a).FormatES(); got != "0,01" {
+		t.Fatalf("0,1×0,1 = %q, quiero 0,01 exacto", got)
+	}
+	var acc Decimal // cero sin inicializar
+	for i := 0; i < 3; i++ {
+		acc = acc.Add(a)
+	}
+	if got := acc.FormatES(); got != "0,3" {
+		t.Fatalf("0,1+0,1+0,1 = %q, quiero 0,3 (no 0,30000000000000004)", got)
+	}
+	big1, _ := ParsePlain("20050000")
+	if got := big1.FormatES(); got != "20.050.000" {
+		t.Fatalf("total es-CO = %q", got)
+	}
+	neg, _ := ParsePlain("-1234.567")
+	if got := neg.FormatES(); got != "-1.234,567" {
+		t.Fatalf("negativo es-CO = %q", got)
+	}
+	if got := acc.Sub(a).Sub(a).Sub(a).FormatES(); got != "0" {
+		t.Fatalf("resta exacta a cero = %q", got)
+	}
+	exp, err := ParsePlain("1.23e7")
+	if err != nil || exp.FormatES() != "12.300.000" {
+		t.Fatalf("exponente exacto = %v %q", err, exp.FormatES())
+	}
+	if _, err := ParsePlain("1.2.3"); err == nil {
+		t.Fatal("plano inválido debió fallar")
+	}
+}

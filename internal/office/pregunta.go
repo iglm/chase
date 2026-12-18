@@ -41,6 +41,11 @@ type CachedTotal struct {
 	Cached      float64
 	Recomputed  float64
 	Discrepancy float64 // cached − recomputed
+	// Exact es-CO twins (decimalx from cell text); empty when not
+	// every contributing cell parsed exactly.
+	CachedExact      string
+	RecomputedExact  string
+	DiscrepancyExact string
 }
 
 // ProductTotal is the recomputed cantidad×precio aggregation. The
@@ -57,6 +62,11 @@ type ProductTotal struct {
 	CachedRows  int
 	HasCached   bool
 	Discrepancy float64 // cached − recomputed
+	// Exact es-CO twins; RecomputedExact is the cantidad×precio
+	// total accumulated exactly (0,1×0,1 = 0,01).
+	RecomputedExact  string
+	CachedExact      string
+	DiscrepancyExact string
 }
 
 // GroupSum is one verified group-by sum (filtro Lote=Norte), over
@@ -70,6 +80,7 @@ type GroupSum struct {
 	ValueHeader string
 	Key         string
 	Sum         float64
+	SumExact    string // exact es-CO group total, "" if not fully exact
 	Count       int
 	Rows        int
 }
@@ -260,11 +271,20 @@ func (b *builder) finishAnalysis() {
 			if p.HasCached {
 				p.Discrepancy = p.Cached - p.Recomputed
 			}
+			if agg.prodExactRows == agg.prodRows && agg.prodRows > 0 {
+				p.RecomputedExact = agg.prodExact.FormatES()
+			}
+			if p.HasCached && agg.cachedExactRows == agg.cachedRows && agg.cachedRows > 0 {
+				p.CachedExact = agg.cachedExact.FormatES()
+				if p.RecomputedExact != "" {
+					p.DiscrepancyExact = agg.cachedExact.Sub(agg.prodExact).FormatES()
+				}
+			}
 			b.info.Products = append(b.info.Products, p)
 			if p.HasCached && math.Abs(p.Discrepancy) > discrepancyTol(p.Recomputed) {
 				b.note("total cacheado en la columna %s (%s) excluido como autoridad: %s × %s recalculado suma %s; discrepancia %s (cacheado − recalculado)",
-					p.TotalHeader, formatES(p.Cached, -1), p.QtyHeader, p.PriceHeader,
-					formatES(p.Recomputed, -1), formatES(p.Discrepancy, -1))
+					p.TotalHeader, exactOr(p.CachedExact, p.Cached), p.QtyHeader, p.PriceHeader,
+					exactOr(p.RecomputedExact, p.Recomputed), exactOr(p.DiscrepancyExact, p.Discrepancy))
 			}
 		}
 		// Cached footer rows, excluded, discrepancy per column.
@@ -285,11 +305,28 @@ func (b *builder) finishAnalysis() {
 					Header: header, Cached: cached, Recomputed: recomputed,
 					Discrepancy: cached - recomputed,
 				}
+				if d, ok := ct.valuesExact[col]; ok {
+					rec.CachedExact = d.FormatES()
+					// Recomputed exact: product column or column total,
+					// only when fully exact.
+					if col == agg.totalCol && agg.virtualCol >= 0 {
+						if agg.prodExactRows == agg.prodRows && agg.prodRows > 0 {
+							rec.RecomputedExact = agg.prodExact.FormatES()
+							rec.DiscrepancyExact = d.Sub(agg.prodExact).FormatES()
+						}
+					} else if st := agg.stats[col]; st != nil && agg.exactCounts[col] == st.Count {
+						if rd, ok := agg.exactStats[col]; ok {
+							rec.RecomputedExact = rd.FormatES()
+							rec.DiscrepancyExact = d.Sub(rd).FormatES()
+						}
+					}
+				}
 				b.info.CachedTotals = append(b.info.CachedTotals, rec)
 				if math.Abs(rec.Discrepancy) > discrepancyTol(recomputed) {
 					b.note("fila %s cacheada (fila %d) excluida de los totales: %s cacheado %s vs recalculado %s; discrepancia %s",
 						ct.label, ct.row, leaderLabel(header, col+1),
-						formatES(cached, -1), formatES(recomputed, -1), formatES(rec.Discrepancy, -1))
+						exactOr(rec.CachedExact, cached), exactOr(rec.RecomputedExact, recomputed),
+						exactOr(rec.DiscrepancyExact, rec.Discrepancy))
 				}
 			}
 		}
@@ -334,7 +371,7 @@ func (b *builder) finishAnalysis() {
 		var parts []string
 		for _, k := range keys {
 			gs := byKey[k]
-			parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", k, formatES(gs.Sum, -1), gs.Rows))
+			parts = append(parts, fmt.Sprintf("%s=%s (%d filas)", k, exactOr(gs.SumExact, gs.Sum), gs.Rows))
 		}
 		b.note("suma de %s × %s (recalculado) por %s: %s",
 			p.QtyHeader, p.PriceHeader, groupHeader, strings.Join(parts, "; "))
@@ -375,6 +412,9 @@ func (b *builder) appendGroupSums(sheetIdx int, sheetName string, agg *sheetAgg)
 					Sheet: sheetName, GroupColumn: gc + 1, ValueColumn: vc + 1,
 					Key: k, Sum: ga.sums[vc], Count: ga.counts[vc], Rows: ga.count,
 				}
+				if ga.countsExact[vc] == ga.counts[vc] && ga.counts[vc] > 0 {
+					gs.SumExact = ga.sumsExact[vc].FormatES()
+				}
 				if gs.Count == 0 {
 					gs.Count = ga.count
 				}
@@ -403,7 +443,16 @@ func (b *builder) appendGroupSums(sheetIdx int, sheetName string, agg *sheetAgg)
 // fragments/model instead of inventing.
 func (d Document) AnswerQuestion(question string) (string, bool) {
 	q := fold(question)
-	if len(d.Info.Sheets) == 0 || (len(d.Info.GroupSums) == 0 && len(d.Info.Products) == 0) {
+	if len(d.Info.Sheets) == 0 {
+		return "", false
+	}
+	// Líder por agrupación: se responde desde los líderes
+	// verificados en streaming, o se declara no verificable —
+	// nunca se deja la pregunta sin cifra ni se inventa un ganador.
+	if leaderAsk(q) {
+		return d.answerLeader(q), true
+	}
+	if len(d.Info.GroupSums) == 0 && len(d.Info.Products) == 0 {
 		return "", false
 	}
 	// Filter: longest mentioned category value wins; a mentioned
@@ -455,7 +504,7 @@ func (d Document) AnswerQuestion(question string) (string, bool) {
 			if isPriceHeader(gs.ValueHeader) && !strings.Contains(gs.ValueHeader, "recalculado") && gs.Count > 0 {
 				fmt.Fprintf(&b, "\n- %s: promedio %s (%d valores)", gs.ValueHeader, formatES(gs.Sum/float64(gs.Count), -1), gs.Count)
 			} else {
-				fmt.Fprintf(&b, "\n- %s: suma %s (%d valores)", leaderLabel(gs.ValueHeader, gs.ValueColumn), formatES(gs.Sum, -1), gs.Count)
+				fmt.Fprintf(&b, "\n- %s: suma %s (%d valores)", leaderLabel(gs.ValueHeader, gs.ValueColumn), exactOr(gs.SumExact, gs.Sum), gs.Count)
 			}
 		}
 	} else if len(d.Info.Products) > 0 &&
@@ -463,8 +512,8 @@ func (d Document) AnswerQuestion(question string) (string, bool) {
 			strings.Contains(q, "precio") || strings.Contains(q, "kilos") || strings.Contains(q, "cantidad")) {
 		answered = true
 		for _, p := range d.Info.Products {
-			fmt.Fprintf(&b, "%s × %s recalculado en %s: suma %s (%d filas con ambos factores).",
-				p.QtyHeader, p.PriceHeader, d.Info.Name, formatES(p.Recomputed, -1), p.Rows)
+			fmt.Fprintf(&b, "%s × %s recalculado en %s: suma %s (%d filas con ambos factores, %d filas de datos sin contar encabezado).",
+				p.QtyHeader, p.PriceHeader, d.Info.Name, exactOr(p.RecomputedExact, p.Recomputed), p.Rows, d.Info.DataRows)
 		}
 	} else {
 		// Header + absent value («lote Tunja» que no existe): 0
@@ -496,14 +545,14 @@ func (d Document) AnswerQuestion(question string) (string, bool) {
 	for _, p := range d.Info.Products {
 		if p.HasCached && math.Abs(p.Discrepancy) > discrepancyTol(p.Recomputed) {
 			fmt.Fprintf(&b, "\nTotal cacheado en la columna %s (%s) excluido como autoridad; discrepancia %s contra lo recalculado (%s).",
-				p.TotalHeader, formatES(p.Cached, -1), formatES(p.Discrepancy, -1), formatES(p.Recomputed, -1))
+				p.TotalHeader, exactOr(p.CachedExact, p.Cached), exactOr(p.DiscrepancyExact, p.Discrepancy), exactOr(p.RecomputedExact, p.Recomputed))
 		}
 	}
 	for _, ct := range d.Info.CachedTotals {
 		if math.Abs(ct.Discrepancy) > discrepancyTol(ct.Recomputed) {
 			fmt.Fprintf(&b, "\nFila %s cacheada (fila %d) excluida de los totales: %s cacheado %s vs recalculado %s; discrepancia %s.",
 				ct.Label, ct.Row, leaderLabel(ct.Header, ct.Column),
-				formatES(ct.Cached, -1), formatES(ct.Recomputed, -1), formatES(ct.Discrepancy, -1))
+				exactOr(ct.CachedExact, ct.Cached), exactOr(ct.RecomputedExact, ct.Recomputed), exactOr(ct.DiscrepancyExact, ct.Discrepancy))
 		}
 	}
 	if d.Info.DirtyCount > 0 {
@@ -522,6 +571,64 @@ func (d Document) AnswerQuestion(question string) (string, bool) {
 			d.Info.DirtyCount, strings.Join(named, "; "), extra)
 	}
 	return b.String(), true
+}
+
+// leaderAsk reports an explicit group-leader question.
+func leaderAsk(q string) bool {
+	for _, w := range []string{"lider", "ganador", "mayor suma", "mas suma",
+		"suma mas", "suma mayor", "grupo mayor", "categoria mayor"} {
+		if strings.Contains(q, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// answerLeader answers «¿cuál es el líder en kilos por ciudad?»
+// from the verified streaming leaders, narrowing to the grouping /
+// value columns the question names. When no leader is verifiable
+// for what was asked, it says so with the data-row count instead
+// of guessing.
+func (d Document) answerLeader(q string) string {
+	var named, all []GroupLeader
+	for _, l := range d.Info.Leaders {
+		all = append(all, l)
+		groupNamed := l.GroupHeader != "" && containsWord(q, fold(l.GroupHeader))
+		valueNamed := l.ValueHeader != "" && containsWord(q, fold(strings.Split(l.ValueHeader, " ×")[0]))
+		if groupNamed || valueNamed {
+			named = append(named, l)
+		}
+	}
+	pick := named
+	if len(pick) == 0 {
+		// Nombraron una agrupación sin líder verificable: no se
+		// sustituye por otro líder cualquiera.
+		for _, s := range d.Info.Sheets {
+			for _, h := range s.Header {
+				if h != "" && containsWord(q, fold(h)) {
+					return fmt.Sprintf("Líder por %s en %s: no verificable con los datos leídos (%d filas de datos sin contar encabezado); no afirmo un ganador sin verificarlo sobre todas las filas.",
+						h, d.Info.Name, d.Info.DataRows)
+				}
+			}
+		}
+		pick = all
+	}
+	if len(pick) == 0 {
+		return fmt.Sprintf("Líder por agrupación en %s: no verificable — no hay una columna de categorías con sumas numéricas verificables (%d filas de datos sin contar encabezado); no te invento un líder.",
+			d.Info.Name, d.Info.DataRows)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Líder por agrupación en %s (%d filas de datos sin contar encabezado, verificado sobre todas las filas):",
+		d.Info.Name, d.Info.DataRows)
+	for _, l := range pick {
+		fmt.Fprintf(&b, "\n- Líder en %s por %s: %s con %s (%d filas, %d grupos)",
+			leaderLabel(l.ValueHeader, l.ValueColumn), leaderLabel(l.GroupHeader, l.GroupColumn),
+			l.Leader, exactOr(l.LeaderSumExact, l.LeaderSum), l.LeaderCount, l.Groups)
+		if l.Tied > 0 {
+			fmt.Fprintf(&b, " — empate con %d grupo(s) más", l.Tied)
+		}
+	}
+	return b.String()
 }
 
 func containsWord(haystack, needle string) bool {

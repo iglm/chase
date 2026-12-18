@@ -110,8 +110,11 @@ func TestCSV500kRowsStreaming(t *testing.T) {
 	if len(doc.Hits) != 1 || doc.Hits[0].Row != 500000 {
 		t.Fatalf("búsqueda streaming fuera de la muestra falló: %+v", doc.Hits)
 	}
-	if !strings.Contains(doc.Ficha(), "500.001 filas") {
-		t.Fatalf("ficha no declara lo leído:\n%s", doc.Ficha())
+	if doc.Info.DataRows != 500000 {
+		t.Fatalf("filas de datos = %d, esperaba 500000 sin contar encabezado", doc.Info.DataRows)
+	}
+	if !strings.Contains(doc.Ficha(), "500.000 filas de datos (sin contar encabezado; 500.001 filas leídas") {
+		t.Fatalf("ficha no declara datos vs leído:\n%s", doc.Ficha())
 	}
 }
 

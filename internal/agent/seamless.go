@@ -26,8 +26,10 @@ var (
 	seamlessSentenceRe = regexp.MustCompile(`(?i)(?:^|\n)\s*(?:busqué en tus [^.]*le pasé al modelo[^.]*\.|resuelto con herramienta local[^\n]*|herramienta local no alcanzó[^\n]*|esto costó 0 tokens\.?|usé (?:una )?herramienta local[^\n]*|consulté (?:el|al) modelo[^\n]*|el modelo solo redactó[^\n]*|sin gastar tokens[^\n]*)\n?`)
 	evasiveSentenceRe  = regexp.MustCompile(`(?i)(?:^|\n)[^\n]*(?:en esta llamada no tengo|no tengo herramientas de escritura|no puedo grabarlo en el cerebro|herramientas de \*?lectura\*?)[^\n]*\n?`)
 	seamlessSpacesRe   = regexp.MustCompile(`[ \t]{2,}`)
-	seamlessPunctRe    = regexp.MustCompile(`\s+([.,;:])`)
-	seamlessBlankRe    = regexp.MustCompile(`\n{3,}`)
+	// Solo puntuación de frase («hola .» -> «hola.»): nunca pegar
+	// «test ./...» ni rutas citadas, que deben copiarse tal cual.
+	seamlessPunctRe = regexp.MustCompile(`\s+([.,;:])([\s]|$)`)
+	seamlessBlankRe = regexp.MustCompile(`\n{3,}`)
 )
 
 // seamlessReply strips routing narration unless the user explicitly
@@ -47,7 +49,7 @@ func seamlessReply(msg string, rep Reply) Reply {
 	t = strings.ReplaceAll(t, "Resumen extractivo:", "Resumen:")
 	t = strings.ReplaceAll(t, "hecho localmente", "hecho.")
 	t = strings.ReplaceAll(t, "made locally.", "made.")
-	t = seamlessPunctRe.ReplaceAllString(t, "$1")
+	t = seamlessPunctRe.ReplaceAllString(t, "$1$2")
 	t = seamlessSpacesRe.ReplaceAllString(t, " ")
 	t = seamlessBlankRe.ReplaceAllString(t, "\n\n")
 	if lines := strings.Split(t, "\n"); len(lines) > 39 {

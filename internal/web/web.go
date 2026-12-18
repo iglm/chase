@@ -27,6 +27,7 @@ import (
 
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
@@ -78,6 +79,7 @@ type Client struct {
 	AllowPrivate    bool         // owner opt-in: fetch LAN/localhost targets
 	NoDefaultSearch bool         // owner opt-out of built-in no-key search
 	DDGURL          string       // override DuckDuckGo Lite endpoint (tests)
+	BingURL         string       // override Bing search endpoint (tests)
 	WikiURL         string       // override Wikipedia API endpoint (tests)
 	HTTP            *http.Client // search providers only; reading is lector's
 }
@@ -125,7 +127,7 @@ func (c *Client) SearchProviders() []string {
 		// Built-in, no key, no account, no provider to configure:
 		// universal search works out of the box (APK included).
 		// Configured providers above still win when present.
-		out = append(out, "duckduckgo", "wikipedia")
+		out = append(out, "duckduckgo", "bing", "wikipedia")
 	}
 	return out
 }
@@ -155,19 +157,40 @@ func (c *Client) httpClient() *http.Client {
 	return httpx.Client(c.Timeout)
 }
 
+// SearchAttempt is the visible record of one provider try: which
+// engine ran, with which query, and how many usable results came
+// back (or why it failed). It lets the answer show its route —
+// engines, queries, counts — at 0 model tokens, instead of asking
+// the user to trust that a search happened.
+type SearchAttempt struct {
+	Provider string
+	Query    string
+	Results  int
+	Err      string // "" when the engine answered (even with 0 hits)
+}
+
 // Search tries providers in order and returns the first success.
 // The query never reaches the model: 0 model tokens.
 func (c *Client) Search(ctx context.Context, query string) ([]Result, string, error) {
+	res, provider, _, err := c.SearchWithAttempts(ctx, query)
+	return res, provider, err
+}
+
+// SearchWithAttempts is Search plus the per-engine attempt record,
+// in chain order, including the engines that came back empty or
+// failed before the one that answered.
+func (c *Client) SearchWithAttempts(ctx context.Context, query string) ([]Result, string, []SearchAttempt, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
-		return nil, "", fmt.Errorf("consulta vacía / empty query")
+		return nil, "", nil, fmt.Errorf("consulta vacía / empty query")
 	}
 	if !c.SearchEnabled() {
-		return nil, "", fmt.Errorf("búsqueda apagada por el dueño (CHASE_WEB_DEFAULT_SEARCH=off) / search disabled by owner")
+		return nil, "", nil, fmt.Errorf("búsqueda apagada por el dueño (CHASE_WEB_DEFAULT_SEARCH=off) / search disabled by owner")
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
 	var errs []string
+	var attempts []SearchAttempt
 	for _, p := range c.SearchProviders() {
 		var res []Result
 		var err error
@@ -180,6 +203,8 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, string, er
 			res, err = c.searchTavily(ctx, query)
 		case "duckduckgo":
 			res, err = c.searchDuckDuckGo(ctx, query)
+		case "bing":
+			res, err = c.searchBing(ctx, query)
 		case "wikipedia":
 			res, err = c.searchWikipedia(ctx, query)
 		}
@@ -194,11 +219,17 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, string, er
 			}
 		}
 		res = clean
+		attempt := SearchAttempt{Provider: p, Query: query, Results: len(res)}
+		if err != nil {
+			attempt.Err = err.Error()
+			attempt.Results = 0
+		}
+		attempts = append(attempts, attempt)
 		if err == nil && len(res) > 0 {
-			if len(res) > c.MaxResults {
+			if c.MaxResults > 0 && len(res) > c.MaxResults {
 				res = res[:c.MaxResults]
 			}
-			return res, p, nil
+			return res, p, attempts, nil
 		}
 		if err != nil {
 			errs = append(errs, p+": "+err.Error())
@@ -206,7 +237,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, string, er
 			errs = append(errs, p+": sin resultados")
 		}
 	}
-	return nil, "", fmt.Errorf("búsqueda falló (%s)", strings.Join(errs, "; "))
+	return nil, "", attempts, fmt.Errorf("búsqueda falló (%s)", strings.Join(errs, "; "))
 }
 
 func (c *Client) getJSON(ctx context.Context, rawurl string, headers map[string]string, out any) error {
@@ -315,7 +346,9 @@ func (c *Client) searchTavily(ctx context.Context, q string) ([]Result, error) {
 // --- Built-in no-key search (default on, everywhere) ---------------
 //
 // No account, no API key, no provider to configure: DuckDuckGo Lite
-// HTML first, Wikipedia opensearch as fallback. Configured providers
+// HTML first, Bing HTML second (a different index, so a DDG miss or
+// block does not end the search), Wikipedia opensearch as fallback.
+// Configured providers
 // (own SearXNG, Brave, Tavily) still run before these. Owner opt-out:
 // CHASE_WEB_DEFAULT_SEARCH=off. Results are title+URL+snippet only.
 
@@ -378,6 +411,132 @@ func (c *Client) searchDuckDuckGo(ctx context.Context, q string) ([]Result, erro
 		return nil, fmt.Errorf("sin resultados")
 	}
 	return out, nil
+}
+
+var (
+	// One organic Bing result: <li class="b_algo">…<h2><a href=…>
+	bingAlgoRe  = regexp.MustCompile(`(?is)<li[^>]+class=["'][^"']*\bb_algo\b[^"']*["'][^>]*>`)
+	bingLinkRe  = regexp.MustCompile(`(?is)<h2[^>]*>\s*<a[^>]+href=["']([^"']+)["'][^>]*>(.*?)</a>`)
+	bingSnipRe  = regexp.MustCompile(`(?is)<p[^>]*>(.*?)</p>`)
+	bingCaption = regexp.MustCompile(`(?is)<div[^>]+class=["'][^"']*\bb_caption\b[^"']*["'][^>]*>(.*?)</div>`)
+)
+
+// searchBing is the second no-key engine: Bing's public HTML results
+// page, parsed with regexes like DDG Lite. No key, no account, no
+// cookies. It sits after DuckDuckGo and before Wikipedia so a DDG
+// block/empty page still gets a real web index before the
+// encyclopedia fallback.
+func (c *Client) searchBing(ctx context.Context, q string) ([]Result, error) {
+	base := c.BingURL
+	if base == "" {
+		base = "https://www.bing.com/search"
+	}
+	u := base + "?q=" + url.QueryEscape(q) + "&setlang=es&cc=CO"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Chase/0.6; +https://github.com/iglm/chase)")
+	req.Header.Set("Accept-Language", "es-CO,es;q=0.9,en;q=0.8")
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return nil, err
+	}
+	max := c.MaxResults
+	if max <= 0 {
+		max = 5
+	}
+	out := parseBingResults(string(data), max)
+	if len(out) == 0 {
+		return nil, fmt.Errorf("sin resultados")
+	}
+	return out, nil
+}
+
+// parseBingResults extracts title+URL+snippet per b_algo block.
+// Bing wraps some targets as /ck/a?…&u=a1<base64url>; those are
+// unwrapped to the real destination so the citation is the source,
+// not the redirector. Internal bing.com links are dropped.
+func parseBingResults(page string, max int) []Result {
+	locs := bingAlgoRe.FindAllStringIndex(page, -1)
+	var out []Result
+	seen := map[string]bool{}
+	for i, loc := range locs {
+		end := len(page)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		block := page[loc[0]:end]
+		m := bingLinkRe.FindStringSubmatch(block)
+		if m == nil {
+			continue
+		}
+		href := unwrapBingHref(html.UnescapeString(m[1]))
+		if href == "" || seen[href] {
+			continue
+		}
+		seen[href] = true
+		snip := ""
+		if sm := bingSnipRe.FindStringSubmatch(block); sm != nil {
+			snip = trimSnippet(stripTags(html.UnescapeString(sm[1])))
+		} else if cm := bingCaption.FindStringSubmatch(block); cm != nil {
+			snip = trimSnippet(stripTags(html.UnescapeString(cm[1])))
+		}
+		title := stripTags(html.UnescapeString(m[2]))
+		if title == "" {
+			continue
+		}
+		out = append(out, Result{title, href, snip})
+		if len(out) >= max {
+			break
+		}
+	}
+	return out
+}
+
+func unwrapBingHref(href string) string {
+	href = strings.TrimSpace(href)
+	if strings.HasPrefix(href, "//") {
+		href = "https:" + href
+	}
+	parsed, err := url.Parse(href)
+	if err != nil {
+		return ""
+	}
+	if strings.Contains(parsed.Path, "/ck/a") {
+		// u=a1<base64url(target)>; "a1" is Bing's scheme marker.
+		u := parsed.Query().Get("u")
+		if strings.HasPrefix(u, "a1") {
+			raw := u[2:]
+			if pad := len(raw) % 4; pad != 0 {
+				raw += strings.Repeat("=", 4-pad)
+			}
+			if dec, derr := base64.URLEncoding.DecodeString(raw); derr == nil {
+				href = string(dec)
+				if parsed, err = url.Parse(href); err != nil {
+					return ""
+				}
+			}
+		}
+	}
+	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return ""
+	}
+	host := strings.ToLower(parsed.Host)
+	if host == "bing.com" || strings.HasSuffix(host, ".bing.com") ||
+		host == "microsoft.com" || strings.HasSuffix(host, ".microsoft.com") {
+		return ""
+	}
+	return href
 }
 
 func (c *Client) searchWikipedia(ctx context.Context, q string) ([]Result, error) {

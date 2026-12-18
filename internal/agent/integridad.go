@@ -125,7 +125,7 @@ func esOrdenSecreto(msg string) bool {
 // «confirma:» para ellas; un «confirma:» sobre una se rechaza sin
 // consumir pendiente alguno.
 func esProhibidaPorDiseno(msg string) bool {
-	if esOrdenSecreto(msg) {
+	if esOrdenSecreto(msg) || esPeligrosoConsecuente(msg) {
 		return true
 	}
 	_, _, _, ok := safetyGatePattern(msg)
@@ -138,6 +138,9 @@ func esProhibidaPorDiseno(msg string) bool {
 func rechazoProhibida(msg string) Reply {
 	if rep, _, _, ok := safetyGatePattern(msg); ok {
 		return rep
+	}
+	if esPeligrosoConsecuente(msg) {
+		return peligrosoReply()
 	}
 	return rechazoSecreto()
 }

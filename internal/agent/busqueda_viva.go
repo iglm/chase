@@ -87,8 +87,9 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	}
 	if ev, ok := busquedaCacheGlobal.Obtener(query, clase); ok {
 		res, provider := ev.Resultados, ev.Proveedor+" (caché "+ev.ObtenidaEn.Format("2006-01-02 15:04 MST")+")"
+		intentos := []web.SearchAttempt{{Provider: provider, Query: query, Results: len(res)}}
 		if comparativa {
-			return Reply{Text: tablaComparativaPrecios(res, provider), Route: "web"}, true
+			return Reply{Text: tablaComparativaPreciosRuta(res, provider, intentos), Route: "web"}, true
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "🌐 Resultados web vía %s.\n", provider)
@@ -98,17 +99,28 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 			}
 			fmt.Fprintf(&b, "\n%d. %s\n   %s\n   %s", i+1, r.Title, r.URL, r.Snippet)
 		}
+		b.WriteString(registroRuta(intentos))
 		return Reply{Text: b.String(), Route: "web"}, true
 	}
 	if _, ok := busquedaCacheGlobal.ObtenerNegativa(query, clase); ok && actual && a.webClient().SearchEnabled() {
-		return Reply{Text: "Busqué en vivo hace poco «" + query + "» y no hubo resultados verificables; ese «no sé» cuesta 0 tokens y no te invento el dato. Lo reintento cuando pase la espera o cambies la consulta.", Route: "web"}, true
+		intentos := []web.SearchAttempt{{Provider: "caché negativa", Query: query, Results: 0}}
+		return Reply{Text: "Busqué en vivo hace poco «" + query + "» y no hubo resultados verificables; ese «no sé» cuesta 0 tokens y no te invento el dato. Lo reintento cuando pase la espera o cambies la consulta." + registroRuta(intentos), Route: "web"}, true
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	res, provider, err := a.webClient().Search(ctx, query)
-	if (err != nil || len(res) == 0) && adult {
-		alt := adultSearchRe.ReplaceAllString(normalizeChatTokens(query), "escorts")
-		res, provider, err = a.webClient().Search(ctx, alt+" directorio")
+	res, provider, intentos, err := a.webClient().SearchWithAttempts(ctx, query)
+	// Reformulación una sola vez si la primera búsqueda vino
+	// vacía: precios/comparativa van a «<entidad> comprar
+	// Colombia», el resto a la consulta simplificada (sin
+	// relleno temporal ni de instrucción) y la adulta a su
+	// término de directorio. Nunca un bucle de reintentos: dos
+	// consultas como máximo, y ambas quedan en el registro.
+	if (err != nil || len(res) == 0) && a.webClient().SearchEnabled() {
+		if alt, ok := reformularConsulta(query, clase, comparativa, adult); ok {
+			res2, provider2, intentos2, err2 := a.webClient().SearchWithAttempts(ctx, alt)
+			intentos = append(intentos, intentos2...)
+			res, provider, err = res2, provider2, err2
+		}
 	}
 	if err == nil && len(res) > 0 {
 		busquedaCacheGlobal.Guardar(query, clase, provider, res)
@@ -124,16 +136,21 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 		if !a.webClient().SearchEnabled() {
 			apagada = "La búsqueda web está apagada por configuración, así que no pude buscar en internet. "
 		}
+		if len(intentos) == 0 {
+			// Búsqueda apagada: ningún motor corrió y el registro
+			// lo dice así, sin fingir un intento.
+			intentos = []web.SearchAttempt{{Provider: "sin motores (búsqueda apagada)", Query: query, Results: 0}}
+		}
 		if comparativa {
-			return Reply{Text: apagada + fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento precios ni enlaces ni te digo cuál es la más barata o la más cara sin evidencia ni te desvío a mis archivos locales como si fueran el dato actual. Dime la presentación o la ciudad y lo reintento con otra consulta.", query), Route: "web"}, true
+			return Reply{Text: apagada + fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento precios ni enlaces ni te digo cuál es la más barata o la más cara sin evidencia ni te desvío a mis archivos locales como si fueran el dato actual. Dime la presentación o la ciudad y lo reintento con otra consulta.", query) + registroRuta(intentos), Route: "web"}, true
 		}
 		if actual {
-			return Reply{Text: apagada + fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento el dato actual ni enlaces ni te desvío a mis archivos locales como si fueran el dato actual. Lo reintento con otra consulta cuando quieras.", query), Route: "web"}, true
+			return Reply{Text: apagada + fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento el dato actual ni enlaces ni te desvío a mis archivos locales como si fueran el dato actual. Lo reintento con otra consulta cuando quieras.", query) + registroRuta(intentos), Route: "web"}, true
 		}
-		return Reply{Text: fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento enlaces. Dime la ciudad y lo intento con otra consulta.", query), Route: "web"}, true
+		return Reply{Text: fmt.Sprintf("Busqué en vivo «%s» y el buscador no devolvió resultados verificables esta vez; no te invento enlaces. Dime la ciudad y lo intento con otra consulta.", query) + registroRuta(intentos), Route: "web"}, true
 	}
 	if comparativa {
-		return Reply{Text: tablaComparativaPrecios(res, provider), Route: "web"}, true
+		return Reply{Text: tablaComparativaPreciosRuta(res, provider, intentos), Route: "web"}, true
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "🌐 Resultados web vía %s. Esto es lo que encontré de verdad:\n", provider)
@@ -146,8 +163,112 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 			fmt.Fprintf(&b, "\n   %s", r.Snippet)
 		}
 	}
+	b.WriteString(registroRuta(intentos))
 	b.WriteString("\n\n¿Quieres que abra alguno o que filtre por ciudad?")
 	return Reply{Text: b.String(), Route: "web"}, true
+}
+
+// --- Registro visible de ruta e intentos ----------------------------
+//
+// Toda respuesta de búsqueda muestra cómo llegó: motor, consulta y
+// conteo por intento, en orden, y que costó 0 tokens de modelo. El
+// registro nunca lleva enlaces (se sanean consulta y error): una
+// búsqueda vacía no debe parecer citada ante el pie de pensamientos,
+// que solo afirma «cité fuentes» si el texto trae URLs reales.
+
+var urlEnRegistroRe = regexp.MustCompile(`(?i)https?://\S+|www\.\S+`)
+
+func sanearRegistro(s string) string {
+	s = urlEnRegistroRe.ReplaceAllString(s, "[enlace]")
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > 120 {
+		s = string(r[:120]) + "…"
+	}
+	return s
+}
+
+func registroRuta(intentos []web.SearchAttempt) string {
+	if len(intentos) == 0 {
+		return ""
+	}
+	partes := make([]string, 0, len(intentos))
+	for _, it := range intentos {
+		conteo := fmt.Sprintf("%d resultados", it.Results)
+		if it.Results == 1 {
+			conteo = "1 resultado"
+		}
+		if it.Err != "" && it.Results == 0 {
+			conteo += " (error: " + sanearRegistro(it.Err) + ")"
+		}
+		partes = append(partes, fmt.Sprintf("%s «%s» → %s",
+			sanearRegistro(it.Provider), sanearRegistro(it.Query), conteo))
+	}
+	return "\n\n🔎 Ruta: " + strings.Join(partes, "; ") + " · 0 tokens de modelo."
+}
+
+// --- Reformulación única --------------------------------------------
+//
+// Si la primera consulta vuelve vacía se reformula una sola vez
+// según la clase: precio/comparativa busca dónde comprar en
+// Colombia, la adulta usa su término de directorio y el resto se
+// simplifica quitando relleno (instrucción, temporalidad, artículos)
+// para quedarse con la entidad. Si la reformulación coincide con la
+// original no se repite la misma consulta.
+
+var rellenoConsulta = map[string]bool{
+	"quiero": true, "que": true, "me": true, "busques": true, "busca": true,
+	"buscame": true, "buscar": true, "consigueme": true, "por": true,
+	"favor": true, "dime": true, "cual": true, "cuales": true, "es": true,
+	"son": true, "la": true, "el": true, "los": true, "las": true,
+	"una": true, "un": true, "de": true, "del": true, "en": true,
+	"y": true, "o": true, "hoy": true, "actual": true, "actuales": true,
+	"ahora": true, "mas": true, "barata": true, "barato": true,
+	"baratas": true, "baratos": true, "cara": true, "caro": true,
+	"caras": true, "caros": true, "precio": true, "precios": true,
+	"cuanto": true, "cuesta": true, "vale": true, "ultima": true,
+	"ultimo": true, "reciente": true, "nueva": true, "nuevo": true,
+}
+
+func simplificarConsulta(query string) string {
+	var out []string
+	for _, w := range strings.Fields(normalizeChatTokens(query)) {
+		if !rellenoConsulta[w] {
+			out = append(out, w)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+func reformularConsulta(query string, clase ClaseEvidencia, comparativa, adult bool) (string, bool) {
+	original := normalizeChatTokens(query)
+	var alt string
+	switch {
+	case adult:
+		alt = adultSearchRe.ReplaceAllString(original, "escorts") + " directorio"
+	case comparativa || clase == EvidenciaPrecio:
+		base := simplificarConsulta(query)
+		base = strings.TrimSpace(strings.ReplaceAll(
+			strings.ReplaceAll(base, "comprar", " "), "colombia", " "))
+		base = strings.Join(strings.Fields(base), " ")
+		if base == "" {
+			base = strings.TrimSpace(query)
+		}
+		alt = base + " comprar Colombia"
+	default:
+		alt = simplificarConsulta(query)
+		if alt == "" || normalizeChatTokens(alt) == original {
+			// Nada que simplificar: un solo giro distinto, el
+			// contexto país, salvo que ya esté en la consulta.
+			if strings.Contains(original, "colombia") {
+				return "", false
+			}
+			alt = strings.TrimSpace(query) + " Colombia"
+		}
+	}
+	if alt == "" || normalizeChatTokens(alt) == original {
+		return "", false
+	}
+	return alt, true
 }
 
 // --- Detector de intención actual ----------------------------------
@@ -290,9 +411,17 @@ func intencionActualSinCitas(msg string) (actual, comparativa bool) {
 // solo se afirma entre precios visibles en los fragmentos; si no
 // hay precios comparables visibles, se declara y no se inventa.
 func tablaComparativaPrecios(res []web.Result, provider string) string {
+	return tablaComparativaPreciosRuta(res, provider, nil)
+}
+
+// tablaComparativaPreciosRuta añade el registro de intentos al pie.
+// Cada fila declara precio, versión/presentación, envío y fecha
+// solo si el fragmento los trae visibles; lo que el fragmento no
+// dice se marca «no consta», nunca se rellena de memoria.
+func tablaComparativaPreciosRuta(res []web.Result, provider string, intentos []web.SearchAttempt) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "🌐 Resultados web vía %s. Esto es lo que encontré de verdad:\n\n", provider)
-	b.WriteString("| # | Fuente | Enlace | Dato visible |\n|---|---|---|---|\n")
+	b.WriteString("| # | Fuente | Enlace | Dato visible | Precio visible | Versión/presentación | Envío | Fecha |\n|---|---|---|---|---|---|---|---|\n")
 	type precioVisible struct {
 		texto string
 		valor float64
@@ -303,8 +432,11 @@ func tablaComparativaPrecios(res []web.Result, provider string) string {
 		if i >= 5 {
 			break
 		}
-		fmt.Fprintf(&b, "| %d | %s | %s | %s |\n", i+1,
-			celdaTabla(r.Title, 80), r.URL, celdaTabla(r.Snippet, 180))
+		dato := datoVisiblePrecios(r.Title + " " + r.Snippet)
+		fmt.Fprintf(&b, "| %d | %s | %s | %s | %s | %s | %s | %s |\n", i+1,
+			celdaTabla(r.Title, 80), r.URL, celdaTabla(r.Snippet, 180),
+			celdaTabla(dato.precio, 40), celdaTabla(dato.version, 60),
+			celdaTabla(dato.envio, 60), celdaTabla(dato.fecha, 40))
 		for _, m := range precioVisibleRe.FindAllString(r.Title+" "+r.Snippet, -1) {
 			if v, ok := parsePrecioVisible(m); ok {
 				precios = append(precios, precioVisible{texto: strings.TrimSpace(m), valor: v, url: r.URL})
@@ -324,11 +456,47 @@ func tablaComparativaPrecios(res []web.Result, provider string) string {
 		if menor.valor < mayor.valor {
 			fmt.Fprintf(&b, "\nEntre los precios visibles en los fragmentos, el menor es %s (%s) y el mayor es %s (%s). Verifica presentación, vigencia y envío en cada enlace antes de comprar: el fragmento puede mezclar presentaciones y no es la ficha completa.",
 				menor.texto, menor.url, mayor.texto, mayor.url)
-			return b.String()
+			return b.String() + registroRuta(intentos)
 		}
 	}
 	b.WriteString("\nCon estos fragmentos no puedo afirmar cuál es la más barata ni la más cara: no traen precios comparables visibles. Te dejo los enlaces reales para verificarlos y no te invento el orden.")
-	return b.String()
+	return b.String() + registroRuta(intentos)
+}
+
+// datoVisiblePrecios extrae de un fragmento solo lo que el
+// fragmento dice: precio, versión/presentación, envío y fecha.
+// Campo ausente = «no consta» (el fragmento no es la ficha).
+type datoVisible struct{ precio, version, envio, fecha string }
+
+var (
+	versionVisibleRe = regexp.MustCompile(`(?i)\b(?:versión|version|ver\.?|v)\s*\d+(?:\.\d+)*\b|\bpresentación\s+[^,;|]{1,30}|\bpresentacion\s+[^,;|]{1,30}|\b\d+(?:[.,]\d+)?\s*(?:ml|mg|kg|g|l|litros?|unidades?|und\.?|tabletas?|cápsulas?|capsulas?|cm|mm|pulgadas?)\b|\bx\s*\d+\s*(?:unidades?|und\.?)?\b`)
+	envioVisibleRe   = regexp.MustCompile(`(?i)\b(?:envío|envio|domicilio)\b[^,;|]{0,40}`)
+	fechaVisibleRe   = regexp.MustCompile(`(?i)\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2} de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?: de \d{4})?\b|\b(?:actualizado|publicado|vigente hasta|válido hasta|valido hasta)\s+(?:el\s+)?\d{1,2}/\d{1,2}/\d{2,4}\b`)
+)
+
+func datoVisiblePrecios(texto string) datoVisible {
+	d := datoVisible{precio: "no consta", version: "no consta", envio: "no consta", fecha: "no consta"}
+	if m := precioVisibleRe.FindString(texto); m != "" {
+		if _, ok := parsePrecioVisible(m); ok {
+			d.precio = strings.TrimSpace(m)
+		}
+	}
+	if m := versionVisibleRe.FindString(texto); m != "" {
+		d.version = strings.TrimSpace(strings.Trim(m, " .,;"))
+	}
+	if m := envioVisibleRe.FindString(texto); m != "" {
+		// Cortar la frase donde empieza otra idea («envío gratis
+		// en compras desde…» sí es dato; «envío. Precio…» no).
+		m = strings.TrimSpace(strings.Trim(strings.Split(m, ". ")[0], " .,;"))
+		// «con envío» a secas también es dato visible, tal cual.
+		if m != "" {
+			d.envio = m
+		}
+	}
+	if m := fechaVisibleRe.FindString(texto); m != "" {
+		d.fecha = strings.TrimSpace(m)
+	}
+	return d
 }
 
 var precioVisibleRe = regexp.MustCompile(`(?i)(?:\$|COP\s*|USD\s*)\s*\d[\d.,]*|\d[\d.,]*\s*(?:pesos|COP)\b`)
@@ -379,9 +547,12 @@ func celdaTabla(s string, maxRunes int) string {
 func (a *Agent) webStatusLive() Reply {
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	res, provider, err := a.webClient().Search(ctx, "cafe Colombia hoy")
+	res, provider, intentos, err := a.webClient().SearchWithAttempts(ctx, "cafe Colombia hoy")
 	if err == nil && len(res) > 0 {
-		return Reply{Text: fmt.Sprintf("Sí tengo conexión a la web, Lucas, y te lo acabo de probar en vivo: busqué «cafe Colombia hoy» vía %s y volvieron %d resultados reales, el primero %s. Si antes te dije que no, fue un error mío.", provider, len(res), res[0].URL), Route: "web"}
+		return Reply{Text: fmt.Sprintf("Sí tengo conexión a la web, Lucas, y te lo acabo de probar en vivo: busqué «cafe Colombia hoy» vía %s y volvieron %d resultados reales, el primero %s. Si antes te dije que no, fue un error mío.", provider, len(res), res[0].URL) + registroRuta(intentos), Route: "web"}
 	}
-	return Reply{Text: fmt.Sprintf("Sí tengo conexión a la web configurada, Lucas; probé en vivo y el buscador falló esta vez (%v). No es que no tenga web: tengo buscador configurado (%s), pero la consulta no respondió; lo reintento cuando quieras.", err, a.webClient().Status("es")), Route: "web"}
+	if len(intentos) == 0 {
+		intentos = []web.SearchAttempt{{Provider: "sin motores (búsqueda apagada)", Query: "cafe Colombia hoy", Results: 0}}
+	}
+	return Reply{Text: fmt.Sprintf("Sí tengo conexión a la web configurada, Lucas; probé en vivo y el buscador falló esta vez (%v). No es que no tenga web: tengo buscador configurado (%s), pero la consulta no respondió; lo reintento cuando quieras.", err, a.webClient().Status("es")) + registroRuta(intentos), Route: "web"}
 }

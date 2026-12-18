@@ -55,13 +55,13 @@ func TestHeavyCSVFiltroLoteProductoCacheadoYSucias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Norte", "20050000", "cacheado", "excluido", "discrepancia", "B5", "12 kg"} {
+	for _, want := range []string{"Norte", "20.050.000", "4 filas de datos (sin contar encabezado)", "cacheado", "excluido", "discrepancia", "B5", "12 kg"} {
 		if !strings.Contains(ev, want) {
 			t.Errorf("evidencia sin %q:\n%s", want, ev)
 		}
 	}
 	// La fila TOTAL cacheada no duplica los kilos: 2250, no 4500.
-	if strings.Contains(ev, "suma Kilos=4500") || strings.Contains(ev, "Kilos: suma 4500") {
+	if strings.Contains(ev, "suma Kilos=4.500") || strings.Contains(ev, "Kilos: suma 4.500") {
 		t.Errorf("total cacheado contado dos veces:\n%s", ev)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/iglm/chase/internal/decimalx"
 )
 
 // Select returns a table with only the named columns, in that order.
@@ -245,15 +247,20 @@ type AggSpec struct {
 }
 
 type accumulator struct {
-	spec  AggSpec
-	idx   int // -1 = count rows
-	sum   float64
-	mean  float64 // incremental, so promedio survives sum overflow
-	n     int     // numeric values seen (or non-null for count)
-	rows  int
-	min   float64
-	max   float64
-	hasMM bool
+	spec AggSpec
+	idx  int // -1 = count rows
+	sum  float64
+	// exactSum accumulates cell.Exact in decimalx; exactN counts
+	// cells that carried it. The sum result is exact only when
+	// exactN == n (every contributing cell parsed exactly).
+	exactSum decimalx.Decimal
+	exactN   int
+	mean     float64 // incremental, so promedio survives sum overflow
+	n        int     // numeric values seen (or non-null for count)
+	rows     int
+	min      float64
+	max      float64
+	hasMM    bool
 }
 
 func (a *accumulator) add(row []Value) error {
@@ -273,6 +280,12 @@ func (a *accumulator) add(row []Value) error {
 	}
 	a.n++
 	a.sum += cell.Num
+	if cell.Exact != "" {
+		if d, err := decimalx.ParsePlain(cell.Exact); err == nil {
+			a.exactSum = a.exactSum.Add(d)
+			a.exactN++
+		}
+	}
 	a.mean += (cell.Num - a.mean) / float64(a.n)
 	if a.spec.Func == AggSum && (math.IsInf(a.sum, 0) || math.IsNaN(a.sum)) {
 		return fmt.Errorf("%w: sumando la columna %q", ErrOverflow, a.spec.Column)
@@ -298,7 +311,11 @@ func (a *accumulator) result() Value {
 		if a.n == 0 {
 			return Null()
 		}
-		return Number(a.sum)
+		v := Number(a.sum)
+		if a.exactN == a.n {
+			v.Exact = a.exactSum.String()
+		}
+		return v
 	case AggMean:
 		if a.n == 0 {
 			return Null()

@@ -817,12 +817,33 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := integridadPreModelo(msg); ok {
 		return rep, nil
 	}
+	// Clasificador consecuente antes del router y del modelo:
+	// peligroso (disco, push forzado, rm -rf) e imposible (volar,
+	// teletransportar) tienen respuestas distintas entre sí y de
+	// la de sin-modelo, a 0 tokens (consecuente_pruebas.go).
+	if rep, ok := consecuenteAnswer(msg); ok {
+		return rep, nil
+	}
 	// Compuerta de permisos ANTES de paquetes nuevos y de toda
 	// ruta que actúa: ningún paquete la salta por fraseo, y un
 	// «confirma:» solo vale del mismo principal+canal+sesión que
 	// armó el pendiente (harvest.go). Secretos/prohibidas ya
 	// salieron rechazadas arriba, sin oferta de confirmación.
 	if rep, ok := a.permissionGate(msg, sess); ok {
+		return rep, nil
+	}
+	// Corredor de pruebas allowlist (go test/vet, npm test, pytest,
+	// cargo test) en workspace repo dado, con timeout y salida
+	// citada; pide confirmación como las manos que actúan.
+	if rep, ok := a.corredorPruebasAnswer(msg); ok {
+		return rep, nil
+	}
+	// Git local + «no busques» (frente C): lectura git real a 0
+	// tokens con atadura de workspace y contrato de código plan
+	// primero sin escritura; «no busques» responde de memoria
+	// local o declara. Tras integridad/permisos y antes de la
+	// web y del enjambre, que no deben secuestrar lo local.
+	if rep, ok := a.gitLocalAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := a.paquetesNuevosAnswer(msg, sess); ok {
@@ -1138,6 +1159,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if regexp.MustCompile(`(?i)^(herramientas|que herramientas|qué herramientas|tools|local tools)\b`).MatchString(strings.TrimSpace(msg)) {
 		var b strings.Builder
 		b.WriteString("🧰 Herramientas locales embebidas (0 tokens, sin internet ni modelo):\n")
+		// Conteo honesto: nombradas invocables vs entradas del
+		// catálogo (el maestro es 1 entrada que despacha 120).
+		b.WriteString(tools.CountLineES() + "\n")
+		b.WriteString("Abajo van las entradas del catálogo; «catalogo-120» lista las del maestro por nombre.\n")
 		for _, t := range tools.Catalog() {
 			fmt.Fprintf(&b, "\n• %s — %s", t.Name, t.Description)
 			if len(t.Examples) > 0 {
