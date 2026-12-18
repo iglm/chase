@@ -740,7 +740,7 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 // counting one user turn twice.
 func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat string) (Reply, error) {
 	if a.turnDepth > 0 {
-		return a.answerInner(msg, strong, sess)
+		return a.answerInnerConReglasSombra(msg, strong, sess)
 	}
 	// Identidad de confirmación del turno desde el ID de chat
 	// (la sesión puede no existir aún en el primer turno).
@@ -750,7 +750,7 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 		defer func() { a.confirmID = prevConfirmID }()
 	}
 	a.turnDepth++
-	rep, err := a.reservaTurno(msg, func() (Reply, error) { return a.answerInner(msg, strong, sess) })
+	rep, err := a.reservaTurno(msg, func() (Reply, error) { return a.answerInnerConReglasSombra(msg, strong, sess) })
 	a.turnDepth--
 	auditRoute := rep.Route
 	if auditRoute == "" && err != nil {

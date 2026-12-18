@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.02] — Reglas PyBot árbitro en sombra
+
+Árbitro 0 tokens, conocimiento con fuente/vigencia/hash, compositor honesto, curador y seguridad gana. Nota: [docs/version-0.02.md](docs/version-0.02.md)
+
+
 [Español](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
 Autor: Lucas Mateo Tabares Franco · Licencia MIT

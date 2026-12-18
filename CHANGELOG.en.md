@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.02] — PyBot rules arbiter in shadow mode
+
+Zero-token arbiter, sourced expiring hashed knowledge, honest composer, curator, security wins. Note: [docs/version-0.02.en.md](docs/version-0.02.en.md)
+
+
 [Español](CHANGELOG.md) · [English](CHANGELOG.en.md)
 
 Author: Lucas Mateo Tabares Franco · MIT License
