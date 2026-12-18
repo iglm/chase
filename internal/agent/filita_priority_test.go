@@ -86,11 +86,11 @@ func TestFilitaReinicioAvalanchaSinPerdida(t *testing.T) {
 	f.Submit("telegram:7", "telegram:7", "misión larga interrumpida por reinicio", false)
 	<-started
 	f.Submit("telegram:7", "telegram:7", "sin prisa ordena las fotos", false)
-	sink.next(t)
+	<-started
 	f.Submit("telegram:7", "telegram:7", "urgente el dato del camión", false)
-	sink.next(t)
+	<-started
 	f.Submit("telegram:7", "telegram:7", "revisa el costo del abono", false)
-	sink.next(t)
+	<-started
 
 	// Reinicio: nueva Filita, mismo archivo, ejecutor que no bloquea.
 	sink2 := newFilitaSink()

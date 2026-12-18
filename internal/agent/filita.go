@@ -187,13 +187,11 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 	job.Seq = f.seq
 	cf := f.chatLocked(job.Chat)
 	if len(cf.runningJobs) < filitaParallel() {
-		wasBusy := cf.running()
 		cf.runningJobs[job.Seq] = job
 		f.persistLocked()
 		f.mu.Unlock()
-		if wasBusy {
-			f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Desplegué un subagente en paralelo para «%s»: la filita ordena el arranque, no te secuestra. Cada misión termina con su mensaje final y plazo.", job.Label), Route: "filita"})
-		}
+		// Sin acuse de filita: agente normal. El orden/paralelo
+		// se ve en «filita» a demanda, no como ruido por mensaje.
 		go f.work(job.Chat, job)
 		return
 	}

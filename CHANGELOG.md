@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.53.1] — Agente normal: sin ruido de filita
+
+Nota: [docs/version-0.53.1.md](docs/version-0.53.1.md)
+
 ## [0.53.0] — Filita paralela: ordena y despliega subagentes, nunca secuestra
 
 Nota: [docs/version-0.53.0.md](docs/version-0.53.0.md)

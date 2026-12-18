@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.53.1] — Normal agent: no filita chatter
+
+Note: [docs/version-0.53.1.en.md](docs/version-0.53.1.en.md)
+
 ## [0.53.0] — Parallel filita: orders and deploys subagents, never hijacks
 
 Note: [docs/version-0.53.0.en.md](docs/version-0.53.0.en.md)

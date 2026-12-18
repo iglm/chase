@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,11 +52,14 @@ func TestProbarModelosEjecutaNoLista(t *testing.T) {
 
 func TestFilitaPlazoFinalYSigue(t *testing.T) {
 	t.Setenv("CHASE_FILITA_TIMEOUT_SECONDS", "1")
+	var mu sync.Mutex
 	var got []string
 	done := make(chan struct{}, 1)
 	a := &Agent{}
 	f := NewFilita(a, "", func(chat string, rep Reply) {
+		mu.Lock()
 		got = append(got, rep.Text)
+		mu.Unlock()
 		if strings.Contains(rep.Text, "venció su plazo") {
 			done <- struct{}{}
 		}
@@ -74,8 +78,10 @@ func TestFilitaPlazoFinalYSigue(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatalf("la filita no siguió tras el plazo; mensajes=%v", got)
 	}
+	mu.Lock()
 	joined := strings.Join(got, "\n")
-	if !strings.Contains(joined, "venció su plazo") || !strings.Contains(joined, "en paralelo") {
+	mu.Unlock()
+	if !strings.Contains(joined, "venció su plazo") || !strings.Contains(joined, "segunda lista") {
 		t.Fatalf("sin final declarado o sin puesto:\n%s", joined)
 	}
 }

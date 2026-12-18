@@ -190,7 +190,7 @@ func TestFilitaPersistsAndResumesAfterRestart(t *testing.T) {
 	f.Submit("telegram:9", "telegram:9", "misión larga en curso", false)
 	<-started
 	f.Submit("telegram:9", "telegram:9", "petición que debe sobrevivir al reinicio", false)
-	sink.next(t) // acuse; queda persistida en la filita
+	<-started // arranca en paralelo y queda persistida en curso
 
 	// Reinicio: nueva Filita sobre el mismo archivo retoma y resuelve
 	// con el flujo real del agente (sin modelo: respuesta local).
