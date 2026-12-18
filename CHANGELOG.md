@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.51.0] — Experto en plataformas
+
+Nota: [docs/version-0.51.0.md](docs/version-0.51.0.md)
+
 ## [0.50.0] — Auto-mejora Hermes
 
 Nota: [docs/version-0.50.0.md](docs/version-0.50.0.md)

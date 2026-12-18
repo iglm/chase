@@ -6,6 +6,10 @@ Author: Lucas Mateo Tabares Franco · MIT license
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Each release links its full bilingual note in `docs/`.
 
+## [0.51.0] — Platform expert
+
+Note: [docs/version-0.51.0.en.md](docs/version-0.51.0.en.md)
+
 ## [0.50.0] — Hermes self-improvement
 
 Note: [docs/version-0.50.0.en.md](docs/version-0.50.0.en.md)

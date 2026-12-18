@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
@@ -31,9 +32,11 @@ import (
 	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/localmodel"
+	"github.com/iglm/chase/internal/platformexpert"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/swapadv"
 	"github.com/iglm/chase/internal/telegram"
+	"github.com/iglm/chase/internal/termuxexpert"
 	"github.com/iglm/chase/internal/ui"
 	"github.com/iglm/chase/internal/whatsapp"
 )
@@ -70,7 +73,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "plataforma", "plataformas", "termux", "android":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -236,9 +239,23 @@ func main() {
 	// Load chase.env automatically: a Windows/desktop user must
 	// never source env files by hand.
 	envfile.LoadDefault()
+	// En Termux Chase se pone sus propios límites por RAM leída
+	// (contrato termuxexpert), salvo que el dueño ya fijó los suyos.
+	if termuxexpert.InTermux() && os.Getenv("GOMEMLIMIT") == "" {
+		lim := termuxexpert.LimitsFor(termuxexpert.Detect().RAMGB)
+		debug.SetMemoryLimit(int64(lim.GoMemLimitMiB) << 20)
+		if os.Getenv("GOGC") == "" {
+			debug.SetGCPercent(lim.GoGC)
+		}
+	}
 	// Subcommands, Hermes-style: `chase` = terminal chat,
 	// `chase desktop`, `chase setup`, `chase chat`.
 	// chase version|update|help = /version|/update|/help (maraton M-205)
+	if len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h") {
+		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase agent · chase version · chase update · chase help")
+		fmt.Println("Experto en plataformas: chase plataforma y chase termux son diagnóstico solo lectura a 0 tokens.")
+		return
+	}
 	if len(os.Args) > 1 {
 		switch strings.ToLower(os.Args[1]) {
 		case "version", "versión":
@@ -252,10 +269,24 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "plataforma", "plataformas", "termux", "android":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "plataforma" || mode == "plataformas" || mode == "termux" || mode == "android" {
+		// chase plataforma [windows|macos|linux|android|termux|chaseos]
+		// chase termux = diagnóstico experto Android/Termux, 0 tokens.
+		if mode == "termux" || mode == "android" {
+			fmt.Print(termuxexpert.Doctor(termuxexpert.Detect()))
+			return
+		}
+		plat, ramGB, arch := platformexpert.DetectCurrent()
+		if len(os.Args) > 1 {
+			plat = platformexpert.Normalize(os.Args[1])
+		}
+		fmt.Print(platformexpert.Doctor(plat, ramGB, arch))
+		return
 	}
 	if mode == "modelo-local" || mode == "local-model" {
 		if err := runLocalModel(os.Args[1:]); err != nil {

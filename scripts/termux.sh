@@ -12,12 +12,70 @@
 # deja un chase a medias: la versión anterior queda intacta).
 # Deja además `chase-arranque`: wake-lock + límites de celular
 # (perfil Wasm celular, GOMEMLIMIT/GOGC suaves) y wake-unlock al
-# salir. Sin root. Guía ColorOS/Reno7: docs/termux-reno7-coloros.md
+# salir. Sin root y sin proot. Guías: docs/termux-experto.md
+# (Android 11-15, todas las marcas) y docs/plataformas-experto.md.
+# Primer éxito: tras instalar, si el binario trae el doctor
+# (0.51.0+, `chase plataforma`, alias `chase termux`), corre una
+# auditoría SOLO LECTURA que no cambia nada; si no lo trae, lo
+# dice en llano y no falla. Saltarla: CHASE_TERMUX_SIN_AUDITORIA=1.
+# Reversa al Chase anterior:  sh termux.sh revertir
+#   (vuelve a ~/.local/share/chase/chase.anterior sin tocar tu
+#   configuración ni tu cerebro; ver docs/termux-experto.md)
 # Forzar reinstalación: CHASE_TERMUX_FORCE=1 · Arranque al
 # encender con Termux:Boot: CHASE_TERMUX_BOOT=1
 set -eu
 REPO="iglm/chase"
 ASSET="chase-termux-android-arm64.tar.gz"
+DEST="${CHASE_HOME:-$HOME/.local/share/chase}"
+BIN_DIR="${PREFIX:-$HOME/../usr}/bin"
+MARKER="$DEST/.termux-instalado"
+
+# Reversa: vuelve al binario guardado en chase.anterior. Lo
+# conserva intacto (copia, no mueve), guarda el binario que
+# reemplaza como chase.antes-de-revertir y retira el marcador de
+# versión para que la próxima instalación ofrezca la última
+# release otra vez. Configuración y cerebro no se tocan. Va
+# antes de los chequeos de Termux/arquitectura: la reversa y la
+# ayuda deben funcionar siempre, también si algo ya salió mal.
+revertir() {
+  if [ ! -f "$DEST/chase.anterior" ]; then
+    echo "No hay un Chase anterior guardado en $DEST/chase.anterior."
+    echo "Nada que revertir: tu Chase actual quedó como estaba."
+    exit 1
+  fi
+  mkdir -p "$DEST" "$BIN_DIR"
+  if [ -f "$DEST/chase" ]; then
+    cp "$DEST/chase" "$DEST/chase.antes-de-revertir"
+  fi
+  cp "$DEST/chase.anterior" "$DEST/chase.tmp.$$"
+  chmod +x "$DEST/chase.tmp.$$"
+  mv "$DEST/chase.tmp.$$" "$DEST/chase"
+  ln -sf "$DEST/chase" "$BIN_DIR/chase"
+  rm -f "$MARKER"
+  echo "Listo: volviste al Chase anterior."
+  echo "El que reemplazas quedó guardado en $DEST/chase.antes-de-revertir"
+  echo "y chase.anterior sigue intacto, por si quieres repetir la reversa."
+  echo "Tu configuración y tu cerebro no se tocaron."
+  echo "Si luego quieres la última versión otra vez, corre el instalador."
+  exit 0
+}
+
+case "${1:-}" in
+  "") ;;
+  revertir|reversa|volver) revertir ;;
+  ayuda|--help|-h)
+    echo "Instalar o actualizar Chase en Termux:  sh termux.sh"
+    echo "Volver al Chase anterior:               sh termux.sh revertir"
+    echo "Auditoría solo lectura (0.51.0+):       chase plataforma"
+    echo "Guía completa: docs/termux-experto.md en el repo de Chase."
+    exit 0
+    ;;
+  *)
+    echo "No entiendo «$1». Opciones: sin argumentos (instalar), revertir, ayuda." >&2
+    exit 2
+    ;;
+esac
+
 if [ -z "${TERMUX_VERSION:-}" ] && [ ! -d /data/data/com.termux ]; then
   echo "Esto es para Termux en Android. En Linux/macOS usa:"
   echo "  curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh"
@@ -27,9 +85,6 @@ case "$(uname -m)" in
   aarch64|arm64) ;;
   *) echo "Termux en $(uname -m) no tiene instalador Chase (solo arm64)."; exit 1 ;;
 esac
-DEST="${CHASE_HOME:-$HOME/.local/share/chase}"
-BIN_DIR="${PREFIX:-$HOME/../usr}/bin"
-MARKER="$DEST/.termux-instalado"
 mkdir -p "$DEST" "$BIN_DIR"
 
 # Escribe stdin en $1 solo si el contenido cambia (idempotente:
@@ -89,11 +144,58 @@ ya_instalado() {
   [ -x "$DEST/chase" ] && [ -f "$MARKER" ]
 }
 
+# Primer éxito: auditoría SOLO LECTURA del doctor de plataforma,
+# solo si el binario instalado lo trae (0.51.0+). Se detecta en la
+# ayuda para no invocar un comando que un Chase viejo no conoce
+# (podría interpretarlo como un mensaje del chat). Nunca hace
+# fallar la instalación: si la auditoría no existe o no termina,
+# se dice en llano y Chase queda instalado igual.
+primer_exito() {
+  [ -x "$DEST/chase" ] || return 0
+  if [ "${CHASE_TERMUX_SIN_AUDITORIA:-}" = 1 ]; then
+    echo "Auditoría omitida porque lo pediste. Cuando quieras, solo lectura:"
+    echo "  chase plataforma"
+    return 0
+  fi
+  _ayuda=$("$DEST/chase" --help </dev/null 2>/dev/null || true)
+  _doctor=""
+  if printf '%s\n' "$_ayuda" | grep -Eq '(^|[^a-z])plataforma([^a-z]|$)'; then
+    _doctor="plataforma"
+  elif printf '%s\n' "$_ayuda" | grep -Eq '(^|[^a-z])termux([^a-z]|$)'; then
+    _doctor="termux"
+  fi
+  if [ -z "$_doctor" ]; then
+    echo "Tu Chase todavía no trae la auditoría de plataforma (llega en la 0.51.0)."
+    echo "No pasa nada: cuando actualices, tu primer éxito será este comando,"
+    echo "que solo mira y no cambia nada:"
+    echo "  chase plataforma"
+    return 0
+  fi
+  echo ""
+  echo "Tu primer éxito: una auditoría de tu teléfono, solo lectura."
+  echo "No cambia nada, no borra nada. Esto es lo que ve Chase:"
+  echo ""
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 60 "$DEST/chase" "$_doctor" </dev/null && _ok=1 || _ok=0
+  else
+    "$DEST/chase" "$_doctor" </dev/null && _ok=1 || _ok=0
+  fi
+  echo ""
+  if [ "$_ok" = 1 ]; then
+    echo "Listo. Eso fue solo mirar: tu teléfono quedó igual que antes."
+    echo "Cuando quieras repetirla:  chase plataforma"
+  else
+    echo "La auditoría no terminó, pero Chase quedó instalado igual."
+    echo "Pruébala luego a mano:  chase plataforma"
+  fi
+}
+
 conservar_y_salir() {
   instalar_arranque
   ln -sf "$DEST/chase" "$BIN_DIR/chase"
   echo "$1"
-  echo "Arranca con:  chase-arranque        (wake-lock + límites de celular)"
+  primer_exito
+  echo "Arranca con:  chase-arranque   (sigue vivo con la pantalla apagada)"
   exit 0
 }
 
@@ -179,15 +281,24 @@ ln -sf "$DEST/chase" "$BIN_DIR/chase"
 printf '%s %s\n' "$TAG" "$EXPECTED" > "$MARKER.tmp.$$"
 mv "$MARKER.tmp.$$" "$MARKER"
 instalar_arranque
-echo "Chase $TAG instalado y verificado en $BIN_DIR/chase (SHA-256 $EXPECTED)."
+echo "Listo: Chase $TAG quedó instalado y verificado."
+primer_exito
 echo ""
-echo "Siguiente paso, una sola vez:  chase setup"
-echo "Para que siga vivo con la pantalla apagada:  chase-arranque"
-echo "  (pide wake-lock, baja memoria/Wasm a perfil celular y suelta al salir)"
-echo "En ColorOS (p. ej. Reno7) además: icono de Termux presionado ->"
-echo "  Información de la app -> Uso de batería -> actividad en segundo"
-echo "  plano permitida; Ajustes -> Aplicaciones -> Inicio automático ->"
-echo "  Termux; y bloquea Termux con el candado en apps recientes."
-echo "Guía completa: docs/termux-reno7-coloros.md en el repo de Chase."
+echo "Ahora, en orden:"
+echo "  1. Una sola vez:  chase setup"
+echo "  2. Para hablar con Chase:  chase"
+echo "  3. Para que siga vivo con la pantalla apagada:  chase-arranque"
+echo ""
+echo "Un ajuste en tu teléfono, para que Android no duerma a Termux:"
+echo "  Ajustes -> Aplicaciones -> Termux -> Batería -> Sin restricciones,"
+echo "  y permite su inicio automático. El camino exacto por marca"
+echo "  (Samsung, Xiaomi, Motorola, OPPO, Realme, Vivo, Pixel) está en"
+echo "  docs/termux-experto.md del repo de Chase."
+if [ -f "$DEST/chase.anterior" ]; then
+  echo ""
+  echo "¿Algo salió mal con esta versión? Vuelve a la anterior con:"
+  echo "  sh termux.sh revertir"
+  echo "  (o a mano: cp $DEST/chase.anterior $DEST/chase)"
+fi
 [ -f "$DEST/uninstall.sh" ] && echo "Desinstalar:  sh $DEST/uninstall.sh"
 exit 0

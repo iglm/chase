@@ -840,6 +840,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := reno7Answer(msg); ok {
 		return rep, nil
 	}
+	if rep, ok := plataformaAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.busquedaVivaAnswer(msg); ok {
 		return rep, nil
 	}
