@@ -35,9 +35,26 @@ talk to the model.*
 
 ## 🧪 Adversarial benchmark: 1,000/1,000
 
-On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.01 publishing).
+On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.04 deployed; new 0.01–0.04 series, latest release only).
 
 
+
+
+## 🚀 What's new in 0.01–0.04 (new series, 0.04 deployed)
+
+By order of Lucas Mateo Tabares Franco (2026-12-18) the previous releases were deleted and numbering started over: **0.01 → 0.02 → 0.03 → 0.04**, and only the latest release stays published. Per-version notes in [CHANGELOG.en.md](CHANGELOG.en.md) and [docs/version-0.04.en.md](docs/version-0.04.en.md).
+
+- **0.02 · PyBot rules, shadow referee**: a deterministic 0-token referee watches every turn, logs it and leaves a truthful footer, but never hijacks or blocks the conversation; safety and anti-injection always win, knowledge travels as data with source, validity and hash and fails closed if expired or unsourced, and a curator prunes the excess ([PyBot rules](docs/reglas-pybot.en.md)).
+- **0.03 · Fluid-conversation condensate, model-first**: the model converses, tools are the hands and rules accelerate without gatekeeping; four-layer memory (history, state, structured summary and long term), 12 broad hands, follow-ups that inherit typed state with its origin, validated idempotent tool calls with timeouts, and never silence: failures are declared ([fluid conversation](docs/conversacion-fluida.en.md)).
+- **0.04 · Desktop control center**: `chase desktop` is a control center inspired by Hermes without copying its code, with **102 wired buttons** for the little queue, tools, memory, files and budget, sessions you can duplicate, clear and export, system theme, shortcuts and accessibility, and anti-symlink, anti-secret file confinement ([desktop](docs/desktop-chats.en.md)).
+- **Parallel subagent little queue that never blocks**: ask for something else while it works and it acknowledges instantly with your place in line, quick deterministic work resolves at 0 tokens without stopping the mission, different chats run in parallel and, inside a mission, the swarm parallelizes independent parts ([little queue](docs/filita.en.md) · [swarm](docs/swarm-subagentes.en.md)).
+- **Expert on Termux and every platform**: read-only audit first (`chase plataforma`, alias `chase termux`), reversible confirmed changes, no root and no proot, and per-platform guides for PC, server, USB and phone ([Termux expert](docs/termux-experto.en.md) · [every platform](docs/plataformas-experto.en.md)).
+- **Web search first**: for a current-events question Chase searches the web before answering, with a second engine and query reformulation if the first fails, cites the sources used and a gate blocks invented citations; with no live source, it says so instead of filling in.
+- **Live-catalog fallback**: the fallback chain is built from the models actually available in your API's live catalog, probe-verified (strong → cheap → local → rules); over the API there is one visible model, `chase`, scaling internally.
+- **Wasm plasmids**: small portable skills in a WebAssembly box (wazero, pure Go) with manifest, SHA-256 and allowlisted capabilities; no network, no files, no secrets, memory and time caps, 0 tokens ([Wasm plasmids](docs/plasmidos-wasm.en.md)).
+- **Hermes-style self-improvement, with brakes**: Chase can propose and prepare improvements to itself, but nothing consequential is applied without the owner's confirmation, the producer never approves itself and every improvement is tested with evidence before it is sealed.
+
+**Honest status of the series**: no APK is published (keystore blocker; on Android use Termux or Telegram/WhatsApp), the ISO/ChaseOS is validated in a virtual machine and **untested on real hardware**, and the Termux package is **untested on a real OPPO Reno7** or on every model of every brand: your phone's audit rules over what the guide assumes. Full picture in [docs/ESTADO.en.md](docs/ESTADO.en.md).
 
 <div align="center">
 
@@ -62,7 +79,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — direct APK
 
-**[⬇️ Download Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)**
+**Android: current APK not published (keystore blocker); use Termux or WhatsApp/Telegram**
 · Every platform and version:
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -71,7 +88,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Your device | Download | Then |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Unzip and run `chase.exe setup`; then `chase.exe` |
-| 🤖 Android (phone) | APK no publicado aún — Termux | Install the APK and open Chase |
+| 🤖 Android (phone) | APK no publicado aún — Termux | Use Termux or Telegram/WhatsApp |
 | 💾 Portable USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Extract to USB, open the Telegram/Desktop launcher; guide: [docs/usb-portable.en.md](docs/usb-portable.en.md) |
 | 🐶 Mini OS USB | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Boot an x86_64 PC from USB into minimal Alpine with Chase on console; guide: [docs/usb-mini-sistema-operativo.en.md](docs/usb-mini-sistema-operativo.en.md) |
 | 🐧 Linux PC/server | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Unzip (or `sudo apt install ./chase-linux-amd64.deb`) and `chase setup` |
@@ -208,8 +225,11 @@ client stays old without knowing.
 
 ![Chase architecture](docs/assets/arquitectura-chase.svg)
 
-1. **Deterministic router** — time, date, status, budget and
-   memory search without a model.
+1. **Model-first fluid conversation with a shadow referee** —
+   the model converses, PyBot rules accelerate without
+   gatekeeping and deterministic work (time, date, status,
+   budget, memory) resolves without a model; for current
+   events, web search first with cited sources.
 2. **Local tools first** — exact calculation, conversion, data,
    documents and planning in Go.
 3. **Brain memory** — `MEMORY.md` index <10 KB + topics +
@@ -244,7 +264,13 @@ client stays old without knowing.
 | Paper trading analytics: rolling correlation, calendar windows, AR(p) baseline, record with costs | Available, analysis/paper only | [docs/TRADING.en.md](docs/TRADING.en.md) |
 | Connectors, MCP and CLI | Available | [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md) |
 | Binance/crypto donations | Active | [Support Chase](#support-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
-| Release history | Up to date | [CHANGELOG.en.md](CHANGELOG.en.md) |
+| PyBot shadow-referee rules (0.02) | Available | [docs/reglas-pybot.en.md](docs/reglas-pybot.en.md) |
+| Model-first fluid conversation, 4-layer memory (0.03) | Available | [docs/conversacion-fluida.en.md](docs/conversacion-fluida.en.md) |
+| Desktop control center, 102 wired buttons (0.04) | Available | [docs/desktop-chats.en.md](docs/desktop-chats.en.md) |
+| Parallel subagent little queue, never blocks | Available | [docs/filita.en.md](docs/filita.en.md) · [docs/swarm-subagentes.en.md](docs/swarm-subagentes.en.md) |
+| Termux and every-platform expert | Available | [docs/termux-experto.en.md](docs/termux-experto.en.md) · [docs/plataformas-experto.en.md](docs/plataformas-experto.en.md) |
+| Wasm plasmids in an isolated box, 0 tokens | Available | [docs/plasmidos-wasm.en.md](docs/plasmidos-wasm.en.md) |
+| Release history | Up to date (0.04) | [CHANGELOG.en.md](CHANGELOG.en.md) |
 
 ## What is in the backpack
 
@@ -458,9 +484,13 @@ Details, optional engines and limits:
 
 ## Frontend, connectors and MCP
 
-`chase desktop` is the full interface with wired buttons: main
-chat and parallel chats, connectors and MCP servers addable from
-the interface itself, graph, notes and settings. Guide:
+Since 0.04 `chase desktop` is a control center inspired by
+Hermes without copying its code, with **102 wired buttons** for
+the little queue, tools, memory, files and budget, sessions you
+can duplicate, clear and export, system theme, shortcuts and
+accessibility: main chat and parallel chats, connectors and MCP
+servers addable from the interface itself, graph, notes and
+settings. Guide:
 [docs/desktop-chats.en.md](docs/desktop-chats.en.md) ·
 [docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md).
 
@@ -512,7 +542,10 @@ covert shell), and whatever the provider/model refuses is declared
 as its decision, undisguised:
 [docs/sin-filtros-propios.en.md](docs/sin-filtros-propios.en.md).
 
-Declared pending items: dedicated WhatsApp number for real
+Declared pending items: **no published APK (keystore
+blocker)**, **ISO/ChaseOS untested on real hardware** (validated
+in a virtual machine) and **Termux untested on a real OPPO
+Reno7**, dedicated WhatsApp number for real
 sending, voice/OCR test on the owner's real phone, iPhone
 designed but not built —needs Mac/Xcode—, locally signed APK
 —no Play Store; Chase depends on no store— and the real

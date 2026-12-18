@@ -30,9 +30,26 @@
 
 ## 🧪 敵対的ベンチマーク：1,000/1,000
 
-2026-12-17、Chase はコンパイル済みバイナリに対する実敵対テストに合格しました：**有料モデル（7API）1,000/1,000、ローカルモデル 1,000/1,000**（Qwen2.5-1.5B + llama.cpp、Ollama 不要）、10 カテゴリ × 100 ケース、さらに**隠しホールドアウト両エンジン 100/100**と重タスク 30/30（500,001 行 CSV、200 ページ文書、10 万行ログ）。Go が計算・検索・集計する領域ではローカルは有料と互角で、1.5B の上限は長文の自由生成です。正直な状態：Linux + Telegram はバッテリーテスト済み、ChaseOS は VM 検証済み、実機は未検証。ダウンロード：[最新リリース](https://github.com/iglm/chase/releases/latest)（0.01 公開中）。
+2026-12-17、Chase はコンパイル済みバイナリに対する実敵対テストに合格しました：**有料モデル（7API）1,000/1,000、ローカルモデル 1,000/1,000**（Qwen2.5-1.5B + llama.cpp、Ollama 不要）、10 カテゴリ × 100 ケース、さらに**隠しホールドアウト両エンジン 100/100**と重タスク 30/30（500,001 行 CSV、200 ページ文書、10 万行ログ）。Go が計算・検索・集計する領域ではローカルは有料と互角で、1.5B の上限は長文の自由生成です。正直な状態：Linux + Telegram はバッテリーテスト済み、ChaseOS は VM 検証済み、実機は未検証。ダウンロード：[最新リリース](https://github.com/iglm/chase/releases/latest)（0.04 展開済み。新シリーズ 0.01–0.04、最新リリースのみ）。
 
 
+
+
+## 🚀 0.01–0.04 の新機能（新シリーズ、0.04 展開済み）
+
+Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリースは削除され、番号は最初から振り直されました：**0.01 → 0.02 → 0.03 → 0.04**、公開されるのは最新リリースのみです。バージョン別ノートは [CHANGELOG.md](CHANGELOG.md) と [docs/version-0.04.md](docs/version-0.04.md) にあります。
+
+- **0.02 · PyBot ルール、影の審判**：0 トークンの決定論的審判が各ターンを観察し、記録して真実のフッターを残しますが、会話を乗っ取ったりブロックしたりしません。安全と反インジェクションが常に勝ち、知識は出典・有効期限・ハッシュ付きデータとして運ばれ、期限切れや出典なしでは閉じて失敗し、キュレーターが余分を刈り込みます（[PyBot ルール](docs/reglas-pybot.md)）。
+- **0.03 · 流暢な会話の凝縮、モデル優先**：モデルが会話し、ツールが手となり、ルールは門番にならず加速します。4層メモリ（履歴、状態、構造化要約、長期）、12 の広い手、起源付き型付き状態を継承するフォローアップ、検証済みで冪等なタイムアウト付きツール呼び出し、そして決して沈黙しません：失敗は宣言されます（[流暢な会話](docs/conversacion-fluida.md)）。
+- **0.04 · デスクトップ制御センター**：`chase desktop` は Hermes に触発されつつコードをコピーしない制御センターで、フィリタ、ツール、メモリ、ファイル、予算のための**配線済みボタン 102 個**、複製・消去・エクスポートできるセッション、システムテーマ、ショートカットとアクセシビリティ、反シンボリックリンク・反秘密のファイル封じ込めを備えます（[デスクトップ](docs/desktop-chats.md)）。
+- **決してブロックしない並列サブエージェント・フィリタ**：作業中に別のことを頼むと、列での位置とともに即座に受領確認し、速い決定論的作業はミッションを止めず 0 トークンで解決し、異なるチャットは並列に走り、ミッション内では群れが独立部分を並列化します（[フィリタ](docs/filita.md) · [群れ](docs/swarm-subagentes.md)）。
+- **Termux と全プラットフォームの専門家**：まず読み取り専用監査（`chase plataforma`、別名 `chase termux`）、可逆で確認済みの変更、root も proot も不要、PC・サーバー・USB・電話向けプラットフォーム別ガイド（[Termux 専門家](docs/termux-experto.md) · [全プラットフォーム](docs/plataformas-experto.md)）。
+- **まずウェブ検索**：時事的な質問には、Chase は答える前にウェブを検索し、最初のエンジンが失敗すれば第二のエンジンとクエリ言い換えを使い、使用した出典を引用し、門が捏造引用をブロックします。生きた出典がなければ、埋めずにそう宣言します。
+- **ライブカタログによるフォールバック**：フォールバック連鎖は API のライブカタログで実際に利用可能なモデルから構築され、プローブで検証されます（強 → 安価 → ローカル → ルール）。API では見えるモデルは `chase` のみで、内部でスケールします。
+- **Wasm プラスミド**：マニフェスト、SHA-256、許可能力付きの WebAssembly ボックス（wazero、純 Go）内の小さな携帯スキル。ネットワークなし、ファイルなし、秘密なし、メモリと時間の上限付き、0 トークン（[Wasm プラスミド](docs/plasmidos-wasm.md)）。
+- **ブレーキ付き Hermes 式自己改善**：Chase は自身の改善を提案・準備できますが、結果を伴うものは所有者の確認なしに適用されず、生産者は決して自己承認せず、各改善は封印前に証拠でテストされます。
+
+**シリーズの正直な状態**：APK は公開されていません（keystore の壁。Android では Termux か Telegram/WhatsApp を使用）、ISO/ChaseOS は仮想マシンで検証済みで**実機未検証**、Termux パッケージは**実物の OPPO Reno7 未検証**で各ブランド各モデルでも未検証です：電話の監査がガイドの想定に優先します。全体像は [docs/ESTADO.md](docs/ESTADO.md) にあります。
 
 <div align="center">
 
@@ -56,7 +73,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — 直接APK
 
-**[⬇️ Chase.apkをダウンロード](https://github.com/iglm/chase/releases/latest/download/Chase.apk)**
+**Android：現在の APK は未公開（keystore の壁）。Termux か WhatsApp/Telegram を使用**
 · すべてのプラットフォームとバージョン：
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -65,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | あなたの機器 | ダウンロード | すること |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解凍して`chase.exe setup`を実行；次に`chase.exe` |
-| 🤖 Android（電話） | APK no publicado aún — Termux | APKをインストールしてChaseを開く |
+| 🤖 Android（電話） | APK no publicado aún — Termux | Termux か Telegram/WhatsApp を使用 |
 | 💾 ポータブルUSB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USBに解凍し、Telegram/Desktopランチャーを開く；ガイド：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USBミニOS | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 最小AlpineとコンソールのChaseでUSBからx86_64 PCを起動；ガイド：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/サーバ | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解凍（または`sudo apt install ./chase-linux-amd64.deb`）して`chase setup` |

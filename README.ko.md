@@ -30,9 +30,26 @@
 
 ## 🧪 적대적 벤치마크: 1,000/1,000
 
-2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.01 게시 중).
+2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.04 배포됨. 새 시리즈 0.01–0.04, 최신 릴리스만).
 
 
+
+
+## 🚀 0.01–0.04 새 기능 (새 시리즈, 0.04 배포됨)
+
+Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭제되고 번호가 다시 시작되었습니다: **0.01 → 0.02 → 0.03 → 0.04**, 최신 릴리스만 공개됩니다. 버전별 노트는 [CHANGELOG.md](CHANGELOG.md)와 [docs/version-0.04.md](docs/version-0.04.md)에 있습니다.
+
+- **0.02 · PyBot 규칙, 그림자 심판**: 0토큰 결정론적 심판이 매 턴을 관찰하고 기록하며 진실한 푸터를 남기지만, 대화를 납치하거나 막지 않습니다. 안전과 안티 인젝션이 항상 이기고, 지식은 출처·유효기간·해시가 있는 데이터로 이동하며 만료되거나 출처가 없으면 닫혀 실패하고, 큐레이터가 과잉을 가지칩니다([PyBot 규칙](docs/reglas-pybot.md)).
+- **0.03 · 유창한 대화 응축, 모델 우선**: 모델이 대화하고 도구가 손이며 규칙은 문지기가 되지 않고 가속합니다. 4층 메모리(기록, 상태, 구조화된 요약, 장기), 12개의 넓은 손, 출처가 있는 타입 상태 를 상속하는 후속 질문, 검증되고 멱등하며 타임아웃이 있는 도구 호출, 그리고 결코 침묵하지 않습니다: 실패는 선언됩니다([유창한 대화](docs/conversacion-fluida.md)).
+- **0.04 · 데스크톱 제어 센터**: `chase desktop`은 Hermes에서 영감을 받았으나 코드를 복사하지 않은 제어 센터로, 작은 대기열·도구·메모리·파일·예산을 위한 **연결된 버튼 102개**, 복제·지우기·내보내기가 가능한 세션, 시스템 테마, 단축키와 접근성, 안티 심링크·안티 비밀 파일 격리를 갖춥니다([데스크톱](docs/desktop-chats.md)).
+- **결코 막지 않는 병렬 서브에이전트 작은 대기열**: 작업 중 다른 것을 요청하면 줄에서의 위치와 함께 즉시 접수 확인하고, 빠른 결정론적 작업은 미션을 멈추지 않고 0토큰으로 해결되며, 서로 다른 채팅은 병렬로 실행되고, 미션 안에서는 무리가 독립 부분을 병렬화합니다([작은 대기열](docs/filita.md) · [무리](docs/swarm-subagentes.md)).
+- **Termux와 모든 플랫폼 전문가**: 먼저 읽기 전용 감사(`chase plataforma`, 별칭 `chase termux`), 되돌릴 수 있고 확인된 변경, root도 proot도 불필요, PC·서버·USB·전화를 위한 플랫폼별 가이드([Termux 전문가](docs/termux-experto.md) · [모든 플랫폼](docs/plataformas-experto.md)).
+- **웹 검색 먼저**: 시사 질문에는 Chase가 답하기 전에 웹을 검색하고, 첫 엔진이 실패하면 두 번째 엔진과 질의 재구성을 사용하며, 사용한 출처를 인용하고, 문이 조작된 인용을 막습니다. 살아 있는 출처가 없으면 채우지 않고 그렇게 선언합니다.
+- **라이브 카탈로그 폴백**: 폴백 체인은 API 라이브 카탈로그에서 실제로 사용 가능한 모델로 구축되며 프로브로 검증됩니다(강함 → 저렴 → 로컬 → 규칙). API에서는 보이는 모델이 `chase` 하나뿐이며 내부에서 확장됩니다.
+- **Wasm 플라스미드**: 매니페스트, SHA-256, 허용된 기능을 갖춘 WebAssembly 상자(wazero, 순수 Go) 속 작은 휴대용 스킬. 네트워크 없음, 파일 없음, 비밀 없음, 메모리와 시간 상한, 0토큰([Wasm 플라스미드](docs/plasmidos-wasm.md)).
+- **브레이크가 있는 Hermes식 자기 개선**: Chase는 자체 개선을 제안하고 준비할 수 있지만, 결과가 따르는 것은 소유자 확인 없이 적용되지 않고, 생산자는 결코 스스로 승인하지 않으며, 각 개선은 봉인 전에 증거로 테스트됩니다.
+
+**시리즈의 정직한 상태**: APK는 공개되지 않았습니다(keystore 장벽. Android에서는 Termux나 Telegram/WhatsApp 사용), ISO/ChaseOS는 가상 머신에서 검증되었고 **실제 하드웨어에서는 미검증**이며, Termux 패키지는 **실제 OPPO Reno7에서 미검증**이고 각 브랜드 각 모델에서도 미검증입니다: 전화의 감사가 가이드의 가정에 우선합니다. 전체 그림은 [docs/ESTADO.md](docs/ESTADO.md)에 있습니다.
 
 <div align="center">
 
@@ -56,7 +73,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — 직접 APK
 
-**[⬇️ Chase.apk 다운로드](https://github.com/iglm/chase/releases/latest/download/Chase.apk)**
+**Android: 현재 APK 미공개(keystore 장벽). Termux나 WhatsApp/Telegram 사용**
 · 모든 플랫폼과 버전:
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -65,7 +82,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 당신의 장비 | 다운로드 | 무엇을 하는가 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 압축을 풀고 `chase.exe setup` 실행; 그다음 `chase.exe` |
-| 🤖 Android (전화) | APK no publicado aún — Termux | APK를 설치하고 Chase 열기 |
+| 🤖 Android (전화) | APK no publicado aún — Termux | Termux나 Telegram/WhatsApp 사용 |
 | 💾 휴대용 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB에 압축을 풀고 Telegram/Desktop 런처 열기; 안내: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 미니 운영체제 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 최소 Alpine과 콘솔 속 Chase로 USB에서 x86_64 PC 부팅; 안내: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/서버 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 압축 풀기(또는 `sudo apt install ./chase-linux-amd64.deb`)와 `chase setup` |
