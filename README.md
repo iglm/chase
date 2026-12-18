@@ -32,7 +32,7 @@ busca en su memoria… y solo si hace falta, habla con el modelo.*
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (v0.38.0 en publicación).
+El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago en la nube y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest).
 
 
 
