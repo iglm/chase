@@ -35,6 +35,9 @@ func (a *Agent) paquetesNuevosAnswer(msg string, sess *session.Session) (Reply, 
 		return Reply{}, false // documento pegado: lo procesa longTextAnswer
 	}
 	low := normLow(msg)
+	if rep, ok := a.automejoraAnswer(msg, sess); ok {
+		return rep, true
+	}
 	if rep, ok := a.cosechaAnswer(msg, sess); ok {
 		return rep, true
 	}

@@ -24,3 +24,11 @@ func TestCosechaCableadaExtremoAExtremo(t *testing.T) {
 		t.Fatalf("mapa: %+v %v", rep, ok)
 	}
 }
+
+func TestAutomejoraCableada(t *testing.T) {
+	a := &Agent{}
+	rep, ok := a.automejoraAnswer("auto-mejora hermes", &session.Session{})
+	if !ok || !strings.Contains(rep.Text, "cuarentena") {
+		t.Fatalf("%+v %v", rep, ok)
+	}
+}
