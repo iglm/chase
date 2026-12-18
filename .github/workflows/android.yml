@@ -27,7 +27,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify android/dist/Chase.apk
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging android/dist/Chase.apk | head -5
           unzip -l android/dist/Chase.apk | grep -E "libchase|classes.dex|AndroidManifest"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Chase-apk
           path: |
