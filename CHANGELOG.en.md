@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.04] — Desktop control center
+
+Wired buttons queue/tools/memory/files/budget, sessions, system theme, accessibility. Note: [docs/version-0.04.en.md](docs/version-0.04.en.md)
+
+
 ## [0.03] — Fluid model-first conversation
 
 Brain, 4-layer memory, 12 hands, follow-up with typed state. Note: [docs/version-0.03.en.md](docs/version-0.03.en.md)

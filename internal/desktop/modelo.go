@@ -11,9 +11,11 @@ import (
 )
 
 func (s *Server) modeloEstado(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
+	s.modeloMu.Lock()
+	defer s.modeloMu.Unlock()
 	st := s.Agent.ProviderState()
 	out := map[string]any{"estado": st}
 	if r.URL.Query().Get("modelos") == "1" {
@@ -36,34 +38,40 @@ type modeloReq struct {
 }
 
 func (s *Server) modeloProveedor(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
 		return
 	}
 	var req modeloReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == "" {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil || req.ID == "" {
 		http.Error(w, "id de proveedor requerido", http.StatusBadRequest)
 		return
 	}
+	s.modeloMu.Lock()
+	defer s.modeloMu.Unlock()
 	msg := s.Agent.SwitchProvider(req.ID)
 	writeJSON(w, map[string]any{"mensaje": msg, "estado": s.Agent.ProviderState()})
 }
 
 func (s *Server) modeloModelo(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
 		return
 	}
 	var req modeloReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == "" {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil || req.ID == "" {
 		http.Error(w, "id de modelo requerido", http.StatusBadRequest)
 		return
 	}
+	s.modeloMu.Lock()
+	defer s.modeloMu.Unlock()
 	msg := s.Agent.SwitchModel(req.ID, req.Fuerte)
 	writeJSON(w, map[string]any{"mensaje": msg, "estado": s.Agent.ProviderState()})
 }
 
 func (s *Server) modeloProbar(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
 		return
 	}
+	s.modeloMu.Lock()
+	defer s.modeloMu.Unlock()
 	writeJSON(w, map[string]any{"mensaje": s.Agent.TestProvider(), "estado": s.Agent.ProviderState()})
 }

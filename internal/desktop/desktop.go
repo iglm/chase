@@ -25,6 +25,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -49,6 +50,11 @@ type Server struct {
 	// /v1 API (CHASE_AGENT_API_TOKEN). Empty = loopback only.
 	AgentAPIToken string
 	started       time.Time
+	// modeloMu serializa cambiar proveedor/modelo contra leer su
+	// estado (status/modelo): el Client compartido no tiene mutex
+	// propio y el sondeo del inspector corría contra el cambio.
+	modeloMu sync.Mutex
+	sessOnce sync.Once
 }
 
 func New(a *agent.Agent) *Server {
@@ -147,9 +153,13 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 
 func (s *Server) sessions() *session.Store {
-	if s.Agent.Sessions == nil {
-		s.Agent.Sessions = session.New("")
-	}
+	// Una sola inicialización perezosa: dos peticiones a la vez
+	// con Sessions nil escribían el campo en carrera.
+	s.sessOnce.Do(func() {
+		if s.Agent.Sessions == nil {
+			s.Agent.Sessions = session.New("")
+		}
+	})
 	return s.Agent.Sessions
 }
 
@@ -177,6 +187,21 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/notes", s.notes)
 	mux.HandleFunc("/api/notes/read", s.readNote)
 	mux.HandleFunc("/api/export", s.exportChat)
+	mux.HandleFunc("/api/chats/duplicar", s.duplicarChat)
+	mux.HandleFunc("/api/chats/limpiar", s.limpiarChat)
+	mux.HandleFunc("/api/herramientas", s.herramientas)
+	mux.HandleFunc("/api/herramientas/probar", s.herramientasProbar)
+	mux.HandleFunc("/api/presupuesto", s.presupuesto)
+	mux.HandleFunc("/api/memoria", s.memoria)
+	mux.HandleFunc("/api/archivos", s.archivos)
+	mux.HandleFunc("/api/archivos/leer", s.archivoLeer)
+	mux.HandleFunc("/api/archivos/descargar", s.archivoDescargar)
+	mux.HandleFunc("/api/archivos/crear", s.archivoCrear)
+	mux.HandleFunc("/api/memoria/nota", s.memoriaNota)
+	mux.HandleFunc("/api/herramientas/habilidad", s.habilidadVer)
+	mux.HandleFunc("/api/filita", s.filita)
+	mux.HandleFunc("/api/filita/agregar", s.filitaAgregar)
+	mux.HandleFunc("/api/filita/estado", s.filitaEstado)
 	mux.HandleFunc("/v1/chat/completions", s.openAIChat)
 	mux.HandleFunc("/v1/models", s.openAIModels)
 	// Strict API: every other /v1/* route is 404 JSON (OpenAI
@@ -223,7 +248,7 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 // graph serves the knowledge graph of the cerebro (notes,
 // wikilinks, tags) built locally at 0 tokens for the Grafo section.
 func (s *Server) graph(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
 	g, err := graph.Build(s.Agent.Cerebro)
@@ -236,7 +261,7 @@ func (s *Server) graph(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) connectors(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
 	filter := r.URL.Query().Get("filter")
@@ -446,7 +471,7 @@ func matches(sess *session.Session, q string) bool {
 // chats lists the sidebar (GET /api/chats?q=buscar) or one chat with
 // its turns (GET /api/chats?id=...). The main chat always exists.
 func (s *Server) chats(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
 	store := s.sessions()
@@ -485,10 +510,7 @@ func (s *Server) chats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) newChat(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) || r.Method != http.MethodPost {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method", http.StatusMethodNotAllowed)
-		}
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
 		return
 	}
 	var req struct {
@@ -504,10 +526,7 @@ func (s *Server) newChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renameChat(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) || r.Method != http.MethodPost {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method", http.StatusMethodNotAllowed)
-		}
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
 		return
 	}
 	var req struct {
@@ -515,8 +534,13 @@ func (s *Server) renameChat(w http.ResponseWriter, r *http.Request) {
 		Title string `json:"title"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil ||
-		!strings.HasPrefix(req.ID, parallelPrefix) || strings.TrimSpace(req.Title) == "" {
-		http.Error(w, "solo se renombran chats paralelos, con título", http.StatusBadRequest)
+		(req.ID != MainChatID && !strings.HasPrefix(req.ID, parallelPrefix)) ||
+		strings.TrimSpace(req.Title) == "" {
+		http.Error(w, "solo se renombran el chat principal y los paralelos, con título", http.StatusBadRequest)
+		return
+	}
+	if req.ID != MainChatID && s.sessions().Get(req.ID) == nil {
+		http.Error(w, "chat no encontrado", http.StatusNotFound)
 		return
 	}
 	s.sessions().SetTitle(req.ID, req.Title, false)
@@ -525,10 +549,7 @@ func (s *Server) renameChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteChat(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) || r.Method != http.MethodPost {
-		if r.Method != http.MethodPost {
-			http.Error(w, "method", http.StatusMethodNotAllowed)
-		}
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
 		return
 	}
 	var req struct {

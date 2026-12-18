@@ -286,28 +286,67 @@ body.side-collapsed aside#side{display:none}
  .pill .led,.dot,.ev .led{forced-color-adjust:none;background:Highlight}
  .chat-item.active,.card:hover{outline:2px solid Highlight}
 }
+
+/* ---------- centro de control: filita/memoria/archivos/herramientas/presupuesto ---------- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tbtn,.cbtn{min-height:40px}
+.centro-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.centro-tabs [role="tab"]{border:1px solid var(--line);background:var(--panel2);color:var(--txt);
+border-radius:12px;padding:10px 14px;font-weight:700;min-height:44px}
+.centro-tabs [role="tab"][aria-selected="true"]{background:var(--acc2);border-color:var(--acc)}
+.centro-panel{display:none}.centro-panel.show{display:block}
+.centro-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.mini-card{border:1px solid var(--line);background:var(--panel2);border-radius:15px;padding:13px 14px;line-height:1.45}
+.mini-card h3{margin:0 0 4px;font-size:15.5px}.mini-card p{color:var(--mut);font-size:13px;margin:5px 0}
+.mini-card code{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:1px 6px;font-size:12px}
+.fila-botones{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+table.datos{border-collapse:collapse;width:100%;margin:8px 0;font-size:13.5px}
+table.datos caption{text-align:left;font-weight:700;padding:6px 0}
+table.datos th,table.datos td{border:1px solid var(--line);padding:6px 9px;text-align:right}
+table.datos th:first-child,table.datos td:first-child{text-align:left}
+table.datos th{background:var(--panel2)}
+details.plan{margin-top:12px}details.plan summary{cursor:pointer;font-weight:700}
+details.plan pre{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--line);
+border-radius:13px;padding:12px;line-height:1.55}
+.estado-filita{font-weight:800}.estado-filita.en_progreso{color:var(--acc)}
+.estado-filita.bloqueada{color:var(--bad)}.estado-filita.pausada{color:var(--warn)}
+body.contrast{--bg:#000;--panel:#0a0a0a;--panel2:#161616;--card:#111;--line:#8a8a8a;
+--txt:#fff;--mut:#d8d8d8;--acc:#7ee787;--acc2:#1d4d2a;--warn:#ffe082;--bad:#ff9e9e}
+body.contrast.light{--bg:#fff;--panel:#fff;--panel2:#f2f2f2;--card:#fff;--line:#444;
+--txt:#000;--mut:#222;--acc:#0b5d1e;--acc2:#cdeccd}
+body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{
+animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+@media(max-width:820px){#btnFilita,#btnMemoria,#btnArchivos,#btnPresupuesto,#btnNotas,#btnGrafo{display:none}
+.centro-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
 </style></head><body>
-<a class="skip" href="#contenido">Saltar a la conversación</a><div id="app">
+<a class="skip" href="#contenido">Saltar a la conversación</a>
+<a class="skip" href="#side">Saltar a la lista de chats</a>
+<a class="skip" href="#m">Saltar a escribir un mensaje</a><div id="app">
+<div id="anuncios" class="sr-only" aria-live="polite"></div>
 <header>
 <button id="menuBtn" class="tbtn" aria-label="Abrir lista de chats" aria-expanded="false" aria-controls="side">☰</button>
 <button id="btnSidebar" class="tbtn" title="Mostrar u ocultar la lista de chats (Alt+S)" aria-label="Mostrar u ocultar la lista de chats" aria-expanded="true" aria-controls="side" aria-keyshortcuts="Alt+S">◧</button>
 <div class="brand">
 <div><b>Chase Desktop</b><small>Local en tu computador · lo frecuente cuesta 0 tokens</small></div></div>
 <span class="pill" id="salud" role="status"><span class="led"></span><span id="saludTxt">conectando…</span></span>
-<button class="tbtn primary" id="btnNuevo">＋ Nuevo chat</button>
-<button class="tbtn" id="btnGrafo">🕸 Grafo</button>
-<button class="tbtn" id="btnTools">🧰 Herramientas</button>
-<button class="tbtn" id="btnConn">🔌 Conectores</button>
-<button class="tbtn" id="btnStatus">📊 Estado</button>
-<button class="tbtn" id="btnNotas">📓 Notas</button>
+<button class="tbtn primary" id="btnNuevo" title="Nuevo chat paralelo (Alt+N)" aria-keyshortcuts="Alt+N">＋ Nuevo chat</button>
+<button class="tbtn" id="btnGrafo" title="Grafo de interconexiones (Alt+G)" aria-keyshortcuts="Alt+G" aria-pressed="false">🕸 Grafo</button>
+<button class="tbtn" id="btnTools" title="Herramientas locales reales (Alt+H)" aria-keyshortcuts="Alt+H" aria-pressed="false">🧰 Herramientas</button>
+<button class="tbtn" id="btnFilita" title="Filita: cola de misiones (Alt+F)" aria-keyshortcuts="Alt+F" aria-pressed="false">🧭 Filita</button>
+<button class="tbtn" id="btnMemoria" title="Memoria del cerebro (Alt+M)" aria-keyshortcuts="Alt+M" aria-pressed="false">🧠 Memoria</button>
+<button class="tbtn" id="btnArchivos" title="Archivos del cerebro (Alt+A)" aria-keyshortcuts="Alt+A" aria-pressed="false">🗂 Archivos</button>
+<button class="tbtn" id="btnPresupuesto" title="Presupuesto y tokens (Alt+U)" aria-keyshortcuts="Alt+U" aria-pressed="false">🎟 Presupuesto</button>
+<button class="tbtn" id="btnConn" title="Conectores, MCP y CLI" aria-pressed="false">🔌 Conectores</button>
+<button class="tbtn" id="btnStatus" title="Estado y presupuesto (Alt+U)" aria-keyshortcuts="Alt+U">📊 Estado</button>
+<button class="tbtn" id="btnNotas" title="Mis notas (Alt+O)" aria-keyshortcuts="Alt+O" aria-pressed="false">📓 Notas</button>
 <button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)" aria-keyshortcuts="Control+K">⌘ Comandos</button>
 <button class="tbtn" id="btnExportar" title="Descargar este chat en Markdown">⬇ Exportar</button>
-<button class="tbtn" id="btnPanel" title="Panel de estado vivo">📌 Panel</button>
-<button class="tbtn" id="btnAjustes" title="Ajustes de la interfaz">⚙️</button>
+<button class="tbtn" id="btnPanel" title="Panel de estado vivo (Alt+P)" aria-keyshortcuts="Alt+P" aria-expanded="false" aria-controls="inspector">📌 Panel</button>
+<button class="tbtn" id="btnAjustes" title="Ajustes de la interfaz" aria-label="Ajustes de la interfaz">⚙️</button>
 <button class="tbtn" id="btnTema" title="Tema claro u oscuro (Alt+T)" aria-label="Cambiar tema claro u oscuro" aria-pressed="false" aria-keyshortcuts="Alt+T">🌙</button>
 <button class="tbtn" id="btnMenos" title="Letra más pequeña" aria-label="Letra más pequeña">A−</button>
 <button class="tbtn" id="btnMas" title="Letra más grande" aria-label="Letra más grande">A＋</button>
-<button class="tbtn" id="btnAyuda">❓ Ayuda</button>
+<button class="tbtn" id="btnAyuda" title="Ayuda y atajos (Ctrl+/)" aria-keyshortcuts="Control+/">❓ Ayuda</button>
 </header>
 <div id="wrap">
 <aside id="side" aria-label="Chats y accesos rápidos">
@@ -317,11 +356,14 @@ body.side-collapsed aside#side{display:none}
 <p class="sub">Chase ya trabaja en modo local sin clave. Esto solo hace falta si quieres conectar un modelo externo.</p>
 <p class="sub" id="modeloActivo">Cargando estado…</p>
 <label>Proveedor<select id="selProveedor" aria-label="Cambiar de proveedor"></select></label>
-<label>Modelo diario<select id="selModelo" aria-label="Cambiar de modelo"></select></label>
+<label>Modelo diario<select id="selModelo" aria-label="Cambiar de modelo diario"></select></label>
+<label>Modelo fuerte<select id="selModeloFuerte" aria-label="Cambiar de modelo fuerte"></select></label>
 <div class="modelo-btns">
 <button class="cbtn" id="btnCambiarProveedor">Cambiar proveedor</button>
 <button class="cbtn" id="btnCambiarModelo">Cambiar modelo</button>
+<button class="cbtn" id="btnCambiarModeloFuerte">Cambiar modelo fuerte</button>
 <button class="cbtn" id="btnProbarApi">Probar conexión</button>
+<button class="cbtn" id="btnRecargarModelos">↻ Recargar modelos</button>
 </div>
 <p class="sub" id="modeloMsg" role="status"></p>
 </details>
@@ -334,9 +376,12 @@ body.side-collapsed aside#side{display:none}
 <div><h2>Chats paralelos</h2><div id="paralelos"></div>
 <button class="bigbtn" id="nuevo">＋ Nuevo chat paralelo</button></div>
 <div><h2>Accesos rápidos</h2><div class="side-actions">
-<button data-q="herramientas">🧰 Herramientas</button>
-<button data-q="conectores">🔌 Conectores</button>
-<button data-q="status">📊 Status y saldo</button>
+<button data-centro="herramientas">🧰 Herramientas</button>
+<button data-centro="filita">🧭 Filita</button>
+<button data-centro="memoria">🧠 Memoria</button>
+<button data-centro="archivos">🗂 Archivos</button>
+<button data-centro="presupuesto">🎟 Presupuesto</button>
+<button data-accion="conectores">🔌 Conectores</button>
 <button data-q="qué puedes hacer">🐶 ¿Qué puedes hacer?</button>
 <button data-q="estado de campo">🌱 Trabajo de campo</button>
 <button data-q="estado trading">📈 Trading</button>
@@ -348,9 +393,9 @@ body.side-collapsed aside#side{display:none}
 <div id="estado" role="status">Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.</div>
 
 <div id="estadoVivo" aria-label="Estado vivo: proveedor, modelo, presupuesto y ruta">
-<span class="ev" id="evModelo"><span class="led"></span><span>Proveedor <b>cargando…</b></span></span>
-<span class="ev" id="evPresupuesto" title="Presupuesto diario de tokens del modelo"><span>Presupuesto hoy</span><span class="mini" role="progressbar" aria-label="Presupuesto diario usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="evBarra"><i id="evBarraFill"></i></span><b id="evPresupuestoTxt">—</b></span>
-<span class="ev" id="evTokens" title="Tokens de modelo: hoy y en esta sesión desktop">🎟 <span>Hoy <b id="evHoy">0</b> · sesión <b id="evSesion">0</b></span></span>
+<button class="ev" id="evModelo" title="Abrir proveedor y modelo"><span class="led"></span><span>Proveedor <b>cargando…</b></span></button>
+<button class="ev" id="evPresupuesto" title="Abrir presupuesto diario de tokens"><span>Presupuesto hoy</span><span class="mini" role="progressbar" aria-label="Presupuesto diario usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="evBarra"><i id="evBarraFill"></i></span><b id="evPresupuestoTxt">—</b></button>
+<button class="ev" id="evTokens" title="Abrir presupuesto: tokens de hoy y de esta sesión">🎟 <span>Hoy <b id="evHoy">0</b> · sesión <b id="evSesion">0</b></span></button>
 <span class="ev" id="evRuta" title="Ruta de la última respuesta: local a 0 tokens o modelo">🧭 <span>Última ruta <b id="evRutaTxt">—</b></span></span>
 <button class="ev" id="evPanel" title="Abrir el panel de estado vivo (Alt+P)">📌 Panel completo</button>
 </div>
@@ -405,8 +450,8 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div class="crow">
 <button class="cbtn" id="btnAdjuntar" title="Adjuntar un archivo de texto (o arrástralo a la ventana)">📎 Adjuntar</button>
 <button class="cbtn" id="btnPlantillas" title="Plantillas de mensajes útiles">💡 Plantillas</button>
-<button class="cbtn" id="btnMic" title="Dictar por voz si el navegador lo permite">🎙 Dictar</button>
-<button class="cbtn" id="btnFuerte" title="Usar el modelo fuerte solo en este mensaje">💪 Modelo fuerte</button>
+<button class="cbtn" id="btnMic" title="Dictar por voz si el navegador lo permite" aria-pressed="false">🎙 Dictar</button>
+<button class="cbtn" id="btnFuerte" title="Usar el modelo fuerte en tus mensajes" aria-pressed="false">💪 Modelo fuerte</button>
 <button class="cbtn" id="btnLimpiar" title="Limpiar el texto escrito">🧹 Limpiar</button>
 <span class="sp"></span><span id="cuenta">0 caracteres</span>
 <button id="enviar">Enviar ➤</button>
@@ -436,8 +481,8 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <button class="cbtn" id="grafoRecargar">↻ Recargar</button>
 <button class="cbtn" id="grafoVolver">💬 Volver al chat</button>
 </div>
-<canvas id="grafoCanvas"></canvas>
-<div class="info" id="grafoInfo">Cargando grafo local (0 tokens)…</div>
+<canvas id="grafoCanvas" tabindex="0" role="img" aria-label="Grafo visual de notas, enlaces y etiquetas; usa el buscador y el filtro para explorarlo, y el panel de información describe el nodo elegido"></canvas>
+<div class="info" id="grafoInfo" aria-live="polite">Cargando grafo local (0 tokens)…</div>
 </section>
 
 <section class="view" id="viewPanel">
@@ -481,6 +526,93 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div class="info" id="connMsg" style="display:none"></div>
 <div class="info" id="panelBody">Cargando…</div>
 </section>
+
+<section class="view" id="viewCentro" aria-label="Centro de control">
+<div class="centro-tabs" role="tablist" aria-label="Secciones del centro de control">
+<button role="tab" id="tab-filita" data-tab="filita" aria-controls="panel-filita" aria-selected="true">🧭 Filita</button>
+<button role="tab" id="tab-herramientas" data-tab="herramientas" aria-controls="panel-herramientas" aria-selected="false" tabindex="-1">🧰 Herramientas</button>
+<button role="tab" id="tab-memoria" data-tab="memoria" aria-controls="panel-memoria" aria-selected="false" tabindex="-1">🧠 Memoria</button>
+<button role="tab" id="tab-archivos" data-tab="archivos" aria-controls="panel-archivos" aria-selected="false" tabindex="-1">🗂 Archivos</button>
+<button role="tab" id="tab-presupuesto" data-tab="presupuesto" aria-controls="panel-presupuesto" aria-selected="false" tabindex="-1">🎟 Presupuesto</button>
+<button class="cbtn" id="centroVolver">💬 Volver al chat</button>
+</div>
+
+<div class="centro-panel show" id="panel-filita" role="tabpanel" aria-labelledby="tab-filita">
+<div class="tools">
+<input id="filitaTitulo" type="text" placeholder="Nueva misión: qué hay que hacer…" aria-label="Título de la nueva misión" style="flex:1;min-width:200px" maxlength="300">
+<select id="filitaTamano" aria-label="Tamaño de la misión"><option value="S">S · pequeña</option><option value="M" selected>M · mediana</option><option value="L">L · grande</option></select>
+<button class="cbtn" id="btnFilitaAgregar">＋ Agregar a la filita</button>
+<button class="cbtn" id="btnFilitaRecargar">↻ Recargar</button>
+</div>
+<p class="sub" id="filitaConteos" role="status">Cargando la filita real…</p>
+<p class="sub" id="filitaSiguiente"></p>
+<div class="centro-grid" id="filitaLista"></div>
+<details class="plan"><summary>🧭 Plan de la cola (orden y porqué)</summary><pre id="filitaPlan">—</pre></details>
+</div>
+
+<div class="centro-panel" id="panel-herramientas" role="tabpanel" aria-labelledby="tab-herramientas" hidden>
+<div class="tools">
+<input id="herrBuscar" type="search" placeholder="Buscar herramienta: dosis, sha256, fechas…" aria-label="Buscar herramientas" style="flex:1;min-width:200px">
+<select id="herrRiesgo" aria-label="Filtrar por riesgo"><option value="">Todo riesgo</option><option value="bajo">Riesgo bajo</option><option value="medio">Riesgo medio</option><option value="alto">Riesgo alto</option><option value="consecuente">Consecuente</option></select>
+<button class="cbtn" id="btnHerrBuscar">🔎 Buscar</button>
+<button class="cbtn" id="btnHerrRecargar">↻ Recargar</button>
+</div>
+<p class="sub" id="herrResumen" role="status">Cargando el registro real de herramientas…</p>
+<div class="info" id="herrMsg" style="display:none" aria-live="polite"></div>
+<div class="centro-grid" id="herrLista"></div>
+<button class="cbtn" id="btnHerrMas" style="margin-top:10px">Mostrar más herramientas</button>
+<h2>🎓 Habilidades del cerebro</h2>
+<div class="centro-grid" id="herrHabs"></div>
+</div>
+
+<div class="centro-panel" id="panel-memoria" role="tabpanel" aria-labelledby="tab-memoria" hidden>
+<div class="tools">
+<input id="memBuscar" type="search" placeholder="Buscar en tu memoria: café, broca, un nombre…" aria-label="Buscar en la memoria" style="flex:1;min-width:200px">
+<button class="cbtn" id="btnMemBuscar">🔎 Buscar</button>
+<button class="cbtn" id="btnMemRecargar">↻ Estado</button>
+</div>
+<div class="tools">
+<input id="memTitulo" type="text" placeholder="Título de una nota rápida para tu memoria…" aria-label="Título de la nota rápida" style="flex:1;min-width:200px" maxlength="120">
+<button class="cbtn" id="btnMemGuardar">💾 Guardar en memoria</button>
+</div>
+<textarea id="memContenido" rows="3" placeholder="Qué quieres que Chase recuerde (queda como nota en tu cerebro)…" aria-label="Contenido de la nota rápida" style="width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit;margin-bottom:10px"></textarea>
+<div id="memEstado"></div>
+<div class="centro-grid" id="memLista"></div>
+<h2>📓 Notas recientes</h2>
+<div class="centro-grid" id="memRecientes"></div>
+</div>
+
+<div class="centro-panel" id="panel-archivos" role="tabpanel" aria-labelledby="tab-archivos" hidden>
+<div class="tools">
+<input id="arcBuscar" type="search" placeholder="Buscar archivo en tu cerebro…" aria-label="Buscar archivos" style="flex:1;min-width:200px">
+<select id="arcExt" aria-label="Filtrar por extensión"><option value="">Toda extensión</option><option value=".md">.md</option><option value=".txt">.txt</option><option value=".csv">.csv</option><option value=".json">.json</option><option value=".pdf">.pdf</option><option value=".png">.png</option><option value=".jpg">.jpg</option><option value=".xlsx">.xlsx</option><option value=".docx">.docx</option></select>
+<button class="cbtn" id="btnArcBuscar">🔎 Buscar</button>
+<button class="cbtn" id="btnArcRecargar">↻ Recargar</button>
+</div>
+<div class="tools">
+<input id="arcNuevoNombre" type="text" placeholder="Nuevo archivo: notas/idea.md" aria-label="Ruta del nuevo archivo en el cerebro" style="flex:1;min-width:200px">
+<button class="cbtn" id="btnArcCrear">＋ Crear archivo</button>
+</div>
+<textarea id="arcNuevoContenido" rows="3" placeholder="Contenido del nuevo archivo de texto…" aria-label="Contenido del nuevo archivo" style="width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font:inherit;margin-bottom:10px"></textarea>
+<p class="sub" id="arcResumen" role="status">Cargando archivos reales de tu cerebro…</p>
+<div class="centro-grid" id="arcLista"></div>
+<div class="info" id="arcLector" style="display:none" aria-live="polite"></div>
+</div>
+
+<div class="centro-panel" id="panel-presupuesto" role="tabpanel" aria-labelledby="tab-presupuesto" hidden>
+<div class="tools" role="group" aria-label="Ventana del reporte">
+<button class="cbtn" id="presDias7" aria-pressed="false">7 días</button>
+<button class="cbtn on" id="presDias14" aria-pressed="true">14 días</button>
+<button class="cbtn" id="presDias30" aria-pressed="false">30 días</button>
+<button class="cbtn" id="btnPresRecargar">↻ Recargar</button>
+</div>
+<div id="presResumen"></div>
+<div id="presTabla"></div>
+<h2>🧠 Gasto por modelo</h2>
+<div id="presModelos"></div>
+<button class="cbtn" id="btnPresAyuda" style="margin-top:10px">💬 Preguntar cómo cambiar el límite</button>
+</div>
+</section>
 </main>
 <aside id="inspector" aria-label="Panel de estado vivo">
 <h2>📌 Estado vivo · 0 tokens</h2>
@@ -489,7 +621,15 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div class="kv"><span>Usados / límite diario</span><b id="inspTok">—</b></div></div>
 <div><h2>Modelo</h2><div id="inspModelo"></div></div>
 <div><h2>Cerebro y chats</h2><div id="inspCerebro"></div></div>
+<div><h2>Filita</h2><div id="inspFilita"></div></div>
+<p class="sub" id="inspActualizado" role="status"></p>
 <button class="bigbtn" id="inspRefrescar">↻ Actualizar panel</button>
+<button class="bigbtn" id="inspFilitaBtn">🧭 Abrir la filita</button>
+<button class="bigbtn" id="inspHerramientas">🧰 Herramientas</button>
+<button class="bigbtn" id="inspMemoria">🧠 Memoria</button>
+<button class="bigbtn" id="inspArchivos">🗂 Archivos</button>
+<button class="bigbtn" id="inspPresupuesto">🎟 Presupuesto</button>
+<button class="bigbtn" id="inspConectores">🔌 Conectores</button>
 <button class="bigbtn" id="inspNotas">📓 Abrir mis notas</button>
 <button class="bigbtn" id="inspGrafo">🕸 Ver grafo</button>
 <p class="sub">El panel lee el estado real de este Chase en tu computador. Nunca muestra claves.</p>
@@ -498,7 +638,7 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div id="scrim" aria-hidden="true"></div>
 <div id="drop" aria-hidden="true">📎 Suelta el archivo de texto y Chase lo adjunta al mensaje</div>
 
-<dialog id="ayuda"><h2>🐶 Chase Desktop, sin enredos</h2>
+<dialog id="ayuda" aria-labelledby="ayudaTitulo"><h2 id="ayudaTitulo">🐶 Chase Desktop, sin enredos</h2>
 <p><b>Habla normal.</b> No necesitas comandos: escribe como le hablarías a una persona. Lo frecuente
 (cálculos, tus archivos, gráficos, estado) lo hacen las herramientas locales a <b>0 tokens</b>; el modelo
 solo entra cuando hace falta redactar o razonar, y cada respuesta dice su ruta y sus tokens.</p>
@@ -508,45 +648,53 @@ estado y saldo, tema claro/oscuro y tamaño de letra.</p>
 puedes renombrar ✏️ o borrar 🗑 cada chat paralelo. Los canales (Telegram, WhatsApp, terminal) aquí
 son solo visualización.</p>
 <p><b>Atajos:</b> <kbd>Enter</kbd> envía · <kbd>Shift</kbd>+<kbd>Enter</kbd> baja de línea ·
-<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel · <kbd>Alt</kbd>+<kbd>D</kbd> dosis · <kbd>Alt</kbd>+<kbd>C</kbd> cuentas · <kbd>Alt</kbd>+<kbd>Q</kbd> preguntar · <kbd>Alt</kbd>+<kbd>B</kbd> buscar · <kbd>Alt</kbd>+<kbd>S</kbd> lista de chats · <kbd>Alt</kbd>+<kbd>T</kbd> tema · <kbd>Ctrl</kbd>+<kbd>/</kbd> esta ayuda · <kbd>Esc</kbd> cierra paneles. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra o pega un archivo de texto para adjuntarlo. La tira superior muestra proveedor, modelo, presupuesto del día, tokens y la ruta de la última respuesta.</p>
+<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel · <kbd>Alt</kbd>+<kbd>D</kbd> dosis · <kbd>Alt</kbd>+<kbd>C</kbd> cuentas · <kbd>Alt</kbd>+<kbd>Q</kbd> preguntar · <kbd>Alt</kbd>+<kbd>B</kbd> buscar · <kbd>Alt</kbd>+<kbd>S</kbd> lista de chats · <kbd>Alt</kbd>+<kbd>T</kbd> tema · <kbd>Alt</kbd>+<kbd>F</kbd> filita · <kbd>Alt</kbd>+<kbd>H</kbd> herramientas · <kbd>Alt</kbd>+<kbd>M</kbd> memoria · <kbd>Alt</kbd>+<kbd>A</kbd> archivos · <kbd>Alt</kbd>+<kbd>U</kbd> presupuesto · ←/→ entre pestañas del centro · <kbd>Ctrl</kbd>+<kbd>/</kbd> esta ayuda · <kbd>Esc</kbd> cierra paneles. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra o pega un archivo de texto para adjuntarlo. La tira superior muestra proveedor, modelo, presupuesto del día, tokens y la ruta de la última respuesta.</p>
 <p><b>Privacidad:</b> esta pantalla solo escucha en tu propio computador (127.0.0.1) y pide un token
 secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Entendido, a trabajar</button></form>
 </dialog>
-<dialog id="paleta" class="wide"><h2>⌘ Paleta de comandos</h2>
+<dialog id="paleta" class="wide" aria-labelledby="paletaTitulo"><h2 id="paletaTitulo">⌘ Paleta de comandos</h2>
 <input id="paletaInput" type="search" placeholder="Escribe: notas, grafo, gráfico, status, un chat…" aria-label="Buscar comando">
 <div id="paletaLista"></div>
 <p style="color:var(--mut);font-size:13px">↑ ↓ para moverte · Enter para ejecutar · Esc para cerrar</p>
 </dialog>
-<dialog id="ajustes"><h2>⚙️ Ajustes de Chase Desktop</h2>
+<dialog id="ajustes" aria-labelledby="ajustesTitulo"><h2 id="ajustesTitulo">⚙️ Ajustes de Chase Desktop</h2>
 <div class="setrow"><label>Tema</label>
-<button class="cbtn" id="setClaro">☀️ Claro</button><button class="cbtn" id="setOscuro">🌙 Oscuro</button></div>
+<button class="cbtn" id="setClaro">☀️ Claro</button><button class="cbtn" id="setOscuro">🌙 Oscuro</button><button class="cbtn" id="setSistema">🖥 Sistema</button></div>
+<div class="setrow"><label for="setContraste">Alto contraste</label>
+<input type="checkbox" id="setContraste" style="width:22px;height:22px"></div>
+<div class="setrow"><label for="setMovimiento">Reducir movimiento y animaciones</label>
+<input type="checkbox" id="setMovimiento" style="width:22px;height:22px"></div>
 <div class="setrow"><label>Color de acento</label><div class="swatches" id="swatches"></div></div>
-<div class="setrow"><label>Vista compacta (más mensajes en pantalla)</label>
+<div class="setrow"><label for="setCompacto">Vista compacta (más mensajes en pantalla)</label>
 <input type="checkbox" id="setCompacto" style="width:22px;height:22px"></div>
-<div class="setrow"><label>Enter envía el mensaje (si no, Ctrl+Enter)</label>
+<div class="setrow"><label for="setEnter">Enter envía el mensaje (si no, Ctrl+Enter)</label>
 <input type="checkbox" id="setEnter" checked style="width:22px;height:22px"></div>
-<div class="setrow"><label>Mostrar resumen vivo y acciones rápidas</label>
+<div class="setrow"><label for="setCards">Mostrar resumen vivo y acciones rápidas</label>
 <input type="checkbox" id="setCards" checked style="width:22px;height:22px"></div>
 <div class="setrow"><label>Tamaño de letra</label>
 <button class="cbtn" id="setMenos">A−</button><b id="setFs">16</b><button class="cbtn" id="setMas">A＋</button></div>
 <p style="color:var(--mut)">Los ajustes se guardan solo en este computador.</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Guardar y cerrar</button></form>
 </dialog>
-<div id="toast" role="status"></div>
+<div id="toast" aria-hidden="true"></div>
 <script>
 const TOKEN='__TOKEN__';
 let active='desktop:local',chats={},pending={},unread={},localMsgs={},fuerte=false,tokSesion=0,view='chat';
 let pins=new Set();try{pins=new Set(JSON.parse(localStorage.getItem('chase-pins')||'[]'))}catch(e){}
-let adjuntos=[],ultimoUser={},abortActual=null,prefs={enter:true,cards:true,compacto:false};
+let adjuntos=[],ultimoUser={},abortActual=null,prefs={enter:true,cards:true,compacto:false,contraste:false,movimiento:false,tema:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('chase-prefs')||'{}'))}catch(e){}
 function guardarPrefs(){try{localStorage.setItem('chase-prefs',JSON.stringify(prefs))}catch(e){}}
 const $=id=>document.getElementById(id);
 const log=$('log'),m=$('m');
 async function api(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Chase-Token':TOKEN,'Content-Type':'application/json'},opt.headers||{});
 const r=await fetch(path,opt);if(!r.ok)throw new Error(await r.text());return r.json()}
-function esc(t){const d=document.createElement('div');d.textContent=t||'';return d.innerHTML}
-let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');
+function esc(t){const d=document.createElement('div');d.textContent=t||'';
+return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+document.querySelectorAll('.skip').forEach(a=>a.addEventListener('click',()=>{
+ const el=document.querySelector(a.getAttribute('href'));if(el)setTimeout(()=>el.focus(),0)}));
+function anunciar(t){const a=$('anuncios');if(a)a.textContent=t}
+let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');anunciar(t);
 clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3400)}
 /* safe markdown-lite: escape first, then bold/code/links/blocks */
 function inlineMd(s){const BT=String.fromCharCode(96);
@@ -591,8 +739,12 @@ function show(v){view=v;
  $('viewGrafo').classList.toggle('show',v==='grafo');
  $('viewPanel').classList.toggle('show',v==='panel');
  $('viewNotas').classList.toggle('show',v==='notas');
- $('btnNotas').classList.toggle('on',v==='notas');
- $('btnGrafo').classList.toggle('on',v==='grafo');
+ $('viewCentro').classList.toggle('show',v==='centro');
+ const mapa={notas:'btnNotas',grafo:'btnGrafo',panel:'btnConn'};
+ for(const k in mapa){const on=v===k;$(mapa[k]).classList.toggle('on',on);
+  $(mapa[k]).setAttribute('aria-pressed',on?'true':'false')}
+ if(v!=='centro')for(const id of ['btnTools','btnFilita','btnMemoria','btnArchivos','btnPresupuesto']){
+  $(id).classList.remove('on');$(id).setAttribute('aria-pressed','false')}
  if(v==='chat'){const c=chats[active];$('titulo').textContent=c?c.title:'Chat principal';
   $('estado').textContent=(c&&c.readonly)?'Canal, solo visualización: aquí ves el hilo; para hablar usa ese canal o un chat paralelo.'
   :'Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.'}
@@ -615,11 +767,6 @@ function item(c){
   pin.onclick=ev=>{ev.stopPropagation();pins.has(c.id)?pins.delete(c.id):pins.add(c.id);
    try{localStorage.setItem('chase-pins',JSON.stringify(Array.from(pins)))}catch(e){}loadList()};
   row.appendChild(pin);
-  const rn=document.createElement('button');rn.className='iconbtn';rn.textContent='✏️';rn.title='Renombrar chat';rn.setAttribute('aria-label','Renombrar chat '+c.title);
-  rn.onclick=async ev=>{ev.stopPropagation();const t=prompt('Nombre del chat:',c.title);if(!t||!t.trim())return;
-   try{await api('/api/chats/rename',{method:'POST',body:JSON.stringify({id:c.id,title:t.trim()})});
-   toast('Chat renombrado.');loadList();if(active===c.id)$('titulo').textContent=t.trim()}
-   catch(e){toast('No pude renombrar: '+e)}};
   const del=document.createElement('button');del.className='iconbtn';del.textContent='🗑';del.title='Borrar chat paralelo';del.setAttribute('aria-label','Borrar chat '+c.title);
   del.onclick=async ev=>{ev.stopPropagation();
    if(!confirm('¿Borrar el chat «'+c.title+'»? Se borra su hilo de esta pantalla.'))return;
@@ -627,7 +774,33 @@ function item(c){
    delete localMsgs[c.id];toast('Chat borrado.');
    if(active===c.id){active='desktop:local'}loadList().then(()=>openChat(active))}
    catch(e){toast('No pude borrar: '+e)}};
-  row.appendChild(rn);row.appendChild(del)}
+  row.appendChild(del)}
+ if(c.kind==='principal'||c.kind==='paralelo'){
+  const rn=document.createElement('button');rn.className='iconbtn';rn.textContent='✏️';
+  rn.title='Renombrar chat';rn.setAttribute('aria-label','Renombrar chat '+c.title);
+  rn.onclick=async ev=>{ev.stopPropagation();const t=prompt('Nombre del chat:',c.title);
+   if(!t||!t.trim())return;
+   try{await api('/api/chats/rename',{method:'POST',body:JSON.stringify({id:c.id,title:t.trim()})});
+   toast('Chat renombrado.');loadList();if(active===c.id)$('titulo').textContent=t.trim()}
+   catch(e){toast('No pude renombrar: '+e)}};
+  row.appendChild(rn);
+  const dup=document.createElement('button');dup.className='iconbtn';dup.textContent='⧉';
+  dup.title='Duplicar chat';dup.setAttribute('aria-label','Duplicar chat '+c.title);
+  dup.onclick=async ev=>{ev.stopPropagation();
+   try{const n=await api('/api/chats/duplicar',{method:'POST',body:JSON.stringify({id:c.id})});
+   toast('Chat duplicado: «'+n.title+'».');await loadList();openChat(n.id)}
+   catch(e){toast('No pude duplicar: '+e)}};
+  const lim=document.createElement('button');lim.className='iconbtn';lim.textContent='🧹';
+  lim.title='Limpiar turnos de este chat';lim.setAttribute('aria-label','Limpiar turnos del chat '+c.title);
+  lim.onclick=async ev=>{ev.stopPropagation();
+   if(!confirm('¿Limpiar los turnos de «'+c.title+'»? El chat sigue existiendo, vacío.'))return;
+   try{const j=await api('/api/chats/limpiar',{method:'POST',body:JSON.stringify({id:c.id})});
+   delete localMsgs[c.id];toast(j.message);await loadList();if(active===c.id)openChat(c.id)}
+   catch(e){toast('No pude limpiar: '+e)}};
+  const exp=document.createElement('button');exp.className='iconbtn';exp.textContent='⬇';
+  exp.title='Exportar este chat en Markdown';exp.setAttribute('aria-label','Exportar chat '+c.title);
+  exp.onclick=ev=>{ev.stopPropagation();exportarChat(c.id,c.title)};
+  row.appendChild(dup);row.appendChild(lim);row.appendChild(exp)}
  return row}
 function renderList(data){chats={};
  const fill=(id,arr)=>{const el=$(id);el.innerHTML='';
@@ -715,22 +888,27 @@ async function send(q){q=(q||'').trim();
  loadList();cargarStatus();m.focus()}
 /* ---------- quick action cards: real prompts ---------- */
 const CARDS=[
- ['🧰','Herramientas locales','Todo lo que hace a 0 tokens','herramientas'],
- ['📊','Status y saldo','Modelo, tokens y saldo vivo','status'],
- ['🔌','Conectores / MCP / CLI','Qué puede conectar y cómo','conectores'],
+ ['🧰','Herramientas locales','Todo lo que hace a 0 tokens','@centro:herramientas'],
+ ['📊','Status y saldo','Modelo, tokens y saldo vivo','@centro:presupuesto'],
+ ['🔌','Conectores / MCP / CLI','Qué puede conectar y cómo','@conectores'],
  ['🌱','Trabajo de campo','Excel, visitas y viáticos','estado de campo'],
  ['📈','Trading (opcional)','Paper y análisis local','estado trading'],
  ['₿','Estado de Binance','Solo lectura, retiros bloqueados','estado de binance'],
  ['📊','Gráfico de barras','Ejemplo listo, SVG local','grafica de barras: Café=120, Plátano=80, Maíz=45'],
  ['🥧','Gráfico de torta','Porcentajes a 0 tokens','grafica de torta: Café=60, Plátano=40'],
  ['☕','Convertir cargas','Unidades cafeteras','convierte 2 cargas a kilos'],
- ['🕸','Grafo en el chat','Resumen de tu conocimiento','grafo'],
+ ['🕸','Grafo de interconexiones','Notas, enlaces y etiquetas','@grafo'],
  ['🧪','Backtest de ejemplo','Estrategia JSON, sin dinero','backtest ejemplo'],
  ['🐶','¿Qué puedes hacer?','El mapa completo, en natural','qué puedes hacer']];
 CARDS.forEach(c=>{const b=document.createElement('button');b.className='card';
  b.innerHTML='<span class="tag">0 tokens</span><b>'+c[0]+' '+esc(c[1])+'</b><span>'+esc(c[2])+'</span>';
- b.onclick=()=>send(c[3]);$('cardGrid').appendChild(b)});
+ b.onclick=()=>{if(c[3].startsWith('@centro:'))abrirCentro(c[3].slice(8));
+  else if(c[3]==='@conectores')abrirPanel();
+  else if(c[3]==='@grafo')abrirGrafo();
+  else send(c[3])};$('cardGrid').appendChild(b)});
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q));
+document.querySelectorAll('[data-centro]').forEach(b=>b.onclick=()=>abrirCentro(b.dataset.centro));
+document.querySelectorAll('[data-accion="conectores"]').forEach(b=>b.onclick=()=>abrirPanel());
 /* ---------- primer éxito: local sin clave por defecto ---------- */
 function primerPaso(n){$('primerPaso1').hidden=n!==1;$('primerPaso2').hidden=n!==2}
 function cerrarPrimer(estado){$('primerExito').style.display='none';
@@ -764,6 +942,7 @@ m.addEventListener('keydown',e=>{const enviar=prefs.enter
 $('enviar').onclick=()=>send(m.value);
 $('btnLimpiar').onclick=()=>{m.value='';cuenta();m.focus()};
 $('btnFuerte').onclick=()=>{fuerte=!fuerte;$('btnFuerte').classList.toggle('on',fuerte);
+ $('btnFuerte').setAttribute('aria-pressed',fuerte?'true':'false');
  toast(fuerte?'Modelo fuerte activado para tus mensajes.':'Modelo diario otra vez.')};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(!SR){$('btnMic').disabled=true;$('btnMic').title='Este navegador no ofrece dictado por voz.';$('btnMic').style.opacity=.5}
@@ -771,16 +950,20 @@ else{let rec=null;
  $('btnMic').onclick=()=>{if(rec){rec.stop();return}
   rec=new SR();rec.lang='es-CO';rec.interimResults=false;
   rec.onresult=e=>{m.value+=(m.value?' ':'')+e.results[0][0].transcript;cuenta();m.focus()};
-  rec.onend=()=>{rec=null;$('btnMic').classList.remove('rec');$('btnMic').textContent='🎙 Dictar'};
+  rec.onend=()=>{rec=null;$('btnMic').classList.remove('rec');$('btnMic').setAttribute('aria-pressed','false');$('btnMic').textContent='🎙 Dictar'};
   rec.onerror=()=>{toast('No pude dictar: revisa el permiso del micrófono.')};
-  rec.start();$('btnMic').classList.add('rec');$('btnMic').textContent='⏹ Detener'}}
+  rec.start();$('btnMic').classList.add('rec');$('btnMic').setAttribute('aria-pressed','true');$('btnMic').textContent='⏹ Detener'}}
 /* ---------- header actions ---------- */
 async function nuevoChat(){try{const c=await api('/api/chats/new',{method:'POST',body:JSON.stringify({})});
  chats[c.id]=c;await loadList();openChat(c.id);m.focus();toast('Chat paralelo nuevo, listo.')}
  catch(e){toast('No pude crear el chat: '+e)}}
 $('nuevo').onclick=nuevoChat;$('btnNuevo').onclick=nuevoChat;
-$('btnTools').onclick=()=>send('herramientas');
-$('btnStatus').onclick=()=>send('status');
+$('btnTools').onclick=()=>abrirCentro('herramientas');
+$('btnFilita').onclick=()=>abrirCentro('filita');
+$('btnMemoria').onclick=()=>abrirCentro('memoria');
+$('btnArchivos').onclick=()=>abrirCentro('archivos');
+$('btnPresupuesto').onclick=()=>abrirCentro('presupuesto');
+$('btnStatus').onclick=()=>abrirCentro('presupuesto');
 $('btnAyuda').onclick=()=>$('ayuda').showModal();
 $('menuBtn').onclick=()=>$('side').classList.toggle('open');
 /* ---------- conectores / MCP: ver, incluir, probar, activar ---------- */
@@ -876,15 +1059,25 @@ let connT;$('panelFiltro').addEventListener('input',()=>{clearTimeout(connT);con
 $('panelFiltro').addEventListener('keydown',e=>{if(e.key==='Enter')abrirPanel()});
 $('panelVolver').onclick=()=>show('chat');
 /* theme + font size, remembered on this computer */
-function tema(light,guardar){document.body.classList.toggle('light',light);
+const mqTema=window.matchMedia('(prefers-color-scheme: light)');
+function aplicarTema(modo,guardar){prefs.tema=modo;
+ const light=modo==='claro'||(modo==='sistema'&&mqTema.matches);
+ document.body.classList.toggle('light',light);
  $('btnTema').textContent=light?'☀️':'🌙';
  $('btnTema').setAttribute('aria-pressed',light?'true':'false');
+ $('btnTema').title='Tema '+(modo==='sistema'?'del sistema':modo)+' — tocar para cambiar (Alt+T)';
  const tc=document.querySelector('meta[name="theme-color"]');
  if(tc)tc.setAttribute('content',light?'#f2f5f0':'#0e1411');
- if(guardar!==false){try{localStorage.setItem('chase-tema',light?'claro':'oscuro')}catch(e){}}}
+ if(guardar!==false){try{localStorage.setItem('chase-tema',modo)}catch(e){}guardarPrefs()}
+ for(const id of ['setClaro','setOscuro','setSistema']){const el=$(id);if(el){
+  el.classList.toggle('on',el.id==='set'+(modo==='claro'?'Claro':modo==='oscuro'?'Oscuro':'Sistema'));
+  el.setAttribute('aria-pressed',el.classList.contains('on')?'true':'false')}}}
+function tema(light){aplicarTema(light?'claro':'oscuro')}
 $('btnTema').onclick=()=>tema(!document.body.classList.contains('light'));
-try{const t0=localStorage.getItem('chase-tema');
- tema(t0?t0==='claro':window.matchMedia('(prefers-color-scheme: light)').matches,false)}catch(e){}
+if(mqTema.addEventListener)mqTema.addEventListener('change',()=>{
+ if(prefs.tema==='sistema')aplicarTema('sistema',false)});
+try{const t0=localStorage.getItem('chase-tema')||prefs.tema;
+ aplicarTema(t0==='claro'||t0==='oscuro'||t0==='sistema'?t0:'sistema',false)}catch(e){}
 let fs=16;try{fs=parseInt(localStorage.getItem('chase-fs')||'16',10)||16}catch(e){}
 function aplicarFs(){fs=Math.max(13,Math.min(22,fs));
  document.documentElement.style.setProperty('--fs',fs+'px');
@@ -904,24 +1097,39 @@ document.addEventListener('keydown',e=>{
  if(e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();$('qaBuscar').click()}
  if(e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();toggleSidebar()}
  if(e.altKey&&e.key.toLowerCase()==='t'){e.preventDefault();$('btnTema').click()}
+ if(e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();abrirCentro('filita')}
+ if(e.altKey&&e.key.toLowerCase()==='h'){e.preventDefault();abrirCentro('herramientas')}
+ if(e.altKey&&e.key.toLowerCase()==='m'){e.preventDefault();abrirCentro('memoria')}
+ if(e.altKey&&e.key.toLowerCase()==='a'){e.preventDefault();abrirCentro('archivos')}
+ if(e.altKey&&e.key.toLowerCase()==='u'){e.preventDefault();abrirCentro('presupuesto')}
  if((e.ctrlKey||e.metaKey)&&e.key==='/'){e.preventDefault();$('ayuda').showModal()}
  if(e.key==='Escape'){cerrarSideMovil();
   if($('inspector').classList.contains('show'))togglePanel()}});
 async function salud(){try{const r=await fetch('/api/health');const j=await r.json();
   $('salud').classList.remove('off');$('saludTxt').textContent='Chase '+(j.version||'')+' · local OK'}
  catch(e){$('salud').classList.add('off');$('saludTxt').textContent='sin conexión local'}}
-salud();setInterval(salud,20000);
+salud();setInterval(()=>{if(!document.hidden)salud()},20000);
 async function cargarModelo(conModelos){try{const j=await api('/api/modelo'+(conModelos?'?modelos=1':''));const e=j.estado;
 $('modeloActivo').textContent='Activo: '+e.provider+' · diario '+e.model_daily+(e.model_strong?' · fuerte '+e.model_strong:'')+(e.last_fallback?' · '+e.last_fallback:'');
 const sp=$('selProveedor');sp.innerHTML='';for(const o of e.options){const op=document.createElement('option');op.value=o.id;
 op.textContent=o.name+(o.current?' (activo)':o.configured?' (listo)':o.local?' (local)':' (falta '+o.key_env+')');op.selected=o.current;sp.appendChild(op)}
-if(j.modelos){const sm=$('selModelo');sm.innerHTML='';for(const id of j.modelos){const op=document.createElement('option');op.value=id;op.textContent=id;op.selected=id===e.model_daily;sm.appendChild(op)}}
+if(j.modelos){for(const par of [['selModelo',e.model_daily],['selModeloFuerte',e.model_strong]]){
+ const sm=$(par[0]);sm.innerHTML='';for(const id of j.modelos){const op=document.createElement('option');
+ op.value=id;op.textContent=id;op.selected=id===par[1];sm.appendChild(op)}}}
 if(j.modelos_error)$('modeloMsg').textContent='No pude listar modelos de la API activa: '+j.modelos_error+' Puedes cambiar de proveedor arriba.';
 }catch(err){$('modeloActivo').textContent='No pude leer el estado del proveedor: '+err.message}}
 $('btnCambiarProveedor').onclick=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
-$('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
+$('modeloMsg').textContent=j.mensaje;await cargarModelo(true);cargarStatus()}catch(err){$('modeloMsg').textContent=err.message}};
 $('btnCambiarModelo').onclick=async()=>{const id=$('selModelo').value;if(!id){$('modeloMsg').textContent='Primero carga la lista de modelos con Probar conexión.';return}
 try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message}};
+$('btnCambiarModeloFuerte').onclick=async()=>{const id=$('selModeloFuerte').value;
+ if(!id){$('modeloMsg').textContent='Primero carga la lista de modelos con Probar conexión o Recargar modelos.';return}
+ try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id,fuerte:true})});
+ $('modeloMsg').textContent=j.mensaje;await cargarModelo(false);cargarStatus()}
+ catch(err){$('modeloMsg').textContent=err.message}};
+$('btnRecargarModelos').onclick=async()=>{$('modeloMsg').textContent='Recargando la lista real de modelos…';
+ await cargarModelo(true);
+ if(!$('modeloMsg').textContent.includes('No pude'))$('modeloMsg').textContent='Lista de modelos actualizada desde el proveedor activo.'};
 $('btnProbarApi').onclick=async()=>{$('modeloMsg').textContent='Probando conexión (0 tokens)…';try{const j=await api('/api/modelo/probar',{method:'POST',body:'{}'});
 $('modeloMsg').textContent=j.mensaje;await cargarModelo(true)}catch(err){$('modeloMsg').textContent=err.message}};
 cargarModelo(true);
@@ -999,8 +1207,279 @@ $('grafoCentrar').onclick=()=>{grafoScale=1;grafoOX=0;grafoOY=0;dibujarGrafo()};
 $('grafoZoomMas').onclick=()=>{grafoScale=Math.min(4,grafoScale*1.2);dibujarGrafo()};
 $('grafoZoomMenos').onclick=()=>{grafoScale=Math.max(.25,grafoScale/1.2);dibujarGrafo()};
 $('grafoBuscar').addEventListener('input',dibujarGrafo);
+gc.addEventListener('keydown',e=>{const paso=40;
+ if(e.key==='ArrowLeft'){grafoOX+=paso}else if(e.key==='ArrowRight'){grafoOX-=paso}
+ else if(e.key==='ArrowUp'){grafoOY+=paso}else if(e.key==='ArrowDown'){grafoOY-=paso}
+ else if(e.key==='+'||e.key==='='){grafoScale=Math.min(4,grafoScale*1.2)}
+ else if(e.key==='-'){grafoScale=Math.max(.25,grafoScale/1.2)}
+ else if(e.key==='0'){grafoScale=1;grafoOX=0;grafoOY=0}else return;
+ e.preventDefault();dibujarGrafo()});
 $('grafoFiltro').addEventListener('change',dibujarGrafo);
 window.addEventListener('resize',()=>{if(view==='grafo'&&grafoData)prepararGrafo()});
+/* ---------- centro de control: filita/herramientas/memoria/archivos/presupuesto ---------- */
+const CENTRO={filita:['🧭 Filita','Cola real de misiones en disco: agrega, inicia, pausa, bloquea y completa con evidencia. 0 tokens.','btnFilita'],
+herramientas:['🧰 Herramientas','Registro real de herramientas locales y habilidades del cerebro. Probar un ejemplo cuesta 0 tokens.','btnTools'],
+memoria:['🧠 Memoria','Busca en el índice real de tu cerebro: fragmentos citados, sin secretos, a 0 tokens.','btnMemoria'],
+archivos:['🗂 Archivos','Archivos reales de tu carpeta cerebro: leer, adjuntar, preguntar o descargar. Las credenciales ni se listan.','btnArchivos'],
+presupuesto:['🎟 Presupuesto','Ledger real de tokens: hoy, por modelo y por día. Lo local sigue costando 0.','btnPresupuesto']};
+let centroTab='filita',presDias=14;
+function activarTab(tab,focus){centroTab=tab;
+ document.querySelectorAll('.centro-tabs [role="tab"]').forEach(t=>{
+  const on=t.dataset.tab===tab;t.setAttribute('aria-selected',on?'true':'false');
+  t.tabIndex=on?0:-1;if(on&&focus)t.focus()});
+ for(const k in CENTRO){const el=$('panel-'+k);el.classList.toggle('show',k===tab);el.hidden=k!==tab}}
+function abrirCentro(tab){tab=CENTRO[tab]?tab:'filita';show('centro');activarTab(tab);
+ $('titulo').textContent=CENTRO[tab][0];$('estado').textContent=CENTRO[tab][1];
+ for(const k in CENTRO){const b=$(CENTRO[k][2]);const on=k===tab;
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
+ ({filita:cargarFilita,herramientas:cargarHerramientas,memoria:cargarMemoria,
+   archivos:cargarArchivos,presupuesto:()=>cargarPresupuesto(presDias)})[tab]()}
+document.querySelectorAll('.centro-tabs [role="tab"]').forEach(t=>{
+ t.onclick=()=>abrirCentro(t.dataset.tab);
+ t.addEventListener('keydown',e=>{const tabs=Array.from(document.querySelectorAll('.centro-tabs [role="tab"]'));
+  let i=tabs.indexOf(t);
+  if(e.key==='ArrowRight')i=(i+1)%tabs.length;
+  else if(e.key==='ArrowLeft')i=(i-1+tabs.length)%tabs.length;
+  else if(e.key==='Home')i=0;else if(e.key==='End')i=tabs.length-1;else return;
+  e.preventDefault();abrirCentro(tabs[i].dataset.tab);activarTab(tabs[i].dataset.tab,true)})});
+$('tab-filita').onclick=()=>abrirCentro('filita');
+$('tab-herramientas').onclick=()=>abrirCentro('herramientas');
+$('tab-memoria').onclick=()=>abrirCentro('memoria');
+$('tab-archivos').onclick=()=>abrirCentro('archivos');
+$('tab-presupuesto').onclick=()=>abrirCentro('presupuesto');
+$('centroVolver').onclick=()=>show('chat');
+function btnMini(label,title,fn){const b=document.createElement('button');b.className='cbtn';
+ b.textContent=label;b.title=title||'';b.onclick=fn;return b}
+function copiar(txt,msg){if(navigator.clipboard)navigator.clipboard.writeText(txt)
+ .then(()=>toast(msg||'Copiado.'),()=>toast('El navegador no dejó copiar.'))}
+function preguntar(txt){show('chat');m.value=txt;cuenta();m.focus()}
+/* filita */
+const FILITA_ACCIONES={pendiente:[['en_progreso','▶ Iniciar'],['pausada','⏸ Pausar'],['bloqueada','⛔ Bloquear']],
+en_progreso:[['pausada','⏸ Pausar'],['completada','✅ Completar'],['bloqueada','⛔ Bloquear'],['pendiente','↩ Reencolar']],
+pausada:[['en_progreso','▶ Reanudar'],['pendiente','↩ Reencolar'],['bloqueada','⛔ Bloquear']],
+bloqueada:[['pendiente','↩ Reencolar'],['pausada','⏸ Pausar']],completada:[]};
+async function filitaEstado(id,estado){let reason='',evidence='';
+ if(estado==='bloqueada'){reason=prompt('¿Por qué queda bloqueada? (motivo obligatorio)','')||'';
+  if(!reason.trim()){toast('Bloquear exige motivo: no cambié nada.');return}}
+ if(estado==='completada'){evidence=prompt('Evidencia del cierre (archivo, enlace, commit o nota):','')||'';
+  if(!evidence.trim()){toast('Completar exige evidencia: no cambié nada.');return}}
+ try{const j=await api('/api/filita/estado',{method:'POST',
+  body:JSON.stringify({id:id,state:estado,reason:reason,evidence:evidence})});
+  toast(j.message);cargarFilita();cargarStatus()}
+ catch(e){toast('La filita rechazó el cambio: '+e)}}
+async function cargarFilita(){try{const j=await api('/api/filita');const c=j.conteos||{};
+ $('filitaConteos').textContent='Pendientes '+(c.pendiente||0)+' · en progreso '+(c.en_progreso||0)+
+  ' · pausadas '+(c.pausada||0)+' · bloqueadas '+(c.bloqueada||0)+' · completadas '+(c.completada||0)+
+  ' — la misma cola que usa el chat, verificada en disco.';
+ $('filitaSiguiente').textContent=j.siguiente?('Siguiente: '+j.siguiente.id+' «'+j.siguiente.title+'»'+
+  (j.siguiente_motivo?' — '+j.siguiente_motivo:'')):'Sin misión siguiente: agrega una arriba.';
+ $('filitaPlan').textContent=j.plan||'—';
+ const el=$('filitaLista');el.innerHTML='';
+ if(!j.misiones.length)el.innerHTML='<p class="sub">Filita vacía. Agrega tu primera misión arriba.</p>';
+ j.misiones.forEach(ms=>{const d=document.createElement('div');d.className='mini-card';
+  d.innerHTML='<h3>'+esc(ms.id)+' · '+esc(ms.title)+'</h3><p><span class="badge">'+esc(ms.size)+
+   '</span> <span class="estado-filita '+esc(ms.state)+'">'+esc(ms.state)+'</span>'+
+   (ms.priority?' <span class="badge">'+esc(ms.priority)+'</span>':'')+
+   ((ms.evidence&&ms.evidence.length)?' <span class="badge ok">evidencia ×'+ms.evidence.length+'</span>':'')+
+   '</p><p>Actualizada '+esc(new Date(ms.updated_at).toLocaleString('es-CO'))+'</p>';
+  const fila=document.createElement('div');fila.className='fila-botones';
+  (FILITA_ACCIONES[ms.state]||[]).forEach(a=>fila.appendChild(
+   btnMini(a[1],a[1]+' '+ms.id,()=>filitaEstado(ms.id,a[0]))));
+  fila.appendChild(btnMini('💬 Trabajar en chat','Pedirle a Chase esta misión',
+   ()=>preguntar('Trabaja en la misión '+ms.id+' de la filita: '+ms.title)));
+  d.appendChild(fila);el.appendChild(d)})}
+ catch(e){$('filitaConteos').textContent='No pude leer la filita: '+e}}
+$('btnFilitaRecargar').onclick=cargarFilita;
+$('btnFilitaAgregar').onclick=async()=>{const t=$('filitaTitulo').value.trim();
+ if(!t){toast('Escribe primero qué hay que hacer.');$('filitaTitulo').focus();return}
+ try{const j=await api('/api/filita/agregar',{method:'POST',
+  body:JSON.stringify({title:t,size:$('filitaTamano').value})});
+  $('filitaTitulo').value='';toast(j.message);cargarFilita();cargarStatus()}
+ catch(e){toast('No pude agregar la misión: '+e)}};
+$('filitaTitulo').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnFilitaAgregar').click()});
+/* herramientas */
+let herrLimit=80;
+async function cargarHerramientas(){const q=$('herrBuscar').value.trim(),r=$('herrRiesgo').value;
+ try{const j=await api('/api/herramientas?limit='+herrLimit+(q?'&q='+encodeURIComponent(q):'')+
+   (r?'&riesgo='+encodeURIComponent(r):''));
+  $('herrResumen').textContent=j.nombradas+' herramientas nombradas invocables ('+j.entradas+
+   ' entradas; el maestro despacha '+j.maestro+' por nombre) · mostrando '+j.herramientas.length+
+   ' de '+j.total_filtradas+' que coinciden · '+j.habilidades_total+' habilidades del cerebro.';
+  const el=$('herrLista');el.innerHTML='';
+  if(!j.herramientas.length)el.innerHTML='<p class="sub">Sin herramientas para ese filtro.</p>';
+  j.herramientas.forEach(h=>{const d=document.createElement('div');d.className='mini-card';
+   const ej=(h.examples&&h.examples[0])||'';
+   d.innerHTML='<h3>🧰 '+esc(h.name)+'</h3><p>'+esc(h.description)+'</p><p>'+
+    '<span class="badge">riesgo '+esc(h.risk)+'</span> <span class="badge">'+
+    (h.cost_tokens?h.cost_tokens+' tokens':'0 tokens')+'</span> <span class="badge">'+
+    (h.needs_network?'con red':'sin red')+'</span>'+
+    (h.idempotent?' <span class="badge ok">idempotente</span>':'')+
+    ((h.slots&&h.slots.length)?' <span class="badge">pide: '+esc(h.slots.join(', '))+'</span>':'')+'</p>'+
+    (ej?'<p>Ejemplo: <code>'+esc(ej)+'</code></p>':'');
+   const fila=document.createElement('div');fila.className='fila-botones';
+   if(ej){fila.appendChild(btnMini('▶ Probar ejemplo','Ejecutarlo local a 0 tokens',async()=>{
+     const msg=$('herrMsg');msg.style.display='block';msg.textContent='Probando «'+ej+'»…';
+     try{const r2=await api('/api/herramientas/probar',{method:'POST',body:JSON.stringify({ejemplo:ej})});
+      msg.textContent=(r2.ok?'✅ ':'⚠️ ')+r2.message;anunciar(msg.textContent)}
+     catch(e){msg.textContent='⚠️ '+e}}));
+    fila.appendChild(btnMini('💬 Usar en chat','Llevar el ejemplo al mensaje',()=>preguntar(ej)));
+    fila.appendChild(btnMini('📋 Copiar ejemplo','',()=>copiar(ej,'Ejemplo copiado.')))}
+   d.appendChild(fila);el.appendChild(d)});
+  $('btnHerrMas').style.display=(j.herramientas.length<j.total_filtradas&&herrLimit<200)?'inline-block':'none';
+  const hab=$('herrHabs');hab.innerHTML='';
+  if(!j.habilidades.length)hab.innerHTML='<p class="sub">Sin habilidades que coincidan (viven en cerebro/skills/*/SKILL.md).</p>';
+  j.habilidades.forEach(h=>{const d=document.createElement('div');d.className='mini-card';
+   d.innerHTML='<h3>🎓 '+esc(h.name)+'</h3><p>'+esc(h.description||'Sin descripción.')+'</p>'+
+    (h.trigger?'<p>Se activa con: '+esc(h.trigger)+'</p>':'');
+   const fila=document.createElement('div');fila.className='fila-botones';
+   fila.appendChild(btnMini('📖 Ver cuerpo','',async()=>{
+    try{const r2=await api('/api/herramientas/habilidad?name='+encodeURIComponent(h.name));
+     const msg=$('herrMsg');msg.style.display='block';
+     msg.innerHTML='<h3>🎓 '+esc(r2.name)+'</h3>'+md(r2.body);
+     msg.scrollIntoView({behavior:'smooth',block:'start'})}
+    catch(e){toast('No pude leer la habilidad: '+e)}}));
+   fila.appendChild(btnMini('💬 Usar habilidad','',()=>preguntar('skill: '+h.name+' ')));
+   d.appendChild(fila);hab.appendChild(d)})}
+ catch(e){$('herrResumen').textContent='No pude cargar herramientas: '+e}}
+$('btnHerrBuscar').onclick=()=>{herrLimit=80;cargarHerramientas()};
+$('btnHerrRecargar').onclick=cargarHerramientas;
+$('btnHerrMas').onclick=()=>{herrLimit=Math.min(200,herrLimit+80);cargarHerramientas()};
+let herrT;$('herrBuscar').addEventListener('input',()=>{clearTimeout(herrT);herrT=setTimeout(cargarHerramientas,220)});
+$('herrRiesgo').addEventListener('change',cargarHerramientas);
+/* memoria */
+async function cargarMemoria(){const q=$('memBuscar').value.trim();
+ try{const j=await api('/api/memoria'+(q?'?q='+encodeURIComponent(q):''));
+  $('memEstado').innerHTML='<div class="statgrid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">'+
+   statHTML(fmtN(j.parrafos),'párrafos indexados')+statHTML(fmtN(j.terminos),'términos')+
+   statHTML(fmtN(j.notas),'notas')+statHTML(fmtN(j.habilidades),'habilidades')+
+   statHTML(fmtN(j.en_cuarentena),'en cuarentena externa')+
+   statHTML(fmtN(j.secretos_excluidos),'secretos excluidos')+'</div>'+
+   (j.archivos_recortados&&j.archivos_recortados.length?
+    '<p class="sub">Archivos largos leídos por cabeza y cola: '+esc(j.archivos_recortados.join(', '))+'</p>':'');
+  const el=$('memLista');el.innerHTML='';
+  if(q&&!j.fragmentos.length)el.innerHTML='<p class="sub">Tu memoria no trae nada para «'+esc(q)+'». No invento: prueba con otras palabras.</p>';
+  if(!q)el.innerHTML='<p class="sub">Escribe arriba para buscar fragmentos citados de tu cerebro.</p>';
+  j.fragmentos.forEach(f=>{const d=document.createElement('div');d.className='mini-card';
+   d.innerHTML='<h3>🧠 '+esc(f.path)+'</h3><p>'+esc(f.text)+'</p><p><span class="badge">'+
+    esc(f.citation)+'</span>'+(f.date?' <span class="badge">'+esc(f.date)+'</span>':'')+'</p>';
+   const fila=document.createElement('div');fila.className='fila-botones';
+   fila.appendChild(btnMini('💬 Preguntar sobre esto','',()=>
+    preguntar('Según mi memoria en '+f.path+': '+f.text.slice(0,300)+' — ¿qué concluyes y qué sigue?')));
+   fila.appendChild(btnMini('📋 Copiar fragmento','',()=>copiar(f.text,'Fragmento copiado.')));
+   if(/\.(md|markdown|txt)$/i.test(f.path))fila.appendChild(btnMini('📓 Abrir nota','',
+    async()=>{await abrirNotas();leerNota(f.path)}));
+   d.appendChild(fila);el.appendChild(d)});
+  const rec=$('memRecientes');rec.innerHTML='';
+  (j.recientes||[]).forEach(n=>{const d=document.createElement('div');d.className='mini-card';
+   d.innerHTML='<h3>📓 '+esc(n.title)+'</h3><p>'+esc(n.path)+' · '+
+    esc(new Date(n.updated).toLocaleDateString('es-CO'))+'</p>';
+   const fila=document.createElement('div');fila.className='fila-botones';
+   fila.appendChild(btnMini('📖 Leer','',async()=>{await abrirNotas();leerNota(n.path)}));
+   d.appendChild(fila);rec.appendChild(d)})}
+ catch(e){$('memEstado').innerHTML='<p class="sub">No pude leer la memoria: '+esc(String(e))+'</p>'}}
+$('btnMemBuscar').onclick=cargarMemoria;$('btnMemRecargar').onclick=cargarMemoria;
+$('memBuscar').addEventListener('keydown',e=>{if(e.key==='Enter')cargarMemoria()});
+$('btnMemGuardar').onclick=async()=>{const t=$('memTitulo').value.trim(),c=$('memContenido').value.trim();
+ if(!t||!c){toast('Escribe título y contenido de la nota.');return}
+ try{const j=await api('/api/memoria/nota',{method:'POST',body:JSON.stringify({title:t,content:c})});
+  $('memTitulo').value='';$('memContenido').value='';toast(j.message);
+  $('memBuscar').value=t;cargarMemoria();cargarStatus()}
+ catch(e){toast('No pude guardar la nota: '+e)}};
+/* archivos */
+function fmtBytes(n){if(n<1024)return n+' B';if(n<1048576)return Math.round(n/102.4)/10+' KB';
+ return Math.round(n/104857.6)/10+' MB'}
+async function descargarArchivo(path,name){try{
+ const r=await fetch('/api/archivos/descargar?path='+encodeURIComponent(path),
+  {headers:{'X-Chase-Token':TOKEN}});
+ if(!r.ok)throw new Error(await r.text());
+ const blob=await r.blob();const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Archivo descargado: '+name)}
+ catch(e){toast('No pude descargar: '+e)}}
+async function cargarArchivos(){const q=$('arcBuscar').value.trim(),ext=$('arcExt').value;
+ try{const j=await api('/api/archivos'+(q||ext?'?':'')+(q?'q='+encodeURIComponent(q):'')+
+   (q&&ext?'&':'')+(ext?'ext='+encodeURIComponent(ext):''));
+  const exts=Object.entries(j.por_extension||{}).sort((a,b)=>b[1]-a[1]).slice(0,6)
+   .map(e=>e[0]+' ×'+e[1]).join(' · ');
+  $('arcResumen').textContent=j.total+' archivo(s) en «'+(j.cerebro||'cerebro')+'» · '+
+   fmtBytes(j.bytes_total)+(exts?' · '+exts:'')+' · mostrando '+j.archivos.length+'.';
+  const el=$('arcLista');el.innerHTML='';
+  if(!j.archivos.length)el.innerHTML='<p class="sub">Sin archivos para ese filtro.</p>';
+  j.archivos.forEach(a=>{const d=document.createElement('div');d.className='mini-card';
+   d.innerHTML='<h3>🗂 '+esc(a.name)+'</h3><p>'+esc(a.path)+'</p><p><span class="badge">'+
+    fmtBytes(a.size)+'</span> <span class="badge">'+esc(a.ext||'sin extensión')+'</span> '+
+    '<span class="badge">'+esc(new Date(a.updated).toLocaleDateString('es-CO'))+'</span></p>';
+   const fila=document.createElement('div');fila.className='fila-botones';
+   if(a.readable){fila.appendChild(btnMini('📖 Leer aquí','',async()=>{
+     try{const r2=await api('/api/archivos/leer?path='+encodeURIComponent(a.path));
+      const lec=$('arcLector');lec.style.display='block';
+      lec.innerHTML='<h3>🗂 '+esc(r2.path)+'</h3>'+md(r2.content)+
+       (r2.truncated?'<p>Archivo largo: muestro los primeros 256 KB.</p>':'');
+      lec.scrollIntoView({behavior:'smooth',block:'start'})}
+     catch(e){toast('No pude leerlo: '+e)}}));
+    fila.appendChild(btnMini('📎 Adjuntar al chat','',async()=>{
+     try{const r2=await api('/api/archivos/leer?path='+encodeURIComponent(a.path));
+      adjuntos.push({nombre:a.name,texto:r2.content.slice(0,300000)});pintarChips();
+      show('chat');toast('«'+a.name+'» adjunto. Escribe qué quieres que haga con eso.');m.focus()}
+     catch(e){toast('No pude adjuntarlo: '+e)}}))}
+   fila.appendChild(btnMini('💬 Preguntar','',()=>
+    preguntar('Sobre mi archivo '+a.path+': resume lo importante y dime qué sigue.')));
+   fila.appendChild(btnMini('⬇ Descargar','',()=>descargarArchivo(a.path,a.name)));
+   d.appendChild(fila);el.appendChild(d)})}
+ catch(e){$('arcResumen').textContent='No pude listar archivos: '+e}}
+$('btnArcBuscar').onclick=cargarArchivos;$('btnArcRecargar').onclick=cargarArchivos;
+let arcT;$('arcBuscar').addEventListener('input',()=>{clearTimeout(arcT);arcT=setTimeout(cargarArchivos,220)});
+$('arcExt').addEventListener('change',cargarArchivos);
+$('btnArcCrear').onclick=async()=>{const path=$('arcNuevoNombre').value.trim();
+ if(!path){toast('Escribe la ruta del nuevo archivo, ej. notas/idea.md');return}
+ try{const j=await api('/api/archivos/crear',{method:'POST',
+  body:JSON.stringify({path:path,content:$('arcNuevoContenido').value})});
+  $('arcNuevoNombre').value='';$('arcNuevoContenido').value='';toast(j.message);
+  cargarArchivos();cargarStatus()}
+ catch(e){toast('No pude crear el archivo: '+e)}};
+/* presupuesto */
+async function cargarPresupuesto(dias){presDias=dias;
+ for(const d of [7,14,30]){const b=$('presDias'+d);b.classList.toggle('on',d===dias);
+  b.setAttribute('aria-pressed',d===dias?'true':'false')}
+ try{const j=await api('/api/presupuesto?dias='+dias);const lim=j.limites||{};
+  const pct=j.usado_pct||0;
+  $('presResumen').innerHTML='<div class="statgrid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">'+
+   statHTML(fmtN(j.tokens_hoy),'tokens hoy')+statHTML(fmtN(j.tokens_semana),'tokens 7 días')+
+   statHTML(fmtN(j.tokens_todo),'tokens histórico')+
+   statHTML(fmtN(j.hoy_turnos_cero)+' / '+fmtN(j.hoy_turnos),'turnos hoy a 0 tokens')+'</div>'+
+   '<div class="bar" style="margin-top:10px" role="progressbar" aria-label="Presupuesto diario usado" '+
+   'aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div>'+
+   kv('Límite diario',lim.max_per_day?fmtN(lim.max_per_day)+' tokens':'sin límite')+
+   kv('Quedan hoy',lim.max_per_day?fmtN(j.restantes):'—')+kv('Estado',j.estado)+
+   kv('Tope por turno (entrada/salida)',fmtN(lim.max_input_per_turn)+' / '+fmtN(lim.max_output_per_turn))+
+   kv('Último modelo',j.ultimo_modelo)+kv('Última llamada',j.ultima_llamada)+
+   (j.nota?'<p class="sub">'+esc(j.nota)+'</p>':'')+
+   (j.lineas_corruptas?'<p class="sub">⚠️ '+j.lineas_corruptas+' línea(s) corrupta(s) en el ledger, saltadas y contadas.</p>':'');
+  const rep=j.reporte||{};let tabla='';
+  if(rep.rows&&rep.rows.length){tabla='<table class="datos"><caption>Uso por día ('+
+   esc(rep.from||'')+' a '+esc(rep.to||'')+', '+esc(rep.timezone||'')+')</caption><thead><tr>'+
+   '<th scope="col">Día</th><th scope="col">Turnos</th><th scope="col">A 0 tokens</th>'+
+   '<th scope="col">Modelo</th><th scope="col">Tokens</th></tr></thead><tbody>'+
+   rep.rows.map(r=>'<tr><td>'+esc(r.date)+'</td><td>'+fmtN(r.turns)+'</td><td>'+fmtN(r.zero_turns)+
+    '</td><td>'+fmtN(r.model_turns)+'</td><td>'+fmtN((r.input_tokens||0)+(r.output_tokens||0))+
+    '</td></tr>').join('')+'</tbody></table>'+
+   (rep.avoided_known?'<p class="sub">Ahorro estimado (no medido): '+fmtN(rep.avoided_tokens_estimate)+
+    ' tokens evitados con turnos locales, base '+esc(rep.baseline_source||'')+'.</p>':'')+
+   (rep.cost_known?'<p class="sub">Costo medido con tus precios: US$ '+Number(rep.cost_usd||0).toFixed(4)+'.</p>':
+    '<p class="sub">Sin precios configurados hablo en tokens, no invento dinero.</p>')}
+  if(rep.routes&&Object.keys(rep.routes).length)tabla+='<p class="sub">Turnos por ruta: '+
+   esc(Object.entries(rep.routes).map(e=>e[0]+' ×'+e[1]).join(' · '))+'</p>';
+  $('presTabla').innerHTML=tabla;
+  const modelos=(j.todo_por_modelo||[]);
+  $('presModelos').innerHTML=modelos.length?modelos.map(u=>kv(u.model,
+   fmtN(u.total_tokens)+' tokens · '+fmtN(u.calls)+' llamadas')).join(''):
+   '<p class="sub">Todavía no hay gasto de modelo registrado.</p>'}
+ catch(e){$('presResumen').innerHTML='<p class="sub">No pude leer el presupuesto: '+esc(String(e))+'</p>'}}
+$('presDias7').onclick=()=>cargarPresupuesto(7);
+$('presDias14').onclick=()=>cargarPresupuesto(14);
+$('presDias30').onclick=()=>cargarPresupuesto(30);
+$('btnPresRecargar').onclick=()=>cargarPresupuesto(presDias);
+$('btnPresAyuda').onclick=()=>preguntar('¿Cómo cambio mi límite diario de tokens y qué pasa si lo dejo sin tope?');
 /* ---------- estado vivo: dashboard + inspector ---------- */
 let statusCache=null;
 function fmtN(n){return (n||0).toLocaleString('es-CO')}
@@ -1028,6 +1507,9 @@ async function cargarStatus(){try{statusCache=await api('/api/status')}catch(e){
   statHTML(fmtN(st.tokens_today),'🎟 tokens de modelo hoy')+
   statHTML(fmtN(st.parallel_chats+1),'💬 chats de trabajo')+
   statHTML(st.model_ready?'Listo':'Sin clave','🧠 '+(st.model_daily||st.provider||'modelo'))+
+  statHTML(fmtN((st.filita_pendientes||0)+(st.filita_en_progreso||0)),'🧭 misiones en la filita')+
+  statHTML(fmtN(st.tools_named),'🧰 herramientas locales')+
+  statHTML(fmtN(st.files),'🗂 archivos del cerebro')+
   statHTML('0 tokens','⚡ lo frecuente, local');
  $('inspStats').innerHTML=
   statHTML(fmtN(st.notes),'notas')+statHTML(fmtN(st.paragraphs),'párrafos indexados')+
@@ -1043,23 +1525,40 @@ async function cargarStatus(){try{statusCache=await api('/api/status')}catch(e){
   kv('Carpeta cerebro',st.cerebro)+kv('Chats',st.chats)+
   kv('Paralelos',st.parallel_chats)+kv('Canales',st.channels)+
   kv('Versión','Chase '+st.version)+kv('Plataforma',st.platform)+
-  kv('Desktop abierto hace',Math.floor(st.uptime_seconds/60)+' min')}
+  kv('Archivos',st.files)+kv('Herramientas',st.tools_named)+
+  kv('Memoria en cuarentena',st.memory_quarantine)+
+  kv('Desktop abierto hace',Math.floor(st.uptime_seconds/60)+' min');
+ $('inspFilita').innerHTML=
+  kv('Pendientes',st.filita_pendientes||0)+kv('En progreso',st.filita_en_progreso||0)+
+  kv('Pausadas',st.filita_pausadas||0)+kv('Bloqueadas',st.filita_bloqueadas||0);
+ $('inspActualizado').textContent='Actualizado '+
+  new Date(st.updated_at||Date.now()).toLocaleTimeString('es-CO')+' · estado real, 0 tokens.'}
 function togglePanel(){const el=$('inspector');el.classList.toggle('show');
- $('btnPanel').classList.toggle('on',el.classList.contains('show'));
- if(el.classList.contains('show'))cargarStatus()}
+ const on=el.classList.contains('show');
+ $('btnPanel').classList.toggle('on',on);
+ $('btnPanel').setAttribute('aria-expanded',on?'true':'false');
+ $('btnPanel').setAttribute('aria-pressed',on?'true':'false');
+ if(on)cargarStatus()}
 $('btnPanel').onclick=togglePanel;
 $('inspRefrescar').onclick=()=>{cargarStatus();toast('Panel actualizado con el estado real.')};
+$('inspFilitaBtn').onclick=()=>abrirCentro('filita');
+$('inspHerramientas').onclick=()=>abrirCentro('herramientas');
+$('inspMemoria').onclick=()=>abrirCentro('memoria');
+$('inspArchivos').onclick=()=>abrirCentro('archivos');
+$('inspPresupuesto').onclick=()=>abrirCentro('presupuesto');
+$('inspConectores').onclick=()=>abrirPanel();
 $('inspNotas').onclick=()=>abrirNotas();
 $('inspGrafo').onclick=()=>abrirGrafo();
 /* ---------- exportar chat ---------- */
-$('btnExportar').onclick=async()=>{try{
- const r=await fetch('/api/export?id='+encodeURIComponent(active),{headers:{'X-Chase-Token':TOKEN}});
+async function exportarChat(id,title){try{
+ const r=await fetch('/api/export?id='+encodeURIComponent(id),{headers:{'X-Chase-Token':TOKEN}});
  if(!r.ok)throw new Error(await r.text());
  const blob=await r.blob();const a=document.createElement('a');
  a.href=URL.createObjectURL(blob);
- a.download='chase-'+(chats[active]?chats[active].title:'chat').replace(/[^\wáéíóúñ -]/gi,'')+'.md';
+ a.download='chase-'+(title||'chat').replace(/[^\wáéíóúñ -]/gi,'')+'.md';
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- toast('Chat descargado en Markdown.')}catch(e){toast('No pude exportar: '+e)}};
+ toast('Chat descargado en Markdown.')}catch(e){toast('No pude exportar: '+e)}}
+$('btnExportar').onclick=()=>exportarChat(active,chats[active]?chats[active].title:'chat');
 /* ---------- notas del cerebro ---------- */
 let notaActual=null;
 async function abrirNotas(){show('notas');$('titulo').textContent='📓 Mis notas';
@@ -1149,8 +1648,16 @@ function comandos(){const base=[
  ['📓','Mis notas del cerebro','Alt+O',()=>abrirNotas()],
  ['🕸','Grafo de interconexiones','Alt+G',()=>abrirGrafo()],
  ['📌','Panel de estado vivo','Alt+P',()=>togglePanel()],
- ['🧰','Herramientas locales (0 tokens)','',()=>send('herramientas')],
- ['📊','Status y saldo','',()=>send('status')],
+ ['🧰','Herramientas locales (0 tokens)','Alt+H',()=>abrirCentro('herramientas')],
+ ['🧭','Filita: cola de misiones','Alt+F',()=>abrirCentro('filita')],
+ ['🧠','Memoria del cerebro','Alt+M',()=>abrirCentro('memoria')],
+ ['🗂','Archivos del cerebro','Alt+A',()=>abrirCentro('archivos')],
+ ['🎟','Presupuesto y tokens','Alt+U',()=>abrirCentro('presupuesto')],
+ ['📊','Status y saldo','Alt+U',()=>abrirCentro('presupuesto')],
+ ['🌙','Cambiar tema claro/oscuro','Alt+T',()=>$('btnTema').click()],
+ ['⧉','Duplicar este chat','',()=>api('/api/chats/duplicar',{method:'POST',
+   body:JSON.stringify({id:active})}).then(async n=>{toast('Chat duplicado.');await loadList();openChat(n.id)})
+   .catch(e=>toast('No pude duplicar: '+e))],
  ['🔌','Conectores / MCP / CLI','',()=>abrirPanel()],
  ['🌱','Trabajo de campo','',()=>send('estado de campo')],
  ['📈','Trading opcional (paper)','',()=>send('estado trading')],
@@ -1189,16 +1696,24 @@ function aplicarAcento(c){document.documentElement.style.setProperty('--acc',c);
  try{localStorage.setItem('chase-acento',c)}catch(e){}
  document.querySelectorAll('.sw').forEach(el=>el.classList.toggle('sel',el.dataset.c===c))}
 ACENTOS.forEach(c=>{const b=document.createElement('button');b.className='sw';b.dataset.c=c;
- b.style.background=c;b.title='Acento '+c;b.onclick=()=>aplicarAcento(c);
+ b.style.background=c;b.title='Acento '+c;b.setAttribute('aria-label','Color de acento '+c);b.onclick=()=>aplicarAcento(c);
  $('swatches').appendChild(b)});
 try{const ac=localStorage.getItem('chase-acento');if(ac)aplicarAcento(ac)}catch(e){}
 function aplicarPrefs(){document.body.classList.toggle('compact',!!prefs.compacto);
+ document.body.classList.toggle('contrast',!!prefs.contraste);
+ document.body.classList.toggle('reduce-motion',!!prefs.movimiento);
  $('setCompacto').checked=!!prefs.compacto;$('setEnter').checked=!!prefs.enter;
  $('setCards').checked=!!prefs.cards;$('setFs').textContent=fs;
+ $('setContraste').checked=!!prefs.contraste;$('setMovimiento').checked=!!prefs.movimiento;
  $('cards').style.display=prefs.cards?'block':'none';
  $('dash').classList.toggle('show',!!prefs.cards&&view==='chat');guardarPrefs()}
 $('btnAjustes').onclick=()=>{aplicarPrefs();$('ajustes').showModal()};
-$('setClaro').onclick=()=>tema(true);$('setOscuro').onclick=()=>tema(false);
+$('setClaro').onclick=()=>aplicarTema('claro');$('setOscuro').onclick=()=>aplicarTema('oscuro');
+$('setSistema').onclick=()=>{aplicarTema('sistema');toast('Tema según tu sistema.')};
+$('setContraste').onchange=e=>{prefs.contraste=e.target.checked;aplicarPrefs();
+ toast(prefs.contraste?'Alto contraste activado.':'Alto contraste desactivado.')};
+$('setMovimiento').onchange=e=>{prefs.movimiento=e.target.checked;aplicarPrefs();
+ toast(prefs.movimiento?'Movimiento reducido.':'Animaciones normales.')};
 $('setCompacto').onchange=e=>{prefs.compacto=e.target.checked;aplicarPrefs()};
 $('setEnter').onchange=e=>{prefs.enter=e.target.checked;aplicarPrefs();
  toast(prefs.enter?'Enter envía.':'Ahora envías con Ctrl+Enter.')};
@@ -1220,6 +1735,11 @@ $('qaBuscar').onclick=()=>{if(window.innerWidth<=820)abrirSideMovil();
  else document.body.classList.remove('side-collapsed');
  const b=$('buscar');b.focus();b.select()};
 $('evPanel').onclick=()=>togglePanel();
+$('evPresupuesto').onclick=()=>abrirCentro('presupuesto');
+$('evTokens').onclick=()=>abrirCentro('presupuesto');
+$('evModelo').onclick=()=>{const d=$('avanzadoProveedor');d.open=true;
+ if(window.innerWidth<=820)abrirSideMovil();
+ d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
 /* ---------- sidebar: colapsable en escritorio, cajón en móvil ---------- */
 function abrirSideMovil(){$('side').classList.add('open');$('scrim').classList.add('show');
  $('menuBtn').setAttribute('aria-expanded','true')}
@@ -1236,10 +1756,14 @@ $('scrim').onclick=cerrarSideMovil;
 try{if(localStorage.getItem('chase-sidebar')==='oculta'&&window.innerWidth>820){
  document.body.classList.add('side-collapsed');
  $('btnSidebar').setAttribute('aria-expanded','false')}}catch(e){}
-aplicarPrefs();cargarStatus();setInterval(cargarStatus,30000);
+aplicarPrefs();cargarStatus();
+setInterval(()=>{if(!document.hidden)cargarStatus()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargarStatus();salud()}});
+window.addEventListener('online',()=>{salud();cargarStatus();toast('Conexión de vuelta.')});
+window.addEventListener('offline',()=>toast('Sin conexión: lo local de Chase sigue trabajando.'));
 
 loadList().then(()=>openChat(active));cuenta();
-setInterval(()=>{if(!$('buscar').value)loadList()},15000);
+setInterval(()=>{if(!document.hidden&&!$('buscar').value)loadList()},15000);
 </script>
 <script>
 // PWA: registra el service worker solo en contexto seguro

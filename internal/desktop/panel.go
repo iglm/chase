@@ -20,6 +20,9 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/memory"
+	"github.com/iglm/chase/internal/missionqueue"
+	"github.com/iglm/chase/internal/tools"
 )
 
 type statusInfo struct {
@@ -40,18 +43,26 @@ type statusInfo struct {
 	// Budget, precomputed server-side so every client paints the
 	// same numbers: remaining is clamped at 0, pct at 100, and
 	// state is sin_limite|ok|aviso|agotado (aviso from 80%).
-	TokensRemaining int    `json:"tokens_remaining"`
-	BudgetUsedPct   int    `json:"budget_used_pct"`
-	BudgetState     string `json:"budget_state"`
-	Provider        string `json:"provider"`
-	ModelDaily      string `json:"model_daily"`
-	ModelStrong     string `json:"model_strong"`
-	ModelReady      bool   `json:"model_ready"`
-	LastUsed        string `json:"last_used,omitempty"`
+	TokensRemaining  int    `json:"tokens_remaining"`
+	BudgetUsedPct    int    `json:"budget_used_pct"`
+	BudgetState      string `json:"budget_state"`
+	ToolsNamed       int    `json:"tools_named"`
+	Files            int    `json:"files"`
+	MemoryQuarantine int    `json:"memory_quarantine"`
+	FilitaPendientes int    `json:"filita_pendientes"`
+	FilitaEnProgreso int    `json:"filita_en_progreso"`
+	FilitaPausadas   int    `json:"filita_pausadas"`
+	FilitaBloqueadas int    `json:"filita_bloqueadas"`
+	UpdatedAt        string `json:"updated_at"`
+	Provider         string `json:"provider"`
+	ModelDaily       string `json:"model_daily"`
+	ModelStrong      string `json:"model_strong"`
+	ModelReady       bool   `json:"model_ready"`
+	LastUsed         string `json:"last_used,omitempty"`
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
 	a := s.Agent
@@ -62,9 +73,21 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if !s.started.IsZero() {
 		st.UptimeSeconds = int64(time.Since(s.started).Seconds())
 	}
+	st.UpdatedAt = time.Now().Format(time.RFC3339)
+	st.ToolsNamed = tools.ToolCounts().Named
 	if a.Cerebro != "" {
 		st.Cerebro = filepath.Base(filepath.Clean(a.Cerebro))
 		st.Notes = len(listNotes(a.Cerebro, ""))
+		_, st.Files, _, _ = listArchivos(a.Cerebro, "", "")
+	}
+	if a.Store != nil {
+		st.MemoryQuarantine = a.Store.QuarantinedParagraphs()
+	}
+	if counts, err := s.filitaCola().Counts(); err == nil {
+		st.FilitaPendientes = counts[missionqueue.Pendiente]
+		st.FilitaEnProgreso = counts[missionqueue.EnProgreso]
+		st.FilitaPausadas = counts[missionqueue.Pausada]
+		st.FilitaBloqueadas = counts[missionqueue.Bloqueada]
 	}
 	if a.Store != nil {
 		st.Paragraphs, st.Terms = a.Store.Stats()
@@ -76,6 +99,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	}
 	st.TokensRemaining, st.BudgetUsedPct, st.BudgetState =
 		budgetSnapshot(st.TokensToday, st.DailyLimit)
+	s.modeloMu.Lock()
 	if a.Client != nil {
 		st.Provider = a.Client.Provider
 		st.ModelDaily = a.Client.Cheap
@@ -83,6 +107,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		st.ModelReady = strings.TrimSpace(a.Client.APIKey) != "" || isLocalProvider(a.Client.Provider)
 		st.LastUsed = a.Client.LastUsed
 	}
+	s.modeloMu.Unlock()
 	for _, sess := range s.sessions().List() {
 		st.Chats++
 		st.Turns += len(sess.Turns)
@@ -166,7 +191,8 @@ func listNotes(root, q string) []noteInfo {
 			}
 			return nil
 		}
-		if d.Type()&os.ModeSymlink != 0 || !noteExts[strings.ToLower(filepath.Ext(name))] {
+		if d.Type()&os.ModeSymlink != 0 || strings.HasPrefix(name, ".") ||
+			nombreSecreto(name) || !noteExts[strings.ToLower(filepath.Ext(name))] {
 			return nil
 		}
 		rel, err := filepath.Rel(root, path)
@@ -213,7 +239,7 @@ func noteTitle(path, name string) string {
 }
 
 func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
 	list := listNotes(s.Agent.Cerebro, r.URL.Query().Get("q"))
@@ -223,40 +249,33 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"notes": list, "cerebro": filepath.Base(filepath.Clean(s.Agent.Cerebro))})
 }
 
-// readNote serves one note by relative path. The resolved absolute
-// path must stay inside the cerebro folder; anything else is 403.
+// readNote serves one note by relative path, with the same
+// confinement as the centro de archivos: real path inside the
+// cerebro (symlinked dirs included), no hidden or credential
+// names, no secret-looking content, bounded read.
 func (s *Server) readNote(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
-	root := s.Agent.Cerebro
-	rel := filepath.Clean(filepath.FromSlash(r.URL.Query().Get("path")))
-	if root == "" || rel == "." || strings.HasPrefix(rel, "..") ||
-		!noteExts[strings.ToLower(filepath.Ext(rel))] {
+	if !noteExts[strings.ToLower(filepath.Ext(r.URL.Query().Get("path")))] {
 		http.Error(w, "nota no válida", http.StatusBadRequest)
 		return
 	}
-	absRoot, err1 := filepath.Abs(root)
-	absPath, err2 := filepath.Abs(filepath.Join(root, rel))
-	if err1 != nil || err2 != nil || (absPath != absRoot && !strings.HasPrefix(absPath, absRoot+string(os.PathSeparator))) {
-		http.Error(w, "fuera del cerebro", http.StatusForbidden)
+	absPath, rel, ok := s.resolveCerebroFile(w, r.URL.Query().Get("path"))
+	if !ok {
 		return
 	}
-	if fi, err := os.Lstat(absPath); err != nil || fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
-		http.Error(w, "nota no encontrada", http.StatusNotFound)
-		return
-	}
-	data, err := os.ReadFile(absPath)
+	data, truncated, err := leerAcotado(absPath, 256*1024)
 	if err != nil {
 		http.Error(w, "no pude leer la nota", http.StatusInternalServerError)
 		return
 	}
-	truncated := false
-	if len(data) > 256*1024 {
-		data, truncated = data[:256*1024], true
+	if memory.LooksSecretText(string(data)) {
+		http.Error(w, "esa nota parece contener un secreto: no la muestro en el desktop", http.StatusForbidden)
+		return
 	}
 	writeJSON(w, map[string]any{
-		"path": filepath.ToSlash(rel), "title": noteTitle(absPath, filepath.Base(absPath)),
+		"path": rel, "title": noteTitle(absPath, filepath.Base(absPath)),
 		"content": string(data), "truncated": truncated,
 	})
 }
@@ -266,7 +285,7 @@ func (s *Server) readNote(w http.ResponseWriter, r *http.Request) {
 // exportChat downloads a thread as Markdown: the user's own data,
 // rendered locally, no model involved.
 func (s *Server) exportChat(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
 	id := r.URL.Query().Get("id")

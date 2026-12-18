@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.04] — Desktop centro de control
+
+Botones cableados filita/herramientas/memoria/archivos/presupuesto, sesiones, tema sistema, accesibilidad. Nota: [docs/version-0.04.md](docs/version-0.04.md)
+
+
 ## [0.03] — Conversación fluida modelo-primero
 
 Cerebro, memoria 4 capas, 12 manos, seguimiento con estado tipado. Nota: [docs/version-0.03.md](docs/version-0.03.md)
