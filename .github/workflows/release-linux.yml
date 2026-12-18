@@ -46,6 +46,14 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           cd dist
-          gh release create "$TAG" chase-*.tar.gz SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --title "Chase $TAG (solo Linux / Linux only)" \
-            --notes "Chase $TAG solo Linux para prueba de Lucas: /update en Linux descarga esta version. APK, Windows, macOS, Termux e ISO quedan en la version anterior hasta que Lucas pruebe y apruebe actualizar todo el stack. / Linux-only test release so /update on Linux fetches this version; other platforms stay on the previous release until Lucas approves the full stack."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Re-despliegue sobre release existente (p. ej. v0.43.0 ya
+            # completa): se reemplazan los tarballs Linux sin degradar
+            # titulo ni notas; el workflow generico despues restaura
+            # SHA256SUMS.txt completo de todas las plataformas.
+            gh release upload "$TAG" chase-*.tar.gz SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" chase-*.tar.gz SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --title "Chase $TAG (solo Linux / Linux only)" \
+              --notes "Chase $TAG solo Linux para prueba de Lucas: /update en Linux descarga esta version. APK, Windows, macOS, Termux e ISO quedan en la version anterior hasta que Lucas pruebe y apruebe actualizar todo el stack. / Linux-only test release so /update on Linux fetches this version; other platforms stay on the previous release until Lucas approves the full stack."
+          fi
