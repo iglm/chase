@@ -1,5 +1,5 @@
-# Chase 0.47.0 — Reno7 revive
+# Chase 0.47.0 — Robust API fallback
 
 [Español](version-0.47.0.md) · [English](version-0.47.0.en.md)
 
-Android audit, Reno7 plan, safe debloat, battery, backup and Termux ColorOS.
+On a 503, Chase reads the live API catalog and falls to the cheapest available model without losing the message.
