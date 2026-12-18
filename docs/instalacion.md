@@ -70,9 +70,14 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh |
 chase setup
 ```
 
-El binario Android ARM64 corre nativo en Termux sin root. Para que
-Chase siga vivo con la pantalla apagada: `termux-wake-lock` y desactiva
-la optimización de batería de Termux en ajustes de Android.
+El binario Android ARM64 corre nativo en Termux sin root. El
+instalador es idempotente (segunda corrida no re-descarga ni toca
+el binario; sin red conserva lo instalado), verifica el SHA-256
+del asset arm64 y deja `chase-arranque`: wake-lock + límites de
+celular (Wasm 4 MiB/2 s, `GOMEMLIMIT` suave) para que Chase siga
+vivo con la pantalla apagada. Guía ColorOS/Reno7 con diagnóstico
+y limpieza segura paso a paso:
+[termux-reno7-coloros.md](termux-reno7-coloros.md).
 
 ## Desde el código (opcional)
 

@@ -11,7 +11,10 @@ version, SHA-256, requested capabilities); hash mismatch or a
 capability outside the host allowlist (`calculations` today)
 cuts it whole. Sandbox: no filesystem, network, environment or
 secrets; numbers in, numbers out, 16 MiB memory cap, 5 MiB
-module cap, 5 s timeout, local, 0 tokens. Say «plásmido wasm»
+module cap, 5 s timeout, local, 0 tokens. On a phone (Termux
+automatic, or `CHASE_WASM_PERFIL=celular`) the ceiling drops by
+itself: 4 MiB, 2 s, 1 MiB input, 64 KiB output; a manifest may
+ask for less, never above the ceiling. Say «plásmido wasm»
 to run the embedded demo, add(19, 23) = 42. Code:
 `internal/wasmplasmid/`.
 

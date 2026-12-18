@@ -20,7 +20,10 @@ para habilidades pequeñas, aisladas y portables dentro de Chase.
 - Sandbox real: sin sistema de archivos, sin red, sin variables
   de entorno y sin secretos; números entran, números salen, con
   tope de memoria de 16 MiB, tope de módulo de 5 MiB y timeout
-  de 5 segundos por llamada. Local, 0 tokens.
+  de 5 segundos por llamada. Local, 0 tokens. En celular
+  (Termux automático, o `CHASE_WASM_PERFIL=celular`) el techo
+  baja solo: 4 MiB, 2 s, 1 MiB de entrada y 64 KiB de salida;
+  el manifiesto puede pedir menos, nunca más que el techo.
 - Pruébalo diciendo «plásmido wasm»: corre el módulo demo
   embebido `suma-demo`, add(19, 23) = 42, verificado en vivo.
 

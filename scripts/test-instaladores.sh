@@ -24,6 +24,7 @@ tar -czf "$TMP/release/chase-$LABEL.tar.gz" -C "$TMP/pkg" chase
 cat > "$TMP/fakebin/curl" <<'FAKE'
 #!/bin/sh
 # curl falso: -w imprime la URL efectiva; -o copia el archivo.
+[ -n "${FAKE_CURL_FAIL:-}" ] && exit 7
 out=""; url=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -66,6 +67,78 @@ if env -u TERMUX_VERSION sh "$ROOT/scripts/termux.sh" >"$TMP/termux.out" 2>&1; t
   fi
 fi
 grep -q 'Esto es para Termux' "$TMP/termux.out" || [ -d /data/data/com.termux ]
+# Termux idempotente arm64: instala con SHA, segunda corrida no
+# re-descarga ni toca el binario, pkg no se llama si nada falta,
+# arranque con wake-lock/límites, SHA malo no rompe lo instalado,
+# sin red conserva, y no-arm64 se niega.
+mkdir -p "$TMP/thome" "$TMP/tprefix" "$TMP/trelease" "$TMP/tpkg/chase"
+cat > "$TMP/tpkg/chase/chase" <<'FAKECHASE'
+#!/bin/sh
+echo "chase-fake perfil=${CHASE_WASM_PERFIL:-} gomem=${GOMEMLIMIT:-} gogc=${GOGC:-} args=$*"
+FAKECHASE
+chmod +x "$TMP/tpkg/chase/chase"
+cp "$ROOT/scripts/uninstall.sh" "$TMP/tpkg/chase/"
+tar -czf "$TMP/trelease/chase-termux-android-arm64.tar.gz" -C "$TMP/tpkg" chase
+(cd "$TMP/trelease" && sha256sum chase-termux-android-arm64.tar.gz > SHA256SUMS.txt)
+cat > "$TMP/fakebin/uname" <<'FAKE'
+#!/bin/sh
+echo "${FAKE_ARCH:-aarch64}"
+FAKE
+cat > "$TMP/fakebin/pkg" <<'FAKE'
+#!/bin/sh
+echo "pkg $*" >> "$PKG_LOG"
+FAKE
+cat > "$TMP/fakebin/termux-wake-lock" <<'FAKE'
+#!/bin/sh
+echo lock >> "$WAKE_LOG"
+FAKE
+cat > "$TMP/fakebin/termux-wake-unlock" <<'FAKE'
+#!/bin/sh
+echo unlock >> "$WAKE_LOG"
+FAKE
+chmod +x "$TMP/fakebin/uname" "$TMP/fakebin/pkg" \
+  "$TMP/fakebin/termux-wake-lock" "$TMP/fakebin/termux-wake-unlock"
+run_termux() {
+  env TERMUX_VERSION=0.118.0 HOME="$TMP/thome" PREFIX="$TMP/tprefix" \
+    FAKE_RELEASE="$TMP/trelease" PKG_LOG="$TMP/pkg.log" \
+    PATH="$TMP/fakebin:/usr/bin:/bin" "$@" sh "$ROOT/scripts/termux.sh"
+}
+out=$(run_termux CHASE_TERMUX_BOOT=1)
+printf '%s\n' "$out" | grep -q 'instalado y verificado'
+printf '%s\n' "$out" | grep -q 'chase-arranque'
+[ -x "$TMP/tprefix/bin/chase" ]
+[ -x "$TMP/tprefix/bin/chase-arranque" ]
+[ -x "$TMP/thome/.termux/boot/chase.sh" ]
+grep -q '^v9.9.9 [0-9a-f]\{64\}$' "$TMP/thome/.local/share/chase/.termux-instalado"
+[ ! -e "$TMP/pkg.log" ]
+# Segunda corrida: ya estaba, binario intacto (centinela queda).
+printf '# centinela-idempotente\n' >> "$TMP/thome/.local/share/chase/chase"
+out=$(run_termux)
+printf '%s\n' "$out" | grep -q 'ya estaba instalado'
+grep -q 'centinela-idempotente' "$TMP/thome/.local/share/chase/chase"
+[ ! -e "$TMP/pkg.log" ]
+# Arranque: wake-lock, límites de celular, wake-unlock al salir.
+: > "$TMP/wake.log"
+out=$(WAKE_LOG="$TMP/wake.log" PATH="$TMP/fakebin:/usr/bin:/bin" \
+  "$TMP/tprefix/bin/chase-arranque" hola)
+printf '%s\n' "$out" | grep -q 'perfil=celular gomem=384MiB gogc=50 args=hola'
+[ "$(cat "$TMP/wake.log")" = "lock
+unlock" ]
+# SHA que no coincide (forzando): se niega y lo instalado queda.
+printf 'x' >> "$TMP/trelease/chase-termux-android-arm64.tar.gz"
+if run_termux CHASE_TERMUX_FORCE=1 >"$TMP/termux-sha.out" 2>&1; then
+  echo "termux.sh debio negarse con SHA-256 malo" >&2; exit 1
+fi
+grep -q 'SHA-256 no coincide' "$TMP/termux-sha.out"
+grep -q 'centinela-idempotente' "$TMP/thome/.local/share/chase/chase"
+# Sin red con Chase instalado: conserva y sale bien.
+out=$(run_termux FAKE_CURL_FAIL=1)
+printf '%s\n' "$out" | grep -q 'conservo el Chase ya instalado'
+# No-arm64: se niega aunque sea Termux.
+if run_termux FAKE_ARCH=x86_64 >"$TMP/termux-arch.out" 2>&1; then
+  echo "termux.sh debio negarse fuera de arm64" >&2; exit 1
+fi
+grep -q 'solo arm64' "$TMP/termux-arch.out"
 # Desinstalador: quita binario/enlace/.desktop, conserva config.
 mkdir -p "$HOME/.config/chase"
 printf 'CHASE_LANG=es\n' > "$HOME/.config/chase/chase.env"

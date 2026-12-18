@@ -111,9 +111,11 @@ type Client struct {
 	BackoffBase time.Duration
 	BreakerTTL  time.Duration
 
-	mu       sync.Mutex
-	breaker  map[string]time.Time // endpoint key -> skip until
-	balCache balanceCache         // 60s live-balance cache for status
+	mu           sync.Mutex
+	breaker      map[string]time.Time // endpoint key -> skip until
+	catalogCache []ModelInfo
+	catalogAt    time.Time
+	balCache     balanceCache // 60s live-balance cache for status
 }
 
 func (c *Client) now() time.Time {
@@ -672,44 +674,60 @@ func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput i
 	var errs []string
 	tried := 0
 	spentIn, spentOut := 0, 0
-	for _, ep := range attempts {
-		if c.breakerOpen(ep) {
-			errs = append(errs, ep.Model+": circuit breaker abierto (enfriamiento)")
+	triedKeys := map[string]bool{}
+	for pass := 0; pass < 2; pass++ {
+		for _, ep := range attempts {
+			triedKeys[endpointKey(ep)] = true
+			if c.breakerOpen(ep) {
+				errs = append(errs, ep.Model+": circuit breaker abierto (enfriamiento)")
+				continue
+			}
+			if tried > 0 {
+				c.sleep(c.backoffFor(tried))
+			}
+			tried++
+			c.LastAttempts = tried
+			var aIn, aOut int
+			answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput, effort)
+			spentIn += aIn
+			spentOut += aOut
+			if err == nil {
+				c.clearBreaker(ep)
+				host := strings.TrimPrefix(strings.TrimPrefix(ep.BaseURL, "https://"), "http://")
+				if i := strings.Index(host, "/"); i >= 0 {
+					host = host[:i]
+				}
+				if IsLegacyBase(ep.BaseURL) {
+					c.LastUsed = ep.Model
+				} else {
+					c.LastUsed = ep.Model + "@" + host
+				}
+				if len(errs) > 0 {
+					c.LastFallback = "⚠️ Tu API/modelo principal falló (" + cleanFallbackErr(errs[0]) +
+						") y respondí automáticamente con el respaldo " + c.LastUsed +
+						", sin perder tu mensaje. Si quieres cambiar de proveedor o modelo, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas."
+				}
+				return answer, spentIn, spentOut, nil
+			}
+			errs = append(errs, ep.Model+": "+shortErr(err))
+			if !retryable(err) {
+				return "", spentIn, spentOut, err
+			}
+			if _, trunc := err.(*truncatedError); !trunc {
+				c.tripBreaker(ep)
+			}
+		}
+		if pass == 0 {
+			// Configured chain exhausted (or all cooling down):
+			// ask the API itself which models this key can use and
+			// walk those cheapest-first before giving up. This is
+			// the robust fallback: availability from the live
+			// catalog, not a hardcoded list that rots.
+			attempts = c.discoveredFallbacks(triedKeys)
+			if len(attempts) == 0 {
+				break
+			}
 			continue
-		}
-		if tried > 0 {
-			c.sleep(c.backoffFor(tried))
-		}
-		tried++
-		c.LastAttempts = tried
-		var aIn, aOut int
-		answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput, effort)
-		spentIn += aIn
-		spentOut += aOut
-		if err == nil {
-			c.clearBreaker(ep)
-			host := strings.TrimPrefix(strings.TrimPrefix(ep.BaseURL, "https://"), "http://")
-			if i := strings.Index(host, "/"); i >= 0 {
-				host = host[:i]
-			}
-			if IsLegacyBase(ep.BaseURL) {
-				c.LastUsed = ep.Model
-			} else {
-				c.LastUsed = ep.Model + "@" + host
-			}
-			if len(errs) > 0 {
-				c.LastFallback = "⚠️ Tu API/modelo principal falló (" + errs[0] +
-					") y respondí automáticamente con el respaldo " + c.LastUsed +
-					", sin perder tu mensaje. Si quieres cambiar de proveedor o modelo, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas."
-			}
-			return answer, spentIn, spentOut, nil
-		}
-		errs = append(errs, ep.Model+": "+shortErr(err))
-		if !retryable(err) {
-			break
-		}
-		if _, trunc := err.(*truncatedError); !trunc {
-			c.tripBreaker(ep)
 		}
 	}
 	if tried == 0 {
@@ -847,4 +865,21 @@ func extractThink(content string) (think, rest string) {
 			strings.TrimSpace(t[end+len("</think>"):])
 	}
 	return strings.TrimSpace(t[len("<think>"):]), ""
+}
+
+// cleanFallbackErr keeps model + HTTP code, drops raw provider
+// bodies/reference codes from the user-facing notice.
+func cleanFallbackErr(s string) string {
+	if i := strings.Index(s, ": model API "); i >= 0 {
+		rest := s[i+len(": model API "):]
+		code := rest
+		if j := strings.IndexAny(rest, ": "); j >= 0 {
+			code = rest[:j]
+		}
+		return s[:i] + ": HTTP " + code
+	}
+	if len(s) > 80 {
+		return s[:80] + "…"
+	}
+	return s
 }

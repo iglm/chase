@@ -31,8 +31,9 @@ func (a *Agent) wasmAnswer(msg string) (Reply, bool) {
 	if err != nil {
 		return Reply{Text: "El plásmido Wasm de prueba fue cortado 🐶: " + err.Error(), Route: "deterministic"}, true
 	}
-	return Reply{Text: fmt.Sprintf("🧬 Plásmido Wasm corriendo en el núcleo de Chase (wazero, Go puro sin CGO, 0 tokens): el módulo «suma-demo» pasó la restricción (SHA-256 del manifiesto verificado, capacidad «calculations» permitida), se instanció en sandbox sin archivos, sin red y sin secretos, con tope de memoria de 16 MiB, y add(19, 23) = %d en %s. Así entran habilidades .wasm pequeñas y portables sin convertir a Chase en un contenedor pesado.",
-		out[0], time.Since(start).Round(time.Microsecond)), Route: "deterministic"}, true
+	lim := wasmplasmid.LimitesHuesped()
+	return Reply{Text: fmt.Sprintf("🧬 Plásmido Wasm corriendo en el núcleo de Chase (wazero, Go puro sin CGO, 0 tokens): el módulo «suma-demo» pasó la restricción (SHA-256 del manifiesto verificado, capacidad «calculations» permitida), se instanció en sandbox sin archivos, sin red y sin secretos, con tope de memoria de %d MiB y %d ms por llamada (en celular/Termux el techo baja solo), y add(19, 23) = %d en %s. Así entran habilidades .wasm pequeñas y portables sin convertir a Chase en un contenedor pesado.",
+		lim.MemoriaPaginas*64/1024, lim.TimeoutMs, out[0], time.Since(start).Round(time.Microsecond)), Route: "deterministic"}, true
 }
 
 // Natural discovery (Fase 0): list, install from a local folder

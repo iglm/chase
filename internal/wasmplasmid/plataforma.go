@@ -37,14 +37,16 @@ const (
 )
 
 func (l Limites) efectiva() Limites {
-	out := Limites{MemoriaPaginas: DefaultMemoryPages, TimeoutMs: DefaultTimeout.Milliseconds(), SalidaBytes: 64 << 10, EntradaBytes: MaxEntradaBytes}
+	// Techo del huésped según perfil (celular en Termux baja a
+	// 4 MiB/2 s/1 MiB; ver celular.go). El manifiesto solo baja.
+	out := LimitesHuesped()
 	if l.MemoriaPaginas > 0 && l.MemoriaPaginas < out.MemoriaPaginas {
 		out.MemoriaPaginas = l.MemoriaPaginas
 	}
 	if l.TimeoutMs > 0 && l.TimeoutMs < out.TimeoutMs {
 		out.TimeoutMs = l.TimeoutMs
 	}
-	if l.SalidaBytes > 0 && l.SalidaBytes < MaxSalidaBytes {
+	if l.SalidaBytes > 0 && l.SalidaBytes < out.SalidaBytes {
 		out.SalidaBytes = l.SalidaBytes
 	}
 	if l.EntradaBytes > 0 && l.EntradaBytes < out.EntradaBytes {
@@ -109,7 +111,7 @@ type Metrica struct {
 
 // Opciones wires the optional platform pieces.
 type Opciones struct {
-	ExigirFirma   bool
+	ExigirFirma    bool
 	CacheCompilado string // dir for wazero compilation cache
 	CacheResultado string // dir for hash result cache ("" = off)
 	TTLResultado   time.Duration

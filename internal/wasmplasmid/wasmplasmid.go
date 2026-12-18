@@ -95,10 +95,11 @@ func RunExport(ctx context.Context, m Manifest, module []byte, export string, ar
 	if strings.TrimSpace(export) == "" {
 		return nil, errors.New("plásmido wasm: falta el nombre de la función exportada")
 	}
-	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
+	lim := m.Limites.efectiva()
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(lim.TimeoutMs)*time.Millisecond)
 	defer cancel()
 	cfg := wazero.NewRuntimeConfig().
-		WithMemoryLimitPages(DefaultMemoryPages).
+		WithMemoryLimitPages(lim.MemoriaPaginas).
 		WithCloseOnContextDone(true)
 	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
 	defer rt.Close(ctx)
