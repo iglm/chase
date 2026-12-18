@@ -109,6 +109,7 @@ type Agent struct {
 	auditMu           *sync.Mutex        // puntero: CloneForParallelChat comparte la cadena
 	auditChain        *audit.Chain       // cadena SHA-256 perezosa junto al ledger
 	reserva           *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
+	docsFilita        *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
 	reservaBloqueada  bool               // por turno: tope agotado, lo local sigue y el modelo no gasta
 	pendingThoughts   []string           // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
@@ -635,6 +636,12 @@ func (a *Agent) ensureShared() {
 		if chain, err := audit.Open(filepath.Join(filepath.Dir(a.LedgerPath), "auditoria.jsonl")); err == nil {
 			a.auditChain = chain
 		}
+	}
+	if a.docsFilita == nil {
+		// Una sola filita de documentos para todos los clones: el
+		// hash de idempotencia y el estado final se ven igual en
+		// cada chat, y reenviar el mismo archivo no reprocesa.
+		a.docsFilita = nuevoDocumentosHolder()
 	}
 	if a.reserva == nil && a.Limits.MaxPerDay > 0 {
 		// Holder compartido: los clones copian el puntero y la

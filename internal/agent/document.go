@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/documentos"
 	"github.com/iglm/chase/internal/office"
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/pdfread"
@@ -25,11 +26,24 @@ import (
 )
 
 // AnswerDocumentInSession reads an attached document in-thread.
+// La entrada pasa por documentos.Recibir (preflight antes de
+// encolar: lo no soportado y la imagen sin OCR se declaran de una
+// vez, sin tocar la cola) y el worker drena la filita hasta estado
+// final antes de responder; reenviar el mismo archivo no
+// reprocesa, devuelve lo ya leído y restaura el hilo.
 func (a *Agent) AnswerDocumentInSession(sessionID, name string, data []byte, caption string) (Reply, error) {
 	name = filepath.Base(strings.TrimSpace(name))
-	ficha, text, docAnswer, err := extractDocumentBytes(name, data, caption)
+	leido, declaracion, err := a.documentosHolder().recibirYDrenar(name, data, caption)
 	if err != nil {
+		if declaracion != "" {
+			return Reply{Text: "📄 " + declaracion + " 🐶", Route: "document"}, nil
+		}
 		return Reply{Text: "📄 No pude leer " + name + ": " + shortErr(err) + " 🐶", Route: "document"}, nil
+	}
+	ficha, text := leido.ficha, leido.text
+	docAnswer := ""
+	if leido.caption == caption {
+		docAnswer = leido.docAnswer
 	}
 	if a.Sessions == nil {
 		a.Sessions = session.New("")
@@ -55,8 +69,14 @@ func (a *Agent) AnswerDocumentInSession(sessionID, name string, data []byte, cap
 	return rep, nil
 }
 
-func extractDocumentBytes(name string, data []byte, caption string) (ficha, text, docAnswer string, err error) {
-	if strings.EqualFold(filepath.Ext(name), ".pdf") {
+// extractDocumentBytesRuta extrae según la ruta que el preflight
+// decidió por magic bytes: un PDF renombrado se lee como PDF y un
+// ZIP de oficina no se parsea como CSV por la extensión. Sin texto
+// extraíble devuelve error declarado —la ficha sola nunca cuenta
+// como «ya lo leí»— y el PDF escaneado se nombra como tal, a la
+// espera de un OCR que hoy no está instalado.
+func extractDocumentBytesRuta(name string, data []byte, caption string, ruta documentos.Ruta) (ficha, text, docAnswer string, err error) {
+	if ruta == documentos.RutaPDF {
 		doc, perr := pdfread.OpenBytes(data)
 		if perr != nil {
 			return "", "", "", perr
@@ -77,7 +97,10 @@ func extractDocumentBytes(name string, data []byte, caption string) (ficha, text
 			text = strings.Join(pages, "\n")
 		}
 		if strings.TrimSpace(text) == "" {
-			text = ficha
+			if info.LooksScanned || !info.HasText {
+				return "", "", "", fmt.Errorf("es un PDF sin texto extraíble (parece escaneado) y el OCR no está instalado en este equipo; no lo doy por leído")
+			}
+			return "", "", "", fmt.Errorf("el PDF no trajo texto extraíble; no lo doy por leído")
 		}
 		return ficha, text, "", nil
 	}
@@ -108,7 +131,7 @@ func extractDocumentBytes(name string, data []byte, caption string) (ficha, text
 	}
 	text = strings.TrimSpace(b.String())
 	if text == "" {
-		text = doc.Ficha()
+		return "", "", "", fmt.Errorf("quedó sin texto extraíble; no lo doy por leído")
 	}
 	return "📄 " + doc.FichaCompact(), text, docAnswer, nil
 }

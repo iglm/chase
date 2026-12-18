@@ -6,6 +6,10 @@ Autor: Lucas Mateo Tabares Franco · Licencia MIT
 
 Formato [Keep a Changelog](https://keepachangelog.com/es/1.1.0/). Cada versión enlaza su nota completa bilingüe en `docs/`.
 
+## [0.46.0] — Documentos sin bucle
+
+Nota: [docs/version-0.46.0.md](docs/version-0.46.0.md)
+
 ## [0.45.0] — Plataforma de plásmidos Wasm Fase 0
 
 Nota: [docs/version-0.45.0.md](docs/version-0.45.0.md)
