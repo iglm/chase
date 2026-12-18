@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.03] — Fluid model-first conversation
+
+Brain, 4-layer memory, 12 hands, follow-up with typed state. Note: [docs/version-0.03.en.md](docs/version-0.03.en.md)
+
+
 ## [0.02] — PyBot rules arbiter in shadow mode
 
 Zero-token arbiter, sourced expiring hashed knowledge, honest composer, curator, security wins. Note: [docs/version-0.02.en.md](docs/version-0.02.en.md)

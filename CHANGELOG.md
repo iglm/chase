@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.03] — Conversación fluida modelo-primero
+
+Cerebro, memoria 4 capas, 12 manos, seguimiento con estado tipado. Nota: [docs/version-0.03.md](docs/version-0.03.md)
+
+
 ## [0.02] — Reglas PyBot árbitro en sombra
 
 Árbitro 0 tokens, conocimiento con fuente/vigencia/hash, compositor honesto, curador y seguridad gana. Nota: [docs/version-0.02.md](docs/version-0.02.md)
