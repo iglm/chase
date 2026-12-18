@@ -56,7 +56,7 @@ func TestFilitaPlazoFinalYSigue(t *testing.T) {
 	a := &Agent{}
 	f := NewFilita(a, "", func(chat string, rep Reply) {
 		got = append(got, rep.Text)
-		if strings.Contains(rep.Text, "segunda lista") {
+		if strings.Contains(rep.Text, "venció su plazo") {
 			done <- struct{}{}
 		}
 	})
@@ -69,14 +69,50 @@ func TestFilitaPlazoFinalYSigue(t *testing.T) {
 	}
 	f.Submit("c1", "s1", "mision eterna que no termina", false)
 	f.Submit("c1", "s1", "segunda peticion", false)
-	f.Submit("c1", "s1", "segunda peticion", false) // duplicado: no encola
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatalf("la filita no siguió tras el plazo; mensajes=%v", got)
 	}
 	joined := strings.Join(got, "\n")
-	if !strings.Contains(joined, "venció su plazo") || !strings.Contains(joined, "puesto 1") {
+	if !strings.Contains(joined, "venció su plazo") || !strings.Contains(joined, "en paralelo") {
 		t.Fatalf("sin final declarado o sin puesto:\n%s", joined)
+	}
+}
+
+// Lucas 2026-12-18: la filita ordena y despliega subagentes en
+// paralelo, nunca secuestra: una misión atascada no bloquea a las
+// demás ni al chat.
+func TestFilitaParaleloNoSecuestra(t *testing.T) {
+	done := make(chan string, 8)
+	f := NewFilita(&Agent{}, "", func(chat string, rep Reply) { done <- rep.Text })
+	release := make(chan struct{})
+	f.runText = func(cl *Agent, session, msg string, strong bool) (Reply, error) {
+		if strings.Contains(msg, "atascada") {
+			<-release
+		}
+		return Reply{Text: "hecho: " + msg}, nil
+	}
+	f.Submit("c", "c", "mision atascada larga", false)
+	f.Submit("c", "c", "segunda en paralelo", false)
+	f.Submit("c", "c", "tercera en paralelo", false)
+	got := map[string]bool{}
+	deadline := time.After(3 * time.Second)
+	for !(got["segunda"] && got["tercera"]) {
+		select {
+		case txt := <-done:
+			if strings.Contains(txt, "hecho: segunda") {
+				got["segunda"] = true
+			}
+			if strings.Contains(txt, "hecho: tercera") {
+				got["tercera"] = true
+			}
+		case <-deadline:
+			t.Fatalf("la atascada secuestró a las demás: %v", got)
+		}
+	}
+	close(release)
+	if !f.WaitIdle("c", 3*time.Second) {
+		t.Fatal("no quedó libre")
 	}
 }

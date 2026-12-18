@@ -48,6 +48,7 @@ func (s *filitaSink) texts() string {
 // Lucas 2026-12-16: tarea en curso + otra petición = acuse inmediato
 // tipo persona, filita FIFO, lo rápido/local de una sin parar.
 func TestFilitaAckQueueQuickLocalAndFIFO(t *testing.T) {
+	t.Setenv("CHASE_FILITA_PARALLEL", "1") // orden de arranque con 1 cupo; paralelo por defecto en TestFilitaParaleloNoSecuestra
 	sink := newFilitaSink()
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 	release := make(chan struct{})
@@ -104,7 +105,7 @@ func TestFilitaAckQueueQuickLocalAndFIFO(t *testing.T) {
 		t.Fatalf("cierre misión larga inesperado: %+v", first)
 	}
 	notice := sink.next(t)
-	if !strings.Contains(notice.Text, "ahora sigo con lo tuyo de la filita") {
+	if !strings.Contains(notice.Text, "arranca de tu filita") {
 		t.Fatalf("aviso de avance inesperado: %+v", notice)
 	}
 	if got := sink.next(t); !strings.Contains(got.Text, "hecho: revisa el costo") {
@@ -124,6 +125,7 @@ func TestFilitaAckQueueQuickLocalAndFIFO(t *testing.T) {
 }
 
 func TestFilitaCancelPendingKeepsRunning(t *testing.T) {
+	t.Setenv("CHASE_FILITA_PARALLEL", "1") // orden de arranque con 1 cupo; paralelo por defecto en TestFilitaParaleloNoSecuestra
 	sink := newFilitaSink()
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 	release := make(chan struct{})

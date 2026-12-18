@@ -235,6 +235,7 @@ func TestGoldenEvals(t *testing.T) {
 	})
 	// 23. Avalancha filita: 3 pedidos, orden y sin pérdida.
 	t.Run("23_avalancha_filita", func(t *testing.T) {
+		t.Setenv("CHASE_FILITA_PARALLEL", "1")
 		sink := newFilitaSink()
 		f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 		release := make(chan struct{})

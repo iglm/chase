@@ -21,9 +21,8 @@ import (
 // block or go silent. Like a person it says "ando terminando tal
 // misión; una vez terminada sigo con lo que me pides", puts the new
 // request in a little FIFO queue (filita) per chat and resolves each
-// one in order — without activating like crazy: one mission at a
-// time per chat (the swarm still parallelises INSIDE a mission when
-// the task itself has independent parts). What can be resolved at
+// one in order — without activating like crazy: subagents in parallel per chat (Lucas 2026-12-18: la filita es
+// orden para arrancar, nunca secuestro serial). What can be resolved at
 // once without stopping the process — a quick deterministic local
 // tool, 0 tokens — is resolved at once, in the moment, and the
 // running mission keeps going untouched.
@@ -32,7 +31,7 @@ import (
 // polling/webhooks never wait for a long mission and the next
 // message is always read and acknowledged. Different chats run in
 // parallel on cloned agents (shared stores guard themselves);
-// the same chat is strictly FIFO so threads never cross.
+// the same chat starts jobs in priority/arrival order, each on its own clone.
 //
 // Text jobs persist (0600, atomic) when a path is configured: a
 // restart resumes the filita instead of losing what was queued.
@@ -60,11 +59,36 @@ type filitaJob struct {
 }
 
 type chatFilita struct {
-	agent      *Agent // clon por chat: estado propio, tiendas compartidas
-	running    bool
-	current    string
-	currentJob filitaJob
-	queue      []filitaJob
+	agent       *Agent // clon base del chat (rápido/local)
+	runningJobs map[int64]filitaJob
+	queue       []filitaJob
+}
+
+func (cf *chatFilita) running() bool { return len(cf.runningJobs) > 0 }
+func (cf *chatFilita) currentLabel() string {
+	var best *filitaJob
+	for _, j := range cf.runningJobs {
+		jj := j
+		if best == nil || jj.Seq < best.Seq {
+			best = &jj
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.Label
+}
+
+// filitaParallel: la filita es ORDEN para arrancar y desplegar
+// subagentes en paralelo (Lucas 2026-12-18), nunca una fila
+// serial que secuestra el chat. Defecto 8 subagentes por chat.
+func filitaParallel() int {
+	if v := os.Getenv("CHASE_FILITA_PARALLEL"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 8
 }
 
 // Filita is the per-chat little queue. Safe for concurrent use.
@@ -114,7 +138,7 @@ func (f *Filita) chatLocked(chat string) *chatFilita {
 	if cf == nil {
 		cl := f.base.CloneForParallelChat()
 		cl.wireRouterInfo() // una sola vez, antes de que corra el worker
-		cf = &chatFilita{agent: cl}
+		cf = &chatFilita{agent: cl, runningJobs: map[int64]filitaJob{}}
 		f.chats[chat] = cf
 	}
 	return cf
@@ -162,20 +186,28 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 	f.seq++
 	job.Seq = f.seq
 	cf := f.chatLocked(job.Chat)
-	if !cf.running {
-		cf.running = true
-		cf.current = job.Label
-		cf.currentJob = job
-		f.persistLocked() // la misión en curso también sobrevive al reinicio
+	if len(cf.runningJobs) < filitaParallel() {
+		wasBusy := cf.running()
+		cf.runningJobs[job.Seq] = job
+		f.persistLocked()
 		f.mu.Unlock()
+		if wasBusy {
+			f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Desplegué un subagente en paralelo para «%s»: la filita ordena el arranque, no te secuestra. Cada misión termina con su mensaje final y plazo.", job.Label), Route: "filita"})
+		}
 		go f.work(job.Chat, job)
 		return
 	}
-	current := cf.current
+	current := cf.currentLabel()
 	// Anti-duplicado: la misma petición ya en curso o en filita
 	// no se encola otra vez (una misión repetida no secuestra).
 	if text && job.Msg != "" {
-		if cf.currentJob.Msg == job.Msg {
+		runningDup := false
+		for _, rj := range cf.runningJobs {
+			if rj.Msg == job.Msg {
+				runningDup = true
+			}
+		}
+		if runningDup {
 			f.mu.Unlock()
 			f.deliver(job.Chat, Reply{Text: "🐶 Eso ya lo ando haciendo: «" + current + "». No lo encolo dos veces; te entrego el resultado al terminar, con plazo y mensaje final siempre.", Route: "filita"})
 			return
@@ -230,7 +262,7 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 	} else if job.Priority == missionqueue.Baja {
 		prioNote = " La marqué sin prisa: va después de lo urgente y lo normal."
 	}
-	f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Una vez terminada sigo con lo que me pides: quedó en la filita en el puesto %d, no se pierde y no te bloqueo. Si me pides algo rápido y local te lo resuelvo de una sin parar el proceso; pregúntame «filita» para ver cómo va o dime «cancela la filita» para limpiar lo pendiente.%s", current, pos, prioNote), Route: "filita"})
+	f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Ya hay %d subagentes en paralelo; quedó en la filita en el puesto %d para arrancar en orden apenas se libere uno, no se pierde y no te bloqueo. Si me pides algo rápido y local te lo resuelvo de una sin parar el proceso; pregúntame «filita» para ver cómo va o dime «cancela la filita» para limpiar lo pendiente.%s", current, filitaParallel(), pos, prioNote), Route: "filita"})
 }
 
 // quickLocal resolves what a person would answer on the spot
@@ -251,36 +283,32 @@ func (f *Filita) quickLocal(cf *chatFilita, msg string) (string, bool) {
 	return "", false
 }
 
-// work runs one job, then drains the chat's filita FIFO, one at a
-// time. A panic or error in a job never kills the queue.
+// work runs one job as its own subagent (own clone), delivers its
+// final message, then starts queued jobs in priority/arrival order
+// filling parallel slots. One stuck job never blocks the rest.
 func (f *Filita) work(chat string, job filitaJob) {
-	for {
-		if job.queued {
-			f.deliver(chat, Reply{Text: fmt.Sprintf("🐶 Terminé lo anterior; ahora sigo con lo tuyo de la filita: «%s».", job.Label), Route: "filita"})
-		}
-		rep, err := f.runOne(chat, job)
-		if err != nil {
-			rep = Reply{Text: "No pude responder eso: " + err.Error(), Route: "error"}
-		}
-		if rep.Text != "" {
-			f.deliver(chat, rep)
-		}
-		f.mu.Lock()
-		cf := f.chatLocked(chat)
-		if len(cf.queue) == 0 {
-			cf.running = false
-			cf.current = ""
-			cf.currentJob = filitaJob{}
-			f.persistLocked()
-			f.mu.Unlock()
-			return
-		}
-		job = cf.queue[0]
+	rep, err := f.runOne(chat, job)
+	if err != nil {
+		rep = Reply{Text: "No pude responder eso: " + err.Error(), Route: "error"}
+	}
+	if rep.Text != "" {
+		f.deliver(chat, rep)
+	}
+	f.mu.Lock()
+	cf := f.chatLocked(chat)
+	delete(cf.runningJobs, job.Seq)
+	var start []filitaJob
+	for len(cf.queue) > 0 && len(cf.runningJobs) < filitaParallel() {
+		next := cf.queue[0]
 		cf.queue = cf.queue[1:]
-		cf.current = job.Label
-		cf.currentJob = job
-		f.persistLocked()
-		f.mu.Unlock()
+		cf.runningJobs[next.Seq] = next
+		start = append(start, next)
+	}
+	f.persistLocked()
+	f.mu.Unlock()
+	for _, next := range start {
+		f.deliver(chat, Reply{Text: fmt.Sprintf("🐶 Se liberó un subagente; arranca de tu filita: «%s».", next.Label), Route: "filita"})
+		go f.work(chat, next)
 	}
 }
 
@@ -314,9 +342,8 @@ func (f *Filita) runOne(chat string, job filitaJob) (rep Reply, err error) {
 			done <- result{r, e}
 			return
 		}
-		f.mu.Lock()
-		cl := f.chatLocked(chat).agent
-		f.mu.Unlock()
+		cl := f.base.CloneForParallelChat()
+		cl.wireRouterInfo()
 		r, e := f.runText(cl, job.Session, job.Msg, job.Strong)
 		done <- result{r, e}
 	}()
@@ -334,17 +361,9 @@ func (f *Filita) runOne(chat string, job filitaJob) (rep Reply, err error) {
 			}
 			return res.rep, res.err
 		case <-heartbeat.C:
-			f.deliver(chat, Reply{Text: "🐶 Sigo en «" + job.Label + "» (latido: no estoy trabado en silencio). Tiene plazo de " + timeout.String() + " y mensaje final siempre; lo de tu filita sigue detrás en orden.", Route: "filita"})
+			f.deliver(chat, Reply{Text: "🐶 Sigo en «" + job.Label + "» (latido: no estoy trabado en silencio). Tiene plazo de " + timeout.String() + " y mensaje final siempre; los demás subagentes siguen en paralelo.", Route: "filita"})
 		case <-deadline.C:
-			// Desbloquear el chat: clon fresco para lo siguiente,
-			// la goroutine vencida ya no manda sobre la filita.
-			f.mu.Lock()
-			if cf := f.chats[chat]; cf != nil {
-				cf.agent = f.base.CloneForParallelChat()
-				cf.agent.wireRouterInfo()
-			}
-			f.mu.Unlock()
-			return Reply{Text: "🐶 «" + job.Label + "» venció su plazo de " + timeout.String() + " sin terminar, así que lo cierro declarado en vez de dejarlo eterno en la filita. Sigo con lo siguiente de tu fila; si quieres, repítemelo y lo ataco por partes.", Route: "filita-final"}, nil
+			return Reply{Text: "🐶 «" + job.Label + "» venció su plazo de " + timeout.String() + " sin terminar, así que lo cierro declarado en vez de dejarlo eterno en la filita. Los demás siguen en paralelo; si quieres, repítemelo y lo ataco por partes.", Route: "filita-final"}, nil
 		}
 	}
 }
@@ -354,12 +373,20 @@ func (f *Filita) Status(chat string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	cf := f.chats[chat]
-	if cf == nil || (!cf.running && len(cf.queue) == 0) {
+	if cf == nil || (!cf.running() && len(cf.queue) == 0) {
 		return "🐶 Estoy libre, sin misión en curso y con la filita vacía. Pídeme lo que necesites."
 	}
 	var sb strings.Builder
-	if cf.running {
-		fmt.Fprintf(&sb, "🐶 Ando terminando esta misión: «%s».", cf.current)
+	if cf.running() {
+		fmt.Fprintf(&sb, "🐶 %d subagente(s) trabajando en paralelo:", len(cf.runningJobs))
+		var jobs []filitaJob
+		for _, j := range cf.runningJobs {
+			jobs = append(jobs, j)
+		}
+		sort.Slice(jobs, func(i, k int) bool { return jobs[i].Seq < jobs[k].Seq })
+		for _, j := range jobs {
+			fmt.Fprintf(&sb, "\n▶ %s", j.Label)
+		}
 	}
 	if len(cf.queue) == 0 {
 		sb.WriteString(" La filita está vacía: nada esperando detrás.")
@@ -375,7 +402,7 @@ func (f *Filita) Status(chat string) string {
 		}
 		fmt.Fprintf(&sb, "\n%d. %s%s", i+1, j.Label, tag)
 	}
-	sb.WriteString("\nCada una la resuelvo al terminar la anterior; lo rápido y local te lo resuelvo de una sin parar el proceso.")
+	sb.WriteString("\nArrancan en orden apenas se libera un subagente; ninguna secuestra a las demás.")
 	return sb.String()
 }
 
@@ -401,7 +428,7 @@ func (f *Filita) WaitIdle(chat string, timeout time.Duration) bool {
 	for {
 		f.mu.Lock()
 		cf := f.chats[chat]
-		idle := cf == nil || (!cf.running && len(cf.queue) == 0)
+		idle := cf == nil || (!cf.running() && len(cf.queue) == 0)
 		f.mu.Unlock()
 		if idle {
 			return true
@@ -434,10 +461,12 @@ func (f *Filita) persistLocked() {
 	}
 	var jobs []filitaJob
 	for _, cf := range f.chats {
-		if cf.running && cf.currentJob.Msg != "" {
-			j := cf.currentJob
-			j.Running = true
-			jobs = append(jobs, j)
+		for _, rj := range cf.runningJobs {
+			if rj.Msg != "" {
+				j := rj
+				j.Running = true
+				jobs = append(jobs, j)
+			}
 		}
 		for _, j := range cf.queue {
 			if j.Msg != "" {
@@ -509,16 +538,10 @@ func (f *Filita) resume() {
 	}
 	for _, chat := range order {
 		pending := byChat[chat]
-		f.mu.Lock()
-		cf := f.chatLocked(chat)
-		cf.running = true
-		cf.current = pending[0].Label
-		cf.currentJob = pending[0]
-		cf.queue = append(cf.queue, pending[1:]...)
-		f.persistLocked()
-		f.mu.Unlock()
-		f.deliver(chat, Reply{Text: fmt.Sprintf("🐶 Retomo tu filita donde quedó antes del reinicio: %d petición(es) en orden, sin perder ninguna. Sigo con: «%s».", len(pending), pending[0].Label), Route: "filita"})
-		pending[0].queued = false // la retoma ya se anunció; no es un avance normal
-		go f.work(chat, pending[0])
+		f.deliver(chat, Reply{Text: fmt.Sprintf("🐶 Retomo tu filita donde quedó antes del reinicio: %d petición(es), desplegando subagentes en paralelo, sin perder ninguna.", len(pending)), Route: "filita"})
+		for _, j := range pending {
+			j.queued = false
+			f.enqueue(j, true)
+		}
 	}
 }

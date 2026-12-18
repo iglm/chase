@@ -12,6 +12,7 @@ import (
 // curso, dentro de cada prioridad manda la llegada y ninguna se
 // pierde.
 func TestFilitaAvalanchaPrioridades(t *testing.T) {
+	t.Setenv("CHASE_FILITA_PARALLEL", "1") // orden de arranque con 1 cupo; paralelo por defecto en TestFilitaParaleloNoSecuestra
 	sink := newFilitaSink()
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 	release := make(chan struct{})
