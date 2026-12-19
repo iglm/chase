@@ -31,30 +31,6 @@ busca en su memoria… y solo si hace falta, habla con el modelo.*
 
 </div>
 
-## 🧪 Benchmark adversarial: 1.000/1.000
-
-El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.05 desplegado; serie nueva 0.01–0.05, solo la última release).
-
-
-
-
-## 🚀 Novedades 0.01–0.05 (serie nueva, 0.05 desplegado)
-
-Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases anteriores y la numeración arrancó de nuevo: **0.01 → 0.02 → 0.03 → 0.05**, y solo queda publicada la última release. Notas por versión en [CHANGELOG.md](CHANGELOG.md) y [docs/version-0.05.md](docs/version-0.05.md).
-
-- **0.02 · Reglas PyBot, árbitro en sombra**: un árbitro determinista a 0 tokens observa cada turno, registra y deja un pie veraz, pero nunca secuestra ni bloquea la conversación; la seguridad y el anti-inyección ganan siempre, el conocimiento viaja como datos con fuente, vigencia y hash y falla cerrado si venció o no tiene fuente, y un curador poda lo que sobra ([reglas PyBot](docs/reglas-pybot.md)).
-- **0.03 · Condensado de conversación fluida, modelo-primero**: el modelo conversa, las herramientas son las manos y las reglas aceleran sin ser portero; memoria en cuatro capas (historial, estado, resumen estructurado y largo plazo), 12 manos anchas, seguimiento que hereda estado tipado con su origen, llamadas a herramientas validadas e idempotentes con timeout, y nunca silencio: si algo falla, se declara ([conversación fluida](docs/conversacion-fluida.md)).
-- **0.04 · Desktop centro de control**: `chase desktop` es un centro de control inspirado en Hermes sin copiar su código, con **102 botones cableados** de filita, herramientas, memoria, archivos y presupuesto, sesiones que se duplican, limpian y exportan, tema del sistema, atajos y accesibilidad, y confinamiento de archivos anti-symlink y anti-secretos ([desktop](docs/desktop-chats.md)).
-- **0.05 · Instalador reparado y Paso 1 sencillo**: Termux recibe binario Android real (PIE, adiós «e_type 2» verificado antes de publicar), el instalador abre solo la configuración guiada y el Paso 1 es una pantalla corta estilo Hermes con lo nuestro destacado: MODELO LOCAL RECOMENDADO POR CHASE según la memoria real del equipo con auxiliares locales según capacidad, 7API preconfigurado para solo pegar la clave y Custom guiado paso a paso; idioma en una línea, canales saltables de una vez y resumen en palabras sencillas ([0.05](docs/version-0.05.md)).
-- **Filita paralela de subagentes que nunca bloquea**: si le pides otra cosa mientras trabaja, acusa recibo al instante con tu puesto en la fila, lo rápido se resuelve a 0 tokens sin parar la misión, los chats distintos corren en paralelo y, dentro de una misión, el enjambre paraleliza las partes independientes ([filita](docs/filita.md) · [enjambre](docs/swarm-subagentes.md)).
-- **Experto en Termux y en todas las plataformas**: auditoría solo lectura primero (`chase plataforma`, alias `chase termux`), cambios reversibles y confirmados, sin root ni proot, y guía por plataforma para PC, servidor, USB y teléfono ([Termux experto](docs/termux-experto.md) · [todas las plataformas](docs/plataformas-experto.md)).
-- **Búsqueda web primero**: ante una pregunta de actualidad, Chase busca en la web antes de responder, con segundo motor y reformulación si el primero falla, cita las fuentes usadas y una puerta bloquea citas inventadas; sin fuente viva, lo declara en vez de rellenar.
-- **Fallback por catálogo vivo**: la cadena de respaldo se arma según los modelos realmente disponibles en el catálogo vivo de tu API, verificada por sondas (fuerte → barato → local → reglas); por API se ve un solo modelo, `chase`, que escala por dentro.
-- **Plásmidos Wasm**: habilidades pequeñas y portables en una caja WebAssembly (wazero, Go puro) con manifiesto, SHA-256 y capacidades permitidas; sin red, sin archivos, sin secretos, con topes de memoria y tiempo, a 0 tokens ([plásmidos Wasm](docs/plasmidos-wasm.md)).
-- **Auto-mejora estilo Hermes, con frenos**: Chase puede proponer y preparar mejoras de sí mismo, pero nada consecuente se aplica sin confirmación del dueño, quien produce no se aprueba solo y toda mejora se prueba con evidencia antes de sellarse.
-
-**Estado honesto de la serie**: no hay APK publicado (bloqueo de keystore; en Android usa Termux o Telegram/WhatsApp), la ISO/ChaseOS está validada en máquina virtual y **sin probar en hardware real**, y el paquete Termux **no está probado en un OPPO Reno7 real** ni en cada modelo de cada marca: la auditoría de tu teléfono manda sobre lo que la guía supone. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
-
 <div align="center">
 
 ## ⬇️ Instalar Chase — un solo comando
@@ -70,7 +46,13 @@ Al terminar se abre sola la configuración guiada; después, solo `chase`.
 irm https://raw.githubusercontent.com/iglm/chase/main/scripts/install.ps1 | iex
 ```
 
-### 🐧 Linux · 🍎 macOS · 📱 Termux — terminal
+### 📱 Termux (Android)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
+```
+
+### 🐧 Linux · 🍎 macOS
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh | sh
@@ -120,6 +102,31 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 </div>
 
+---
+
+## 🧪 Benchmark adversarial: 1.000/1.000
+
+El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.05 desplegado; serie nueva 0.01–0.05, solo la última release).
+
+
+
+
+## 🚀 Novedades 0.01–0.05 (serie nueva, 0.05 desplegado)
+
+Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases anteriores y la numeración arrancó de nuevo: **0.01 → 0.02 → 0.03 → 0.05**, y solo queda publicada la última release. Notas por versión en [CHANGELOG.md](CHANGELOG.md) y [docs/version-0.05.md](docs/version-0.05.md).
+
+- **0.02 · Reglas PyBot, árbitro en sombra**: un árbitro determinista a 0 tokens observa cada turno, registra y deja un pie veraz, pero nunca secuestra ni bloquea la conversación; la seguridad y el anti-inyección ganan siempre, el conocimiento viaja como datos con fuente, vigencia y hash y falla cerrado si venció o no tiene fuente, y un curador poda lo que sobra ([reglas PyBot](docs/reglas-pybot.md)).
+- **0.03 · Condensado de conversación fluida, modelo-primero**: el modelo conversa, las herramientas son las manos y las reglas aceleran sin ser portero; memoria en cuatro capas (historial, estado, resumen estructurado y largo plazo), 12 manos anchas, seguimiento que hereda estado tipado con su origen, llamadas a herramientas validadas e idempotentes con timeout, y nunca silencio: si algo falla, se declara ([conversación fluida](docs/conversacion-fluida.md)).
+- **0.04 · Desktop centro de control**: `chase desktop` es un centro de control inspirado en Hermes sin copiar su código, con **102 botones cableados** de filita, herramientas, memoria, archivos y presupuesto, sesiones que se duplican, limpian y exportan, tema del sistema, atajos y accesibilidad, y confinamiento de archivos anti-symlink y anti-secretos ([desktop](docs/desktop-chats.md)).
+- **0.05 · Instalador reparado y Paso 1 sencillo**: Termux recibe binario Android real (PIE, adiós «e_type 2» verificado antes de publicar), el instalador abre solo la configuración guiada y el Paso 1 es una pantalla corta estilo Hermes con lo nuestro destacado: MODELO LOCAL RECOMENDADO POR CHASE según la memoria real del equipo con auxiliares locales según capacidad, 7API preconfigurado para solo pegar la clave y Custom guiado paso a paso; idioma en una línea, canales saltables de una vez y resumen en palabras sencillas ([0.05](docs/version-0.05.md)).
+- **Filita paralela de subagentes que nunca bloquea**: si le pides otra cosa mientras trabaja, acusa recibo al instante con tu puesto en la fila, lo rápido se resuelve a 0 tokens sin parar la misión, los chats distintos corren en paralelo y, dentro de una misión, el enjambre paraleliza las partes independientes ([filita](docs/filita.md) · [enjambre](docs/swarm-subagentes.md)).
+- **Experto en Termux y en todas las plataformas**: auditoría solo lectura primero (`chase plataforma`, alias `chase termux`), cambios reversibles y confirmados, sin root ni proot, y guía por plataforma para PC, servidor, USB y teléfono ([Termux experto](docs/termux-experto.md) · [todas las plataformas](docs/plataformas-experto.md)).
+- **Búsqueda web primero**: ante una pregunta de actualidad, Chase busca en la web antes de responder, con segundo motor y reformulación si el primero falla, cita las fuentes usadas y una puerta bloquea citas inventadas; sin fuente viva, lo declara en vez de rellenar.
+- **Fallback por catálogo vivo**: la cadena de respaldo se arma según los modelos realmente disponibles en el catálogo vivo de tu API, verificada por sondas (fuerte → barato → local → reglas); por API se ve un solo modelo, `chase`, que escala por dentro.
+- **Plásmidos Wasm**: habilidades pequeñas y portables en una caja WebAssembly (wazero, Go puro) con manifiesto, SHA-256 y capacidades permitidas; sin red, sin archivos, sin secretos, con topes de memoria y tiempo, a 0 tokens ([plásmidos Wasm](docs/plasmidos-wasm.md)).
+- **Auto-mejora estilo Hermes, con frenos**: Chase puede proponer y preparar mejoras de sí mismo, pero nada consecuente se aplica sin confirmación del dueño, quien produce no se aprueba solo y toda mejora se prueba con evidencia antes de sellarse.
+
+**Estado honesto de la serie**: no hay APK publicado (bloqueo de keystore; en Android usa Termux o Telegram/WhatsApp), la ISO/ChaseOS está validada en máquina virtual y **sin probar en hardware real**, y el paquete Termux **no está probado en un OPPO Reno7 real** ni en cada modelo de cada marca: la auditoría de tu teléfono manda sobre lo que la guía supone. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 ---
 
 ## La idea en una frase
