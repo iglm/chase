@@ -33,18 +33,19 @@ busca en su memoria… y solo si hace falta, habla con el modelo.*
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.04 desplegado; serie nueva 0.01–0.04, solo la última release).
+El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.05 desplegado; serie nueva 0.01–0.05, solo la última release).
 
 
 
 
-## 🚀 Novedades 0.01–0.04 (serie nueva, 0.04 desplegado)
+## 🚀 Novedades 0.01–0.05 (serie nueva, 0.05 desplegado)
 
-Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases anteriores y la numeración arrancó de nuevo: **0.01 → 0.02 → 0.03 → 0.04**, y solo queda publicada la última release. Notas por versión en [CHANGELOG.md](CHANGELOG.md) y [docs/version-0.04.md](docs/version-0.04.md).
+Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases anteriores y la numeración arrancó de nuevo: **0.01 → 0.02 → 0.03 → 0.05**, y solo queda publicada la última release. Notas por versión en [CHANGELOG.md](CHANGELOG.md) y [docs/version-0.05.md](docs/version-0.05.md).
 
 - **0.02 · Reglas PyBot, árbitro en sombra**: un árbitro determinista a 0 tokens observa cada turno, registra y deja un pie veraz, pero nunca secuestra ni bloquea la conversación; la seguridad y el anti-inyección ganan siempre, el conocimiento viaja como datos con fuente, vigencia y hash y falla cerrado si venció o no tiene fuente, y un curador poda lo que sobra ([reglas PyBot](docs/reglas-pybot.md)).
 - **0.03 · Condensado de conversación fluida, modelo-primero**: el modelo conversa, las herramientas son las manos y las reglas aceleran sin ser portero; memoria en cuatro capas (historial, estado, resumen estructurado y largo plazo), 12 manos anchas, seguimiento que hereda estado tipado con su origen, llamadas a herramientas validadas e idempotentes con timeout, y nunca silencio: si algo falla, se declara ([conversación fluida](docs/conversacion-fluida.md)).
 - **0.04 · Desktop centro de control**: `chase desktop` es un centro de control inspirado en Hermes sin copiar su código, con **102 botones cableados** de filita, herramientas, memoria, archivos y presupuesto, sesiones que se duplican, limpian y exportan, tema del sistema, atajos y accesibilidad, y confinamiento de archivos anti-symlink y anti-secretos ([desktop](docs/desktop-chats.md)).
+- **0.05 · Instalador reparado y Paso 1 sencillo**: Termux recibe binario Android real (PIE, adiós «e_type 2» verificado antes de publicar), el instalador abre solo la configuración guiada y el Paso 1 es una pantalla corta estilo Hermes con lo nuestro destacado: MODELO LOCAL RECOMENDADO POR CHASE según la memoria real del equipo con auxiliares locales según capacidad, 7API preconfigurado para solo pegar la clave y Custom guiado paso a paso; idioma en una línea, canales saltables de una vez y resumen en palabras sencillas ([0.05](docs/version-0.05.md)).
 - **Filita paralela de subagentes que nunca bloquea**: si le pides otra cosa mientras trabaja, acusa recibo al instante con tu puesto en la fila, lo rápido se resuelve a 0 tokens sin parar la misión, los chats distintos corren en paralelo y, dentro de una misión, el enjambre paraleliza las partes independientes ([filita](docs/filita.md) · [enjambre](docs/swarm-subagentes.md)).
 - **Experto en Termux y en todas las plataformas**: auditoría solo lectura primero (`chase plataforma`, alias `chase termux`), cambios reversibles y confirmados, sin root ni proot, y guía por plataforma para PC, servidor, USB y teléfono ([Termux experto](docs/termux-experto.md) · [todas las plataformas](docs/plataformas-experto.md)).
 - **Búsqueda web primero**: ante una pregunta de actualidad, Chase busca en la web antes de responder, con segundo motor y reformulación si el primero falla, cita las fuentes usadas y una puerta bloquea citas inventadas; sin fuente viva, lo declara en vez de rellenar.
@@ -59,7 +60,7 @@ Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases an
 ## ⬇️ Instalar Chase — un solo comando
 
 **Copia, pega, Enter. Sin URL complicadas, sin compilar nada.**
-Después: `chase setup` una vez y luego solo `chase`.
+Al terminar se abre sola la configuración guiada; después, solo `chase`.
 
 </div>
 
@@ -107,8 +108,9 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 Al terminar, en cualquier sistema:
 
-**`chase setup`** → eliges proveedor (OpenRouter listo, solo pegas
-la clave) → **`chase`** abre el chat · **`chase desktop`** el de
+La configuración guiada se abre sola al instalar: pantalla corta
+con MODELO LOCAL RECOMENDADO POR CHASE, 7API preconfigurado,
+OpenRouter y Custom → **`chase`** abre el chat · **`chase desktop`** el de
 escritorio. Telegram y WhatsApp son opcionales, nunca requisito.
 Ya instalado, se actualiza solo con **`/update`**.
 
@@ -486,7 +488,7 @@ Detalle, motores opcionales y límites:
 
 ## Frontend, conectores y MCP
 
-`chase desktop` es desde 0.04 un centro de control inspirado en
+`chase desktop` es desde 0.05 un centro de control inspirado en
 Hermes sin copiar su código, con **102 botones cableados** de
 filita, herramientas, memoria, archivos y presupuesto, sesiones
 que se duplican, limpian y exportan, tema del sistema, atajos y
