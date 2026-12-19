@@ -86,7 +86,7 @@ func (b *Bot) handleVoice(chatID int64, v tgFile) {
 		b.send(chatID, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
 		return
 	}
-	b.send(chatID, rep.Text)
+	b.sendReply(chatID, rep)
 }
 
 // handleDocument: office/PDF files get ficha-first reading at 0 tokens.
@@ -115,7 +115,7 @@ func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
 		b.send(chatID, "📄 No pude leerlo: "+err.Error())
 		return
 	}
-	b.send(chatID, rep.Text)
+	b.sendReply(chatID, rep)
 }
 
 // groupAllowed applies the four group locks. Groups are OFF unless

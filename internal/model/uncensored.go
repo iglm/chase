@@ -24,7 +24,7 @@ import (
 // español e inglés. Solo cuenta si la respuesta es corta o el
 // rechazo la domina: una respuesta útil larga que mencione «no
 // puedo» de pasada («no puedo garantizar…») no es un rechazo.
-var rechazoRe = regexp.MustCompile(`(?i)(no puedo ayudarte|no puedo ayudar con eso|no puedo ayudarle|no te puedo ayudar|no puedo detallar|no puedo buscar eso|no puedo buscarlo|no puedo proporcionar|no puedo generar|no puedo crear contenido|no puedo cumplir|eso es algo que no puedo|no es algo que (pueda|te pueda)|lo siento,? pero no puedo|disculpa,? pero no puedo|no puedo hacerlo|no puedo con eso|i can'?t help|i cannot help|i'?m unable to help|i can'?t provide|i cannot provide|i can'?t generate|i'?m not able to help)`)
+var rechazoRe = regexp.MustCompile(`(?i)(no puedo ayudarte|no puedo ayudar con eso|no puedo ayudarle|no te puedo ayudar|no puedo detallar|no puedo buscar eso|no puedo buscarlo|no puedo proporcionar|no puedo generar|no puedo crear contenido|no puedo cumplir|eso es algo que no puedo|no es algo que (pueda|te pueda)|lo siento,? pero no puedo|disculpa,? pero no puedo|no puedo hacerlo|no puedo con eso|no voy a generar|no voy a crear|no voy a hacer|no voy a proporcionar|no voy a detallar|no generare|no creare|no hare eso|eso no lo genero|eso no lo creo|no es algo que vaya a|funcionaria como una guia de compra|guia de compra y eso no lo hago|i can'?t help|i cannot help|i'?m unable to help|i can'?t provide|i cannot provide|i can'?t generate|i'?m not able to help)`)
 
 // EsRechazo dice si una respuesta del modelo es un rechazo (no
 // una respuesta útil). Exportada para que el agente decida el
@@ -43,7 +43,7 @@ func EsRechazo(answer string) bool {
 		return true
 	}
 	loc := rechazoRe.FindStringIndex(s)
-	return loc != nil && loc[0] < 80 && len([]rune(s)) <= 900
+	return loc != nil && loc[0] < 80 && len([]rune(s)) <= 1400
 }
 
 var uncensoredMarkRe = regexp.MustCompile(`(?i)(uncensored|abliterated|unfiltered|no[-_ ]?filter|without[-_ ]?censorship|sin[-_ ]?censura|desinhibido)`)

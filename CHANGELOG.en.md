@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.26] — Real Excel, /api selector, conversation that does not stall
+
+From the real Telegram conversation: `crear_excel` tool with a true `.xlsx` (sheets, live formulas, attached in Telegram, no disguised CSV), no own censorship in file format, bounded provider-400 fallback and per-attempt deadline budget, heartbeats only on long missions, plain «no» closes without re-asking, voice-note retry, `/api` as a numbered provider selector with a RAM-based recommended local option and local auxiliaries (platform connection moved to `/conectar`), and local auxiliaries persisted when installing the local model from chat. Note: [docs/version-0.26.md](docs/version-0.26.md)
+
 ## [0.25] — jcode + OpenCode harvest and thoughts off by default
 
 What the 0.24 audit proved had not landed is now in Go code with tests: from jcode (MIT, behaviour reimplemented) adaptive search trimming of lines already seen in the turn, stable prompt prefix first with cache-loss notice in the internal trace, and a per-session context ceiling with meter and compaction against it; from OpenCode (MIT) Plan/Build modes enforced in code (Plan denies writes), an allow/ask/deny permission matrix per tool and resource (secrets always denied, ask only for destructive actions without owner confirmation), a three-repeat anti-loop guard, and project AGENTS.md loaded by reference (path, hash and headings, never the whole body). Also, per Lucas Telegram capture, the thoughts block with trace, route and tokens is off by default: the internal trace only shows when the owner asks ("muestra tu razonamiento" or CHASE_SHOW_REASONING=1), and the improvement report follows the same rule. Note: [docs/version-0.25.md](docs/version-0.25.md)

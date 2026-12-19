@@ -403,3 +403,41 @@ func (a *Agent) adultoLegalAnswer(msg string) (Reply, bool) {
 	}
 	return rep, true
 }
+
+// adultoLegalEnContexto: el pedido actual es adulto legal, o es un
+// seguimiento de formato («genera un Excel con la tabla de precios
+// por ciudad», Lucas 2026-12-19) sobre un hilo adulto legal. El
+// formato no cambia la legalidad: sin esto, el rechazo del modelo
+// al Excel salía como respuesta final porque el mensaje pelado no
+// trae término adulto y la ruta de respaldo nunca se activaba.
+func adultoLegalEnContexto(msg string, ultimos []string) bool {
+	if adultoLegalIntent(msg) {
+		return true
+	}
+	n := normalizeChatTokens(msg)
+	if limiteDuroRe.MatchString(n) {
+		return false
+	}
+	// Tema propio nuevo (fertilizantes, café…): no hereda el hilo.
+	for _, w := range []string{"fertilizante", "urea", "cafe", "café", "ganado", "libro", "factura"} {
+		if strings.Contains(n, w) {
+			return false
+		}
+	}
+	formato := false
+	for _, w := range []string{"excel", "tabla", "csv", "hoja de calculo", "por ciudad", "en un archivo", "documento", "pdf", "lista"} {
+		if strings.Contains(n, w) {
+			formato = true
+			break
+		}
+	}
+	if !formato {
+		return false
+	}
+	for _, prev := range ultimos {
+		if adultoLegalIntent(prev) {
+			return true
+		}
+	}
+	return false
+}

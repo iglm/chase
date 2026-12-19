@@ -46,7 +46,7 @@ func TestPybotSombraSinReglaNoTocaLaRespuesta(t *testing.T) {
 	a := &Agent{}
 	rep := Reply{Text: "Respuesta existente.", Route: "cheap", Input: 3, Output: 4}
 	salida, err := a.aplicarReglasSombra("hola, ¿cómo vas?", rep, nil)
-	if err != nil || salida != rep {
+	if err != nil || salida.Text != rep.Text || salida.Route != rep.Route || salida.Input != rep.Input || salida.Output != rep.Output {
 		t.Fatalf("sin regla la respuesta debe salir idéntica: %+v err=%v", salida, err)
 	}
 	if len(*capturadas) != 0 {
@@ -119,7 +119,7 @@ func TestPybotSombraNuncaBloqueaNiTumbaElTurno(t *testing.T) {
 	rep := Reply{Text: "Final de siempre.", Route: "deterministic"}
 
 	pybotInstalarSombra(t, pybotFalsoEvaluador{panico: true})
-	if salida, err := a.aplicarReglasSombra("x", rep, nil); err != nil || salida != rep {
+	if salida, err := a.aplicarReglasSombra("x", rep, nil); err != nil || salida.Text != rep.Text || salida.Route != rep.Route {
 		t.Fatalf("pánico del evaluador alteró el turno: %+v err=%v", salida, err)
 	}
 
@@ -131,7 +131,7 @@ func TestPybotSombraNuncaBloqueaNiTumbaElTurno(t *testing.T) {
 	defer func() { pybotReglasTimeout = plazoAntes }()
 	inicio := time.Now()
 	salida, err := a.aplicarReglasSombra("x", rep, nil)
-	if err != nil || salida != rep {
+	if err != nil || salida.Text != rep.Text || salida.Route != rep.Route || salida.Input != rep.Input || salida.Output != rep.Output {
 		t.Fatalf("evaluador lento alteró el turno: %+v err=%v", salida, err)
 	}
 	if tardanza := time.Since(inicio); tardanza > time.Second {
@@ -161,7 +161,7 @@ func TestPybotSombraNoPegaPieAlBloqueAPI(t *testing.T) {
 	a := &Agent{}
 	rep := Reply{Text: "bloque de conexión para copiar", Route: "api-connect"}
 	salida, err := a.aplicarReglasSombra("/api", rep, nil)
-	if err != nil || salida != rep {
+	if err != nil || salida.Text != rep.Text || salida.Route != rep.Route || salida.Input != rep.Input || salida.Output != rep.Output {
 		t.Fatalf("el bloque /api no se toca: %+v err=%v", salida, err)
 	}
 	if len(*capturadas) != 1 {

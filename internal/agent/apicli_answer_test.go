@@ -8,12 +8,12 @@ import (
 )
 
 func TestConnectCommandGate(t *testing.T) {
-	for _, m := range []string{"/api", "/cli", "/api@chaseasisteliviano_bot", " /API "} {
+	for _, m := range []string{"/conectar", "/cli", "/conectar@chaseasisteliviano_bot", " /CONECTAR "} {
 		if !IsConnectCommand(m) {
 			t.Fatalf("%q debe ser comando de conexión", m)
 		}
 	}
-	for _, m := range []string{"api", "quiero la api", "/apis", "/cli ahora", "hola"} {
+	for _, m := range []string{"api", "/api", "quiero la api", "/apis", "/cli ahora", "hola"} {
 		if IsConnectCommand(m) {
 			t.Fatalf("%q no debe ser comando de conexión", m)
 		}
@@ -39,7 +39,7 @@ func TestAPICommandGeneraTokenPersistenteYArranca(t *testing.T) {
 		}
 		return started > 1, nil
 	}}
-	rep, err := a.AnswerInSession("telegram:1", "/api", false)
+	rep, err := a.AnswerInSession("telegram:1", "/conectar", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestAPICommandGeneraTokenPersistenteYArranca(t *testing.T) {
 		"Fetch Models", "Save agent", "Done",
 		"la acabo de arrancar"} {
 		if !strings.Contains(rep.Text, want) {
-			t.Fatalf("bloque /api sin %q:\n%s", want, rep.Text)
+			t.Fatalf("bloque /conectar sin %q:\n%s", want, rep.Text)
 		}
 	}
 	// Token persistido 0600 y estable entre llamadas (no rota).
@@ -68,12 +68,12 @@ func TestAPICommandGeneraTokenPersistenteYArranca(t *testing.T) {
 			t.Fatal("token filtrado al historial de sesión")
 		}
 	}
-	rep2, _ := a.Answer("/api", false)
+	rep2, _ := a.Answer("/conectar", false)
 	if !strings.Contains(rep2.Text, token1) || !strings.Contains(rep2.Text, "ya estaba corriendo") {
 		t.Fatalf("segunda llamada debe reusar token y declarar corriendo:\n%s", rep2.Text)
 	}
 	if readEnvValue(envPath, "CHASE_AGENT_API_TOKEN") != token1 {
-		t.Fatal("/api rotó el token existente")
+		t.Fatal("/conectar rotó el token existente")
 	}
 }
 
@@ -106,14 +106,14 @@ func TestAPICommandAvisaLoopbackSinAuth(t *testing.T) {
 	t.Setenv("CHASE_API_ADDR", "127.0.0.1:18787")
 	t.Setenv("CHASE_PUBLIC_API_URL", "")
 	a := &Agent{StartAgentAPI: func(token, addr string) (bool, error) { return true, nil }}
-	rep, err := a.Answer("/api", false)
+	rep, err := a.Answer("/conectar", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"loopback", "solo responde desde este mismo equipo",
 		"sin auth", "Base URL: http://127.0.0.1:18787/v1"} {
 		if !strings.Contains(rep.Text, want) {
-			t.Fatalf("/api loopback sin aviso %q:\n%s", want, rep.Text)
+			t.Fatalf("/conectar loopback sin aviso %q:\n%s", want, rep.Text)
 		}
 	}
 	if w := loopbackAPIWarning("100.115.218.51:18787"); w != "" {

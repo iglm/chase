@@ -1,6 +1,9 @@
 package agent
 
-// /api y /cli (Lucas, 2026-12-17): conectar Chase a una
+// /api es el selector de proveedor (Lucas, 2026-12-19: «/api
+// pida proveedor luego API pero dé lista proveedores»): lista
+// numerada, elegir con el número, clave solo por ruta segura.
+// /conectar y /cli (Lucas, 2026-12-17): conectar Chase a una
 // plataforma multi-agente no puede exigir buscar el token en el
 // servidor a mano. El dueño dice /api y Chase genera el token si
 // no existe (persistente en su chase.env, 0600), arranca la API
@@ -21,14 +24,15 @@ import (
 	"github.com/iglm/chase/internal/envfile"
 )
 
-// connectCommand normaliza "/api", "/api@bot", "/cli" exactos.
+// connectCommand normaliza "/conectar", "/cli" exactos. /api ya
+// no es esto: es el selector de proveedor (proveedor_answer.go).
 func connectCommand(msg string) string {
 	low := strings.ToLower(strings.TrimSpace(msg))
 	if i := strings.Index(low, "@"); i > 0 && !strings.Contains(low, " ") {
 		low = low[:i]
 	}
 	switch low {
-	case "/api":
+	case "/conectar", "/conectar-api":
 		return "api"
 	case "/cli":
 		return "cli"
@@ -180,7 +184,7 @@ func loopbackAPIWarning(addr string) string {
 	}
 	return "\n\n⚠️ Ojo: esa dirección es loopback (" + host + "), así que solo responde desde este mismo equipo; una plataforma en otro equipo o el celular no la alcanza. " +
 		"Y nunca la expongas fuera de loopback sin auth: sin la API key, cualquiera que la alcance podría hablar conmigo como tú. " +
-		"Si la plataforma corre en otro equipo, conéctalos por Tailscale o define CHASE_PUBLIC_API_URL y dime /api otra vez."
+		"Si la plataforma corre en otro equipo, conéctalos por Tailscale o define CHASE_PUBLIC_API_URL y dime /conectar otra vez."
 }
 
 func (a *Agent) connectAnswer(msg string) (Reply, bool) {
@@ -194,17 +198,17 @@ func (a *Agent) connectAnswer(msg string) (Reply, bool) {
 			"Ojo: no escribas «chase agent» junto en Command; el comando y el argumento van en campos separados. Luego toca Save agent.\n\n"+
 			"Ese proceso queda vivo hablando JSON por línea: entra {\"message\":\"hola\"} y sale {\"reply\":\"...\"}, con hilo entre turnos.\n"+
 			"One-shot, una pregunta y sale: chase \"tu mensaje\"\n\n"+
-			"Si la plataforma corre en otro equipo, usa /api.", "cli-connect")
+			"Si la plataforma corre en otro equipo, usa /conectar.", "cli-connect")
 	case "api":
 		token, addr, err := ensureAgentAPIToken()
 		if err != nil {
-			return det("No pude preparar tu API 🐶: "+shortErr(err)+". Revisa que tu carpeta de configuración sea escribible y dime /api otra vez.", "api-connect")
+			return det("No pude preparar tu API 🐶: "+shortErr(err)+". Revisa que tu carpeta de configuración sea escribible y dime /conectar otra vez.", "api-connect")
 		}
 		estado := "ya estaba corriendo"
 		if a.StartAgentAPI != nil {
 			already, err := a.StartAgentAPI(token, addr)
 			if err != nil {
-				return det(fmt.Sprintf("Tu token quedó guardado 🐶, pero no pude arrancar la API en %s: %s. Si ese puerto lo ocupa otro programa, dime /api otra vez tras liberarlo.", addr, shortErr(err)), "api-connect")
+				return det(fmt.Sprintf("Tu token quedó guardado 🐶, pero no pude arrancar la API en %s: %s. Si ese puerto lo ocupa otro programa, dime /conectar otra vez tras liberarlo.", addr, shortErr(err)), "api-connect")
 			}
 			if !already {
 				estado = "la acabo de arrancar"

@@ -91,32 +91,47 @@ func countingServer(t *testing.T, status *atomic.Int32, hits *atomic.Int32) *htt
 	return srv
 }
 
-func TestNoRetryOn400(t *testing.T) {
+func Test400AcotadoCaeAlRespaldo(t *testing.T) {
 	var badStatus, badHits, goodStatus, goodHits atomic.Int32
 	badStatus.Store(400)
 	goodStatus.Store(200)
 	bad := countingServer(t, &badStatus, &badHits)
 	good := countingServer(t, &goodStatus, &goodHits)
-	var sleeps []time.Duration
 	c := &Client{BaseURL: bad.URL, APIKey: "k1", Cheap: "modelo-a",
 		Fallbacks: []Endpoint{{BaseURL: good.URL, Model: "modelo-b", APIKey: "k2"}},
-		Sleep:     func(d time.Duration) { sleeps = append(sleeps, d) }}
-	if _, _, _, err := c.Ask("hola", false, 10); err == nil {
-		t.Fatal("400 must error")
+		Sleep:     func(d time.Duration) {}}
+	ans, _, _, err := c.Ask("hola", false, 10)
+	if err != nil || ans != "ok" {
+		t.Fatalf("400 de un modelo debe caer al respaldo: ans=%q err=%v", ans, err)
 	}
-	if goodHits.Load() != 0 {
-		t.Fatalf("400 burned the fallback chain: %d hits", goodHits.Load())
+	if goodHits.Load() != 1 {
+		t.Fatalf("respaldo hits=%d", goodHits.Load())
 	}
-	if len(sleeps) != 0 {
-		t.Fatalf("400 must not back off: %v", sleeps)
-	}
-	// A 400 is the request's fault: no circuit breaker either, so
-	// the endpoint is tried again on the next call.
-	if _, _, _, err := c.Ask("hola", false, 10); err == nil {
-		t.Fatal("second 400 must error")
+	// Sin circuit breaker por 400: la siguiente llamada reintenta el principal.
+	if _, _, _, err := c.Ask("hola", false, 10); err != nil {
+		t.Fatal(err)
 	}
 	if badHits.Load() != 2 {
-		t.Fatalf("400 tripped the breaker: primary hits = %d, want 2", badHits.Load())
+		t.Fatalf("400 disparó breaker: principal hits=%d, want 2", badHits.Load())
+	}
+}
+
+func Test400RepetidoDetieneCadena(t *testing.T) {
+	var s1, h1, s2, h2, s3, h3 atomic.Int32
+	s1.Store(400)
+	s2.Store(400)
+	s3.Store(200)
+	ep1 := countingServer(t, &s1, &h1)
+	ep2 := countingServer(t, &s2, &h2)
+	ep3 := countingServer(t, &s3, &h3)
+	c := &Client{BaseURL: ep1.URL, APIKey: "k1", Cheap: "modelo-a",
+		Fallbacks: []Endpoint{{BaseURL: ep2.URL, Model: "modelo-b", APIKey: "k2"}, {BaseURL: ep3.URL, Model: "modelo-c", APIKey: "k3"}},
+		Sleep:     func(d time.Duration) {}}
+	if _, _, _, err := c.Ask("hola", false, 10); err == nil {
+		t.Fatal("dos 400 idénticos deben detener la cadena")
+	}
+	if h3.Load() != 0 {
+		t.Fatalf("tercer endpoint tocado tras firma repetida: %d", h3.Load())
 	}
 }
 

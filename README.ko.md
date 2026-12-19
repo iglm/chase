@@ -118,12 +118,14 @@ APK가 이제 공개되어 Chase의 안정 키로 서명되었고(위 직접 다
 
 ## 🧪 적대적 벤치마크: 1,000/1,000
 
-2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.25 배포됨. 새 시리즈 0.01–0.25, 최신 릴리스만).
+2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.25 배포됨. 새 시리즈 0.01–0.26, 최신 릴리스만).
 
 
 
 
-## 🚀 0.01–0.25 새 기능 (새 시리즈, 0.25 배포됨)
+## 🚀 0.01–0.26 새 기능 (새 시리즈, 0.25 배포됨)
+
+**0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
 
 **0.25:** 테스트와 함께 Go로 jcode와 OpenCode 수확을 완전히 구현했습니다(이미 본 줄 검색 다듬기, 캐시 손실 알림이 있는 안정 접두사, 세션별 컨텍스트 상한, Plan/Build 모드, allow/ask/deny 권한, 안티루프 가드, 참조 방식 AGENTS.md). 트레이스·경로·토큰이 담긴 생각 블록은 **기본 꺼짐**이며 소유자가 요청할 때만 표시됩니다. 자세한 내용은 [docs/version-0.25.md](docs/version-0.25.md).
 

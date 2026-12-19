@@ -56,6 +56,7 @@ type filitaJob struct {
 
 	run    func() (Reply, error) // efímero (voz/documento), no se persiste
 	queued bool                  // llegó mientras había misión en curso
+	larga  bool                  // misión larga real: solo ella recibe latido visible
 }
 
 type chatFilita struct {
@@ -169,13 +170,13 @@ func (f *Filita) Submit(chat, session, msg string, strong bool) {
 		// el progreso en cualquier momento.
 		f.deliver(chat, Reply{Text: "Descargando el modelo local recomendado para tu RAM y mi motor propio 🐶. Puede tardar según tu internet; te aviso al quedar probado y trabajando. Pregúntame «cómo va la descarga» cuando quieras.", Route: "tool"})
 	}
-	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(msg)}, true)
+	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(msg), larga: esMisionLarga(msg)}, true)
 }
 
 // SubmitJob accepts an ephemeral job (voice note, document) with a
 // human label. Same filita rules, never persisted.
 func (f *Filita) SubmitJob(chat, label string, run func() (Reply, error)) {
-	f.enqueue(filitaJob{Chat: chat, Label: label, run: run, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(label)}, false)
+	f.enqueue(filitaJob{Chat: chat, Label: label, run: run, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(label), larga: strings.Contains(label, "documento")}, false)
 }
 
 func (f *Filita) enqueue(job filitaJob, text bool) {
@@ -238,6 +239,7 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 		return
 	}
 	job.queued = true
+	job.larga = true
 	// Inserción estable por prioridad: urgente adelanta a normal y
 	// baja, nunca a la misión en curso ni a otra urgente anterior;
 	// dentro de cada prioridad manda el orden de llegada (Seq).
@@ -310,6 +312,30 @@ func (f *Filita) work(chat string, job filitaJob) {
 	}
 }
 
+// esMisionLarga marca el trabajo que de verdad tarda: investigar,
+// auditar, informes extensos, enjambre. Un Excel, una cuenta o una
+// pregunta simple jamás son misión larga aunque el modelo tarde.
+func esMisionLarga(msg string) bool {
+	low := normLow(msg)
+	for _, s := range []string{"investiga", "audita", "auditoria", "informe completo", "informe extenso", "mision larga", "enjambre", "compara a fondo", "analiza a fondo", "revisa todo el repo", "revisa todo el repositorio"} {
+		if strings.Contains(low, s) {
+			return true
+		}
+	}
+	return len([]rune(msg)) > 4000
+}
+
+// filitaHeartbeat: intervalo del latido en misión larga;
+// CHASE_FILITA_HEARTBEAT_SECONDS=0 lo apaga del todo.
+func filitaHeartbeat() time.Duration {
+	if v := os.Getenv("CHASE_FILITA_HEARTBEAT_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 60 * time.Second
+}
+
 // filitaTimeout: ninguna misión es eterna. Plazo duro por misión
 // (CHASE_FILITA_TIMEOUT_SECONDS, defecto 300 s): al vencer hay
 // mensaje final declarado y la filita sigue con lo siguiente.
@@ -346,7 +372,13 @@ func (f *Filita) runOne(chat string, job filitaJob) (rep Reply, err error) {
 		done <- result{r, e}
 	}()
 	timeout := filitaTimeout()
-	heartbeat := time.NewTimer(60 * time.Second)
+	// Latido solo en misión larga real (Lucas, 2026-12-19): un
+	// pedido simple que espera al modelo no recibe mensajes de
+	// subagente; su respuesta final llega dentro del plazo.
+	heartbeat := time.NewTimer(filitaHeartbeat())
+	if !job.larga || filitaHeartbeat() <= 0 {
+		heartbeat.Stop()
+	}
 	defer heartbeat.Stop()
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
@@ -359,7 +391,7 @@ func (f *Filita) runOne(chat string, job filitaJob) (rep Reply, err error) {
 			}
 			return res.rep, res.err
 		case <-heartbeat.C:
-			f.deliver(chat, Reply{Text: "🐶 Sigo en «" + job.Label + "» (latido: no estoy trabado en silencio). Tiene plazo de " + timeout.String() + " y mensaje final siempre; los demás subagentes siguen en paralelo.", Route: "filita"})
+			f.deliver(chat, Reply{Text: "🐶 Sigo trabajando en «" + job.Label + "»; te entrego el resultado al terminar.", Route: "filita"})
 		case <-deadline.C:
 			return Reply{Text: "🐶 «" + job.Label + "» venció su plazo de " + timeout.String() + " sin terminar, así que lo cierro declarado en vez de dejarlo eterno en la filita. Los demás siguen en paralelo; si quieres, repítemelo y lo ataco por partes.", Route: "filita-final"}, nil
 		}

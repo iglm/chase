@@ -121,12 +121,14 @@ real do dono.
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.25 implantado; série nova 0.01–0.25, só a última release).
+Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.25 implantado; série nova 0.01–0.26, só a última release).
 
 
 
 
-## 🚀 Novidades 0.01–0.25 (série nova, 0.25 implantado)
+## 🚀 Novidades 0.01–0.26 (série nova, 0.25 implantado)
+
+**0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
 
 **0.25:** colheita completa do jcode e do OpenCode em Go com testes (corte de busca de linhas já vistas, prefixo estável com aviso de perda de cache, teto de contexto por sessão, modos Plan/Build, permissões allow/ask/deny, guarda anti-loop e AGENTS.md por referência) e bloco de pensamentos com trace, rota e tokens **desligado por padrão**: só aparece se o dono pedir. Detalhes em [docs/version-0.25.md](docs/version-0.25.md).
 

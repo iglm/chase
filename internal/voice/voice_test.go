@@ -308,3 +308,23 @@ func TestSafeFilename(t *testing.T) {
 		t.Fatalf("vacío: %q", got)
 	}
 }
+
+// Nota rechazada a la primera: reintento automático con nombre/tipo
+// normalizados antes de devolver el trabajo al usuario (2026-12-19).
+func TestTranscribeReintentaUnaVez(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error":"bad format"}`)
+			return
+		}
+		fmt.Fprint(w, `{"text":"hola chase"}`)
+	}))
+	defer srv.Close()
+	c := &Client{Config: Config{BaseURL: srv.URL + "/v1", Model: "whisper-1", APIKey: "k"}}
+	text, err := c.Transcribe(context.Background(), okNote())
+	if err != nil || text != "hola chase" || hits.Load() != 2 {
+		t.Fatalf("reintento: text=%q err=%v hits=%d", text, err, hits.Load())
+	}
+}

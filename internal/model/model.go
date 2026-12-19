@@ -754,6 +754,34 @@ func (c *Client) AskMessagesContext(ctx context.Context, system, user string, st
 	return c.askMessagesEffort(ctx, system, user, strong, maxOutput, effort)
 }
 
+// firma400 normaliza el cuerpo de un 400 para detectar el mismo
+// rechazo en dos endpoints distintos: eso ya es la petición, no el
+// modelo, y la cadena se detiene sin quemar el catálogo.
+func firma400(err error) string {
+	se, ok := err.(*statusError)
+	if !ok || se.code != 400 {
+		return ""
+	}
+	low := strings.ToLower(se.body)
+	var b strings.Builder
+	for _, r := range low {
+		if r >= '0' && r <= '9' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	out := strings.Join(strings.Fields(b.String()), " ")
+	if len(out) > 160 {
+		out = out[:160]
+	}
+	return out
+}
+
+func es400(err error) bool {
+	se, ok := err.(*statusError)
+	return ok && se.code == 400 && !contentPolicyBody(se.body)
+}
+
 func (c *Client) askMessagesEffort(ctx context.Context, system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
 	c.resetLast()
 	attempts := c.attempts(strong)
@@ -764,8 +792,11 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 	tried := 0
 	spentIn, spentOut := 0, 0
 	triedKeys := map[string]bool{}
+	bad400 := 0
+	firmas400 := map[string]bool{}
+	solo400 := true
 	for pass := 0; pass < 2; pass++ {
-		for _, ep := range attempts {
+		for idx, ep := range attempts {
 			if ctx.Err() != nil {
 				return "", spentIn, spentOut, ctx.Err()
 			}
@@ -779,8 +810,38 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 			}
 			tried++
 			c.setLastAttempts(tried)
+			// Presupuesto por intento (Lucas, 2026-12-19): el plazo
+			// del turno se reparte para que un endpoint lento no se
+			// coma los 90 s y deje al respaldo sin tiempo. El último
+			// intento planeado recibe todo lo que queda.
+			attemptCtx := ctx
+			cancelAttempt := func() {}
+			if dl, ok := ctx.Deadline(); ok {
+				restante := time.Until(dl)
+				if restante <= 0 {
+					return "", spentIn, spentOut, context.DeadlineExceeded
+				}
+				quedan := len(attempts) - idx
+				if quedan > 3 {
+					quedan = 3
+				}
+				if quedan > 1 {
+					presupuesto := restante / time.Duration(quedan)
+					if presupuesto < 10*time.Second {
+						presupuesto = 10 * time.Second
+					}
+					if presupuesto > 40*time.Second {
+						presupuesto = 40 * time.Second
+					}
+					if presupuesto < restante {
+						attemptCtx, cancelAttempt = context.WithTimeout(ctx, presupuesto)
+					}
+				}
+			}
 			var aIn, aOut int
-			answer, aIn, aOut, err = c.askOne(ctx, ep, system, user, maxOutput, effort)
+			answer, aIn, aOut, err = c.askOne(attemptCtx, ep, system, user, maxOutput, effort)
+			attemptVencido := attemptCtx.Err() != nil && ctx.Err() == nil
+			cancelAttempt()
 			spentIn += aIn
 			spentOut += aOut
 			if err == nil {
@@ -808,7 +869,21 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 				return "", spentIn, spentOut, ctx.Err()
 			}
 			errs = append(errs, ep.Model+": "+shortErr(err))
-			if !retryable(err) {
+			if es400(err) {
+				// 400 acotado: puede ser de este modelo (herramientas,
+				// contexto, dialecto) y el siguiente sí responder.
+				// Máximo tres endpoints, sin circuit breaker y sin
+				// abrir el catálogo descubierto si todo fue 400.
+				bad400++
+				firma := firma400(err)
+				if firmas400[firma] || bad400 >= 3 {
+					return "", spentIn, spentOut, err
+				}
+				firmas400[firma] = true
+				continue
+			}
+			solo400 = false
+			if !retryable(err) && !attemptVencido {
 				return "", spentIn, spentOut, err
 			}
 			if _, trunc := err.(*truncatedError); !trunc {
@@ -816,6 +891,12 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 			}
 		}
 		if pass == 0 {
+			if solo400 && bad400 > 0 {
+				break // tres 400: no quemar el catálogo descubierto
+			}
+			if dl, ok := ctx.Deadline(); ok && time.Until(dl) < 15*time.Second {
+				break
+			}
 			// Configured chain exhausted (or all cooling down):
 			// ask the API itself which models this key can use and
 			// walk those cheapest-first before giving up. This is

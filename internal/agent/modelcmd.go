@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/iglm/chase/internal/envfile"
+	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/model"
 )
 
@@ -417,6 +418,13 @@ func (a *Agent) auxLocalList() string {
 	}
 	var b strings.Builder
 	b.WriteString("Auxiliares locales 🐶 (en tu equipo, con mi motor propio; sin Ollama y sin API)\n")
+	if h := localModelDetect(); h.RAMGB > 0 {
+		if m, ok := localmodel.Recommend(h); ok {
+			fmt.Fprintf(&b, "Para este equipo (%.1f GB de RAM) mi recomendado es %s: con él, texto auxiliar, decisiones y memoria por significado corren aquí mismo; reordenar solo si la RAM alcanza cómodo (4 GB+).\n", h.RAMGB, m.Name)
+		} else {
+			fmt.Fprintf(&b, "Este equipo tiene %.1f GB de RAM: no te propongo modelo local que lo ahogue; auxiliares de API o herramientas locales.\n", h.RAMGB)
+		}
+	}
 	for _, class := range model.AuxClasses() {
 		slot := slots[class]
 		switch {

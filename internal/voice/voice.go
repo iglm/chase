@@ -274,6 +274,29 @@ func (c *Client) doer() Doer {
 // the transcript text. All failures are plain-language errors; the
 // HTTP status, body, URL and key never reach the caller.
 func (c *Client) Transcribe(ctx context.Context, n Note) (string, error) {
+	text, err := c.transcribeOnce(ctx, n)
+	if err == nil {
+		return text, nil
+	}
+	// Reintento automático (Lucas, 2026-12-19): una nota rechazada
+	// o un fallo transitorio no se devuelve al usuario a la primera.
+	// La segunda vez va con nombre/tipo normalizados, que es lo que
+	// varios endpoints exigen para ogg/opus de Telegram/WhatsApp.
+	// Sin reintento si falta configuración, la clave no sirve o la
+	// nota es inválida: eso no se arregla repitiendo.
+	switch err {
+	case ErrRejected, ErrUnavailable, ErrUnintelligible:
+		n2 := n
+		n2.Filename = "nota-de-voz.ogg"
+		n2.ContentType = "audio/ogg"
+		if text2, err2 := c.transcribeOnce(ctx, n2); err2 == nil {
+			return text2, nil
+		}
+	}
+	return "", err
+}
+
+func (c *Client) transcribeOnce(ctx context.Context, n Note) (string, error) {
 	if err := Validate(n); err != nil {
 		return "", err
 	}

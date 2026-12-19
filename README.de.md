@@ -124,12 +124,14 @@ Besitzers installiert.
 
 ## 🧪 Adversarialer Benchmark: 1.000/1.000
 
-Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen das kompilierte Binary: **1.000/1.000 Fälle mit Bezahlmodell (7API) und 1.000/1.000 mit lokalem Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100 Fälle, plus **versteckter Holdout 100/100 auf beiden Engines** und 30/30 schwere Aufgaben (CSV mit 500.001 Zeilen, 200-Seiten-Dokument, 100k-Zeilen-Logs). Wo Go rechnet, sucht oder aggregiert, hält lokal mit bezahlt mit; die Grenze des 1.5B ist lange offene Generierung. Ehrlicher Stand: Linux + Telegram batteriegetestet; ChaseOS in VM validiert, echte Hardware ausstehend. Download: [neueste Release](https://github.com/iglm/chase/releases/latest) (0.25 ausgerollt; neue Serie 0.01–0.25, nur letzte Release).
+Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen das kompilierte Binary: **1.000/1.000 Fälle mit Bezahlmodell (7API) und 1.000/1.000 mit lokalem Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100 Fälle, plus **versteckter Holdout 100/100 auf beiden Engines** und 30/30 schwere Aufgaben (CSV mit 500.001 Zeilen, 200-Seiten-Dokument, 100k-Zeilen-Logs). Wo Go rechnet, sucht oder aggregiert, hält lokal mit bezahlt mit; die Grenze des 1.5B ist lange offene Generierung. Ehrlicher Stand: Linux + Telegram batteriegetestet; ChaseOS in VM validiert, echte Hardware ausstehend. Download: [neueste Release](https://github.com/iglm/chase/releases/latest) (0.25 ausgerollt; neue Serie 0.01–0.26, nur letzte Release).
 
 
 
 
-## 🚀 Neu in 0.01–0.25 (neue Serie, 0.25 ausgerollt)
+## 🚀 Neu in 0.01–0.26 (neue Serie, 0.25 ausgerollt)
+
+**0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
 
 **0.25:** vollständige jcode- und OpenCode-Ernte in Go mit Tests (Suchkürzung bereits gesehener Zeilen, stabiles Präfix mit Cache-Warnung, Kontextobergrenze pro Sitzung, Plan/Build-Modi, allow/ask/deny-Berechtigungen, Anti-Schleifen-Wächter und AGENTS.md per Referenz) und der Gedankenblock mit Trace, Route und Tokens **standardmäßig aus**: er erscheint nur auf Wunsch des Besitzers. Details in [docs/version-0.25.md](docs/version-0.25.md).
 

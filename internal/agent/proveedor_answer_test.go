@@ -38,8 +38,8 @@ func TestProveedorAnswerNatural(t *testing.T) {
 	}
 	// La API falló -> lista numerada con estado por proveedor.
 	rep, ok = a.proveedorAnswer("la API falló, cambia", normLow("la API falló, cambia"))
-	if !ok || !strings.Contains(rep.Text, "1) OpenRouter") ||
-		!strings.Contains(rep.Text, "responde solo el número") ||
+	if !ok || !strings.Contains(rep.Text, "3) OpenRouter") ||
+		!strings.Contains(rep.Text, "Responde solo el número") ||
 		strings.Contains(rep.Text, "clave-de-prueba") {
 		t.Fatalf("lista = %q ok=%v", rep.Text, ok)
 	}
@@ -47,7 +47,7 @@ func TestProveedorAnswerNatural(t *testing.T) {
 	groqNum := 0
 	for i, o := range a.Client.ProviderOptions() {
 		if o.Preset.ID == "groq" {
-			groqNum = i + 1
+			groqNum = i + 3 // 1 local recomendado, 2 auxiliares, luego proveedores
 		}
 	}
 	rep, ok = a.proveedorAnswer(strings.TrimSpace(strings.Repeat("", 0))+strconv.Itoa(groqNum), strconv.Itoa(groqNum))

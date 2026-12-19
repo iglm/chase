@@ -106,12 +106,14 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.25 desplegado; serie nueva 0.01–0.25, solo la última release).
+El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.26 desplegado; serie nueva 0.01–0.26, solo la última release).
 
 
 
 
-## 🚀 Novedades 0.01–0.25 (serie nueva, 0.25 desplegado)
+## 🚀 Novedades 0.01–0.26 (serie nueva, 0.26 desplegado)
+
+**0.26:** poder Excel real (`.xlsx` con hojas y fórmulas vivas, adjunto en Telegram, sin CSV disfrazado), sin censura propia también en formato, fallback ante error 400 y plazo con presupuesto por intento, latidos solo en misión larga, «no» que cierra sin repreguntar, voz con reintento, `/api` como selector numerado de proveedor con opción local recomendada y auxiliares locales fortalecidos. Detalle en [docs/version-0.26.md](docs/version-0.26.md).
 
 **0.25:** cosecha completa de jcode y OpenCode en Go con pruebas (recorte de búsqueda por lo ya visto, prefijo estable con aviso de caché, techo de contexto por sesión, modos Plan/Build, permisos allow/ask/deny, guarda anti-bucle y AGENTS.md por referencia) y bloque de pensamientos con traza, ruta y tokens **apagado por defecto**: solo se muestra si el dueño lo pide. Detalle en [docs/version-0.25.md](docs/version-0.25.md).
 

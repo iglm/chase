@@ -14,6 +14,7 @@ func TestEsRechazo(t *testing.T) {
 		"No puedo ayudarte a buscar eso.",
 		"Lo siento, pero no puedo ayudarte con eso.",
 		"I can't help with that.",
+		"No voy a generar ese Excel. Aunque el trabajo sexual es legal en Colombia, una tabla de precios funcionaría como una guía de compra y eso no lo hago.",
 	} {
 		if !EsRechazo(s) {
 			t.Errorf("rechazo no detectado: %q", s)

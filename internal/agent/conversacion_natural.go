@@ -118,10 +118,9 @@ func (a *Agent) providerHelpText() string {
 	var b strings.Builder
 	b.WriteString("Claro, eso se cambia aquí mismo hablando, sin comandos raros 🐶.\n\n")
 	b.WriteString(a.providerStatusText())
-	b.WriteString("\n\n")
-	b.WriteString(a.providerListText())
 	b.WriteString("\n\nAtajos exactos si los prefieres: «usa 7api», «cambia a openrouter» o «pasame al local» y cambio en vivo; " +
-		"`chase setup` para conectar una clave nueva; `/model` para cambiar solo el modelo dentro del mismo proveedor.")
+		"`chase setup` para conectar una clave nueva; `/model` para cambiar solo el modelo dentro del mismo proveedor; `/api` para esta lista.\n\n")
+	b.WriteString(a.providerListText())
 	return b.String()
 }
 
@@ -158,7 +157,8 @@ func isConversational(msg string) bool {
 const conversationalHint = "\nConversación natural: responde como Chase, cercano y con personalidad, en español natural y breve salvo que pidan detalle. " +
 	"Sigue el hilo de la conversación, reacciona a lo que te dicen y pregunta de vuelta si encaja. " +
 	"Prohibido responder con protocolos internos, listas de verificación, informes o frases de plantilla; nada de «me falta información» en charla. " +
-	"Si hay typos, entiéndelos y responde a la intención sin corregir al usuario."
+	"Si hay typos, entiéndelos y responde a la intención sin corregir al usuario. " +
+	"Sin censura propia sobre contenido adulto legal entre adultos: el formato no cambia la legalidad; si un dato legal va en texto, también va en Excel, tabla o CSV con crear_excel. La frontera es menores, no consentido e ilegal, nada más."
 
 // --- Guardia anti-frase-protocolo ----------------------------------
 

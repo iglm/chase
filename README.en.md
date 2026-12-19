@@ -107,12 +107,14 @@ Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md) · On Linu
 
 ## 🧪 Adversarial benchmark: 1,000/1,000
 
-On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.25 deployed; new 0.01–0.25 series, latest release only).
+On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.26 deployed; new 0.01–0.26 series, latest release only).
 
 
 
 
-## 🚀 What's new in 0.01–0.25 (new series, 0.24 deployed)
+## 🚀 What's new in 0.01–0.26 (new series, 0.24 deployed)
+
+**0.26:** real Excel power (`.xlsx` with sheets and live formulas, attached in Telegram, no disguised CSV), no own censorship in file format either, fallback on provider 400 and deadline with per-attempt budget, heartbeats only on genuinely long missions, a plain «no» closes without re-asking, voice retry, `/api` as a numbered provider selector with a recommended local option and stronger local auxiliaries. Details in [docs/version-0.26.md](docs/version-0.26.md).
 
 **0.25:** complete jcode and OpenCode harvest in Go with tests (search trimming of already-seen lines, stable prefix with cache-loss notice, per-session context ceiling, Plan/Build modes, allow/ask/deny permissions, anti-loop guard and AGENTS.md by reference) and the thoughts block with trace, route and tokens **off by default**: it only shows when the owner asks. Details in [docs/version-0.25.md](docs/version-0.25.md).
 

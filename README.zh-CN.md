@@ -115,12 +115,12 @@ APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在
 
 ## 🧪 对抗基准：1,000/1,000
 
-2026-12-17，Chase 对编译后的二进制文件通过了真实对抗测试：**付费模型（7API）1,000/1,000，本地模型 1,000/1,000**（Qwen2.5-1.5B + llama.cpp，无需 Ollama），10 个类别 × 100 个案例，另加**隐藏保留集双引擎 100/100**和 30/30 重任务（500,001 行 CSV、200 页文档、10 万行日志）。Go 负责计算、搜索或聚合时，本地与付费持平；1.5B 的上限在于长篇开放生成。诚实状态：Linux + Telegram 已通过电池测试；ChaseOS 已在虚拟机验证，真实硬件待测。下载：[最新版本](https://github.com/iglm/chase/releases/latest)（0.20 已部署；新系列 0.01–0.25，仅最新版本）。
+2026-12-17，Chase 对编译后的二进制文件通过了真实对抗测试：**付费模型（7API）1,000/1,000，本地模型 1,000/1,000**（Qwen2.5-1.5B + llama.cpp，无需 Ollama），10 个类别 × 100 个案例，另加**隐藏保留集双引擎 100/100**和 30/30 重任务（500,001 行 CSV、200 页文档、10 万行日志）。Go 负责计算、搜索或聚合时，本地与付费持平；1.5B 的上限在于长篇开放生成。诚实状态：Linux + Telegram 已通过电池测试；ChaseOS 已在虚拟机验证，真实硬件待测。下载：[最新版本](https://github.com/iglm/chase/releases/latest)（0.20 已部署；新系列 0.01–0.26，仅最新版本）。
 
 
 
 
-## 🚀 0.01–0.25 新内容（新系列，0.25 已部署）
+## 🚀 0.01–0.26 新内容（新系列，0.25 已部署）
 
 **0.25：** 在 Go 中完整收获 jcode 与 OpenCode 并附测试（修剪已见过的搜索行、带缓存丢失提示的稳定前缀、每会话上下文上限、Plan/Build 模式、allow/ask/deny 权限、防循环守卫、按引用加载 AGENTS.md），带轨迹、路线和 token 的思考块**默认关闭**：仅在所有者要求时显示。详情见 [docs/version-0.25.md](docs/version-0.25.md)。
 
@@ -360,3 +360,6 @@ PayPal 将在存在确认的公开 `paypal.me` 链接时激活；出于隐私不
 🐶 *小巧、忠诚、始终警觉——不过度花费。*
 
 </div>
+
+
+**0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).

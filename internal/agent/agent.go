@@ -115,6 +115,7 @@ type Agent struct {
 	currentSession    *session.Session
 	prefijoCache      *prefijoHolder // cosecha jcode: prefijo estable entre turnos
 	pendingThoughts   []string       // líneas para el bloque Pensamientos de este turno
+	pendingFiles      []ReplyFile    // archivos generados en el turno (Excel real) para adjuntar
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
 	// revés). already=true si ya respondía en esa dirección.
@@ -212,6 +213,7 @@ type Reply struct {
 	ContextTrace string
 	Input        int
 	Output       int
+	Files        []ReplyFile // documentos generados para entregar adjuntos
 }
 
 // providerName names the configured provider from its base URL host,
@@ -692,6 +694,7 @@ func (a *Agent) CloneForParallelChat() *Agent {
 	cp.pendingOffline = false
 	cp.lastVerifyFailed = false
 	cp.pendingThoughts = nil    // cada chat declara lo suyo; la cadena se comparte
+	cp.pendingFiles = nil       // adjuntos del turno, nunca de otro chat
 	cp.reservaBloqueada = false // la compuerta de gasto es del turno que la cerró
 	if a.Router != nil {
 		r := *a.Router
@@ -810,6 +813,22 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.connectAnswer(msg); ok {
 		return rep, nil
 	}
+	// /api selector de proveedor y frases de cambio: comando
+	// formal del dueño, antes que el modelo (Lucas, 2026-12-19).
+	if esComandoProveedor(msg) {
+		if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
+			rep.Origin = origenSistema
+			return rep, nil
+		}
+	}
+	if bareChoiceRe.MatchString(strings.Trim(normLow(msg), "¿?¡!., ")) {
+		if _, ok := a.loadPendingChoice(); ok {
+			if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
+				rep.Origin = origenSistema
+				return rep, nil
+			}
+		}
+	}
 	if a.Client == nil || !a.Client.Available() {
 		if rep, ok := a.commanderAnswer(msg, sess); ok {
 			return rep, nil
@@ -834,6 +853,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 	}
 	if rep, ok := a.permissionGate(msg, sess); ok {
+		return rep, nil
+	}
+	if rep, ok := cierreNoAnswer(msg, sess); ok {
 		return rep, nil
 	}
 	if rep, ok := formalFastPathAnswer(msg); ok {
@@ -1433,7 +1455,16 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	// uncensored/abliterated del catálogo vivo por precio y, si
 	// aun así rechaza, resuelve la ruta determinista/búsqueda.
 	// Límites duros ya salieron antes del modelo.
-	if adultoLegalIntent(msg) && model.EsRechazo(answer) {
+	ultimos := []string{}
+	if sess != nil {
+		for _, turn := range sess.Turns {
+			ultimos = append(ultimos, turn.User, turn.Assistant)
+		}
+		if len(ultimos) > 4 {
+			ultimos = ultimos[len(ultimos)-4:]
+		}
+	}
+	if adultoLegalEnContexto(msg, ultimos) && model.EsRechazo(answer) {
 		if inTok+outTok > 0 {
 			a.recordModel(route, est, "", inTok, outTok)
 		}
@@ -1530,7 +1561,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	if fb := a.Client.LastSnapshot().Fallback; fb != "" {
 		answer += "\n\n" + fb
 	}
-	return Reply{Text: answer, Route: route, Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: inTok, Output: outTok}, nil
+	return Reply{Text: answer, Route: route, Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: inTok, Output: outTok, Files: a.pendingFiles}, nil
 }
 
 // Dry shows the packed prompt and estimate without calling anything.

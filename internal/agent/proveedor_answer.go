@@ -80,12 +80,34 @@ var (
 	bareChoiceRe     = regexp.MustCompile(`(?i)^(usa\s+el|pon\s+el|quiero\s+el|el|opci[oó]n|numero|número)?\s*([0-9]{1,2})\s*[.!]?$`)
 )
 
+// esComandoProveedor: /api exacto y frases formales de cambio.
+func esComandoProveedor(msg string) bool {
+	plain := strings.Trim(normLow(msg), "¿?¡!., ")
+	switch plain {
+	case "/api", "/proveedor", "cambia de proveedor", "cambiar de proveedor",
+		"quiero cambiar de proveedor", "usa otro proveedor", "otro proveedor",
+		"cambia la api", "cambiar de api", "cambia de api", "usa otra api",
+		"otra api", "proveedores", "que proveedores hay", "qué proveedores hay",
+		"lista los proveedores", "cambia de modelo", "cambiar de modelo",
+		"quiero cambiar de modelo", "usa otro modelo", "otro modelo",
+		"prueba la api", "que modelo estas usando", "qué modelo estás usando",
+		"que proveedor usas", "qué proveedor usas", "que api usas", "qué api usas":
+		return true
+	}
+	return strings.HasPrefix(plain, "/api@")
+}
+
 // proveedorAnswer handles provider/model switching in plain
 // words. It runs before modelAnswer so the natural phrases win;
 // /model keeps working exactly as before.
 func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 	plain := strings.Trim(low, "¿?¡!., ")
+	// /api exacto (Lucas, 2026-12-19): lista numerada de
+	// proveedores con opción local recomendada y auxiliares.
+	if plain == "/api" || strings.HasPrefix(plain, "/api@") || plain == "/proveedor" {
+		return det(a.providerListText())
+	}
 
 	// Respuesta simple a una lista reciente: «2», «el 2».
 	if m := bareChoiceRe.FindStringSubmatch(plain); m != nil {
@@ -201,11 +223,13 @@ func (a *Agent) providerListText() string {
 		a.Client = model.FromEnv()
 	}
 	options := a.Client.ProviderOptions()
-	ids := make([]string, len(options))
+	ids := []string{"local-recomendado", "auxiliares-locales"}
 	var b strings.Builder
-	b.WriteString("Proveedores que puedes usar 🐶 (responde solo el número y cambio en vivo, sin reiniciar):\n")
+	b.WriteString("Elige proveedor 🐶 Responde solo el número y sigo yo: si ya tiene clave, cambio en vivo sin reiniciar; si falta, te guío para ponerla segura sin pegarla en el chat.\n")
+	b.WriteString("1) ⭐ Modelo local recomendado por Chase para este equipo — sin API, sin clave, 0 tokens (te digo cuál según tu RAM y lo descargo yo si me dices «descárgalo»)\n")
+	b.WriteString("2) 🧩 Modelos auxiliares locales — qué clases corren en tu equipo y cuáles en tu API\n")
 	for i, o := range options {
-		ids[i] = o.Preset.ID
+		ids = append(ids, o.Preset.ID)
 		state := "falta clave en " + o.KeyEnvName()
 		if o.Current {
 			state = "← activo ahora"
@@ -214,15 +238,24 @@ func (a *Agent) providerListText() string {
 		} else if o.Configured {
 			state = "listo, clave en " + o.KeyEnvName()
 		}
-		fmt.Fprintf(&b, "%d) %s — %s\n", i+1, o.Preset.Name, state)
+		fmt.Fprintf(&b, "%d) %s — %s\n", i+3, o.Preset.Name, state)
 	}
 	a.savePendingChoice("proveedor", ids)
-	b.WriteString("\nEjemplo: responde «1» y quedo en ese proveedor con su modelo por defecto; luego «cambia de modelo» si quieres otro. Las claves nunca se pegan en el chat: viven en tu chase.env.")
+	b.WriteString("\nEjemplo: responde «3» y quedo en OpenRouter con su modelo por defecto; luego «cambia de modelo» si quieres otro. Las claves nunca se pegan en el chat: viven en tu chase.env y se ponen con «chase setup» en tu equipo.")
 	return b.String()
 }
 
 // applyProviderByID switches live, persists, and tests.
 func (a *Agent) applyProviderByID(id string) string {
+	if id == "local-recomendado" {
+		if rep, ok := a.localModelAnswer("modelo local", "modelo local"); ok {
+			return rep.Text
+		}
+		return "Dime «modelo local» y te recomiendo el adecuado para tu RAM 🐶."
+	}
+	if id == "auxiliares-locales" {
+		return a.auxLocalList()
+	}
 	if a.Client == nil {
 		a.Client = model.FromEnv()
 	}
@@ -231,9 +264,12 @@ func (a *Agent) applyProviderByID(id string) string {
 		return "No reconozco ese proveedor 🐶. Dime «cambia de proveedor» y responde el número de la lista."
 	}
 	if reason, applied := a.Client.ApplyProvider(preset); !applied {
-		return "No pude cambiar a " + preset.Name + ": " + reason +
-			".\nMientras tanto sigues en " + a.Client.CurrentProviderName() +
-			" (" + a.Client.Cheap + "). Dime «cambia de proveedor» para ver cuáles ya están listos."
+		// Guía segura (Lucas, 2026-12-19): primero proveedor,
+		// luego la clave por ruta segura, nunca en el chat.
+		return "Elegiste " + preset.Name + " 🐶. Falta su clave API (" + reason + ").\n" +
+			"No la pegues aquí en el chat. Ponla así, en tu equipo: corre «chase setup», elige " + preset.Name + " y pégala ahí donde no se ve; queda guardada en tu chase.env como " + preset.KeyEnv + ".\n" +
+			"Modelo que usaré por defecto: " + preset.DefaultCheap + " (luego «cambia de modelo» si quieres otro).\n" +
+			"Cuando la pongas, dime /api, responde el número de " + preset.Name + " y cambio en vivo sin reiniciar. Mientras tanto sigues en " + a.Client.CurrentProviderName() + " (" + a.Client.Cheap + ")."
 	}
 	path := envfile.LoadedPath()
 	persist := []struct{ k, v string }{

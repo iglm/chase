@@ -167,7 +167,7 @@ func New(cfg Config, a *agent.Agent) *Bot {
 		if rep.Route != "filita" {
 			b.log.Printf("chat=%d ruta=%s tokens=%d+%d", id, rep.Route, rep.Input, rep.Output)
 		}
-		b.send(id, rep.Text)
+		b.sendReply(id, rep)
 	})
 	return b
 }

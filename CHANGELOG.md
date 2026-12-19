@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.26] — Excel real, /api selector y conversación que no se traba
+
+De la conversación real en Telegram: herramienta `crear_excel` con `.xlsx` verdadero (hojas, fórmulas vivas, adjunto en Telegram, sin CSV disfrazado), sin censura propia también en formato (el rechazo «No voy a generar ese Excel» activa respaldo sin censura), fallback ante error 400 acotado a tres endpoints y presupuesto por intento dentro del plazo, latidos solo en misión larga, «no» seco que cierra sin repreguntar, nota de voz con reintento automático, `/api` como selector numerado de proveedor con opción local recomendada según RAM y auxiliares locales (la conexión de plataformas se movió a `/conectar`), y auxiliares locales persistidos al instalar el modelo local desde el chat. Nota: [docs/version-0.26.md](docs/version-0.26.md)
+
 ## [0.25] — Cosecha jcode + OpenCode y pensamientos apagados por defecto
 
 Lo que la auditoría de la 0.24 demostró que no había entrado, ahora sí en código Go con pruebas: de jcode (MIT, comportamiento reimplementado) recorte adaptativo de búsqueda por líneas ya vistas en el turno, prefijo estable del prompt primero con aviso de pérdida de caché en la traza interna y techo de contexto por sesión con medidor y compactación contra el techo; de OpenCode (MIT) modos Plan/Build impuestos en código (Plan deniega escritura), matriz de permisos allow/ask/deny por herramienta y recurso (secretos denegados siempre, ask solo ante lo destructivo sin confirmación del dueño), guarda anti-bucle de tres repeticiones y AGENTS.md del proyecto cargado por referencia (ruta, huella y encabezados, nunca el cuerpo entero). Además, por captura de Lucas en Telegram, el bloque de pensamientos con traza, ruta y tokens queda apagado por defecto: la traza interna solo se muestra si el dueño la pide («muestra tu razonamiento» o CHASE_SHOW_REASONING=1), y el Informe de Mejoras sigue la misma regla. Nota: [docs/version-0.25.md](docs/version-0.25.md)
