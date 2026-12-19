@@ -1166,9 +1166,6 @@ func (w *wizard) stepTelegram() error {
 		return w.stepTelegram()
 	}
 	w.println(w.t.stepTelegram)
-	if err != nil || !ok {
-		return err
-	}
 	w.println(w.t.telegramHelp)
 	token, err := w.askSecret(w.t.telegramToken, false, telegramTokenRe.MatchString)
 	if err != nil {
