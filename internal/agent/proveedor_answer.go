@@ -188,8 +188,8 @@ func (a *Agent) providerStatusText() string {
 	if chain := a.Client.ChainNames(); len(chain) > 1 {
 		fmt.Fprintf(&b, "\nRespaldo automático si falla: %s", strings.Join(chain[1:], " → "))
 	}
-	if a.Client.LastUsed != "" {
-		fmt.Fprintf(&b, "\nÚltimo que respondió: %s", a.Client.LastUsed)
+	if used := a.Client.LastSnapshot().Used; used != "" {
+		fmt.Fprintf(&b, "\nÚltimo que respondió: %s", used)
 	}
 	b.WriteString("\n\nPara cambiar sin comandos: dime «cambia de modelo» o «cambia de proveedor» y responde el número. «Prueba la api» verifica la conexión a 0 tokens.")
 	return b.String()
@@ -309,10 +309,11 @@ func (a *Agent) ProviderState() ProviderState {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
 	}
+	last := a.Client.LastSnapshot()
 	st := ProviderState{
 		Provider: a.Client.CurrentProviderName(), ProviderID: a.Client.Provider,
 		ModelDaily: a.Client.Cheap, ModelStrong: a.Client.Strong,
-		LastUsed: a.Client.LastUsed, LastFallback: a.Client.LastFallback,
+		LastUsed: last.Used, LastFallback: last.Fallback,
 		Chain: a.Client.ChainNames(),
 	}
 	for _, o := range a.Client.ProviderOptions() {

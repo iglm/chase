@@ -36,6 +36,7 @@ jobs:
           go test -race
           ./internal/agent/ ./internal/missionqueue/ ./internal/swarm/
           ./internal/telegram/ ./internal/whatsapp/ ./internal/session/
+          ./internal/model/
   # Página de descarga: la detección se prueba y cada enlace debe
   # existir en la última release (nunca prometer un instalador ausente).
   descarga:

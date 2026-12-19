@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/budget"
+	"github.com/iglm/chase/internal/model"
 )
 
 // recordModel accounts one model call (which may itself be several
@@ -43,15 +44,19 @@ func (a *Agent) recordModel(route string, estInput int, answer string, inTok, ou
 		return inTok, outTok
 	}
 	modelName := route
-	if a.Client != nil && a.Client.LastUsed != "" {
-		modelName = a.Client.LastUsed
+	var last model.LastState
+	if a.Client != nil {
+		last = a.Client.LastSnapshot()
+		if last.Used != "" {
+			modelName = last.Used
+		}
 	}
 	entry := budget.Entry{
 		Model: modelName, Input: inTok, Output: outTok, Route: route, Source: source,
 	}
 	if a.Client != nil {
-		entry.CostUSD = a.Client.LastCostUSD
-		entry.Attempts = a.Client.LastAttempts
+		entry.CostUSD = last.CostUSD
+		entry.Attempts = last.Attempts
 	}
 	_ = a.Ledger.Record(entry)
 	return inTok, outTok

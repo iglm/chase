@@ -112,11 +112,85 @@ type Client struct {
 	BackoffBase time.Duration
 	BreakerTTL  time.Duration
 
-	mu           sync.Mutex
+	mu sync.Mutex
+	// lastMu guards the Last* fields above: one Client is shared
+	// by the swarm, the filita and every channel, so concurrent
+	// calls write them while other turns read them for the
+	// ledger/status. Outside this package, read them only via
+	// LastSnapshot; direct field access races (CI v0.21).
+	lastMu       sync.RWMutex
 	breaker      map[string]time.Time // endpoint key -> skip until
 	catalogCache []ModelInfo
 	catalogAt    time.Time
 	balCache     balanceCache // 60s live-balance cache for status
+}
+
+// LastState is a consistent snapshot of the Last* fields.
+type LastState struct {
+	Used      string
+	Fallback  string
+	Reasoning string
+	CostUSD   float64
+	Attempts  int
+}
+
+// LastSnapshot reads the Last* fields under their lock; it is
+// the only race-free way to read them from outside the package
+// while other turns may be calling the model concurrently.
+func (c *Client) LastSnapshot() LastState {
+	c.lastMu.RLock()
+	defer c.lastMu.RUnlock()
+	return LastState{Used: c.LastUsed, Fallback: c.LastFallback,
+		Reasoning: c.LastReasoning, CostUSD: c.LastCostUSD,
+		Attempts: c.LastAttempts}
+}
+
+func (c *Client) resetLast() {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastReasoning, c.LastFallback = "", ""
+	c.LastCostUSD, c.LastAttempts = 0, 0
+}
+
+func (c *Client) setLastAttempts(n int) {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastAttempts = n
+}
+
+func (c *Client) setLastUsed(used string) {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastUsed = used
+}
+
+func (c *Client) setLastUsedFallback(used, fallback string) {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastUsed, c.LastFallback = used, fallback
+}
+
+func (c *Client) clearLastUsedFallback() { c.setLastUsedFallback("", "") }
+
+func (c *Client) addLastCost(cost float64) {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastCostUSD += cost
+}
+
+func (c *Client) appendLastReasoning(reasoning string) {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	if c.LastReasoning != "" {
+		c.LastReasoning += "\n"
+	}
+	c.LastReasoning += reasoning
+}
+
+func (c *Client) resetLastAux() {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastCostUSD, c.LastAttempts = 0, 1
 }
 
 func (c *Client) now() time.Time {
@@ -681,10 +755,7 @@ func (c *Client) AskMessagesContext(ctx context.Context, system, user string, st
 }
 
 func (c *Client) askMessagesEffort(ctx context.Context, system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
-	c.LastReasoning = ""
-	c.LastFallback = ""
-	c.LastCostUSD = 0
-	c.LastAttempts = 0
+	c.resetLast()
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
@@ -707,7 +778,7 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 				c.sleep(c.backoffFor(tried))
 			}
 			tried++
-			c.LastAttempts = tried
+			c.setLastAttempts(tried)
 			var aIn, aOut int
 			answer, aIn, aOut, err = c.askOne(ctx, ep, system, user, maxOutput, effort)
 			spentIn += aIn
@@ -718,16 +789,17 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 				if i := strings.Index(host, "/"); i >= 0 {
 					host = host[:i]
 				}
-				if IsLegacyBase(ep.BaseURL) {
-					c.LastUsed = ep.Model
-				} else {
-					c.LastUsed = ep.Model + "@" + host
+				used := ep.Model
+				if !IsLegacyBase(ep.BaseURL) {
+					used = ep.Model + "@" + host
 				}
+				fallback := ""
 				if len(errs) > 0 {
-					c.LastFallback = "⚠️ Tu API/modelo principal falló (" + cleanFallbackErr(errs[0]) +
-						") y respondí automáticamente con el respaldo " + c.LastUsed +
+					fallback = "⚠️ Tu API/modelo principal falló (" + cleanFallbackErr(errs[0]) +
+						") y respondí automáticamente con el respaldo " + used +
 						", sin perder tu mensaje. Si quieres cambiar de proveedor o modelo, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas."
 				}
+				c.setLastUsedFallback(used, fallback)
 				return answer, spentIn, spentOut, nil
 			}
 			if ctx.Err() != nil {
@@ -845,7 +917,7 @@ func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string
 		return "", 0, 0, &truncatedError{reason: "empty"}
 	}
 	if cr.Usage.Cost > 0 {
-		c.LastCostUSD += cr.Usage.Cost
+		c.addLastCost(cr.Usage.Cost)
 	}
 	content := cr.Choices[0].Message.Content
 	if tc := nativeCallsToContract(cr.Choices[0].Message.ToolCalls); tc != "" {
@@ -866,10 +938,7 @@ func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string
 		}
 	}
 	if reasoning != "" {
-		if c.LastReasoning != "" {
-			c.LastReasoning += "\n"
-		}
-		c.LastReasoning += reasoning
+		c.appendLastReasoning(reasoning)
 	}
 	// Truncation/empty/filtered = retryable failure of this model:
 	// the chain falls to the next cheaper model; if none answers,

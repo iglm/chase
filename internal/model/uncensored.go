@@ -191,12 +191,11 @@ func (c *Client) AskUncensoredMessagesContext(ctx context.Context, system, user 
 			if j := strings.Index(host, "/"); j >= 0 {
 				host = host[:j]
 			}
-			if IsLegacyBase(ep.BaseURL) {
-				c.LastUsed = ep.Model
-			} else {
-				c.LastUsed = ep.Model + "@" + host
+			used := ep.Model
+			if !IsLegacyBase(ep.BaseURL) {
+				used = ep.Model + "@" + host
 			}
-			c.LastFallback = "⚠️ El modelo principal rechazó un pedido adulto legal y respondí automáticamente con el respaldo sin censura " + c.LastUsed + ", sin perder tu mensaje."
+			c.setLastUsedFallback(used, "⚠️ El modelo principal rechazó un pedido adulto legal y respondí automáticamente con el respaldo sin censura "+used+", sin perder tu mensaje.")
 			return answer, spentIn, spentOut, nil
 		}
 		if err != nil {

@@ -397,11 +397,10 @@ func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (str
 	if maxOutput <= 0 {
 		maxOutput = 1000 // never an uncapped auxiliary call
 	}
-	c.LastCostUSD = 0
-	c.LastAttempts = 1
+	c.resetLastAux()
 	answer, inTok, outTok, err := c.askOne(context.Background(), ep, system, user, maxOutput, "low")
 	if err == nil {
-		c.LastUsed = ep.Model + "@aux-" + string(class)
+		c.setLastUsed(ep.Model + "@aux-" + string(class))
 	}
 	return answer, inTok, outTok, err
 }
@@ -439,7 +438,7 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", &statusError{resp.StatusCode, string(data[:min(len(data), 300)])}
 	}
-	c.LastUsed = ep.Model + "@aux-" + string(class)
+	c.setLastUsed(ep.Model + "@aux-" + string(class))
 	return data, resp.Header.Get("Content-Type"), nil
 }
 

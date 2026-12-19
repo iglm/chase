@@ -105,7 +105,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		st.ModelDaily = a.Client.Cheap
 		st.ModelStrong = a.Client.Strong
 		st.ModelReady = strings.TrimSpace(a.Client.APIKey) != "" || isLocalProvider(a.Client.Provider)
-		st.LastUsed = a.Client.LastUsed
+		st.LastUsed = a.Client.LastSnapshot().Used
 	}
 	s.modeloMu.Unlock()
 	for _, sess := range s.sessions().List() {

@@ -36,6 +36,14 @@ jobs:
         with: {go-version: "1.23"}
       - run: go vet ./...
       - run: go test ./...
+      # Compuerta mecánica (v0.21 salió con race en rojo): build
+      # needs test y publish needs build, así que una release no
+      # se publica con el subconjunto concurrente en rojo.
+      - run: >-
+          go test -race
+          ./internal/agent/ ./internal/missionqueue/ ./internal/swarm/
+          ./internal/telegram/ ./internal/whatsapp/ ./internal/session/
+          ./internal/model/
   build:
     needs: test
     runs-on: ubuntu-latest

@@ -120,8 +120,8 @@ func (a *Agent) detailedStatus(lang string) string {
 			if names := a.Client.ChainNames(); len(names) > 1 {
 				fmt.Fprintf(&b, "• Automatic fallback: %s\n", strings.Join(names[1:], " → "))
 			}
-			if a.Client.LastUsed != "" {
-				fmt.Fprintf(&b, "• Last model that answered: %s\n", a.Client.LastUsed)
+			if used := a.Client.LastSnapshot().Used; used != "" {
+				fmt.Fprintf(&b, "• Last model that answered: %s\n", used)
 			}
 		} else {
 			fmt.Fprintf(&b, "• Proveedor: %s\n• Modelo diario: %s vía %s", a.providerName(), a.Client.Cheap, a.providerName())
@@ -132,8 +132,8 @@ func (a *Agent) detailedStatus(lang string) string {
 			if names := a.Client.ChainNames(); len(names) > 1 {
 				fmt.Fprintf(&b, "• Respaldo automático: %s\n", strings.Join(names[1:], " → "))
 			}
-			if a.Client.LastUsed != "" {
-				fmt.Fprintf(&b, "• Último modelo que respondió: %s\n", a.Client.LastUsed)
+			if used := a.Client.LastSnapshot().Used; used != "" {
+				fmt.Fprintf(&b, "• Último modelo que respondió: %s\n", used)
 			}
 		}
 		// Auxiliary models by class (Hermes-style); local tools

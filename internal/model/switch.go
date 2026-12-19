@@ -118,8 +118,7 @@ func (c *Client) ApplyProvider(p ProviderPreset) (string, bool) {
 	c.mu.Lock()
 	c.breaker = map[string]time.Time{}
 	c.mu.Unlock()
-	c.LastUsed = ""
-	c.LastFallback = ""
+	c.clearLastUsedFallback()
 	return "", true
 }
 

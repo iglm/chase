@@ -169,9 +169,11 @@ func (a *Agent) withReasoning(rep Reply) Reply {
 			parts = append(parts, s)
 		}
 	}
-	if a.Client != nil && a.Client.LastUsed != "" &&
+	if a.Client != nil &&
 		(rep.Route == "cheap" || rep.Route == "strong" || rep.Route == "model" || rep.Input+rep.Output > 0) {
-		parts = append(parts, a.Client.LastUsed)
+		if used := a.Client.LastSnapshot().Used; used != "" {
+			parts = append(parts, used)
+		}
 	}
 	if rep.Input+rep.Output > 0 {
 		parts = append(parts, strconv.Itoa(rep.Input)+"+"+strconv.Itoa(rep.Output)+" tokens")

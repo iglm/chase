@@ -1518,8 +1518,8 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 			answer += "\n\n" + visible
 		}
 	}
-	if a.Client.LastFallback != "" {
-		answer += "\n\n" + a.Client.LastFallback
+	if fb := a.Client.LastSnapshot().Fallback; fb != "" {
+		answer += "\n\n" + fb
 	}
 	return Reply{Text: answer, Route: route, Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: inTok, Output: outTok}, nil
 }
