@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — APK direto
 
-**Android: APK atual não publicado (bloqueio de keystore); usa Termux ou WhatsApp/Telegram**
+**Android: [⬇️ Baixar Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** — APK assinado com a chave estável do Chase; abre no telefone e permite instalar pelo navegador se o Android pedir.
 · Todas as plataformas e versões:
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | O teu equipamento | Baixar | O que fazes |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Descomprime e executa `chase.exe setup`; depois `chase.exe` |
-| 🤖 Android (telefone) | APK ainda não publicado — Termux | Usa Termux ou Telegram/WhatsApp |
+| 🤖 Android (telefone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Baixa, abre o arquivo e instala; desinstala primeiro um APK antigo do Chase |
 | 💾 USB portátil | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Descomprime no USB, abre o lançador Telegram/Desktop; guia: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB mini sistema operacional | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Arranca um PC x86_64 desde USB com Alpine mínimo e Chase no console; guia: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/servidor | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Descomprime (ou `sudo apt install ./chase-linux-amd64.deb`) e `chase setup` |
@@ -130,21 +130,7 @@ Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário com
 
 ## 🚀 Novidades 0.01–0.06 (série nova, 0.06 implantado)
 
-Por ordem de Lucas Mateo Tabares Franco (2026-12-18) as releases anteriores foram apagadas e a numeração recomeçou: **0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**, e só fica publicada a última release. Notas por versão em [CHANGELOG.md](CHANGELOG.md) e [docs/version-0.06.md](docs/version-0.06.md).
-
-- **0.02 · Regras PyBot, árbitro em sombra**: um árbitro determinista a 0 tokens observa cada turno, regista e deixa um rodapé veraz, mas nunca sequestra nem bloqueia a conversa; a segurança e o anti-injeção ganham sempre, o conhecimento viaja como dados com fonte, vigência e hash e falha fechado se venceu ou não tem fonte, e um curador poda o excesso ([regras PyBot](docs/reglas-pybot.md)).
-- **0.03 · Condensado de conversa fluida, modelo-primeiro**: o modelo conversa, as ferramentas são as mãos e as regras aceleram sem ser porteiro; memória em quatro camadas (histórico, estado, resumo estruturado e longo prazo), 12 mãos largas, seguimento que herda estado tipado com a sua origem, chamadas a ferramentas validadas e idempotentes com timeout, e nunca silêncio: se algo falha, declara-se ([conversa fluida](docs/conversacion-fluida.md)).
-- **0.04 · Desktop centro de controlo**: `chase desktop` é um centro de controlo inspirado no Hermes sem copiar o seu código, com **102 botões ligados** de filita, ferramentas, memória, arquivos e orçamento, sessões que se duplicam, limpam e exportam, tema do sistema, atalhos e acessibilidade, e confinamento de arquivos anti-symlink e anti-segredos ([desktop](docs/desktop-chats.md)).
-- **0.05 · Instalador reparado e Passo 1 simples**: o Termux recebe binário Android real (PIE, adeus «e_type 2»), o instalador abre sozinho a configuração guiada e o Passo 1 é uma tela curta estilo Hermes com o nosso destaque: MODELO LOCAL RECOMENDADO POR CHASE pela memória real com auxiliares locais, 7API pré-configurado para só colar a chave e Custom guiado.
-- **0.06 · Diagnóstico real do celular**: o Chase lê o aparelho onde roda (modelo, Android, RAM, armazenamento, bateria se der para ler, pastas grandes) com 0 tokens e sem modelo, diz se ainda serve, o que está travando e dá um plano seguro de melhoria; nada é apagado sem a sua confirmação. Além disso, o fio da conversa mantém-se e o conteúdo adulto legal não é censurado.
-- **Filita paralela de subagentes que nunca bloqueia**: se pedires outra coisa enquanto trabalha, acusa receção de imediato com o teu lugar na fila, o rápido resolve-se a 0 tokens sem parar a missão, os chats distintos correm em paralelo e, dentro de uma missão, o enxame paraleliza as partes independentes ([filita](docs/filita.md) · [enxame](docs/swarm-subagentes.md)).
-- **Especialista em Termux e em todas as plataformas**: auditoria só de leitura primeiro (`chase plataforma`, alias `chase termux`), mudanças reversíveis e confirmadas, sem root nem proot, e guia por plataforma para PC, servidor, USB e telefone ([Termux especialista](docs/termux-experto.md) · [todas as plataformas](docs/plataformas-experto.md)).
-- **Busca web primeiro**: perante uma pergunta de atualidade, o Chase busca na web antes de responder, com segundo motor e reformulação se o primeiro falhar, cita as fontes usadas e uma porta bloqueia citações inventadas; sem fonte viva, declara-o em vez de preencher.
-- **Fallback por catálogo vivo**: a cadeia de reserva monta-se segundo os modelos realmente disponíveis no catálogo vivo da tua API, verificada por sondas (forte → barato → local → regras); por API vê-se um só modelo, `chase`, que escala por dentro.
-- **Plasmídeos Wasm**: habilidades pequenas e portáteis numa caixa WebAssembly (wazero, Go puro) com manifesto, SHA-256 e capacidades permitidas; sem rede, sem arquivos, sem segredos, com tetos de memória e tempo, a 0 tokens ([plasmídeos Wasm](docs/plasmidos-wasm.md)).
-- **Auto-melhoria estilo Hermes, com travões**: o Chase pode propor e preparar melhorias de si mesmo, mas nada consequente se aplica sem confirmação do dono, quem produz não se aprova sozinho e toda a melhoria se prova com evidência antes de se selar.
-
-**Estado honesto da série**: nenhum APK publicado (bloqueio de keystore; no Android usar Termux ou Telegram/WhatsApp), a ISO/ChaseOS está validada em máquina virtual e **sem provar em hardware real**, e o pacote Termux já se instalou com sucesso no OPPO Reno 7a real do dono, embora não esteja provado em cada modelo de cada marca: a auditoria do teu telefone manda sobre o que o guia supõe. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
+Por ordem de Lucas Mateo Tabares Franco (2026-12-18) as releases anteriores foram apagadas e a numeração recomeçou: **o APK Android já está publicado e assinado com a chave estável do Chase (download direto acima; desinstala primeiro um APK antigo, porque a assinatura mudou), a ISO/ChaseOS está validada em máquina virtual e **sem provar em hardware real**, e o pacote Termux já se instalou com sucesso no OPPO Reno 7a real do dono, embora não esteja provado em cada modelo de cada marca: a auditoria do teu telefone manda sobre o que o guia supõe. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
 ---
 
 ## A ideia numa frase
