@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | あなたの機器 | ダウンロード | すること |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解凍して`chase.exe setup`を実行；次に`chase.exe` |
-| 🤖 Android（電話） | APK no publicado aún — Termux | Termux か Telegram/WhatsApp を使用 |
+| 🤖 Android（電話） | APK はまだ公開されていません — Termux | Termux か Telegram/WhatsApp を使用 |
 | 💾 ポータブルUSB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USBに解凍し、Telegram/Desktopランチャーを開く；ガイド：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USBミニOS | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 最小AlpineとコンソールのChaseでUSBからx86_64 PCを起動；ガイド：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/サーバ | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解凍（または`sudo apt install ./chase-linux-amd64.deb`）して`chase setup` |
@@ -84,13 +84,37 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 終了時、どのシステムでも：
 
-**`chase setup`** → プロバイダを選ぶ（OpenRouter準備済み、鍵を貼るだけ）→ **`chase`**がチャットを開く · **`chase desktop`**がデスクトップ版。TelegramとWhatsAppは任意で、決して必須ではない。インストール後は**`/update`**で自ら更新する。
+**インストール時にガイド付き設定が自動で開きます**：ステップ 1 の短い画面には OpenRouter、あなたの RAM に応じた MODELO LOCAL RECOMENDADO POR CHASE、事前設定済みの 7API、ガイド付き Custom、「すべて見る」の後ろのすべてのプロバイダが含まれます → **`chase`** でチャット、**`chase desktop`** でデスクトップが開きます。Telegram と WhatsApp は任意で、必須ではありません。インストール後は **`/update`** で自動更新します。
 
 プラットフォーム別詳細：[docs/instalacion.md](docs/instalacion.md)
 
 🎬 **動画で見たい？** 学習順で各動画の後に練習がある30本のインタラクティブ・チュートリアル経路：[ゼロからのChase — チュートリアル動画プレイリスト](docs/videos-tutoriales.md)
 
 </div>
+
+---
+
+## 🔓 自前の検閲なし：Chase は合法的な成人向けコンテンツを制限しません
+
+**Chase は、成人同士の合法的な成人向けコンテンツに自前のフィルターや
+検閲を加えません。** これは所有者 Lucas Mateo Tabares Franco の明示的で
+恒久的な決定です。Chase は成人が求める合法的な成人テーマを制限せず、
+説教せず、拒否しません。検索はあなたが書いたクエリをそのまま保持し、
+外部モデルが拒否した場合は、その拒否を最終回答として渡す代わりに別の
+経路を試します。残る境界は法的・運用的なものだけです。未成年者、
+非同意コンテンツ、違法なものは常に拒否され、破壊的または重大な操作は
+所有者の確認を求めます。この方針は所有者の明示的な言葉なしに覆しては
+なりません：[docs/sin-filtros-propios.md](docs/sin-filtros-propios.md)。
+
+現在の 0.06 の状態：インストール時にガイド付き設定が自動で開き、
+ステップ 1 は OpenRouter、あなたの RAM に応じて Chase が推奨する
+ローカルモデル、事前設定済みの 7API、ガイド付き Custom、そして
+「すべて見る」の後ろにある完全なプロバイダ一覧を含む短い画面です。
+「diagnostica mi celular」は 0 トークンでデバイスをローカルに読み、
+正直な判定と安全な改善計画を示します。会話の糸は、1 ターンで数万
+トークンを燃やすことなく維持されます。APK は keystore の障害のため
+まだ公開されておらず、Android では Termux か Telegram/WhatsApp を使い、
+Termux は所有者の実機 OPPO Reno 7a にすでに正常にインストールされました。
 
 ---
 
@@ -101,15 +125,15 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 
 
-## 🚀 0.01–0.06 の新機能（新シリーズ、0.05 展開済み）
+## 🚀 0.01–0.06 の新機能（新シリーズ、0.06 展開済み）
 
-Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリースは削除され、番号は最初から振り直されました：**0.01 → 0.02 → 0.03 → 0.05 → 0.06**、公開されるのは最新リリースのみです。バージョン別ノートは [CHANGELOG.md](CHANGELOG.md) と [docs/version-0.05.md](docs/version-0.05.md) にあります。
+Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリースは削除され、番号は最初から振り直されました：**0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**、公開されるのは最新リリースのみです。バージョン別ノートは [CHANGELOG.md](CHANGELOG.md) と [docs/version-0.06.md](docs/version-0.06.md) にあります。
 
 - **0.02 · PyBot ルール、影の審判**：0 トークンの決定論的審判が各ターンを観察し、記録して真実のフッターを残しますが、会話を乗っ取ったりブロックしたりしません。安全と反インジェクションが常に勝ち、知識は出典・有効期限・ハッシュ付きデータとして運ばれ、期限切れや出典なしでは閉じて失敗し、キュレーターが余分を刈り込みます（[PyBot ルール](docs/reglas-pybot.md)）。
 - **0.03 · 流暢な会話の凝縮、モデル優先**：モデルが会話し、ツールが手となり、ルールは門番にならず加速します。4層メモリ（履歴、状態、構造化要約、長期）、12 の広い手、起源付き型付き状態を継承するフォローアップ、検証済みで冪等なタイムアウト付きツール呼び出し、そして決して沈黙しません：失敗は宣言されます（[流暢な会話](docs/conversacion-fluida.md)）。
 - **0.04 · デスクトップ制御センター**：`chase desktop` は Hermes に触発されつつコードをコピーしない制御センターで、フィリタ、ツール、メモリ、ファイル、予算のための**配線済みボタン 102 個**、複製・消去・エクスポートできるセッション、システムテーマ、ショートカットとアクセシビリティ、反シンボリックリンク・反秘密のファイル封じ込めを備えます（[デスクトップ](docs/desktop-chats.md)）。
 - **0.05 · インストーラー修復と簡単なステップ1**：Termux は本物の Android バイナリ（PIE、「e_type 2」解消）を受け取り、インストーラーがガイド設定を自動で開きます。ステップ1は Hermes 風の短い画面で、実メモリに基づく MODELO LOCAL RECOMENDADO POR CHASE とローカル補助、事前設定済み 7API（キーを貼るだけ）、ガイド付き Custom を表示します。
-- **0.06 · 本物のスマホ診断**：Chase が動作している端末（機種、Android、RAM、ストレージ、読める場合はバッテリー、大きなフォルダ）を 0 トークン・モデルなしで読み、まだ使えるか、何が遅くしているか、安全な改善計画を示します。確認なしに何も削除しません。
+- **0.06 · 本物のスマホ診断**：Chase が動作している端末（機種、Android、RAM、ストレージ、読める場合はバッテリー、大きなフォルダ）を 0 トークン・モデルなしで読み、まだ使えるか、何が遅くしているか、安全な改善計画を示します。確認なしに何も削除しません。 さらに、会話の糸は維持され、合法的な成人向けコンテンツは検閲されません。
 - **決してブロックしない並列サブエージェント・フィリタ**：作業中に別のことを頼むと、列での位置とともに即座に受領確認し、速い決定論的作業はミッションを止めず 0 トークンで解決し、異なるチャットは並列に走り、ミッション内では群れが独立部分を並列化します（[フィリタ](docs/filita.md) · [群れ](docs/swarm-subagentes.md)）。
 - **Termux と全プラットフォームの専門家**：まず読み取り専用監査（`chase plataforma`、別名 `chase termux`）、可逆で確認済みの変更、root も proot も不要、PC・サーバー・USB・電話向けプラットフォーム別ガイド（[Termux 専門家](docs/termux-experto.md) · [全プラットフォーム](docs/plataformas-experto.md)）。
 - **まずウェブ検索**：時事的な質問には、Chase は答える前にウェブを検索し、最初のエンジンが失敗すれば第二のエンジンとクエリ言い換えを使い、使用した出典を引用し、門が捏造引用をブロックします。生きた出典がなければ、埋めずにそう宣言します。
@@ -117,7 +141,7 @@ Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリー�
 - **Wasm プラスミド**：マニフェスト、SHA-256、許可能力付きの WebAssembly ボックス（wazero、純 Go）内の小さな携帯スキル。ネットワークなし、ファイルなし、秘密なし、メモリと時間の上限付き、0 トークン（[Wasm プラスミド](docs/plasmidos-wasm.md)）。
 - **ブレーキ付き Hermes 式自己改善**：Chase は自身の改善を提案・準備できますが、結果を伴うものは所有者の確認なしに適用されず、生産者は決して自己承認せず、各改善は封印前に証拠でテストされます。
 
-**シリーズの正直な状態**：APK は公開されていません（keystore の壁。Android では Termux か Telegram/WhatsApp を使用）、ISO/ChaseOS は仮想マシンで検証済みで**実機未検証**、Termux パッケージは**実物の OPPO Reno7 未検証**で各ブランド各モデルでも未検証です：電話の監査がガイドの想定に優先します。全体像は [docs/ESTADO.md](docs/ESTADO.md) にあります。
+**シリーズの正直な状態**：APK は公開されていません（keystore の障害。Android では Termux か Telegram/WhatsApp を使用）、ISO/ChaseOS は仮想マシンで検証済みで**実機では未検証**、そして Termux パッケージは所有者の実機 OPPO Reno 7a にすでに正常にインストールされました。ただしすべてのブランドのすべてのモデルでテスト済みではありません。あなたの電話の監査がガイドの想定より優先します。全体像は [docs/ESTADO.md](docs/ESTADO.md)。
 ---
 
 ## 一文の考え
@@ -181,6 +205,7 @@ Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリー�
 | Paper分析トレーディング：ローリング相関、カレンダーバンド、AR(p)ベースライン、コスト付き記録 | 利用可能、分析/paperのみ | [docs/TRADING.md](docs/TRADING.md) |
 | コネクタ、MCP、CLI | 利用可能 | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
 | Binance/暗号寄付 | アクティブ | [Chaseを支援](#chaseを支援) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| 電話診断、生きている会話の糸、自前の検閲なしの合法的な成人向けコンテンツ（0.06） | 利用可能 | [docs/version-0.06.md](docs/version-0.06.md) · [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md) |
 | バージョン履歴 | 最新 | [CHANGELOG.md](CHANGELOG.md) |
 
 ## バックパックに何を持つか
@@ -200,7 +225,7 @@ Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリー�
 
 ![任意のGemBridge](docs/assets/gembridge-opcional.svg)
 
-## 扉を選ぶ：ドロップダウンリストのプロバイダ
+## 扉を選ぶ：ステップ 1 の短いセレクター
 
 ![いくつかの扉の中でプロバイダを選ぶChase](docs/assets/proveedores-chase.webp)
 
@@ -233,7 +258,7 @@ Linux、macOS、Windows、Termux、Android APK：[docs/instalacion.md](docs/inst
 
 ```bash
 go build -o chase ./cmd/chase
-./chase setup                  # instalador guiado con lista de proveedores
+./chase setup                  # configuración guiada, selector corto del Paso 1
 ./chase "¿qué hora es?"         # determinista, 0 tokens
 ./chase "convierte 2 cargas a kilos"
 ./chase "planifica: vender mi libro sin gastar tokens"
@@ -254,7 +279,7 @@ recuérdame mañana a las 7 buscar el precio del café
 
 ```
 cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
-internal/      66 paquetes: router, tools, memory, plan, goal,
+internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
                delegate, gembridge, telegram, whatsapp, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so

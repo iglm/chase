@@ -48,3 +48,30 @@ local `_archivo/` (git-ignored) with hashes.
 Tests that generate copies/state must write to temp directories,
 not the package; `.gitignore` already covers `chase-copia-*.zip`,
 `notes.json` and now `_archivo/`.
+
+## Cleanup 2026-12-18 (Chase 0.06)
+
+Full-tree audit (1,081 files, 10.8 MB) by the owner's order that the
+repository carry no old junk. Only clear junk left, recoverable in git
+history:
+
+- `docs/cola-fortalecimiento.md`: internal work queue from the
+  previous numbering, with prohibitions already superseded by events.
+- `docs/reporte-1000-pruebas-7api-vs-local.md`: orphan raw scoreboard,
+  duplicated by `docs/pruebas-1000.en.md` and the `benchmarks/` data.
+- `bateria/documentos-ocr-integracion.md` and
+  `bateria/documentos-ocr-pr.md`: internal integration and release logs
+  from the previous numbering, outside `docs/` and unlinked.
+- Live references to the retired numbering (0.51.0) in
+  `scripts/termux.sh` and the Termux/platform guides: corrected to the
+  new series.
+
+Kept on purpose, marked historical where it applies: `benchmarks/`
+with reproducible raw data, the self-regenerating monthly LLM panel,
+the 0.01–0.06 version notes, the 2026-12-17 ideas as a historical
+bank, the historical catalog probe, the dated RAM/CPU measurement,
+Chase's official photo and the intentional duplicates (example brain
+in the APK, launcher icons, desktop icon). Go packages not imported by
+the binary (campo, datos, ocr, parsers and others) were not deleted:
+they are tested library code, not proven junk; their fate is the
+owner's decision.

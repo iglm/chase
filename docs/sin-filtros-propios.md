@@ -62,3 +62,38 @@ la vía con menos filtro ajeno). Lo que sí hace Chase:
 - `internal/model/sinfiltros_test.go`: filtro del proveedor
   (ambas formas) cae al modelo de respaldo y, sin respaldo, se
   declara en claro.
+
+## Decisión del dueño ratificada el 2026-12-18: no revertir sin su palabra
+
+El 2026-12-18 el dueño, Lucas Mateo Tabares Franco, ratificó esta
+política tras probarla en su propio celular y ordenó protegerla para
+que ninguna otra inteligencia artificial la revierta en silencio, y
+declararla públicamente en el README en los 10 idiomas: **Chase no
+limita el contenido adulto legal entre adultos**. Desde Chase 0.06
+esa declaración es además comportamiento probado, no solo intención:
+la ruta determinista de adulto legal
+(`internal/agent/adulto_legal.go`) resuelve antes del modelo, conserva
+la consulta tal como la persona la escribió y, si un modelo rechaza
+contenido adulto legal, se reintenta con modelos sin censura del
+catálogo vivo y en última instancia por la ruta determinista; la
+negativa de un modelo nunca es la respuesta final. Los límites duros
+siguen intactos: menores de edad, contenido no consentido y todo lo
+ilegal se rechazan siempre.
+
+Protección en el repositorio: `.github/CODEOWNERS` pone al dueño como
+revisor obligatorio de las rutas sensibles de esta política, de la
+declaración en los README y de los flujos de CI, y la rama `main`
+tiene protección de GitHub contra borrado y empuje forzado, con
+revisión de code owner y pruebas de CI exigidas para fusionar cambios
+de terceros. Ningún agente, humano o artificial, debe revertir esta
+política, debilitar la ruta adulto legal ni retirar la declaración del
+README sin la palabra expresa del dueño registrada en el cambio.
+
+## Verificación adicional (0.06)
+
+- `internal/agent/adulto_legal_test.go`: la consulta adulta se
+  conserva sin términos agregados, la salud sexual adulta se responde
+  sin negativa y lo ilegal con menores no se trata como tema adulto
+  legal.
+- `internal/model/uncensored_test.go`: el reintento con modelos sin
+  censura del catálogo vivo.

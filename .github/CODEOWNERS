@@ -1,0 +1,34 @@
+# CODEOWNERS — Chase
+# Decisión expresa del dueño (Lucas Mateo Tabares Franco, 2026-12-18):
+# la política de no censura sobre contenido adulto legal no se revierte
+# sin su palabra expresa. Las rutas sensibles de esa política y la
+# declaración pública en los README requieren revisión del dueño antes
+# de fusionarse. Detalle: docs/sin-filtros-propios.md
+
+# Política de contenido y ruta adulto legal
+/internal/agent/adulto_legal.go @iglm
+/internal/agent/adulto_legal_test.go @iglm
+/internal/agent/sinfiltros_test.go @iglm
+/internal/agent/hardening.go @iglm
+/internal/model/uncensored.go @iglm
+/internal/model/uncensored_test.go @iglm
+/internal/model/sinfiltros_test.go @iglm
+/internal/policy/ @iglm
+/docs/sin-filtros-propios.md @iglm
+/docs/sin-filtros-propios.en.md @iglm
+
+# Declaración pública en los README (10 idiomas)
+/README.md @iglm
+/README.en.md @iglm
+/README.de.md @iglm
+/README.fr.md @iglm
+/README.pt.md @iglm
+/README.ru.md @iglm
+/README.zh-CN.md @iglm
+/README.ja.md @iglm
+/README.ko.md @iglm
+/README.hi.md @iglm
+
+# La propia protección: CODEOWNERS y flujos de CI
+/.github/CODEOWNERS @iglm
+/.github/workflows/ @iglm

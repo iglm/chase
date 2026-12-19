@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 你的设备 | 下载 | 你要做什么 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解压并运行 `chase.exe setup`；然后 `chase.exe` |
-| 🤖 Android（手机） | APK no publicado aún — Termux | 使用 Termux 或 Telegram/WhatsApp |
+| 🤖 Android（手机） | APK 尚未发布 — Termux | 使用 Termux 或 Telegram/WhatsApp |
 | 💾 便携 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | 解压到 USB，打开 Telegram/Desktop 启动器；指南：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 迷你操作系统 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 用最小 Alpine 和控制台中的 Chase 从 USB 启动 x86_64 电脑；指南：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux 电脑/服务器 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解压（或 `sudo apt install ./chase-linux-amd64.deb`）并 `chase setup` |
@@ -84,13 +84,33 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 结束时，在任何系统上：
 
-**`chase setup`** → 选择提供者（OpenRouter 已就绪，只粘贴密钥）→ **`chase`** 打开聊天 · **`chase desktop`** 打开桌面版。Telegram 和 WhatsApp 是可选的，永非必需。已安装后，用 **`/update`** 自行更新。
+**安装时引导配置会自动打开**：第 1 步短屏幕包含 OpenRouter、按你的内存推荐的 MODELO LOCAL RECOMENDADO POR CHASE、预配置的 7API、引导式 Custom，以及藏在“查看全部”后面的所有提供商 → **`chase`** 打开聊天 · **`chase desktop`** 打开桌面。Telegram 和 WhatsApp 是可选的，绝不是必需品。安装后，它会用 **`/update`** 自己更新。
 
 各平台详情：[docs/instalacion.md](docs/instalacion.md)
 
 🎬 **更想看视频？** 30 个视频的互动教程路线，按学习顺序，每个之后有练习：[Chase 从零开始 — 教程视频播放列表](docs/videos-tutoriales.md)
 
 </div>
+
+---
+
+## 🔓 没有自己的审查：Chase 不限制合法的成人内容
+
+**Chase 不对成年人之间的合法成人内容添加自己的过滤或审查。**
+这是其所有者 Lucas Mateo Tabares Franco 明确而永久的决定：Chase 不限制、
+不说教、不拒绝成年人请求的合法成人话题；搜索会原样保留你写的查询，
+如果外部模型拒绝，Chase 会尝试另一条路径，而不是把拒绝当作最终答案。
+唯一保留的边界是法律和操作边界：未成年人、非自愿内容和一切非法内容
+始终被拒绝，破坏性或重大操作需要所有者确认。没有所有者的明确表态，
+不得推翻这项政策：[docs/sin-filtros-propios.md](docs/sin-filtros-propios.md)。
+
+当前 0.06 状态：安装时引导配置会自动打开，第 1 步是一个短屏幕，
+包含 OpenRouter、Chase 按你的内存推荐的本地模型、预配置的 7API、
+引导式 Custom，以及藏在“查看全部”后面的完整提供商列表；
+“diagnostica mi celular”以 0 tokens 在本地读取你的设备，给出诚实的
+结论和安全的改进计划；对话线索得以保持，不会每轮烧掉数万 tokens；
+APK 因 keystore 阻塞尚未发布，在 Android 上你使用 Termux 或
+Telegram/WhatsApp，而 Termux 已经成功安装在所有者真实的 OPPO Reno 7a 上。
 
 ---
 
@@ -101,15 +121,15 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 
 
-## 🚀 0.01–0.06 新内容（新系列，0.05 已部署）
+## 🚀 0.01–0.06 新内容（新系列，0.06 已部署）
 
-按 Lucas Mateo Tabares Franco 的命令（2026-12-18），以前的版本已被删除，编号重新开始：**0.01 → 0.02 → 0.03 → 0.05 → 0.06**，且只保留最新版本发布。各版本说明见 [CHANGELOG.md](CHANGELOG.md) 和 [docs/version-0.05.md](docs/version-0.05.md)。
+按 Lucas Mateo Tabares Franco 的命令（2026-12-18），以前的版本已被删除，编号重新开始：**0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**，且只保留最新版本发布。各版本说明见 [CHANGELOG.md](CHANGELOG.md) 和 [docs/version-0.06.md](docs/version-0.06.md)。
 
 - **0.02 · PyBot 规则，影子裁判**：一个 0 token 的确定性裁判观察每一轮、记录并留下真实的页脚，但从不劫持或阻塞对话；安全与防注入永远优先，知识以带来源、有效期和哈希的数据形式传递，过期或无来源时封闭失败，策展人修剪冗余（[PyBot 规则](docs/reglas-pybot.md)）。
 - **0.03 · 流畅对话浓缩，模型优先**：模型负责对话，工具是双手，规则加速但不守门；四层记忆（历史、状态、结构化摘要和长期），12 只宽手，后续问题继承带来源的类型化状态，工具调用经验证、幂等且有超时，永不沉默：失败会被声明（[流畅对话](docs/conversacion-fluida.md)）。
 - **0.04 · 桌面控制中心**：`chase desktop` 是受 Hermes 启发但不复制其代码的控制中心，有 **102 个已接线的按钮**，涵盖小队列、工具、记忆、文件和预算，会话可复制、清空和导出，系统主题、快捷键和无障碍，以及防符号链接、防秘密的文件隔离（[桌面](docs/desktop-chats.md)）。
 - **0.05 · 安装器修复与简单第一步**：Termux 获得真正的 Android 二进制文件（PIE，不再有 “e_type 2”），安装器会自动打开引导设置，第一步是 Hermes 风格的短屏幕并突出我们的选项：按真实内存推荐的 MODELO LOCAL RECOMENDADO POR CHASE 及本地辅助模型、预配置的 7API（只需粘贴密钥）和引导式 Custom。
-- **0.06 · 真正的手机诊断**：Chase 读取它运行的设备（型号、Android、内存、存储、可读时的电池、大文件夹），0 token、无需模型，告诉你它是否还能用、什么在拖慢它，并给出安全的改进计划；未经你确认不会删除任何东西。
+- **0.06 · 真正的手机诊断**：Chase 读取它运行的设备（型号、Android、内存、存储、可读时的电池、大文件夹），0 token、无需模型，告诉你它是否还能用、什么在拖慢它，并给出安全的改进计划；未经你确认不会删除任何东西。 此外，对话线索得以保持，合法成人内容不被审查。
 - **永不阻塞的并行子代理小队列**：它工作时你提出别的要求，它会立即确认并告知你在队列中的位置，快速的确定性工作以 0 token 解决而不停止任务，不同聊天并行运行，任务内部蜂群并行处理独立部分（[小队列](docs/filita.md) · [蜂群](docs/swarm-subagentes.md)）。
 - **Termux 与所有平台专家**：先只读审计（`chase plataforma`，别名 `chase termux`），可逆且经确认的更改，无需 root 和 proot，并有针对 PC、服务器、USB 和手机的各平台指南（[Termux 专家](docs/termux-experto.md) · [所有平台](docs/plataformas-experto.md)）。
 - **先搜索网络**：面对时事问题，Chase 先搜索网络再回答，第一个引擎失败时用第二个引擎并改写查询，引用所用来源，一道门拦截虚构引用；没有活来源时它会声明，而不是填充。
@@ -117,7 +137,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 - **Wasm 质粒**：WebAssembly 盒子（wazero，纯 Go）中的小型便携技能，带清单、SHA-256 和允许的能力；无网络、无文件、无秘密，有内存和时间上限，0 token（[Wasm 质粒](docs/plasmidos-wasm.md)）。
 - **Hermes 式自我改进，带刹车**：Chase 可以提议并准备自身的改进，但任何有后果的更改未经所有者确认都不会应用，生产者从不自我批准，每项改进在封存前都以证据测试。
 
-**本系列的诚实状态**：没有发布 APK（keystore 阻塞；Android 上请用 Termux 或 Telegram/WhatsApp），ISO/ChaseOS 已在虚拟机中验证，**未在真实硬件上测试**，Termux 包**未在真实 OPPO Reno7 上测试**，也未在每个品牌每个型号上测试：你手机的审计结果优先于指南的假设。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
+**该系列的诚实状态**：没有发布 APK（keystore 阻塞；在 Android 上使用 Termux 或 Telegram/WhatsApp），ISO/ChaseOS 已在虚拟机中验证，**尚未在真实硬件上测试**，而 Termux 包已经成功安装在所有者真实的 OPPO Reno 7a 上，尽管尚未在每个品牌的每个型号上测试：你手机的审计结果高于指南的假设。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
 ---
 
 ## 一句话的想法
@@ -181,6 +201,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Paper 分析交易：滚动相关、日历带、AR(p) 基线、带成本记录 | 可用，仅分析/paper | [docs/TRADING.md](docs/TRADING.md) |
 | 连接器、MCP 和 CLI | 可用 | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
 | Binance/加密捐赠 | 活跃 | [支持 Chase](#支持-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| 手机诊断、活的对话线索和无自身审查的合法成人内容（0.06） | 可用 | [docs/version-0.06.md](docs/version-0.06.md) · [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md) |
 | 版本历史 | 最新 | [CHANGELOG.md](CHANGELOG.md) |
 
 ## 背包里带什么
@@ -200,7 +221,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ![可选 GemBridge](docs/assets/gembridge-opcional.svg)
 
-## 选择你的门：下拉列表中的提供者
+## 选择你的门：第 1 步短选择器
 
 ![Chase 在几扇门中选择提供者](docs/assets/proveedores-chase.webp)
 
@@ -233,7 +254,7 @@ Linux、macOS、Windows、Termux 和 Android APK：[docs/instalacion.md](docs/in
 
 ```bash
 go build -o chase ./cmd/chase
-./chase setup                  # instalador guiado con lista de proveedores
+./chase setup                  # configuración guiada, selector corto del Paso 1
 ./chase "¿qué hora es?"         # determinista, 0 tokens
 ./chase "convierte 2 cargas a kilos"
 ./chase "planifica: vender mi libro sin gastar tokens"
@@ -254,7 +275,7 @@ recuérdame mañana a las 7 buscar el precio del café
 
 ```
 cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
-internal/      66 paquetes: router, tools, memory, plan, goal,
+internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
                delegate, gembridge, telegram, whatsapp, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so

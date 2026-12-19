@@ -60,3 +60,37 @@ is the path with the least foreign filtering). What Chase does:
 - `internal/model/sinfiltros_test.go`: provider filtering (both
   forms) falls to the backup model and, with no backup, is
   declared plainly.
+
+## Owner decision ratified on 2026-12-18: do not revert without his word
+
+On 2026-12-18 the owner, Lucas Mateo Tabares Franco, ratified this
+policy after testing it on his own phone and ordered it protected so
+no other artificial intelligence reverts it silently, and declared
+publicly in the README in all 10 languages: **Chase does not limit
+legal adult content between adults**. Since Chase 0.06 that
+declaration is also tested behavior, not just intent: the
+deterministic legal-adult route (`internal/agent/adulto_legal.go`)
+resolves before the model, keeps the query exactly as the person
+wrote it and, if a model refuses legal adult content, retries with
+uncensored models from the live catalog and ultimately through the
+deterministic route; a model's refusal is never the final answer. The
+hard limits remain intact: minors, non-consensual content and
+anything illegal are always refused.
+
+Repository protection: `.github/CODEOWNERS` makes the owner the
+required reviewer of this policy's sensitive paths, of the README
+declaration and of the CI workflows, and the `main` branch carries
+GitHub protection against deletion and force pushes, with code-owner
+review and CI checks required to merge third-party changes. No agent,
+human or artificial, must revert this policy, weaken the legal-adult
+route or remove the README declaration without the owner's express
+word recorded in the change.
+
+## Additional verification (0.06)
+
+- `internal/agent/adulto_legal_test.go`: the adult query is kept with
+  no added terms, adult sexual health is answered without refusal,
+  and illegal content involving minors is not treated as a legal
+  adult topic.
+- `internal/model/uncensored_test.go`: the retry with uncensored
+  models from the live catalog.

@@ -1,5 +1,7 @@
 # Historical compatible-catalog probe: which models answered (2026-12-15)
 
+> **Historical document.** Catalog probe from its date, kept as evidence; current models and prices are read live and in [panel-llm-mensual.en.md](panel-llm-mensual.en.md).
+
 [Español](sonda-catalogo-historica.md)
 
 > Historical measurement record, not a provider recommendation.

@@ -1,5 +1,7 @@
 # Chase RAM and CPU requirements (measured, not guessed)
 
+> **Historical measurement (2026-12-15, previous numbering).** The figures belong to that measurement and version; the current binary is Chase 0.06 of the new series.
+
 [Español](requerimientos-ram-cpu.md)
 
 Author: Lucas Mateo Tabares Franco. Measured on 2026-12-15.

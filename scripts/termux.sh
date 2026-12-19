@@ -15,7 +15,7 @@
 # salir. Sin root y sin proot. Guías: docs/termux-experto.md
 # (Android 11-15, todas las marcas) y docs/plataformas-experto.md.
 # Primer éxito: tras instalar, si el binario trae el doctor
-# (0.51.0+, `chase plataforma`, alias `chase termux`), corre una
+# (desde 0.01, `chase plataforma`, alias `chase termux`), corre una
 # auditoría SOLO LECTURA que no cambia nada; si no lo trae, lo
 # dice en llano y no falla. Saltarla: CHASE_TERMUX_SIN_AUDITORIA=1.
 # Reversa al Chase anterior:  sh termux.sh revertir
@@ -66,7 +66,7 @@ case "${1:-}" in
   ayuda|--help|-h)
     echo "Instalar o actualizar Chase en Termux:  sh termux.sh"
     echo "Volver al Chase anterior:               sh termux.sh revertir"
-    echo "Auditoría solo lectura (0.51.0+):       chase plataforma"
+    echo "Auditoría solo lectura:       chase plataforma"
     echo "Guía completa: docs/termux-experto.md en el repo de Chase."
     exit 0
     ;;
@@ -145,7 +145,7 @@ ya_instalado() {
 }
 
 # Primer éxito: auditoría SOLO LECTURA del doctor de plataforma,
-# solo si el binario instalado lo trae (0.51.0+). Se detecta en la
+# solo si el binario instalado lo trae (serie nueva, desde 0.01). Se detecta en la
 # ayuda para no invocar un comando que un Chase viejo no conoce
 # (podría interpretarlo como un mensaje del chat). Nunca hace
 # fallar la instalación: si la auditoría no existe o no termina,
@@ -165,7 +165,7 @@ primer_exito() {
     _doctor="termux"
   fi
   if [ -z "$_doctor" ]; then
-    echo "Tu Chase todavía no trae la auditoría de plataforma (llega en la 0.51.0)."
+    echo "Tu Chase todavía no trae la auditoría de plataforma: actualiza con /update."
     echo "No pasa nada: cuando actualices, tu primer éxito será este comando,"
     echo "que solo mira y no cambia nada:"
     echo "  chase plataforma"

@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 당신의 장비 | 다운로드 | 무엇을 하는가 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 압축을 풀고 `chase.exe setup` 실행; 그다음 `chase.exe` |
-| 🤖 Android (전화) | APK no publicado aún — Termux | Termux나 Telegram/WhatsApp 사용 |
+| 🤖 Android (전화) | APK 아직 공개되지 않음 — Termux | Termux나 Telegram/WhatsApp 사용 |
 | 💾 휴대용 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB에 압축을 풀고 Telegram/Desktop 런처 열기; 안내: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 미니 운영체제 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 최소 Alpine과 콘솔 속 Chase로 USB에서 x86_64 PC 부팅; 안내: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/서버 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 압축 풀기(또는 `sudo apt install ./chase-linux-amd64.deb`)와 `chase setup` |
@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 끝나면, 어떤 시스템에서든:
 
-**`chase setup`** → 제공자 선택(OpenRouter 준비됨, 키만 붙여넣기) → **`chase`**가 채팅을 열고 · **`chase desktop`**가 데스크톱을 연다. Telegram과 WhatsApp은 선택이며 결코 요건이 아니다. 설치 후에는 **`/update`**로 스스로 업데이트한다.
+**설치하면 안내 설정이 자동으로 열립니다**: 1단계 짧은 화면에는 OpenRouter, 당신의 RAM에 따른 MODELO LOCAL RECOMENDADO POR CHASE, 미리 구성된 7API, 안내형 Custom, "모두 보기" 뒤의 모든 제공자가 들어 있습니다 → **`chase`**는 채팅을, **`chase desktop`**은 데스크톱을 엽니다. Telegram과 WhatsApp은 선택 사항이며 절대 필수가 아닙니다. 설치 후에는 **`/update`**로 스스로 업데이트합니다.
 
 플랫폼별 상세: [docs/instalacion.md](docs/instalacion.md)
 
@@ -94,22 +94,45 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ---
 
+## 🔓 자체 검열 없음: Chase는 합법적인 성인 콘텐츠를 제한하지 않습니다
+
+**Chase는 성인 사이의 합법적인 성인 콘텐츠에 자체 필터나 검열을
+추가하지 않습니다.** 이것은 소유자 Lucas Mateo Tabares Franco의
+명시적이고 영구적인 결정입니다. Chase는 성인이 요청하는 합법적인
+성인 주제를 제한하거나 설교하거나 거부하지 않습니다. 검색은 당신이
+쓴 쿼리를 그대로 유지하고, 외부 모델이 거부하면 그 거부를 최종 답변으로
+전달하는 대신 다른 경로를 시도합니다. 남는 경계는 법적·운영적 경계뿐입니다.
+미성년자, 비동의 콘텐츠, 불법적인 모든 것은 항상 거부되며, 파괴적이거나
+중대한 작업은 소유자의 확인을 요구합니다. 이 정책은 소유자의 명시적인
+말 없이 뒤집어서는 안 됩니다: [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
+
+현재 0.06 상태: 설치하면 안내 설정이 자동으로 열리고, 1단계는
+OpenRouter, 당신의 RAM에 따라 Chase가 추천하는 로컬 모델, 미리 구성된
+7API, 안내형 Custom, 그리고 "모두 보기" 뒤에 있는 전체 제공자 목록을 담은
+짧은 화면입니다. "diagnostica mi celular"는 0 토큰으로 기기를 로컬에서
+읽고 정직한 판정과 안전한 개선 계획을 줍니다. 대화의 실은 턴마다 수만
+토큰을 태우지 않고 유지됩니다. APK는 keystore 차단 때문에 아직 공개되지
+않았고, Android에서는 Termux나 Telegram/WhatsApp을 사용하며, Termux는
+소유자의 실제 OPPO Reno 7a에 이미 성공적으로 설치되었습니다.
+
+---
+
 ## 🧪 적대적 벤치마크: 1,000/1,000
 
-2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.05 배포됨. 새 시리즈 0.01–0.06, 최신 릴리스만).
+2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.06 배포됨. 새 시리즈 0.01–0.06, 최신 릴리스만).
 
 
 
 
-## 🚀 0.01–0.06 새 기능 (새 시리즈, 0.05 배포됨)
+## 🚀 0.01–0.06 새 기능 (새 시리즈, 0.06 배포됨)
 
-Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭제되고 번호가 다시 시작되었습니다: **0.01 → 0.02 → 0.03 → 0.05 → 0.06**, 최신 릴리스만 공개됩니다. 버전별 노트는 [CHANGELOG.md](CHANGELOG.md)와 [docs/version-0.05.md](docs/version-0.05.md)에 있습니다.
+Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭제되고 번호가 다시 시작되었습니다: **0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**, 최신 릴리스만 공개됩니다. 버전별 노트는 [CHANGELOG.md](CHANGELOG.md)와 [docs/version-0.06.md](docs/version-0.06.md)에 있습니다.
 
 - **0.02 · PyBot 규칙, 그림자 심판**: 0토큰 결정론적 심판이 매 턴을 관찰하고 기록하며 진실한 푸터를 남기지만, 대화를 납치하거나 막지 않습니다. 안전과 안티 인젝션이 항상 이기고, 지식은 출처·유효기간·해시가 있는 데이터로 이동하며 만료되거나 출처가 없으면 닫혀 실패하고, 큐레이터가 과잉을 가지칩니다([PyBot 규칙](docs/reglas-pybot.md)).
 - **0.03 · 유창한 대화 응축, 모델 우선**: 모델이 대화하고 도구가 손이며 규칙은 문지기가 되지 않고 가속합니다. 4층 메모리(기록, 상태, 구조화된 요약, 장기), 12개의 넓은 손, 출처가 있는 타입 상태 를 상속하는 후속 질문, 검증되고 멱등하며 타임아웃이 있는 도구 호출, 그리고 결코 침묵하지 않습니다: 실패는 선언됩니다([유창한 대화](docs/conversacion-fluida.md)).
 - **0.04 · 데스크톱 제어 센터**: `chase desktop`은 Hermes에서 영감을 받았으나 코드를 복사하지 않은 제어 센터로, 작은 대기열·도구·메모리·파일·예산을 위한 **연결된 버튼 102개**, 복제·지우기·내보내기가 가능한 세션, 시스템 테마, 단축키와 접근성, 안티 심링크·안티 비밀 파일 격리를 갖춥니다([데스크톱](docs/desktop-chats.md)).
 - **0.05 · 설치 프로그램 수리와 쉬운 1단계**: Termux는 실제 Android 바이너리(PIE, “e_type 2” 해결)를 받고 설치 프로그램이 안내 설정을 자동으로 엽니다. 1단계는 Hermes 스타일의 짧은 화면으로 실제 메모리에 따른 MODELO LOCAL RECOMENDADO POR CHASE와 로컬 보조 모델, 미리 설정된 7API(키만 붙여넣기), 안내형 Custom을 보여줍니다.
-- **0.06 · 진짜 휴대폰 진단**: Chase가 실행 중인 기기(모델, Android, RAM, 저장공간, 읽을 수 있으면 배터리, 큰 폴더)를 0토큰, 모델 없이 읽고, 아직 쓸 만한지, 무엇이 느리게 하는지, 안전한 개선 계획을 알려줍니다. 확인 없이는 아무것도 지우지 않습니다.
+- **0.06 · 진짜 휴대폰 진단**: Chase가 실행 중인 기기(모델, Android, RAM, 저장공간, 읽을 수 있으면 배터리, 큰 폴더)를 0토큰, 모델 없이 읽고, 아직 쓸 만한지, 무엇이 느리게 하는지, 안전한 개선 계획을 알려줍니다. 확인 없이는 아무것도 지우지 않습니다. 또한 대화의 실이 유지되고 합법적인 성인 콘텐츠는 검열되지 않습니다.
 - **결코 막지 않는 병렬 서브에이전트 작은 대기열**: 작업 중 다른 것을 요청하면 줄에서의 위치와 함께 즉시 접수 확인하고, 빠른 결정론적 작업은 미션을 멈추지 않고 0토큰으로 해결되며, 서로 다른 채팅은 병렬로 실행되고, 미션 안에서는 무리가 독립 부분을 병렬화합니다([작은 대기열](docs/filita.md) · [무리](docs/swarm-subagentes.md)).
 - **Termux와 모든 플랫폼 전문가**: 먼저 읽기 전용 감사(`chase plataforma`, 별칭 `chase termux`), 되돌릴 수 있고 확인된 변경, root도 proot도 불필요, PC·서버·USB·전화를 위한 플랫폼별 가이드([Termux 전문가](docs/termux-experto.md) · [모든 플랫폼](docs/plataformas-experto.md)).
 - **웹 검색 먼저**: 시사 질문에는 Chase가 답하기 전에 웹을 검색하고, 첫 엔진이 실패하면 두 번째 엔진과 질의 재구성을 사용하며, 사용한 출처를 인용하고, 문이 조작된 인용을 막습니다. 살아 있는 출처가 없으면 채우지 않고 그렇게 선언합니다.
@@ -117,7 +140,7 @@ Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭�
 - **Wasm 플라스미드**: 매니페스트, SHA-256, 허용된 기능을 갖춘 WebAssembly 상자(wazero, 순수 Go) 속 작은 휴대용 스킬. 네트워크 없음, 파일 없음, 비밀 없음, 메모리와 시간 상한, 0토큰([Wasm 플라스미드](docs/plasmidos-wasm.md)).
 - **브레이크가 있는 Hermes식 자기 개선**: Chase는 자체 개선을 제안하고 준비할 수 있지만, 결과가 따르는 것은 소유자 확인 없이 적용되지 않고, 생산자는 결코 스스로 승인하지 않으며, 각 개선은 봉인 전에 증거로 테스트됩니다.
 
-**시리즈의 정직한 상태**: APK는 공개되지 않았습니다(keystore 장벽. Android에서는 Termux나 Telegram/WhatsApp 사용), ISO/ChaseOS는 가상 머신에서 검증되었고 **실제 하드웨어에서는 미검증**이며, Termux 패키지는 **실제 OPPO Reno7에서 미검증**이고 각 브랜드 각 모델에서도 미검증입니다: 전화의 감사가 가이드의 가정에 우선합니다. 전체 그림은 [docs/ESTADO.md](docs/ESTADO.md)에 있습니다.
+**시리즈의 정직한 상태**: APK는 공개되지 않았고(keystore 차단; Android에서는 Termux나 Telegram/WhatsApp 사용), ISO/ChaseOS는 가상 머신에서 검증되었으며 **실제 하드웨어에서는 테스트되지 않았고**, Termux 패키지는 소유자의 실제 OPPO Reno 7a에 이미 성공적으로 설치되었지만 모든 브랜드의 모든 모델에서 테스트된 것은 아닙니다. 당신의 전화 감사가 가이드의 가정보다 우선합니다. 전체 그림은 [docs/ESTADO.md](docs/ESTADO.md)。
 ---
 
 ## 한 문장의 생각
@@ -181,6 +204,7 @@ Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭�
 | Paper 분석 트레이딩: 롤링 상관, 달력 띠, AR(p) 기준선, 비용 있는 기록 | 사용 가능, 분석/paper만 | [docs/TRADING.md](docs/TRADING.md) |
 | 커넥터, MCP, CLI | 사용 가능 | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
 | Binance/암호 기부 | 활성 | [Chase 후원](#chase-후원) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| 전화 진단, 살아 있는 대화의 실, 자체 검열 없는 합법적인 성인 콘텐츠 (0.06) | 사용 가능 | [docs/version-0.06.md](docs/version-0.06.md) · [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md) |
 | 버전 이력 | 최신 | [CHANGELOG.md](CHANGELOG.md) |
 
 ## 배낭에 무엇을 가졌는가
@@ -200,7 +224,7 @@ Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭�
 
 ![선택적 GemBridge](docs/assets/gembridge-opcional.svg)
 
-## 문을 골라라: 드롭다운 목록 속 제공자
+## 문을 골라라: 1단계 짧은 선택기
 
 ![여러 문 가운데 제공자를 고르는 Chase](docs/assets/proveedores-chase.webp)
 
@@ -233,7 +257,7 @@ Linux, macOS, Windows, Termux, Android APK: [docs/instalacion.md](docs/instalaci
 
 ```bash
 go build -o chase ./cmd/chase
-./chase setup                  # instalador guiado con lista de proveedores
+./chase setup                  # configuración guiada, selector corto del Paso 1
 ./chase "¿qué hora es?"         # determinista, 0 tokens
 ./chase "convierte 2 cargas a kilos"
 ./chase "planifica: vender mi libro sin gastar tokens"
@@ -254,7 +278,7 @@ recuérdame mañana a las 7 buscar el precio del café
 
 ```
 cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
-internal/      66 paquetes: router, tools, memory, plan, goal,
+internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
                delegate, gembridge, telegram, whatsapp, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so

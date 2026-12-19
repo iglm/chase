@@ -11,6 +11,7 @@ Gracias por tu interés en **chase**. Las contribuciones de código y documentac
 - No incluyas datos personales, claves, tokens ni información privada en issues, commits o ejemplos.
 - Los textos nuevos van en español e inglés cuando el repositorio ya sea bilingüe.
 - Al contribuir aceptas que tu aporte se publique bajo la licencia indicada en este repositorio.
+- La política de no censura sobre contenido adulto legal es decisión expresa del dueño (docs/sin-filtros-propios.md): ningún cambio que la revierta, debilite la ruta adulto legal o retire la declaración del README se fusiona sin su palabra expresa registrada.
 
 ## English
 
@@ -21,3 +22,4 @@ Thank you for your interest in **chase**. Contributions of code and documentatio
 - Do not include personal data, keys, tokens, or private information in issues, commits, or examples.
 - New texts should be in Spanish and English when the repository is already bilingual.
 - By contributing, you agree that your contribution is published under the license stated in this repository.
+- The no-censorship policy over legal adult content is the owner's express decision (docs/sin-filtros-propios.en.md): no change that reverts it, weakens the legal-adult route or removes the README declaration merges without his express word on record.

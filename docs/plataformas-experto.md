@@ -16,7 +16,7 @@ todo cambio reversible y confirmado.
 
 ## El doctor: `chase plataforma`
 
-Desde la **versión 0.51.0**, un solo comando audita la
+Desde la **versión 0.01** de la serie nueva, un solo comando audita la
 plataforma donde corre Chase, sin cambiar nada:
 
 ```bash
@@ -31,7 +31,7 @@ ubicación del binario y del `PATH`, arranque automático y
 asesinos de segundo plano, respaldo y estado de la
 configuración y el cerebro. Lo que no puede comprobar en esa
 plataforma lo declara como no comprobado; no lo supone. Con un
-Chase anterior a 0.51.0 el comando no existe: actualiza con
+En un Chase anterior a la serie nueva el comando no existe: actualiza con
 `/update` o reinstala, y vuelve a correrlo.
 
 Tu primer éxito en cualquier plataforma es el mismo: instalar,

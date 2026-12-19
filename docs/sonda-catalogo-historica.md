@@ -1,5 +1,7 @@
 # Sonda histórica de catálogo compatible: qué modelos respondieron (2026-12-15)
 
+> **Documento histórico.** Sonda de catálogo de su fecha, conservada como evidencia; los modelos y precios vigentes se leen en vivo y en [panel-llm-mensual.md](panel-llm-mensual.md).
+
 [English](sonda-catalogo-historica.en.md)
 
 > Registro histórico de medición, no una recomendación de

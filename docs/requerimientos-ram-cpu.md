@@ -1,5 +1,7 @@
 # Requerimientos de RAM y CPU de Chase (medidos, no adivinados)
 
+> **Medición histórica (2026-12-15, numeración anterior).** Las cifras son de esa medición y esa versión; el binario vigente es Chase 0.06 de la serie nueva.
+
 [English](requerimientos-ram-cpu.en.md)
 
 Autor: Lucas Mateo Tabares Franco. Fecha de medición: 2026-12-15.

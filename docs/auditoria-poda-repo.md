@@ -50,3 +50,30 @@ se movió a `_archivo/` local (ignorado por git) con hashes.
 Las pruebas que generan copias/estado deben escribir en directorios
 temporales, no en el paquete; `.gitignore` ya cubre
 `chase-copia-*.zip`, `notes.json` y ahora `_archivo/`.
+
+## Depuración 2026-12-18 (Chase 0.06)
+
+Auditoría completa del árbol (1.081 archivos, 10,8 MB) por orden del
+dueño de que el repositorio no tenga basura antigua. Salió solo basura
+clara, recuperable en el historial de git:
+
+- `docs/cola-fortalecimiento.md`: cola interna de trabajo de la
+  numeración anterior, con prohibiciones ya superadas por los hechos.
+- `docs/reporte-1000-pruebas-7api-vs-local.md`: marcador crudo huérfano,
+  duplicado por `docs/pruebas-1000.md` y los datos de `benchmarks/`.
+- `bateria/documentos-ocr-integracion.md` y
+  `bateria/documentos-ocr-pr.md`: bitácoras internas de integración y
+  de release de la numeración anterior, fuera de `docs/` y sin enlaces.
+- Referencias vigentes a la numeración retirada (0.51.0) en
+  `scripts/termux.sh` y las guías de Termux/plataformas: corregidas a
+  la serie nueva.
+
+Conservado a propósito, marcado como histórico cuando aplica:
+`benchmarks/` con datos crudos reproducibles, el panel mensual de LLM
+que se regenera solo, las notas de versión 0.01–0.06, las ideas del
+2026-12-17 como banco histórico, la sonda de catálogo histórica, la
+medición de RAM/CPU de su fecha, la foto oficial de Chase y los
+duplicados intencionales (cerebro de ejemplo en el APK, iconos
+launcher, icono desktop). Paquetes Go no importados por el binario
+(campo, datos, ocr, parsers y otros) no se borraron: son biblioteca con
+pruebas, no basura demostrada; su destino es decisión del dueño.

@@ -76,7 +76,7 @@ limpieza, ni ajuste, ni debloat:
    chase plataforma    # alias: chase termux
    ```
 
-   El comando llega con la **versión 0.51.0**. Con un Chase
+   El comando existe desde la **versión 0.01** de la serie nueva. Con un Chase
    anterior el instalador lo dice en llano, no falla y te deja
    el paso anotado para cuando actualices. Para saltar la
    auditoría automática: `CHASE_TERMUX_SIN_AUDITORIA=1` delante
@@ -219,7 +219,7 @@ configuración y cerebro).
 ## Si algo sale mal
 
 - **La auditoría no existe** («comando no reconocido» o el
-  instalador lo anunció): tu Chase es anterior a 0.51.0.
+  instalador lo anunció): tu Chase es anterior a la serie nueva: actualiza con `/update`.
   Actualiza con `/update` o reinstalando, y corre
   `chase plataforma`.
 - **Chase se muere con la pantalla apagada:** revisa la tabla

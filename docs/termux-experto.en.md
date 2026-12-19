@@ -74,7 +74,7 @@ zero there is no cleanup, no tuning, no debloat:
    chase plataforma    # alias: chase termux
    ```
 
-   The command arrives with **version 0.51.0**. On an older
+   The command exists since **version 0.01** of the new series. On an older
    Chase the installer says so in plain words, does not fail,
    and leaves the step noted for when you update. To skip the
    automatic audit: put `CHASE_TERMUX_SIN_AUDITORIA=1` before
@@ -214,7 +214,7 @@ touched. Uninstall: `sh ~/.local/share/chase/uninstall.sh`
 ## If something goes wrong
 
 - **The audit does not exist** ("unknown command", or the
-  installer announced it): your Chase is older than 0.51.0.
+  installer announced it): your Chase predates the new series: update with `/update`.
   Update with `/update` or by reinstalling, then run
   `chase plataforma`.
 - **Chase dies with the screen off:** check the per-brand

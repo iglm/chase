@@ -16,7 +16,7 @@ every change reversible and confirmed.
 
 ## The doctor: `chase plataforma`
 
-From **version 0.51.0**, one command audits the platform Chase
+Since **version 0.01** of the new series, one command audits the platform Chase
 is running on, changing nothing:
 
 ```bash
@@ -31,7 +31,7 @@ permissions and the location of the binary and the `PATH`,
 autostart and background killers, backup, and the state of
 configuration and cerebro. Whatever it cannot check on that
 platform it declares unchecked; it does not assume it. On a
-Chase older than 0.51.0 the command does not exist: update
+On a Chase older than the new series the command does not exist: update
 with `/update` or reinstall, then run it again.
 
 Your first success on any platform is the same: install, run

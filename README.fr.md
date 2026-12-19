@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Votre équipement | Télécharger | Ce que vous faites |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Décompressez et exécutez `chase.exe setup` ; puis `chase.exe` |
-| 🤖 Android (téléphone) | APK no publicado aún — Termux | Utilise Termux ou Telegram/WhatsApp |
+| 🤖 Android (téléphone) | APK pas encore publié — Termux | Utilise Termux ou Telegram/WhatsApp |
 | 💾 USB portable | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Décompressez sur la clé USB, ouvrez le lanceur Telegram/Desktop ; guide : [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB mini système d'exploitation | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Démarre un PC x86_64 depuis USB avec Alpine minimal et Chase en console ; guide : [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/serveur | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Décompressez (ou `sudo apt install ./chase-linux-amd64.deb`) et `chase setup` |
@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 À la fin, sur n'importe quel système :
 
-**`chase setup`** → vous choisissez un fournisseur (OpenRouter prêt, vous collez seulement la clé) → **`chase`** ouvre le chat · **`chase desktop`** celui de bureau. Telegram et WhatsApp sont optionnels, jamais une condition. Une fois installé, il se met à jour seul avec **`/update`**.
+**La configuration guidée s'ouvre seule à l'installation** : écran court de l'étape 1 avec OpenRouter, MODELO LOCAL RECOMENDADO POR CHASE selon ta RAM, 7API préconfiguré, Custom guidé et tous les fournisseurs derrière « tout voir » → **`chase`** ouvre le chat · **`chase desktop`** le bureau. Telegram et WhatsApp sont optionnels, jamais une condition. Une fois installé, il se met à jour seul avec **`/update`**.
 
 Détail par plateforme : [docs/instalacion.md](docs/instalacion.md)
 
@@ -94,22 +94,50 @@ Détail par plateforme : [docs/instalacion.md](docs/instalacion.md)
 
 ---
 
+## 🔓 Aucune censure propre : Chase ne limite pas le contenu adulte légal
+
+**Chase n'ajoute aucun filtre propre ni aucune censure sur le contenu
+adulte légal entre adultes.** C'est la décision expresse et permanente
+de son propriétaire, Lucas Mateo Tabares Franco : Chase ne limite pas,
+ne sermonne pas et ne refuse pas les sujets adultes légaux demandés par
+un adulte ; la recherche conserve ta requête exactement comme tu l'as
+écrite et, si un modèle externe la refuse, Chase essaie une autre voie
+au lieu de livrer le refus comme réponse finale. Les seules limites
+conservées sont légales et opérationnelles : les mineurs, le contenu
+non consenti et tout ce qui est illégal sont toujours refusés, et ce qui
+est destructeur ou conséquent demande la confirmation du propriétaire.
+Cette politique ne doit pas être inversée sans la parole expresse du
+propriétaire : [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
+
+État actuel 0.06 : la configuration guidée s'ouvre seule à
+l'installation, l'étape 1 est un écran court avec OpenRouter, le modèle
+local recommandé par Chase selon ta RAM, 7API préconfiguré, Custom
+guidé et la liste complète des fournisseurs derrière « tout voir » ;
+« diagnostica mi celular » lit ton appareil localement avec 0 tokens et
+donne un verdict honnête avec un plan sûr ; le fil de conversation se
+maintient sans brûler des dizaines de milliers de tokens par tour ;
+l'APK n'est pas encore publié à cause du blocage de keystore, sur
+Android tu utilises Termux ou Telegram/WhatsApp, et Termux s'est déjà
+installé avec succès sur le vrai OPPO Reno 7a du propriétaire.
+
+---
+
 ## 🧪 Benchmark adversarial : 1 000/1 000
 
-Le 2026-12-17, Chase a réussi une batterie adversariale réelle contre le binaire compilé : **1 000/1 000 cas en modèle payant (7API) et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100 cas, plus **holdout caché 100/100 sur les deux moteurs** et 30/30 tâches lourdes (CSV de 500 001 lignes, document de 200 pages, logs de 100k lignes). Là où Go calcule, cherche ou agrège, le local égale le payant ; le plafond du 1.5B est la génération ouverte longue. État honnête : Linux + Telegram testés en batterie ; ChaseOS validé en VM, matériel réel en attente. Téléchargement : [dernière release](https://github.com/iglm/chase/releases/latest) (0.05 déployé ; nouvelle série 0.01–0.06, dernière release seulement).
+Le 2026-12-17, Chase a réussi une batterie adversariale réelle contre le binaire compilé : **1 000/1 000 cas en modèle payant (7API) et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100 cas, plus **holdout caché 100/100 sur les deux moteurs** et 30/30 tâches lourdes (CSV de 500 001 lignes, document de 200 pages, logs de 100k lignes). Là où Go calcule, cherche ou agrège, le local égale le payant ; le plafond du 1.5B est la génération ouverte longue. État honnête : Linux + Telegram testés en batterie ; ChaseOS validé en VM, matériel réel en attente. Téléchargement : [dernière release](https://github.com/iglm/chase/releases/latest) (0.06 déployé ; nouvelle série 0.01–0.06, dernière release seulement).
 
 
 
 
-## 🚀 Nouveautés 0.01–0.06 (nouvelle série, 0.05 déployé)
+## 🚀 Nouveautés 0.01–0.06 (nouvelle série, 0.06 déployé)
 
-Sur ordre de Lucas Mateo Tabares Franco (2026-12-18), les releases précédentes ont été supprimées et la numérotation a recommencé : **0.01 → 0.02 → 0.03 → 0.05 → 0.06**, et seule la dernière release reste publiée. Notes par version dans [CHANGELOG.md](CHANGELOG.md) et [docs/version-0.05.md](docs/version-0.05.md).
+Sur ordre de Lucas Mateo Tabares Franco (2026-12-18), les releases précédentes ont été supprimées et la numérotation a recommencé : **0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**, et seule la dernière release reste publiée. Notes par version dans [CHANGELOG.md](CHANGELOG.md) et [docs/version-0.06.md](docs/version-0.06.md).
 
 - **0.02 · Règles PyBot, arbitre en ombre** : un arbitre déterministe à 0 token observe chaque tour, l'enregistre et laisse un pied véridique, mais ne détourne ni ne bloque jamais la conversation ; la sécurité et l'anti-injection gagnent toujours, la connaissance voyage comme des données avec source, validité et hash et échoue fermé si elle est périmée ou sans source, et un curateur élague l'excès ([règles PyBot](docs/reglas-pybot.md)).
 - **0.03 · Condensé de conversation fluide, modèle d'abord** : le modèle converse, les outils sont les mains et les règles accélèrent sans faire le portier ; mémoire en quatre couches (historique, état, résumé structuré et long terme), 12 mains larges, suivi qui hérite d'un état typé avec son origine, appels d'outils validés et idempotents avec timeout, et jamais de silence : les échecs se déclarent ([conversation fluide](docs/conversacion-fluida.md)).
 - **0.04 · Desktop centre de contrôle** : `chase desktop` est un centre de contrôle inspiré de Hermes sans copier son code, avec **102 boutons câblés** pour la filita, les outils, la mémoire, les fichiers et le budget, des sessions que l'on duplique, efface et exporte, le thème système, des raccourcis et l'accessibilité, et un confinement de fichiers anti-symlink et anti-secrets ([desktop](docs/desktop-chats.md)).
 - **0.05 · Installateur réparé et étape 1 simple** : Termux reçoit un vrai binaire Android (PIE, fini « e_type 2 »), l’installateur ouvre seul la configuration guidée et l’étape 1 est un écran court style Hermes avec nos options : MODELO LOCAL RECOMENDADO POR CHASE selon la mémoire réelle avec auxiliaires locaux, 7API préconfiguré (coller seulement la clé) et Custom guidé.
-- **0.06 · Diagnostic réel du téléphone** : Chase lit l'appareil où il tourne (modèle, Android, RAM, stockage, batterie si lisible, gros dossiers) à 0 token et sans modèle, dit s'il sert encore, ce qui le ralentit et donne un plan d'amélioration sûr ; rien n'est supprimé sans ta confirmation.
+- **0.06 · Diagnostic réel du téléphone** : Chase lit l'appareil où il tourne (modèle, Android, RAM, stockage, batterie si lisible, gros dossiers) à 0 token et sans modèle, dit s'il sert encore, ce qui le ralentit et donne un plan d'amélioration sûr ; rien n'est supprimé sans ta confirmation. En plus, le fil de conversation se maintient et le contenu adulte légal n'est pas censuré.
 - **Filita parallèle de sous-agents qui ne bloque jamais** : demande autre chose pendant qu'il travaille et il accuse réception aussitôt avec ta place dans la file, le rapide se résout à 0 token sans arrêter la mission, les chats distincts tournent en parallèle et, dans une mission, l'essaim parallélise les parties indépendantes ([filita](docs/filita.md) · [essaim](docs/swarm-subagentes.md)).
 - **Expert Termux et toutes plateformes** : audit en lecture seule d'abord (`chase plataforma`, alias `chase termux`), changements réversibles et confirmés, sans root ni proot, et guide par plateforme pour PC, serveur, USB et téléphone ([Termux expert](docs/termux-experto.md) · [toutes les plateformes](docs/plataformas-experto.md)).
 - **Recherche web d'abord** : face à une question d'actualité, Chase cherche sur le web avant de répondre, avec un second moteur et une reformulation si le premier échoue, cite les sources utilisées et une porte bloque les citations inventées ; sans source vivante, il le déclare au lieu de remplir.
@@ -117,7 +145,7 @@ Sur ordre de Lucas Mateo Tabares Franco (2026-12-18), les releases précédentes
 - **Plasmides Wasm** : petites compétences portables dans une boîte WebAssembly (wazero, Go pur) avec manifeste, SHA-256 et capacités autorisées ; sans réseau, sans fichiers, sans secrets, avec plafonds de mémoire et de temps, à 0 token ([plasmides Wasm](docs/plasmidos-wasm.md)).
 - **Auto-amélioration façon Hermes, avec freins** : Chase peut proposer et préparer ses propres améliorations, mais rien de conséquent ne s'applique sans confirmation du propriétaire, le producteur ne s'approuve pas seul et chaque amélioration se prouve avec évidence avant d'être scellée.
 
-**État honnête de la série** : aucun APK publié (blocage keystore ; sur Android, utilise Termux ou Telegram/WhatsApp), l'ISO/ChaseOS est validée en machine virtuelle et **non testée sur matériel réel**, et le paquet Termux **n'est pas testé sur un OPPO Reno7 réel** ni sur chaque modèle de chaque marque : l'audit de ton téléphone prime sur ce que le guide suppose. Photo complète dans [docs/ESTADO.md](docs/ESTADO.md).
+**État honnête de la série** : aucun APK publié (blocage de keystore ; sur Android, utiliser Termux ou Telegram/WhatsApp), l'ISO/ChaseOS est validée en machine virtuelle et **non testée sur matériel réel**, et le paquet Termux s'est déjà installé avec succès sur le vrai OPPO Reno 7a du propriétaire, même s'il n'est pas testé sur chaque modèle de chaque marque : l'audit de ton téléphone prime sur ce que le guide suppose. Photo complète dans [docs/ESTADO.md](docs/ESTADO.md).
 ---
 
 ## L'idée en une phrase
@@ -181,6 +209,7 @@ La version en vigueur est toujours celle du badge ci-dessus et de [Releases](htt
 | Trading analytique paper : corrélation glissante, bandes de calendrier, base AR(p), registre avec coûts | Disponible, seulement analyse/paper | [docs/TRADING.md](docs/TRADING.md) |
 | Connecteurs, MCP et CLI | Disponible | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
 | Dons Binance/crypto | Actif | [Soutenez Chase](#soutenez-chase) · [.github/FUNDING.yml](.github/FUNDING.yml) |
+| Diagnostic du téléphone, fil vivant et contenu adulte légal sans censure propre (0.06) | Disponible | [docs/version-0.06.md](docs/version-0.06.md) · [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md) |
 | Historique des versions | À jour | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Ce qu'il porte dans le sac à dos
@@ -200,7 +229,7 @@ La version en vigueur est toujours celle du badge ci-dessus et de [Releases](htt
 
 ![GemBridge optionnel](docs/assets/gembridge-opcional.svg)
 
-## Choisissez votre porte : fournisseurs en liste déroulante
+## Choisissez votre porte : le sélecteur court de l'étape 1
 
 ![Chase choisissant un fournisseur parmi plusieurs portes](docs/assets/proveedores-chase.webp)
 
@@ -233,7 +262,7 @@ Linux, macOS, Windows, Termux et APK Android : [docs/instalacion.md](docs/instal
 
 ```bash
 go build -o chase ./cmd/chase
-./chase setup                  # instalador guiado con lista de proveedores
+./chase setup                  # configuración guiada, selector corto del Paso 1
 ./chase "¿qué hora es?"         # determinista, 0 tokens
 ./chase "convierte 2 cargas a kilos"
 ./chase "planifica: vender mi libro sin gastar tokens"
@@ -254,7 +283,7 @@ recuérdame mañana a las 7 buscar el precio del café
 
 ```
 cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
-internal/      66 paquetes: router, tools, memory, plan, goal,
+internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
                delegate, gembridge, telegram, whatsapp, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so
