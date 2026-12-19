@@ -136,7 +136,7 @@ APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在
 - **Wasm 质粒**：WebAssembly 盒子（wazero，纯 Go）中的小型便携技能，带清单、SHA-256 和允许的能力；无网络、无文件、无秘密，有内存和时间上限，0 token（[Wasm 质粒](docs/plasmidos-wasm.md)）。
 - **Hermes 式自我改进，带刹车**：Chase 可以提议并准备自身的改进，但任何有后果的更改未经所有者确认都不会应用，生产者从不自我批准，每项改进在封存前都以证据测试。
 
-**该系列的诚实状态**：没有发布 APK（keystore 阻塞；在 Android 上使用 Termux 或 Telegram/WhatsApp），ISO/ChaseOS 已在虚拟机中验证，**尚未在真实硬件上测试**，而 Termux 包已经成功安装在所有者真实的 OPPO Reno 7a 上，尽管尚未在每个品牌的每个型号上测试：你手机的审计结果高于指南的假设。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
+**该系列的诚实状态**：Android APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载；如有旧 APK 请先卸载，因为签名已变更），ISO/ChaseOS 已在虚拟机中验证，**尚未在真实硬件上测试**，而 Termux 包已经成功安装在所有者真实的 OPPO Reno 7a 上，尽管尚未在每个品牌的每个型号上测试：你手机的审计结果高于指南的假设。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
 ---
 
 ## 一句话的想法
