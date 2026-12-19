@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.06] — Diagnóstico real del celular
+
+«Diagnostica mi celular» / «repara mi celular» lee el equipo donde Chase corre (Termux Android primero) a 0 tokens y sin modelo: modelo, Android, RAM, almacenamiento, batería si se deja leer y carpetas grandes, con veredicto de si todavía sirve sin comprar uno nuevo y plan de mejora seguro. Nada se borra sin confirmación. Nota: [docs/version-0.06.md](docs/version-0.06.md)
+
 ## [0.05] — Instalador Termux y Paso 1 completo
 
 Binario Termux Android real (PIE, adiós e_type 2), opción MODELO LOCAL RECOMENDADO POR CHASE con auxiliares locales según RAM y 7API preconfigurado en el Paso 1. Nota: [docs/version-0.05.md](docs/version-0.05.md)

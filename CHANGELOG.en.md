@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.06] — Real phone diagnosis
+
+"Diagnose my phone" reads the device Chase runs on (Termux Android first) at 0 tokens with no model: model, Android, RAM, storage, battery when readable, and big folders, with a verdict on whether it still serves without buying a new one and a safe improvement plan. Nothing is deleted without confirmation. Note: [docs/version-0.06.en.md](docs/version-0.06.en.md)
+
 ## [0.05] — Termux installer and complete Step 1
 
 Real Android Termux binary (PIE, goodbye e_type 2), MODELO LOCAL RECOMENDADO POR CHASE option with local auxiliaries by RAM and preconfigured 7API in Step 1. Note: [docs/version-0.05.en.md](docs/version-0.05.en.md)
