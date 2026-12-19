@@ -201,10 +201,10 @@ var ProviderPresets = []ProviderPreset{
 		NoteEN: "Local app; enable its API server and use the loaded model.",
 	},
 	{
-		ID: "custom", Name: "Otro compatible con OpenAI / Other OpenAI-compatible",
+		ID: "custom", Name: "Custom — configurar mi propio proveedor / Custom — set up my own provider",
 		BaseURL: "", KeyEnv: "CHASE_API_KEY",
-		NoteES: "Cualquier base /v1 propia o de terceros.",
-		NoteEN: "Any self-hosted or third-party /v1 base.",
+		NoteES: "Tú pones la dirección, tu clave oculta y el nombre del modelo, paso a paso con ejemplos.",
+		NoteEN: "You enter the address, your hidden key and the model name, step by step with examples.",
 	},
 }
 

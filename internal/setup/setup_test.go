@@ -173,7 +173,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 	input := strings.Join([]string{
 		"s",                          // reconfigurar
 		"99",                         // proveedor inválido
-		"24",                         // otro OpenAI-compatible
+		"4",                          // Custom
 		"http://evil.example.com/v1", // URL inválida (http no local)
 		"https://api.example.com/v1",
 		"modelo-barato",
@@ -452,5 +452,45 @@ func TestWizardSevenAPIPreconfiguredOption(t *testing.T) {
 	}
 	if strings.Contains(out, fakeKey) {
 		t.Fatal("key leaked into wizard output")
+	}
+}
+
+// Selector corto estilo Hermes con lo nuestro (Lucas
+// 2026-12-18): escribir el nombre también escoge, la lista
+// completa se busca por nombre y Custom guía con ejemplos.
+func TestWizardShortSelectorSearchAndCustom(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "chase.env")
+	// Buscar en la lista completa: 5, "groq", 1; luego clave.
+	input := "1\n5\ngroq\n1\n" + fakeKey + "\n\n\n\n\ns\ns\n"
+	_, out, err := runWizard(t, input, Config{OutPath: path})
+	if err != nil {
+		t.Fatalf("wizard: %v\noutput:\n%s", err, out)
+	}
+	for _, want := range []string{"MODELO LOCAL RECOMENDADO POR CHASE", "Custom — configurar mi propio proveedor", "Ver todos los proveedores"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("short selector missing %q:\n%s", want, out)
+		}
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), "CHASE_PROVIDER='groq'") {
+		t.Fatalf("search should pick groq:\n%s", data)
+	}
+	// Custom por nombre, con ejemplos y clave oculta.
+	path2 := filepath.Join(dir, "chase2.env")
+	input = "1\ncustom\nhttps://api.example.com/v1\nmi-modelo\n\n" + fakeKey + "\n\n\n\n\ns\ns\n"
+	_, out, err = runWizard(t, input, Config{OutPath: path2})
+	if err != nil {
+		t.Fatalf("wizard custom: %v\noutput:\n%s", err, out)
+	}
+	if !strings.Contains(out, "Custom, paso a paso") {
+		t.Fatalf("custom guidance missing:\n%s", out)
+	}
+	data, _ = os.ReadFile(path2)
+	env := string(data)
+	for _, want := range []string{"CHASE_PROVIDER='custom'", "CHASE_API_BASE='https://api.example.com/v1'", "CHASE_MODEL_CHEAP='mi-modelo'"} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("custom env missing %q:\n%s", want, env)
+		}
 	}
 }

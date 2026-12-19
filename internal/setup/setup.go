@@ -545,59 +545,121 @@ func Run(cfg Config) (Result, error) {
 	return Result{Path: cfg.OutPath, Keys: append([]string{}, w.order...), Lang: w.lang}, nil
 }
 
+// stepAPI is the Paso 1 selector, Hermes-simple (Lucas
+// 2026-12-18): a short first screen with our own options first,
+// never a 27-row wall. Enter keeps meaning OpenRouter
+// recommended. Typing a name works too ("local", "7api",
+// "custom"), and the full provider list lives behind option 5
+// with search by name, so nobody must know commands or scroll
+// a giant list. Numbers and names are the terminal equivalent
+// of arrow-key navigation on Windows, Termux and Linux alike.
 func (w *wizard) stepAPI() error {
 	w.println(w.t.stepAPI)
-	// Paso 1 menu (Lucas 2026-12-18): 1 OpenRouter recommended
-	// (Enter), 2 MODELO LOCAL RECOMENDADO POR CHASE, 3 7API
-	// preconfigured, then the rest of the canonical preset
-	// registry, and no-model last. Enter never changes meaning.
+	es := w.lang == "es" || w.lang == "pt"
 	for {
 		var menu strings.Builder
-		menu.WriteString(w.t.apiChoice)
-		noneChoice := len(model.ProviderPresets) + 2
-		for i, preset := range model.ProviderPresets {
-			note := preset.NoteES
-			if w.lang != "es" && w.lang != "pt" {
-				note = preset.NoteEN
-			}
-			num := i + 2 // preset 0 is choice 1; choice 2 is local
-			if i == 0 {
-				num = 1
-			}
-			fmt.Fprintf(&menu, "\n  %d) %s — %s", num, preset.Name, note)
-			if i == 0 {
-				if w.lang == "es" || w.lang == "pt" {
-					menu.WriteString("\n  2) MODELO LOCAL RECOMENDADO POR CHASE — Chase mira la memoria de tu equipo, escoge el modelo local probado que sí cabe, lo descarga con su motor y lo deja funcionando sin clave API y sin costo por uso.")
-				} else {
-					menu.WriteString("\n  2) MODELO LOCAL RECOMENDADO POR CHASE — Chase checks your machine's memory, picks the tested local model that fits, downloads it with its engine and leaves it working with no API key and no per-use cost.")
-				}
-			}
+		if es {
+			menu.WriteString("¿Cómo quieres que piense Chase? Escribe el número o el nombre y pulsa Enter:")
+			menu.WriteString("\n  1) OpenRouter (recomendado) — una clave para muchos modelos")
+			menu.WriteString("\n  2) ★ MODELO LOCAL RECOMENDADO POR CHASE — lo nuestro, en tu equipo, sin clave y sin costo por uso")
+			menu.WriteString("\n  3) 7API — preconfigurado, solo pega tu clave")
+			menu.WriteString("\n  4) Custom — configurar mi propio proveedor, paso a paso")
+			menu.WriteString("\n  5) Ver todos los proveedores (puedes buscar por nombre)")
+			menu.WriteString("\n  6) Sin modelo por ahora")
+		} else {
+			menu.WriteString("How should Chase think? Type the number or the name and press Enter:")
+			menu.WriteString("\n  1) OpenRouter (recommended) — one key for many models")
+			menu.WriteString("\n  2) ★ MODELO LOCAL RECOMENDADO POR CHASE — ours, on your machine, no key and no per-use cost")
+			menu.WriteString("\n  3) 7API — preconfigured, just paste your key")
+			menu.WriteString("\n  4) Custom — set up my own provider, step by step")
+			menu.WriteString("\n  5) See every provider (you can search by name)")
+			menu.WriteString("\n  6) No model for now")
 		}
-		fmt.Fprintf(&menu, "\n  %d) %s", noneChoice, w.t.noModel)
-		n, err := w.choice(menu.String(), 1, noneChoice)
+		fmt.Fprintf(w.out, "%s\n[1]: ", menu.String())
+		answer, err := w.line()
 		if err != nil {
 			return err
 		}
-		if n == noneChoice {
-			w.println(w.t.apiNone)
-			return nil
-		}
-		if n == 2 {
+		switch strings.ToLower(strings.TrimSpace(answer)) {
+		case "", "1", "openrouter":
+			preset, _ := model.ProviderByID("openrouter")
+			return w.stepPreset(preset)
+		case "2", "local", "modelo local", "modelo local recomendado por chase":
 			if err := w.stepLocalRecommended(); err != nil {
-				// Honest failure (machine too small, download
-				// failed): say so and show the menu again so
-				// the person picks another route, never a
-				// half-configured local model.
 				w.println(err.Error())
 				continue
 			}
 			return nil
+		case "3", "7api":
+			preset, _ := model.ProviderByID("7api")
+			return w.stepPreset(preset)
+		case "4", "custom":
+			preset, _ := model.ProviderByID("custom")
+			return w.stepPreset(preset)
+		case "5", "todos", "ver todos", "all":
+			preset, back, err := w.pickFromAllProviders()
+			if err != nil {
+				return err
+			}
+			if back {
+				continue
+			}
+			return w.stepPreset(preset)
+		case "6", "sin modelo", "none", "no":
+			w.println(w.t.apiNone)
+			return nil
+		default:
+			// A typed provider name searches the full list.
+			if preset, ok := model.ProviderByID(answer); ok {
+				return w.stepPreset(preset)
+			}
+			w.println(w.t.invalid)
 		}
-		preset := model.ProviderPresets[n-2]
-		if n == 1 {
-			preset = model.ProviderPresets[0]
+	}
+}
+
+// pickFromAllProviders is the full catalog behind option 5, with
+// search: type part of a name to filter, a number to choose, or
+// "volver" to return to the short screen.
+func (w *wizard) pickFromAllProviders() (model.ProviderPreset, bool, error) {
+	es := w.lang == "es" || w.lang == "pt"
+	filter := ""
+	for {
+		var shown []model.ProviderPreset
+		for _, preset := range model.ProviderPresets {
+			if filter == "" || strings.Contains(strings.ToLower(preset.Name+" "+preset.ID), filter) {
+				shown = append(shown, preset)
+			}
 		}
-		return w.stepPreset(preset)
+		if es {
+			w.println("Todos los proveedores. Escribe un número, parte de un nombre para buscar, o «volver»:")
+		} else {
+			w.println("Every provider. Type a number, part of a name to search, or \"back\":")
+		}
+		for i, preset := range shown {
+			note := preset.NoteES
+			if !es {
+				note = preset.NoteEN
+			}
+			fmt.Fprintf(w.out, "  %d) %s — %s\n", i+1, preset.Name, note)
+		}
+		fmt.Fprint(w.out, "[volver]: ")
+		answer, err := w.line()
+		if err != nil {
+			return model.ProviderPreset{}, false, err
+		}
+		answer = strings.ToLower(strings.TrimSpace(answer))
+		if answer == "" || answer == "volver" || answer == "back" {
+			return model.ProviderPreset{}, true, nil
+		}
+		if n, err := strconv.Atoi(answer); err == nil {
+			if n >= 1 && n <= len(shown) {
+				return shown[n-1], false, nil
+			}
+			w.println(w.t.invalid)
+			continue
+		}
+		filter = answer
 	}
 }
 
@@ -749,6 +811,19 @@ func (w *wizard) stepPreset(preset model.ProviderPreset) error {
 	base, cheap, strong := defBase, defCheap, preset.DefaultStrong
 	fbModels, fbChain := "", ""
 	if preset.ID == "custom" {
+		if w.lang == "es" || w.lang == "pt" {
+			w.println("Custom, paso a paso. Son tres datos y yo te guío:")
+			w.println("  1) Dirección base: la que te dio tu proveedor, casi siempre termina en /v1. Ejemplo: https://api.ejemplo.com/v1 (si corre en tu equipo, por ejemplo http://127.0.0.1:11434/v1).")
+			w.println("  2) Nombre del modelo: tal como lo escribe tu proveedor. Ejemplo: llama3.1 o gpt-4o-mini.")
+			w.println("  3) Tu clave API: se escribe oculta y queda solo en tu archivo. Si tu servidor local no usa clave, deja Enter.")
+			w.println("Al final te ofrezco probar la conexión para confirmar que quedó bien.")
+		} else {
+			w.println("Custom, step by step. Three things and I guide you:")
+			w.println("  1) Base address: the one your provider gave you, it usually ends in /v1. Example: https://api.example.com/v1 (on your own machine, for example http://127.0.0.1:11434/v1).")
+			w.println("  2) Model name: exactly as your provider writes it. Example: llama3.1 or gpt-4o-mini.")
+			w.println("  3) Your API key: typed hidden, stored only in your file. If your local server uses no key, just press Enter.")
+			w.println("At the end I offer to test the connection so you know it works.")
+		}
 		var err error
 		base, err = w.ask(w.t.baseURL, defBase, false, func(v string) bool { return validURL(cleanURL(v)) })
 		if err != nil {
@@ -783,7 +858,7 @@ func (w *wizard) stepPreset(preset model.ProviderPreset) error {
 			return err
 		}
 	}
-	key, err := w.askSecret(w.t.apiKey, preset.Local, nil)
+	key, err := w.askSecret(w.t.apiKey, preset.Local || preset.ID == "custom", nil)
 	if err != nil {
 		return err
 	}
