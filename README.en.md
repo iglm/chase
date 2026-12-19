@@ -114,6 +114,8 @@ On 2026-12-17 Chase passed a real adversarial battery against the compiled binar
 
 ## 🚀 What's new in 0.01–0.25 (new series, 0.24 deployed)
 
+**0.25:** complete jcode and OpenCode harvest in Go with tests (search trimming of already-seen lines, stable prefix with cache-loss notice, per-session context ceiling, Plan/Build modes, allow/ask/deny permissions, anti-loop guard and AGENTS.md by reference) and the thoughts block with trace, route and tokens **off by default**: it only shows when the owner asks. Details in [docs/version-0.25.md](docs/version-0.25.md).
+
 By order of Lucas Mateo Tabares Franco (2026-12-18) the previous releases were deleted and numbering started over: **the Android APK is now published and signed with Chase's stable key (direct download above; if you came from an old APK, uninstall it first because the signature changed), the ISO/ChaseOS is validated in a virtual machine and **untested on real hardware**, and the Termux package already installed successfully on the owner's real OPPO Reno 7a, though it is not tested on every model of every brand: your phone's audit rules over what the guide assumes. Full picture in [docs/ESTADO.en.md](docs/ESTADO.en.md).
 ## 🔓 No censorship of its own: Chase does not limit legal adult content
 

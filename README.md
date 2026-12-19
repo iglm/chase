@@ -113,6 +113,8 @@ El 2026-12-17 Chase pasó una batería adversarial real contra el binario compil
 
 ## 🚀 Novedades 0.01–0.25 (serie nueva, 0.25 desplegado)
 
+**0.25:** cosecha completa de jcode y OpenCode en Go con pruebas (recorte de búsqueda por lo ya visto, prefijo estable con aviso de caché, techo de contexto por sesión, modos Plan/Build, permisos allow/ask/deny, guarda anti-bucle y AGENTS.md por referencia) y bloque de pensamientos con traza, ruta y tokens **apagado por defecto**: solo se muestra si el dueño lo pide. Detalle en [docs/version-0.25.md](docs/version-0.25.md).
+
 Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases anteriores y la numeración arrancó de nuevo: **la APK Android ya está publicada y firmada con la clave estable de Chase (descarga directa arriba; si venías de una APK vieja, desinstálala primero porque la firma cambió), la ISO/ChaseOS está validada en máquina virtual y **sin probar en hardware real**, y el paquete Termux ya se instaló con éxito en el OPPO Reno 7a real del dueño, aunque no está probado en cada modelo de cada marca: la auditoría de tu teléfono manda sobre lo que la guía supone. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 ## 🔓 Sin censura propia: Chase no limita el contenido adulto legal
 

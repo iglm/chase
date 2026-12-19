@@ -121,12 +121,14 @@ real do dono.
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.21 implantado; série nova 0.01–0.21, só a última release).
+Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.25 implantado; série nova 0.01–0.25, só a última release).
 
 
 
 
-## 🚀 Novidades 0.01–0.21 (série nova, 0.21 implantado)
+## 🚀 Novidades 0.01–0.25 (série nova, 0.25 implantado)
+
+**0.25:** colheita completa do jcode e do OpenCode em Go com testes (corte de busca de linhas já vistas, prefixo estável com aviso de perda de cache, teto de contexto por sessão, modos Plan/Build, permissões allow/ask/deny, guarda anti-loop e AGENTS.md por referência) e bloco de pensamentos com trace, rota e tokens **desligado por padrão**: só aparece se o dono pedir. Detalhes em [docs/version-0.25.md](docs/version-0.25.md).
 
 Por ordem de Lucas Mateo Tabares Franco (2026-12-18) as releases anteriores foram apagadas e a numeração recomeçou: **o APK Android já está publicado e assinado com a chave estável do Chase (download direto acima; desinstala primeiro um APK antigo, porque a assinatura mudou), a ISO/ChaseOS está validada em máquina virtual e **sem provar em hardware real**, e o pacote Termux já se instalou com sucesso no OPPO Reno 7a real do dono, embora não esteja provado em cada modelo de cada marca: a auditoria do teu telefone manda sobre o que o guia supõe. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
 ---
