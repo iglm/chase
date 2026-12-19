@@ -39,7 +39,7 @@ func TestPackMessagesSeparatesSystemAndFencesData(t *testing.T) {
 	if !strings.Contains(user, "DATOS-NO-CONFIABLES-") || !strings.Contains(user, "orden inyectada") {
 		t.Fatalf("memoria no cercada en user: %s", user)
 	}
-	if strings.Index(user, "Pregunta:") < strings.LastIndex(user, "FIN-DATOS-") {
+	if strings.Index(user, "Mensaje actual del dueño:") < strings.LastIndex(user, "FIN-DATOS-") {
 		t.Fatalf("pregunta dentro de cercas: %s", user)
 	}
 }
