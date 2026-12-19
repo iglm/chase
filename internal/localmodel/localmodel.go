@@ -68,9 +68,10 @@ type Hardware struct {
 	Arch       string
 }
 
-// Detect reads RAM from /proc/meminfo on Linux (ChaseOS/Alpine and
-// any Linux), honours CHASE_RAM_GB as a manual override, and leaves
-// RAM unknown elsewhere instead of guessing.
+// Detect reads the machine's real RAM (Linux/Android from
+// /proc/meminfo, Windows from GlobalMemoryStatusEx, macOS from
+// hw.memsize), honours CHASE_RAM_GB as a manual override, and
+// leaves RAM unknown elsewhere instead of guessing.
 func Detect() Hardware {
 	h := Hardware{CPUs: runtime.NumCPU(), OS: runtime.GOOS, Arch: runtime.GOARCH}
 	if v := os.Getenv("CHASE_RAM_GB"); v != "" {
@@ -79,18 +80,7 @@ func Detect() Hardware {
 		}
 	}
 	if h.RAMGB == 0 {
-		if b, err := os.ReadFile("/proc/meminfo"); err == nil {
-			for _, line := range strings.Split(string(b), "\n") {
-				if strings.HasPrefix(line, "MemTotal:") {
-					fields := strings.Fields(line)
-					if len(fields) >= 2 {
-						if kb, err := strconv.ParseFloat(fields[1], 64); err == nil {
-							h.RAMGB = kb / 1024 / 1024
-						}
-					}
-				}
-			}
-		}
+		h.RAMGB = platformRAMGB()
 	}
 	return h
 }

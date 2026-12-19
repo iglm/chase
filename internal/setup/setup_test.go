@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -384,5 +385,72 @@ func TestWizardOpenRouterAuxiliaryPack(t *testing.T) {
 	}
 	if !strings.Contains(out, "paquete auxiliar") {
 		t.Fatalf("aux pack suggestion missing:\n%s", out)
+	}
+}
+
+// Paso 1, opción 2 (Lucas 2026-12-18): MODELO LOCAL RECOMENDADO
+// POR CHASE must be visible in the menu and, when chosen, leave
+// the local model plus the local auxiliary pack configured.
+func TestWizardLocalRecommendedOption(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "chase.env")
+	input := "1\n2\n\n\n\n\ns\n"
+	_, out, err := runWizard(t, input, Config{
+		OutPath: path,
+		LocalInstall: func(out io.Writer, lang string) (LocalChoice, error) {
+			return LocalChoice{ModelID: "qwen2.5-1.5b-instruct", ModelPath: "/tmp/modelos/qwen.gguf", RAMGB: 8}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("wizard: %v\noutput:\n%s", err, out)
+	}
+	for _, want := range []string{"MODELO LOCAL RECOMENDADO POR CHASE", "7API", "auxiliares locales"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("menu/output missing %q:\n%s", want, out)
+		}
+	}
+	data, _ := os.ReadFile(path)
+	env := string(data)
+	for _, want := range []string{
+		"CHASE_PROVIDER='llamacpp'",
+		"CHASE_MODEL_CHEAP='qwen2.5-1.5b-instruct'",
+		"CHASE_LOCAL_MODEL_FILE='/tmp/modelos/qwen.gguf'",
+		"CHASE_MODEL_TEXT='qwen2.5-1.5b-instruct'",
+		"CHASE_MODEL_DECISION='qwen2.5-1.5b-instruct'",
+		"CHASE_MODEL_EMBEDDINGS='qwen2.5-1.5b-instruct'",
+		"CHASE_MODEL_RERANK='qwen2.5-1.5b-instruct'",
+	} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("env missing %q:\n%s", want, env)
+		}
+	}
+}
+
+// Paso 1, opción 3 (Lucas 2026-12-18): 7API preconfigured, the
+// person only pastes the key; the URL is already set.
+func TestWizardSevenAPIPreconfiguredOption(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "chase.env")
+	input := "1\n3\n" + fakeKey + "\n\n\n\n\ns\ns\n"
+	_, out, err := runWizard(t, input, Config{OutPath: path})
+	if err != nil {
+		t.Fatalf("wizard: %v\noutput:\n%s", err, out)
+	}
+	if !strings.Contains(out, "3) 7API") {
+		t.Fatalf("7API must be menu option 3:\n%s", out)
+	}
+	data, _ := os.ReadFile(path)
+	env := string(data)
+	for _, want := range []string{
+		"CHASE_PROVIDER='7api'",
+		"CHASE_API_BASE='https://7api.st/v1'",
+		"SEVENAPI_API_KEY='" + fakeKey + "'",
+	} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("env missing %q:\n%s", want, env)
+		}
+	}
+	if strings.Contains(out, fakeKey) {
+		t.Fatal("key leaked into wizard output")
 	}
 }

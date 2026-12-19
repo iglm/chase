@@ -1,0 +1,3 @@
+# Chase 0.05
+
+Termux installer repair: the termux-android-arm64 package is now built as real Android (PIE with the Android linker) and the release verifies the format before shipping; before it was a generic Linux binary Android rejected with "has unexpected e_type: 2". Step 1 of the guided installer now visibly offers MODELO LOCAL RECOMENDADO POR CHASE (Chase detects the machine real memory, downloads the tested local model that fits with its engine, proves it starts and proposes the local auxiliaries the machine can carry) and preconfigured 7API (URL already set, the person only pastes the key). Enter still picks recommended OpenRouter.

@@ -53,13 +53,13 @@ public final class MainActivity extends Activity {
     // local runtimes follow. Local gateways must be running on
     // the owner's machine/server; on Android 127.0.0.1 is the phone.
     private static final String[] PROVIDER_IDS = {
-            "openrouter", "9router", "omnirouter", "google",
+            "openrouter", "7api", "9router", "omnirouter", "google",
             "openai", "groq", "together", "huggingface", "deepseek", "mistral", "xai",
             "omniroute", "litellm", "ollama-cloud", "ollama", "lmstudio",
             "freellm", "freelm", "llamacpp", "localai", "vllm", "jan", "gpt4all", "custom"
     };
     private static final String[] PROVIDER_LABELS = {
-            "OpenRouter (recomendado)", "9Router (local)",
+            "OpenRouter (recomendado)", "7API", "9Router (local)",
             "OmniRouter.app", "Google Gemini (tier gratis oficial)",
             "OpenAI", "Groq", "Together AI", "Hugging Face", "DeepSeek", "Mistral AI", "xAI",
             "OmniRoute (local)", "LiteLLM Proxy (local)", "Ollama Cloud",
@@ -68,7 +68,7 @@ public final class MainActivity extends Activity {
             "GPT4All (local)", "Otro compatible con OpenAI"
     };
     private static final String[] PROVIDER_BASES = {
-            "https://openrouter.ai/api/v1",
+            "https://openrouter.ai/api/v1", "https://7api.st/v1",
             "http://127.0.0.1:20128/v1", "https://omnirouter.app/api/v1",
             "https://generativelanguage.googleapis.com/v1beta/openai",
             "https://api.openai.com/v1", "https://api.groq.com/openai/v1",
@@ -82,7 +82,7 @@ public final class MainActivity extends Activity {
             "http://127.0.0.1:1337/v1", "http://127.0.0.1:4891/v1", ""
     };
     private static final String[] PROVIDER_MODELS = {
-            "openrouter/auto", "kr/claude-sonnet-4.5",
+            "openrouter/auto", "glm-5.3-flash", "kr/claude-sonnet-4.5",
             "Flux/claude-opus-5.5", "gemini-3.1-flash-lite", "gpt-4o-mini",
             "openai/gpt-oss-20b", "openai/gpt-oss-20b", "Qwen/Qwen2.5-7B-Instruct:cheapest", "deepseek-flash",
             "mistral-small-latest", "grok-3-mini", "auto", "auto",

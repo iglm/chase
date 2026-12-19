@@ -1,0 +1,3 @@
+# Chase 0.05
+
+Reparación del instalador de Termux: el paquete termux-android-arm64 ahora se compila como Android real (PIE con linker de Android) y la publicación verifica el formato antes de salir; antes era un binario Linux genérico que Android rechazaba con «has unexpected e_type: 2». En el Paso 1 del instalador guiado quedan visibles MODELO LOCAL RECOMENDADO POR CHASE (Chase detecta la memoria real del equipo, descarga el modelo local probado que cabe con su motor, lo prueba y propone los auxiliares locales que el equipo sí puede llevar) y 7API preconfigurado (la URL ya viene puesta y la persona solo pega su clave). Enter sigue escogiendo OpenRouter recomendado.

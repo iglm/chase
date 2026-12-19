@@ -40,6 +40,13 @@ var ProviderPresets = []ProviderPreset{
 		NoteEN:       "Recommended: broad OpenAI-compatible router; pick a concrete model for fixed per-task pricing.",
 	},
 	{
+		ID: "7api", Name: "7API",
+		BaseURL: "https://7api.st/v1", KeyEnv: "SEVENAPI_API_KEY",
+		DefaultCheap: "glm-5.3-flash", DefaultStrong: "gpt-6.3-astra",
+		NoteES: "Preconfigurado: la URL ya viene puesta, solo pega tu clave API.",
+		NoteEN: "Preconfigured: the URL is already set, just paste your API key.",
+	},
+	{
 		ID: "9router", Name: "9Router",
 		BaseURL: "http://127.0.0.1:20128/v1", KeyEnv: "NINE_ROUTER_API_KEY",
 		DefaultCheap: "kr/claude-sonnet-4.5", Local: true,
@@ -201,21 +208,19 @@ var ProviderPresets = []ProviderPreset{
 	},
 }
 
-// Silent backward compatibility only. Lucas's rule (2026-12-15):
-// a grey-area platform Chase used early on is kept in mind so an
-// existing owner's configuration keeps working, but it is never
-// named, listed or recommended in setup, Android, README or docs.
-// New setups suggest OpenRouter, official cloud APIs or local
-// runtimes. The identifiers below exist solely so an already
-// configured provider/base/key keeps resolving; the display name
-// is deliberately generic and ProviderName never shows its host.
+// Backward compatibility for existing configurations. Lucas
+// ordered on 2026-12-18 that 7API appears in the guided setup
+// preconfigured (URL set, owner only pastes the key), reversing
+// the earlier 2026-12-15 rule that kept it unlisted; the preset
+// above is that visible entry and the identifiers below keep old
+// configurations resolving to the same endpoint.
 const legacyProviderID = "7api"
 const legacyBaseURL = "https://7api.st/v1"
 const legacyKeyEnv = "SEVENAPI_API_KEY"
 
 var legacyProvider = ProviderPreset{
 	ID:      legacyProviderID,
-	Name:    "Proveedor compatible de configuración existente / Existing compatible provider",
+	Name:    "7API",
 	BaseURL: legacyBaseURL, KeyEnv: legacyKeyEnv,
 	DefaultCheap: "glm-5.3-flash", DefaultStrong: "gpt-6.3-astra",
 }
@@ -326,9 +331,8 @@ func ProviderForBase(base string) (ProviderPreset, bool) {
 	return ProviderPreset{}, false
 }
 
-// IsLegacyBase reports whether a base URL belongs to the silent
-// legacy compatibility provider, so display code can keep its
-// name and host out of user-facing text.
+// IsLegacyBase reports whether a base URL belongs to the 7API
+// endpoint, kept for existing configurations and display code.
 func IsLegacyBase(base string) bool {
 	u, err := url.Parse(strings.TrimSpace(base))
 	return err == nil && strings.Contains(strings.ToLower(u.Hostname()), legacyProviderID)

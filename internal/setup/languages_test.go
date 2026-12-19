@@ -66,7 +66,7 @@ func runNoModelWizard(t *testing.T, langLines []string, cfg Config) (Result, str
 	t.Helper()
 	dir := t.TempDir()
 	cfg.OutPath = filepath.Join(dir, "chase.env")
-	none := strconv.Itoa(len(model.ProviderPresets) + 1)
+	none := strconv.Itoa(len(model.ProviderPresets) + 2)
 	lines := append(append([]string{}, langLines...), none, "", "", "", "")
 	res, out, err := runWizard(t, strings.Join(lines, "\n")+"\n", cfg)
 	if err != nil {

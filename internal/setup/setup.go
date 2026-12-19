@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/onboarding"
 	"io"
@@ -55,7 +56,19 @@ type Config struct {
 	// OpenRouter publishes it without a key, so prices shown are
 	// the ones listed today, never hard-coded.
 	Catalog func(baseURL string) ([]model.ModelInfo, error)
-	Now     func() time.Time
+	// LocalInstall runs the MODELO LOCAL RECOMENDADO POR CHASE
+	// option: detect the machine, download the tested model and
+	// Chase's own engine, and prove it starts. Injectable so
+	// tests never download gigabytes; nil uses the real install.
+	LocalInstall func(out io.Writer, lang string) (LocalChoice, error)
+	Now          func() time.Time
+}
+
+// LocalChoice is what the recommended-local option installed.
+type LocalChoice struct {
+	ModelID   string
+	ModelPath string
+	RAMGB     float64
 }
 
 // Result reports what was written, without any secret values.
@@ -534,28 +547,193 @@ func Run(cfg Config) (Result, error) {
 
 func (w *wizard) stepAPI() error {
 	w.println(w.t.stepAPI)
-	// Dropdown: canonical preset registry from internal/model,
-	// OpenRouter first (recommended), then official cloud/local, custom, and no-model.
-	var menu strings.Builder
-	menu.WriteString(w.t.apiChoice)
-	for i, preset := range model.ProviderPresets {
-		note := preset.NoteES
-		if w.lang != "es" && w.lang != "pt" {
-			note = preset.NoteEN
+	// Paso 1 menu (Lucas 2026-12-18): 1 OpenRouter recommended
+	// (Enter), 2 MODELO LOCAL RECOMENDADO POR CHASE, 3 7API
+	// preconfigured, then the rest of the canonical preset
+	// registry, and no-model last. Enter never changes meaning.
+	for {
+		var menu strings.Builder
+		menu.WriteString(w.t.apiChoice)
+		noneChoice := len(model.ProviderPresets) + 2
+		for i, preset := range model.ProviderPresets {
+			note := preset.NoteES
+			if w.lang != "es" && w.lang != "pt" {
+				note = preset.NoteEN
+			}
+			num := i + 2 // preset 0 is choice 1; choice 2 is local
+			if i == 0 {
+				num = 1
+			}
+			fmt.Fprintf(&menu, "\n  %d) %s — %s", num, preset.Name, note)
+			if i == 0 {
+				if w.lang == "es" || w.lang == "pt" {
+					menu.WriteString("\n  2) MODELO LOCAL RECOMENDADO POR CHASE — Chase mira la memoria de tu equipo, escoge el modelo local probado que sí cabe, lo descarga con su motor y lo deja funcionando sin clave API y sin costo por uso.")
+				} else {
+					menu.WriteString("\n  2) MODELO LOCAL RECOMENDADO POR CHASE — Chase checks your machine's memory, picks the tested local model that fits, downloads it with its engine and leaves it working with no API key and no per-use cost.")
+				}
+			}
 		}
-		fmt.Fprintf(&menu, "\n  %d) %s — %s", i+1, preset.Name, note)
+		fmt.Fprintf(&menu, "\n  %d) %s", noneChoice, w.t.noModel)
+		n, err := w.choice(menu.String(), 1, noneChoice)
+		if err != nil {
+			return err
+		}
+		if n == noneChoice {
+			w.println(w.t.apiNone)
+			return nil
+		}
+		if n == 2 {
+			if err := w.stepLocalRecommended(); err != nil {
+				// Honest failure (machine too small, download
+				// failed): say so and show the menu again so
+				// the person picks another route, never a
+				// half-configured local model.
+				w.println(err.Error())
+				continue
+			}
+			return nil
+		}
+		preset := model.ProviderPresets[n-2]
+		if n == 1 {
+			preset = model.ProviderPresets[0]
+		}
+		return w.stepPreset(preset)
 	}
-	noneChoice := len(model.ProviderPresets) + 1
-	fmt.Fprintf(&menu, "\n  %d) %s", noneChoice, w.t.noModel)
-	n, err := w.choice(menu.String(), 1, noneChoice)
+}
+
+// stepLocalRecommended is option 2 of Paso 1: Chase detects the
+// real machine, recommends the tested local model that fits its
+// RAM, downloads model plus its own engine, proves it starts and
+// leaves everything configured. It also proposes the local
+// auxiliary pack the same engine can serve without extra memory,
+// in plain words, and says honestly when the machine cannot.
+func (w *wizard) stepLocalRecommended() error {
+	install := w.cfg.LocalInstall
+	if install == nil {
+		install = installRecommendedLocal
+	}
+	choice, err := install(w.out, w.lang)
 	if err != nil {
 		return err
 	}
-	if n == noneChoice {
-		w.println(w.t.apiNone)
-		return nil
+	w.set("CHASE_PROVIDER", "llamacpp", false)
+	w.set("CHASE_API_BASE", "http://127.0.0.1:8080/v1", false)
+	w.set("CHASE_MODEL_CHEAP", choice.ModelID, false)
+	w.set("CHASE_MODEL_STRONG", "", false)
+	w.set("CHASE_FALLBACK_MODELS", "", false)
+	w.set("CHASE_FALLBACKS", "", true)
+	w.set("CHASE_LOCAL_MODEL_FILE", choice.ModelPath, false)
+	w.set("CHASE_MODEL_CONTEXT_TOKENS", "2048", false)
+	// Local auxiliaries on the same engine: no extra download and
+	// no second model in RAM. Vision/video are NOT proposed: the
+	// tested local catalog is text-only and claiming sight it
+	// does not have would be a lie.
+	es := w.lang == "es" || w.lang == "pt"
+	if es {
+		w.println("Modelos auxiliares locales que tu equipo sí puede llevar, con el mismo motor y sin descargar nada más:")
+		w.println("  · Texto auxiliar: ayuda a redactar y resumir sin gastar API.")
+		w.println("  · Decisiones: clasifica y responde sí o no para que Chase escoja caminos.")
+		w.println("  · Memoria por significado: encuentra tus notas por la idea, no solo por la palabra exacta.")
+		if choice.RAMGB >= 4 {
+			w.println("  · Reordenar resultados: pone primero lo más parecido a lo que pediste.")
+		} else {
+			w.println("  · Reordenar resultados no te lo propongo: con tu memoria iría lento y puede ahogar el equipo.")
+		}
+		w.println("  · Ver imágenes y video no te lo propongo en local: este modelo probado es solo de texto.")
+	} else {
+		w.println("Local auxiliary models your machine can carry, on the same engine with nothing else to download:")
+		w.println("  · Auxiliary text: helps draft and summarize without spending API.")
+		w.println("  · Decisions: classifies and answers yes or no so Chase can pick paths.")
+		w.println("  · Meaning memory: finds your notes by the idea, not only by the exact word.")
+		if choice.RAMGB >= 4 {
+			w.println("  · Reordering results: puts what best matches your request first.")
+		} else {
+			w.println("  · I do not propose result reordering: with your memory it would be slow and could choke the machine.")
+		}
+		w.println("  · Seeing images and video is not proposed locally: this tested model is text-only.")
 	}
-	preset := model.ProviderPresets[n-1]
+	q := "¿Dejar configurados esos auxiliares locales? (Enter = sí)"
+	if !es {
+		q = "Leave those local auxiliaries configured? (Enter = yes)"
+	}
+	ok, err := w.yesNo(q, true)
+	if err != nil {
+		return err
+	}
+	if ok {
+		for _, class := range []string{"TEXT", "DECISION", "EMBEDDINGS"} {
+			w.set("CHASE_MODEL_"+class, choice.ModelID, false)
+			w.set("CHASE_MODEL_"+class+"_BASE", "http://127.0.0.1:8080/v1", false)
+		}
+		if choice.RAMGB >= 4 {
+			w.set("CHASE_MODEL_RERANK", choice.ModelID, false)
+			w.set("CHASE_MODEL_RERANK_BASE", "http://127.0.0.1:8080/v1", false)
+		}
+	}
+	return nil
+}
+
+// installRecommendedLocal is the real option-2 install: detect,
+// recommend by real RAM, download model and engine once, prove
+// the engine starts, stop it. Nothing is left for the person to
+// configure by hand.
+func installRecommendedLocal(out io.Writer, lang string) (LocalChoice, error) {
+	es := lang == "es" || lang == "pt"
+	h := localmodel.Detect()
+	fmt.Fprintln(out, localmodel.Describe(h, lang))
+	m, ok := localmodel.Recommend(h)
+	if !ok {
+		if es {
+			return LocalChoice{}, fmt.Errorf("Este equipo no alcanza para un modelo local honesto, así que no descargo nada que lo vaya a ahogar. Escoge otra opción de la lista, por ejemplo OpenRouter o 7API con tu clave.")
+		}
+		return LocalChoice{}, fmt.Errorf("This machine cannot carry an honest local model, so I will not download anything that would choke it. Pick another option from the list, for example OpenRouter or 7API with your key.")
+	}
+	dir := os.Getenv("CHASE_LOCAL_MODEL_DIR")
+	if dir == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, ".chase", "modelos")
+		} else {
+			dir = "modelos"
+		}
+	}
+	last := int64(-1)
+	dst, err := localmodel.Download(m, dir, func(done, total int64) {
+		if total <= 0 {
+			return
+		}
+		pct := done * 100 / total
+		if pct/10 != last/10 {
+			last = pct
+			fmt.Fprintf(out, "\r  %d%%", pct)
+		}
+	})
+	if err != nil {
+		return LocalChoice{}, err
+	}
+	fmt.Fprintln(out)
+	if es {
+		fmt.Fprintln(out, "Descargando el motor propio de Chase (una sola vez, verificado) y probando que arranca...")
+	} else {
+		fmt.Fprintln(out, "Downloading Chase's own engine (once, verified) and proving it starts...")
+	}
+	bin, err := localmodel.EnsureEngine(dir, nil)
+	if err != nil {
+		return LocalChoice{}, err
+	}
+	eng, err := localmodel.StartEngine(bin, dst)
+	if err != nil {
+		return LocalChoice{}, err
+	}
+	eng.Stop()
+	if es {
+		fmt.Fprintln(out, "Listo y probado: modelo local y motor quedaron funcionando en tu equipo, sin clave API.")
+	} else {
+		fmt.Fprintln(out, "Done and tested: the local model and engine are working on your machine, with no API key.")
+	}
+	return LocalChoice{ModelID: m.ID, ModelPath: dst, RAMGB: h.RAMGB}, nil
+}
+
+func (w *wizard) stepPreset(preset model.ProviderPreset) error {
 	defBase, defCheap := preset.BaseURL, preset.DefaultCheap
 	switch preset.ID {
 	case "openrouter":

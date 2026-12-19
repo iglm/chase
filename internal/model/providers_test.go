@@ -34,6 +34,7 @@ func clearProviderEnv(t *testing.T) {
 func TestProviderPresetsCoverRequestedRouters(t *testing.T) {
 	want := map[string]string{
 		"openrouter": "https://openrouter.ai/api/v1",
+		"7api":       "https://7api.st/v1",
 		"9router":    "http://127.0.0.1:20128/v1",
 		"omnirouter": "https://omnirouter.app/api/v1",
 		"omniroute":  "http://127.0.0.1:20128/v1",
@@ -66,20 +67,19 @@ func TestProviderPresetsCoverRequestedRouters(t *testing.T) {
 	if ProviderPresets[0].ID != "openrouter" {
 		t.Fatalf("OpenRouter must stay first/recommended, got %s", ProviderPresets[0].ID)
 	}
-	// Lucas's rule: the grey-area platform is never listed or
-	// named; an existing configuration still resolves silently
-	// under a generic display name with no host shown.
-	for _, p := range ProviderPresets {
-		if p.ID == legacyProviderID || strings.Contains(p.Name, "7API") {
-			t.Fatalf("legacy provider must not be listed: %+v", p)
-		}
+	// Lucas ordered on 2026-12-18 that 7API is listed in the
+	// guided setup, preconfigured, right after OpenRouter, so
+	// the owner only pastes the key.
+	if ProviderPresets[1].ID != "7api" || ProviderPresets[1].Name != "7API" ||
+		ProviderPresets[1].BaseURL != "https://7api.st/v1" || ProviderPresets[1].KeyEnv != "SEVENAPI_API_KEY" {
+		t.Fatalf("7API must be the preconfigured second preset: %+v", ProviderPresets[1])
 	}
 	legacy, ok := ProviderByID(legacyProviderID)
 	if !ok || legacy.BaseURL != legacyBaseURL {
-		t.Fatalf("legacy existing config must still resolve: %+v %v", legacy, ok)
+		t.Fatalf("existing 7API config must still resolve: %+v %v", legacy, ok)
 	}
-	if name := ProviderName(legacyBaseURL); strings.Contains(name, "7API") || strings.Contains(name, "7api.st") {
-		t.Fatalf("legacy display name must stay generic, got %q", name)
+	if name := ProviderName(legacyBaseURL); !strings.Contains(name, "7API") {
+		t.Fatalf("7API display name must be visible, got %q", name)
 	}
 }
 

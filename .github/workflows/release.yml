@@ -54,10 +54,13 @@ jobs:
           - {goos: windows, goarch: amd64, label: windows-amd64}
           - {goos: darwin, goarch: amd64, label: macos-amd64}
           - {goos: darwin, goarch: arm64, label: macos-arm64}
-          # Termux runs a static linux/arm64 binary; a GOOS=android
-          # binary gets its own path inserted as argv[1] by the
-          # Android linker, breaking every subcommand (chase setup).
-          - {goos: linux, goarch: arm64, label: termux-android-arm64}
+          # Termux needs a real Android binary: GOOS=android gives a
+          # PIE (ET_DYN) with /system/bin/linker64. A static
+          # linux/arm64 binary is ET_EXEC and Android rejects it
+          # with "has unexpected e_type: 2" (Lucas, 2026-12-18).
+          # The argv[1] path the Android linker inserts is already
+          # normalized by normalizeArgs in cmd/chase/main.go.
+          - {goos: android, goarch: arm64, label: termux-android-arm64}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,6 +87,12 @@ jobs:
           else
             tar -czf "chase-${{ matrix.label }}.tar.gz" chase
           fi
+      - name: Verificar binario Termux (PIE Android, nunca ET_EXEC)
+        if: matrix.label == 'termux-android-arm64'
+        run: |
+          file dist/chase/chase
+          readelf -h dist/chase/chase | grep -q "Type:.*DYN" || { echo "ERROR: binario Termux no es PIE (ET_DYN); Android lo rechaza con e_type 2" >&2; exit 1; }
+          readelf -l dist/chase/chase | grep -q "/system/bin/linker64" || { echo "ERROR: binario Termux sin linker de Android" >&2; exit 1; }
       - name: Debian package (static binary, no glibc/musl dependency)
         if: matrix.debarch != ''
         env:

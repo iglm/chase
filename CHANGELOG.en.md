@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.05] — Termux installer and complete Step 1
+
+Real Android Termux binary (PIE, goodbye e_type 2), MODELO LOCAL RECOMENDADO POR CHASE option with local auxiliaries by RAM and preconfigured 7API in Step 1. Note: [docs/version-0.05.en.md](docs/version-0.05.en.md)
+
 ## [0.04] — Desktop control center
 
 Wired buttons queue/tools/memory/files/budget, sessions, system theme, accessibility. Note: [docs/version-0.04.en.md](docs/version-0.04.en.md)

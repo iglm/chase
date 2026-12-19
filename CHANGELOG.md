@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.05] — Instalador Termux y Paso 1 completo
+
+Binario Termux Android real (PIE, adiós e_type 2), opción MODELO LOCAL RECOMENDADO POR CHASE con auxiliares locales según RAM y 7API preconfigurado en el Paso 1. Nota: [docs/version-0.05.md](docs/version-0.05.md)
+
 ## [0.04] — Desktop centro de control
 
 Botones cableados filita/herramientas/memoria/archivos/presupuesto, sesiones, tema sistema, accesibilidad. Nota: [docs/version-0.04.md](docs/version-0.04.md)
