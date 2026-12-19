@@ -5,11 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/iglm/chase/internal/model"
 )
 
 // Every translated wizard must fill every text field, with the same
