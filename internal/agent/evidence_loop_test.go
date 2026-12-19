@@ -23,7 +23,15 @@ func loopAgent(t *testing.T, modelFn func(call int, prompt string) (int, string)
 	t.Helper()
 	search := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, searchJSON)
+		// Resultado relevante de verdad: toca la consulta, como
+		// haría un buscador real; el filtro de relevancia de la
+		// 0.16 descarta lo que no toca el tema.
+		if strings.Contains(searchJSON, `"results":[]`) {
+			fmt.Fprint(w, searchJSON)
+			return
+		}
+		q := r.URL.Query().Get("q")
+		fmt.Fprintf(w, `{"results":[{"title":"Dato sobre %s","url":"https://example.invalid/dato","content":"El dato buscado sobre %s es 42 kilos por hectárea."}]}`, q, q)
 	}))
 	t.Cleanup(search.Close)
 	calls := new(int)

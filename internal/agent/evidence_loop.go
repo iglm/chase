@@ -81,6 +81,7 @@ func (a *Agent) gatherEvidence(x string) string {
 		defer cancel()
 		var b strings.Builder
 		if res, _, err := a.webClient().Search(ctx, cleanSearchQuery(x)); err == nil {
+			res = filtrarRelevantesWeb(res, cleanSearchQuery(x))
 			for i, r := range res {
 				if i >= 5 {
 					break
@@ -100,7 +101,8 @@ func (a *Agent) gatherEvidence(x string) string {
 	if b.Len() == 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		if res, _, err := a.webClient().Search(ctx, x); err == nil {
+		if res, _, err := a.webClient().Search(ctx, cleanSearchQuery(x)); err == nil {
+			res = filtrarRelevantesWeb(res, cleanSearchQuery(x))
 			for i, r := range res {
 				if i >= 5 {
 					break

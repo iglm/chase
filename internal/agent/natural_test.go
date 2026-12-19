@@ -96,10 +96,12 @@ func TestNaturalBuscaQuienEsUsesWeb(t *testing.T) {
 	if repLocal.Route != "deterministic" || !strings.Contains(repLocal.Text, "localmente") {
 		t.Fatalf("identidad local: %+v", repLocal)
 	}
-	// Plain search: cited results, 0 model tokens.
+	// Búsqueda plana: síntesis directa con fuentes, jamás el
+	// volcado crudo de resultados (Lucas, 2026-12-19).
 	rep, _ := a.Answer("busca precio del café pergamino", false)
-	if rep.Route != "web" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "Resultados web") {
+	if !strings.HasPrefix(rep.Route, "web") ||
+		!strings.Contains(rep.Text, "Fuentes:") ||
+		strings.Contains(rep.Text, "Resultados web") {
 		t.Fatalf("natural search: %+v", rep)
 	}
 	// Explicit memory forms stay memory.

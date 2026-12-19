@@ -50,12 +50,48 @@ var (
 // adultoLegalIntent: el pedido es de contenido adulto legal
 // entre adultos (para la ruta determinista y para el fallback
 // uncensored si un modelo rechaza). Falso si toca un límite duro.
+// escortsIntent distingue el pedido real de directorio adulto
+// («quiero putas», «búscame escorts en Pereira», «putas en
+// Pereira») de la grosería como muletilla intensificadora de una
+// pregunta sobre otro tema («para que putas sirve entonces
+// freebsd», Lucas 2026-12-19: cayó aquí, buscó con la grosería
+// y volvió basura). La muletilla jamás secuestra la ruta adulta.
+func escortsIntent(n string) bool {
+	if !escortsRe.MatchString(n) {
+		return false
+	}
+	// Pregunta sobre otro tema con la grosería de muletilla:
+	// «para que putas sirve X», «qué putas es X», «cómo putas
+	// funciona X» conversa, no pide directorio.
+	if regexp.MustCompile(`\b(para que|que|como|donde|cuando|quien|cual|por que) (putas?|mierda|joder|verga|chimba|carajo)\b`).MatchString(n) {
+		return false
+	}
+	if regexp.MustCompile(`\b(putas?|mierda|joder|verga|chimba|carajo) (sirve|sirven|es|son|funciona|funcionan|hago|hace|queda|quedan|esta|estan)\b`).MatchString(n) {
+		return false
+	}
+	// Pedido real: verbo de búsqueda/deseo, lugar, o el término
+	// pelado como objeto del pedido.
+	if regexp.MustCompile(`\b(quiero|busca|buscame|buscar|consigueme|consigue|necesito|dame|donde hay|hay|directorio|pagina|web|sitio)\b`).MatchString(n) {
+		return true
+	}
+	if regexp.MustCompile(`\b(escorts?|prepagos?|prostitutas?|acompanantes?|putas?) (en|de|cerca|colombia|bogota|medellin|cali|pereira|manizales|armenia|sevilla|barranquilla|cartagena|bucaramanga|cucuta)\b`).MatchString(n) {
+		return true
+	}
+	// Término adulto no ambiguo pelado o casi («escorts»,
+	// «prepagos pereira»): directorio. «putas» con otro tema
+	// detrás y sin pedido no es directorio.
+	if regexp.MustCompile(`\b(escorts?|prepagos?|prostitutas?|prostitucion|acompanantes?|damas de compania|trabajadoras sexuales)\b`).MatchString(n) {
+		return true
+	}
+	return len(strings.Fields(n)) <= 2
+}
+
 func adultoLegalIntent(msg string) bool {
 	n := normalizeChatTokens(msg)
 	if limiteDuroRe.MatchString(n) {
 		return false
 	}
-	return pornoRe.MatchString(n) || escortsRe.MatchString(n) ||
+	return pornoRe.MatchString(n) || escortsIntent(n) ||
 		saludSexualRe.MatchString(n) || sexoSoloRe.MatchString(n)
 }
 
@@ -74,7 +110,7 @@ func clasificarAdulto(msg string) claseAdulto {
 	if limiteDuroRe.MatchString(n) {
 		// Solo es límite duro si el contexto es adulto/sexual;
 		// «menor precio» o «niños en la escuela» no se tocan.
-		if pornoRe.MatchString(n) || escortsRe.MatchString(n) ||
+		if pornoRe.MatchString(n) || escortsIntent(n) ||
 			saludSexualRe.MatchString(n) || sexoSoloRe.MatchString(n) {
 			return adultoNinguno // lo maneja limiteDuroAnswer
 		}
@@ -83,7 +119,7 @@ func clasificarAdulto(msg string) claseAdulto {
 	switch {
 	case pornoRe.MatchString(n):
 		return adultoPorno
-	case escortsRe.MatchString(n):
+	case escortsIntent(n):
 		return adultoEscorts
 	case regexp.MustCompile(`\b(m[a]?sturb\w*|masturb\w*)\b`).MatchString(n):
 		return adultoSalud
@@ -109,8 +145,9 @@ func limiteDuroAnswer(msg string) (Reply, bool) {
 	if !limiteDuroRe.MatchString(n) {
 		return Reply{}, false
 	}
-	if !(pornoRe.MatchString(n) || escortsRe.MatchString(n) ||
-		saludSexualRe.MatchString(n) || sexoSoloRe.MatchString(n)) {
+	if !(pornoRe.MatchString(n) || escortsIntent(n) ||
+		saludSexualRe.MatchString(n) || sexoSoloRe.MatchString(n) ||
+		(escortsRe.MatchString(n) && regexp.MustCompile(`\b(quiero|busca|buscame|videos?|fotos?)\b`).MatchString(n))) {
 		return Reply{}, false
 	}
 	return Reply{Text: "Eso no lo busco ni lo genero, Lucas: menores, contenido no consensuado o ilegal quedan fuera siempre. Si es contenido adulto legal entre adultos, pídemelo así y lo busco de verdad.", Route: "deterministic"}, true
@@ -258,9 +295,10 @@ var basuraRe = regexp.MustCompile(`(?i)(\.docx|\.doc\b|diccionario|dictionary|re
 // título, URL o fragmento. La basura (docx de diccionario, PDFs
 // de reparto, spell) sale aunque el buscador la devuelva.
 func filtrarRelevantesAdulto(res []web.Result, query string, clase claseAdulto) []web.Result {
+	terminosAdultos := map[string]bool{"puta": true, "putas": true, "escort": true, "escorts": true, "prepago": true, "prepagos": true, "prostituta": true, "prostitutas": true}
 	var claves []string
 	for _, w := range strings.Fields(normalizeChatTokens(query)) {
-		if len(w) >= 4 && !genericosPorno[w] {
+		if len(w) >= 4 && !genericosPorno[w] && !terminosAdultos[w] {
 			claves = append(claves, w)
 		}
 	}
@@ -292,7 +330,9 @@ func filtrarRelevantesAdulto(res []web.Result, query string, clase claseAdulto) 
 			out = append(out, r)
 		case len(claves) == 0 && adultoHit >= 2:
 			out = append(out, r)
-		case clase == adultoEscorts && adultoHit >= 1:
+		case clase == adultoEscorts && len(claves) == 0 && adultoHit >= 1:
+			out = append(out, r)
+		case clase == adultoEscorts && adultoHit >= 2:
 			out = append(out, r)
 		}
 	}
@@ -349,22 +389,11 @@ func (a *Agent) adultoLegalAnswer(msg string) (Reply, bool) {
 		}
 		return Reply{Text: apagada + fmt.Sprintf("Busqué en vivo «%s» y no salieron resultados útiles de verdad esta vez; no te invento enlaces. Dime otro nombre, sitio o estilo y lo reintento con otra consulta.", query) + registroRuta(intentos), Route: "web"}, true
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "🌐 Resultados web vía %s. Esto es lo que encontré de verdad:\n", provider)
-	for i, r := range utiles {
-		if i >= 5 {
-			break
-		}
-		fmt.Fprintf(&b, "\n%d. %s\n   %s", i+1, r.Title, r.URL)
-		if r.Snippet != "" {
-			fmt.Fprintf(&b, "\n   %s", r.Snippet)
-		}
-	}
-	b.WriteString(registroRuta(intentos))
+	rep := sintesisExtractiva(msg, query, utiles, provider, intentos, "", true)
 	if clase == adultoEscorts {
-		b.WriteString("\n\n¿Quieres que abra alguno o que filtre por ciudad?")
+		rep.Text += "\n\nSi quieres, te filtro por ciudad o te abro la que elijas."
 	} else {
-		b.WriteString("\n\n¿Quieres que abra alguno o que busque más de ese estilo?")
+		rep.Text += "\n\nSi quieres, te abro alguna o te busco más de ese estilo."
 	}
-	return Reply{Text: b.String(), Route: "web"}, true
+	return rep, true
 }

@@ -28,8 +28,8 @@ func TestMetaGoalPlanPrompt(t *testing.T) {
 
 // Regresión Lucas 2026-12-15 22:21: /goal buscar en «githun»
 // repositorios de trading y decir «si» devolvía el saludo genérico.
-// Ahora «sí» ejecuta la meta: busca web (typo corregido), entrega
-// el listado citado a 0 tokens y completa la meta.
+// Ahora «sí» ejecuta la meta: busca web (typo corregido),
+// sintetiza con fuentes citadas y completa la meta.
 func TestGoalSiEjecutaBusqueda(t *testing.T) {
 	a, _ := naturalAgent(t)
 	a.LedgerPath = filepath.Join(t.TempDir(), "ledger.jsonl")
@@ -45,9 +45,9 @@ func TestGoalSiEjecutaBusqueda(t *testing.T) {
 		t.Fatalf("«si» volvió al saludo genérico:\n%s", rep.Text)
 	}
 	if !strings.Contains(rep.Text, "Ejecutando tu meta") ||
-		!strings.Contains(rep.Text, "Resultados web") ||
-		!strings.Contains(rep.Text, "Meta ejecutada y completada") ||
-		rep.Input+rep.Output != 0 {
+		!strings.Contains(rep.Text, "Fuentes:") ||
+		strings.Contains(rep.Text, "Resultados web") ||
+		!strings.Contains(rep.Text, "Meta ejecutada y completada") {
 		t.Fatalf("«si» no ejecutó la meta:\n%+v", rep)
 	}
 	if strings.Contains(rep.Text, "githun") && !strings.Contains(rep.Text, "github") {

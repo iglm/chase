@@ -134,7 +134,7 @@ func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 	// Solo Fuentes mode (Gemini second opinion, evaluated): search
 	// and return cited sources only, no model synthesis, 0 tokens.
 	if m := regexp.MustCompile(`(?i)^(solo fuentes|fuentes solas|sources only)[: ,]+(.+)$`).FindStringSubmatch(trimmed); m != nil {
-		return a.naturalSearchAnswer(ctx, strings.TrimSpace(m[2]), false, strong), true
+		return a.naturalSearchAnswerModo(ctx, strings.TrimSpace(m[2]), false, strong, true), true
 	}
 	if citeRe.MatchString(trimmed) && !strings.Contains(normLow(trimmed), "memoria") {
 		q := citeRe.ReplaceAllString(trimmed, "")
@@ -314,9 +314,13 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 	if err != nil || len(results) == 0 {
 		return webFailureReply(q, "La búsqueda web falló esta vez. ")
 	}
+	results = filtrarRelevantesWeb(results, q)
+	if len(results) == 0 {
+		return webFailureReply(q, "La búsqueda volvió con resultados que no tocaban el tema y los descarté en vez de mandártelos crudos. ")
+	}
+	intentos := []web.SearchAttempt{{Provider: provider, Query: q, Results: len(results)}}
 	if a.Client == nil || !a.Client.Available() {
-		return Reply{Text: formatResults(results, provider) +
-			"\n\nOjo: esto es búsqueda porque pediste buscar o el dato es actual; sin modelo configurado no puedo conversar ni sintetizar como agente, solo traerte fuentes. Con `chase setup` me conectas un modelo (OpenRouter recomendado, 7API, Custom o modelo local) y respondo conversando, razonando y buscando solo cuando toque.", Route: "web"}
+		return sintesisExtractiva(q, q, results, provider, intentos, notaSinModeloSintesis, false)
 	}
 	var sources strings.Builder
 	// Cuadrilla: las 3 fuentes se leen en paralelo (cortesía por
@@ -358,9 +362,13 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 		prompt = systemPrompt + userPrompt
 		est = budget.EstimateTokens(prompt)
 	}
-	if err := a.Ledger.Check(a.Limits, est); err != nil {
-		return Reply{Text: formatResults(results, provider) +
-			"\n\nPresupuesto de tokens alcanzado; no sintetizo hoy.", Route: "budget"}
+	if a.Ledger != nil {
+		if err := a.Ledger.Check(a.Limits, est); err != nil {
+			rep := sintesisExtractiva(q, q, results, provider, intentos,
+				"El presupuesto de tokens de hoy no dejó sintetizar con el modelo, así que te dejé el análisis local de las fuentes, citado y filtrado.", false)
+			rep.Route = "budget"
+			return rep
+		}
 	}
 	answer, inTok, outTok, err := a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, a.Limits.MaxOutputPerTurn)
 	route := "web+cheap"
@@ -371,8 +379,10 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 		if inTok+outTok > 0 {
 			a.recordModel(route, est, "", inTok, outTok)
 		}
-		return Reply{Text: formatResults(results, provider) +
-			"\n\nEl modelo falló (" + shortErr(err) + "); te dejo las fuentes.", Route: "web", Input: inTok, Output: outTok}
+		rep := sintesisExtractiva(q, q, results, provider, intentos,
+			"El modelo falló ("+shortErr(err)+"), así que te dejé el análisis local de las fuentes, citado y filtrado, en vez de la lista cruda.", false)
+		rep.Input, rep.Output = inTok, outTok
+		return rep
 	}
 	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
 	if strings.TrimSpace(answer) == "" {
@@ -380,19 +390,21 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 		// and return empty content (seen in production 2026-12-15:
 		// 742+500 tokens, blank reply). Never deliver blank: the
 		// cited sources are the honest answer.
-		return Reply{Text: formatResults(results, provider) +
-			"\n\nEl modelo no devolvió síntesis esta vez; te dejo las fuentes citadas tal cual.",
-			Route: route, Input: inTok, Output: outTok}
+		rep := sintesisExtractiva(q, q, results, provider, intentos,
+			"El modelo no devolvió síntesis esta vez, así que te dejé el análisis local de las fuentes, citado y filtrado, en vez de la lista cruda.", false)
+		rep.Route, rep.Input, rep.Output = route, inTok, outTok
+		return rep
 	}
 	if bad := synthesisProblem(answer, q, results); bad != "" {
-		return Reply{Text: formatResults(results, provider) +
-			"\n\nLa síntesis del modelo no pasó la verificación (" + bad + "); te dejo las fuentes citadas tal cual, sin inventar.",
-			Route: route, Input: inTok, Output: outTok}
+		rep := sintesisExtractiva(q, q, results, provider, intentos,
+			"La síntesis del modelo no pasó la verificación ("+bad+"), así que te dejé el análisis local de las fuentes, citado y filtrado, sin inventar.", false)
+		rep.Route, rep.Input, rep.Output = route, inTok, outTok
+		return rep
 	}
 	// Citations by default, Perplexity-style: numbered markers in
 	// the text plus a Fuentes list with title+URL, always appended
 	// deterministically (never trusted to the model).
-	answer += "\n\nFuentes:\n" + numberedSources(results)
+	answer += "\n\nFuentes:\n" + numberedSources(results) + registroRutaModelo(intentos, true)
 	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}
 }
 

@@ -146,6 +146,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		res, _, err := a.webClient().Search(ctx, cleanSearchQuery(val))
+		res = filtrarRelevantesWeb(res, cleanSearchQuery(val))
 		if err != nil {
 			return "", "TRANSIENT: la búsqueda web falló; puedes responder declarando el hueco"
 		}

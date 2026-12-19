@@ -50,7 +50,7 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	if !actual && (strings.Contains(n, "documento") || strings.Contains(n, "archivo") || strings.Contains(n, "excel")) {
 		return Reply{}, false // buscar EN el documento no es web
 	}
-	adult := adultSearchRe.MatchString(n)
+	adult := adultoLegalIntent(msg) // grosería-muleta no es pedido adulto
 	live := (liveSearchRe.MatchString(n) || actual) && (webAllowed(msg) || adultSearchRe.MatchString(n))
 	// busca:/search: con dato actual (TRM, última versión, precio
 	// hoy) va a web, no a memoria; busca: de tema propio sigue
@@ -96,16 +96,7 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 		if comparativa {
 			return Reply{Text: tablaComparativaPreciosRuta(res, provider, intentos), Route: "web"}, true
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "🌐 Resultados web vía %s.\n", provider)
-		for i, r := range res {
-			if i >= 5 {
-				break
-			}
-			fmt.Fprintf(&b, "\n%d. %s\n   %s\n   %s", i+1, r.Title, r.URL, r.Snippet)
-		}
-		b.WriteString(registroRuta(intentos))
-		return Reply{Text: b.String(), Route: "web"}, true
+		return a.sintetizarResultadosWeb(msg, query, res, provider, intentos, false, false), true
 	}
 	if _, ok := busquedaCacheGlobal.ObtenerNegativa(query, clase); ok && actual && a.webClient().SearchEnabled() {
 		intentos := []web.SearchAttempt{{Provider: "caché negativa", Query: query, Results: 0}}
@@ -120,12 +111,15 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	// relleno temporal ni de instrucción) y la adulta a su
 	// término de directorio. Nunca un bucle de reintentos: dos
 	// consultas como máximo, y ambas quedan en el registro.
-	if (err != nil || len(res) == 0) && a.webClient().SearchEnabled() {
+	if (err != nil || len(res) == 0 || (!comparativa && len(filtrarRelevantesWeb(res, query)) == 0)) && a.webClient().SearchEnabled() {
 		if alt, ok := reformularConsulta(query, clase, comparativa, adult); ok {
 			res2, provider2, intentos2, err2 := a.webClient().SearchWithAttempts(ctx, alt)
 			intentos = append(intentos, intentos2...)
 			res, provider, err = res2, provider2, err2
 		}
+	}
+	if err == nil && len(res) > 0 && !comparativa {
+		res = filtrarRelevantesWeb(res, query)
 	}
 	if err == nil && len(res) > 0 {
 		busquedaCacheGlobal.Guardar(query, clase, provider, res)
@@ -157,20 +151,7 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	if comparativa {
 		return Reply{Text: tablaComparativaPreciosRuta(res, provider, intentos), Route: "web"}, true
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "🌐 Resultados web vía %s. Esto es lo que encontré de verdad:\n", provider)
-	for i, r := range res {
-		if i >= 5 {
-			break
-		}
-		fmt.Fprintf(&b, "\n%d. %s\n   %s", i+1, r.Title, r.URL)
-		if r.Snippet != "" {
-			fmt.Fprintf(&b, "\n   %s", r.Snippet)
-		}
-	}
-	b.WriteString(registroRuta(intentos))
-	b.WriteString("\n\n¿Quieres que abra alguno o que busque con otra consulta?")
-	return Reply{Text: b.String(), Route: "web"}, true
+	return a.sintetizarResultadosWeb(msg, query, res, provider, intentos, false, false), true
 }
 
 // --- Registro visible de ruta e intentos ----------------------------

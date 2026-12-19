@@ -29,6 +29,7 @@ import (
 
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/schedule"
+	"github.com/iglm/chase/internal/web"
 )
 
 func stripAccents(s string) string {
@@ -131,6 +132,13 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 // Chase says so and still answers from cerebro memory instead of
 // the old dead end ("no encontré nada en la memoria").
 func (a *Agent) naturalSearchAnswer(ctx context.Context, query string, research, strong bool) Reply {
+	return a.naturalSearchAnswerModo(ctx, query, research, strong, false)
+}
+
+// naturalSearchAnswerModo: soloFuentes=true es el único volcado
+// crudo permitido, porque la persona lo pidió así («solo
+// fuentes»); todo lo demás se sintetiza (sintesis_web.go).
+func (a *Agent) naturalSearchAnswerModo(ctx context.Context, query string, research, strong, soloFuentes bool) Reply {
 	// Entidad limpia, sin la instrucción pegada; buscador real;
 	// si falla, hueco declarado — nunca desvío a archivos
 	// locales como si fueran el dato actual.
@@ -145,7 +153,11 @@ func (a *Agent) naturalSearchAnswer(ctx context.Context, query string, research,
 	if err != nil || len(results) == 0 {
 		return webFailureReply(query, "La búsqueda web falló esta vez. ")
 	}
-	return Reply{Text: formatResults(results, provider), Route: "web"}
+	if soloFuentes {
+		return Reply{Text: formatResults(filtrarRelevantesWeb(results, query), provider), Route: "web"}
+	}
+	intentos := []web.SearchAttempt{{Provider: provider, Query: query, Results: len(results)}}
+	return a.sintetizarResultadosWeb(query, query, results, provider, intentos, strong, false)
 }
 
 func (a *Agent) memoryFallback(query, note string) Reply {

@@ -275,6 +275,27 @@ func cleanSearchQuery(q string) string {
 		s = re.ReplaceAllString(s, "")
 	}
 	s = strings.Trim(strings.Join(strings.Fields(s), " "), "¿?¡!.,;:\"'«»")
+	// Grosería y muletilla fuera de la consulta, intención
+	// intacta (Lucas, 2026-12-19): «para que putas sirve
+	// entonces freebsd» busca «para que sirve freebsd», no la
+	// grosería, que envenena los resultados con páginas que
+	// solo contienen la palabra. Si al quitarlas no queda tema,
+	// eran el tema entero y se conservan.
+	// Pedido adulto real («quiero putas en Pereira»): el término
+	// es el tema y se conserva; muletilla sobre otro tema, fuera.
+	temaAdulto := escortsIntent(normalizeChatTokens(q))
+	var limpios []string
+	for _, w := range strings.Fields(s) {
+		nw := normalizeChatTokens(w)
+		if (groseriasMuletilla[nw] && !temaAdulto) || nw == "entonces" || nw == "pues" ||
+			nw == "osea" || nw == "parce" || nw == "amiguito" {
+			continue
+		}
+		limpios = append(limpios, w)
+	}
+	if len(limpios) > 0 {
+		s = strings.Join(limpios, " ")
+	}
 	if s == "" {
 		return strings.TrimSpace(q)
 	}

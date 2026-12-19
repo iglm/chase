@@ -27,7 +27,7 @@ func searchCaptureAgent(t *testing.T, fail bool) (*Agent, *[]string) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"results":[{"title":"Fuente real","url":"https://example.invalid/fuente","content":"Dato con fuente."}]}`)
+		fmt.Fprintf(w, `{"results":[{"title":"Fuente real sobre %s","url":"https://example.invalid/fuente","content":"Dato con fuente sobre %s."}]}`, r.URL.Query().Get("q"), r.URL.Query().Get("q"))
 	}))
 	t.Cleanup(search.Close)
 	store, err := memory.Load("../../examples/cerebro")
