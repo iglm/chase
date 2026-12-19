@@ -77,12 +77,13 @@ type Client struct {
 	MaxResults      int
 	MaxBytes        int64
 	MaxChars        int
-	AllowPrivate    bool         // owner opt-in: fetch LAN/localhost targets
-	NoDefaultSearch bool         // owner opt-out of built-in no-key search
-	DDGURL          string       // override DuckDuckGo Lite endpoint (tests)
-	BingURL         string       // override Bing search endpoint (tests)
-	WikiURL         string       // override Wikipedia API endpoint (tests)
-	HTTP            *http.Client // search providers only; reading is lector's
+	AllowPrivate    bool          // owner opt-in: fetch LAN/localhost targets
+	NoDefaultSearch bool          // owner opt-out of built-in no-key search
+	DDGURL          string        // override DuckDuckGo Lite endpoint (tests)
+	BingURL         string        // override Bing search endpoint (tests)
+	WikiURL         string        // override Wikipedia API endpoint (tests)
+	HTTP            *http.Client  // search providers only; reading is lector's
+	HedgeDelay      time.Duration // espera antes de escalar al siguiente motor gratis; 0=400ms, <0=apagado
 }
 
 // FromEnv builds the client from CHASE_WEB_* / provider variables.
@@ -102,6 +103,11 @@ func FromEnv() *Client {
 	if v := os.Getenv("CHASE_WEB_MAX_RESULTS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 10 {
 			c.MaxResults = n
+		}
+	}
+	if v := os.Getenv("CHASE_WEB_HEDGE_MS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			c.HedgeDelay = time.Duration(n) * time.Millisecond
 		}
 	}
 	if v := os.Getenv("CHASE_WEB_TIMEOUT_MS"); v != "" {
@@ -188,57 +194,9 @@ func (c *Client) SearchWithAttempts(ctx context.Context, query string) ([]Result
 	if !c.SearchEnabled() {
 		return nil, "", nil, fmt.Errorf("búsqueda apagada por el dueño (CHASE_WEB_DEFAULT_SEARCH=off) / search disabled by owner")
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
-	defer cancel()
-	var errs []string
-	var attempts []SearchAttempt
-	for _, p := range c.SearchProviders() {
-		var res []Result
-		var err error
-		switch p {
-		case "searxng":
-			res, err = c.searchSearXNG(ctx, query)
-		case "brave":
-			res, err = c.searchBrave(ctx, query)
-		case "tavily":
-			res, err = c.searchTavily(ctx, query)
-		case "duckduckgo":
-			res, err = c.searchDuckDuckGo(ctx, query)
-		case "bing":
-			res, err = c.searchBing(ctx, query)
-		case "wikipedia":
-			res, err = c.searchWikipedia(ctx, query)
-		}
-		// Drop malformed hits (e.g. SearXNG/Brave redirect URLs
-		// with empty host "http:///go/..."): they cannot be read
-		// or cited and poison synthesis into "not found".
-		var clean []Result
-		for _, r := range res {
-			if u, perr := url.Parse(r.URL); perr == nil && u.Host != "" &&
-				(u.Scheme == "http" || u.Scheme == "https") {
-				clean = append(clean, r)
-			}
-		}
-		res = clean
-		attempt := SearchAttempt{Provider: p, Query: query, Results: len(res)}
-		if err != nil {
-			attempt.Err = err.Error()
-			attempt.Results = 0
-		}
-		attempts = append(attempts, attempt)
-		if err == nil && len(res) > 0 {
-			if c.MaxResults > 0 && len(res) > c.MaxResults {
-				res = res[:c.MaxResults]
-			}
-			return res, p, attempts, nil
-		}
-		if err != nil {
-			errs = append(errs, p+": "+err.Error())
-		} else {
-			errs = append(errs, p+": sin resultados")
-		}
-	}
-	return nil, "", attempts, fmt.Errorf("búsqueda falló (%s)", strings.Join(errs, "; "))
+	// Cuadrilla escalonada: ver parallel.go. Motores gratis en
+	// paralelo tras la espera; pagos jamás por impaciencia.
+	return c.searchHedged(ctx, query)
 }
 
 func (c *Client) getJSON(ctx context.Context, rawurl string, headers map[string]string, out any) error {

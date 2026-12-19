@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.12] — Goroutines fortalecidas: la cuadrilla completa
+
+Orden de Lucas (2026-12-19): fortalecer esa y todas las goroutines posibles sacándole la mayor ventaja a Chase. Búsqueda web escalonada: si el primer motor tarda 400 ms, el siguiente motor GRATIS sale en paralelo y gana el primero con resultados buenos, cancelando el resto; un motor pago jamás se lanza por impaciencia (cero gasto extra). Medido con el mismo caso: buscador lento y vacío de 900 ms, antes 902 ms, después 402 ms. Las 3 fuentes de una investigación se leen en paralelo con cortesía de una petición por dominio. El resumen del día (clima, dólar, titulares) sale en paralelo: antes 1.205 ms, después 603 ms con fuentes de 300 ms. La carga del cerebro lee y tokeniza las notas con cuadrilla limitada por núcleos y compuertas baratas antes de los regex de secretos y cuarentena: 400 notas, antes 2.342 ms, después 334 ms, índice idéntico y en el mismo orden. El diagnóstico pesa las carpetas grandes en paralelo (máx. 4) con el mismo plazo global. Todo con límites de concurrencia, cancelación limpia y pruebas de carrera en verde; nada se paraleliza donde el orden importa o donde se quema cuota. Nota: [docs/version-0.12.md](docs/version-0.12.md)
+
 ## [0.11] — Regla permanente: todas las plataformas, siempre
 
 Cada versión actualiza y verifica Windows, Linux, macOS, Termux Android, APK Android y el servidor, con instaladores regenerados y verificados; ninguna plataforma queda atrás ni se declara lista sin su prueba, y si una no se puede verificar se declara cuál falta y por qué. Compuerta mecánica en el workflow de release. Nota: [docs/version-0.11.md](docs/version-0.11.md)

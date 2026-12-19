@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.12] — Goroutines strengthened: the full crew
+
+Lucas's order (2026-12-19): strengthen that and every possible goroutine, getting the most advantage for Chase. Hedged web search: if the first engine takes 400 ms, the next FREE engine launches in parallel and the first good result wins, cancelling the rest; a paid engine is never launched out of impatience (zero extra spend). Measured on the same case: slow empty first engine at 900 ms, before 902 ms, after 402 ms. Research sources read in parallel with per-host courtesy. Daily brief (weather, dollar, headlines) in parallel: before 1,205 ms, after 603 ms with 300 ms sources. Brain loading with a core-limited crew plus cheap gates before secret/quarantine regexes: 400 notes, before 2,342 ms, after 334 ms, identical index in the same order. Diagnostics weigh big folders in parallel (max 4) under the same global deadline. All with concurrency limits, clean cancellation and race tests green; nothing parallelized where order matters or quota burns. Note: [docs/version-0.12.md](docs/version-0.12.md)
+
 ## [0.11] — Permanent rule: every platform, always
 
 Every release updates and verifies Windows, Linux, macOS, Termux Android, the Android APK, and the server, with regenerated, verified installers; no platform is left behind or declared ready without its proof, and if one cannot be verified that is declared with the reason. Mechanical gate in the release workflow. Note: [docs/version-0.11.en.md](docs/version-0.11.en.md)

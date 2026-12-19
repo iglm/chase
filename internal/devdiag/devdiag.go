@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -245,7 +246,7 @@ func readBattery() (pct int, tempC float64, state string) {
 func bigFolders(roots ...string) []Folder {
 	deadline := time.Now().Add(2500 * time.Millisecond)
 	seen := map[string]bool{}
-	var out []Folder
+	var dirs []string
 	for _, root := range roots {
 		if root == "" || seen[root] {
 			continue
@@ -256,16 +257,32 @@ func bigFolders(roots ...string) []Folder {
 			continue
 		}
 		for _, e := range entries {
-			if time.Now().After(deadline) {
-				break
-			}
 			if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 				continue
 			}
-			size := dirSize(filepath.Join(root, e.Name()), deadline, 8000)
-			if size > 100*1024*1024 {
-				out = append(out, Folder{Path: filepath.Join(root, e.Name()), GB: float64(size) / 1024 / 1024 / 1024})
-			}
+			dirs = append(dirs, filepath.Join(root, e.Name()))
+		}
+	}
+	// Cuadrilla: cada carpeta se pesa en su goroutine, máximo 4 a
+	// la vez, mismo plazo global y mismo tope de entradas. Antes
+	// una carpeta lenta se comía el plazo de todas las demás.
+	sizes := make([]int64, len(dirs))
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for i, d := range dirs {
+		wg.Add(1)
+		go func(i int, d string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			sizes[i] = dirSize(d, deadline, 8000)
+		}(i, d)
+	}
+	wg.Wait()
+	var out []Folder
+	for i, size := range sizes {
+		if size > 100*1024*1024 {
+			out = append(out, Folder{Path: dirs[i], GB: float64(size) / 1024 / 1024 / 1024})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].GB > out[j].GB })

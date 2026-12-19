@@ -319,19 +319,24 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 			"\n\nSin modelo configurado no sintetizo: te dejo las fuentes citadas.", Route: "web"}
 	}
 	var sources strings.Builder
-	fetched := 0
-	for i, r := range results {
-		if i >= 3 || fetched >= 2 {
-			break
-		}
-		page, err := a.webClient().Fetch(ctx, r.URL)
+	// Cuadrilla: las 3 fuentes se leen en paralelo (cortesía por
+	// dominio dentro de FetchMany), no una tras otra en fila.
+	top := results
+	if len(top) > 3 {
+		top = top[:3]
+	}
+	urls := make([]string, len(top))
+	for i, r := range top {
+		urls[i] = r.URL
+	}
+	pages := a.webClient().FetchMany(ctx, urls, 3)
+	for i, r := range top {
 		excerpt := r.Snippet
-		if err == nil {
-			excerpt = page.Text
+		if pages[i].Err == nil {
+			excerpt = pages[i].Page.Text
 			if len([]rune(excerpt)) > 1800 {
 				excerpt = string([]rune(excerpt)[:900])
 			}
-			fetched++
 		}
 		fmt.Fprintf(&sources, "\n[%d] %s\n%s\n%s\n", i+1, r.Title, r.URL, excerpt)
 	}

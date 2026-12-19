@@ -30,6 +30,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -255,6 +256,21 @@ var jwtRe = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-
 // and prose-dictated credentials. Exported so library/backup apply
 // the same rule instead of a weaker copy.
 func LooksSecretText(text string) bool {
+	// Compuerta barata antes de los regex: un secreto trae dígito,
+	// eyJ de JWT o palabra de clave; sin eso no hay nada que cazar.
+	low := strings.ToLower(text)
+	puerta := strings.Contains(text, "eyJ")
+	if !puerta {
+		for _, stem := range []string{"clave", "contrase", "password", "passwd", "pin", "token", "secreto", "api", "bearer", "sk-", "ghp_", "github_pat_", "akia", "aiza", "xox", "-----begin", "://"} {
+			if strings.Contains(low, stem) {
+				puerta = true
+				break
+			}
+		}
+	}
+	if !puerta {
+		return false
+	}
 	if semsearch.LooksSecret(text) || jwtRe.MatchString(text) {
 		return true
 	}
@@ -360,8 +376,16 @@ func provenanceOf(rel, para string) string {
 			return ProvExterna
 		}
 	}
-	if externalMarkRe.MatchString(para) {
-		return ProvExterna
+	// Compuerta barata: sin ninguna raíz marcadora ni se corre el
+	// regex (era el cuello de botella al cargar el cerebro).
+	low := strings.ToLower(para)
+	for _, stem := range []string{"externo", "cuarentena", "sin confirmar", "procedencia", "origen", "reenv", "importado", "tercero", "no-confiables", "me reenviaron"} {
+		if strings.Contains(low, stem) {
+			if externalMarkRe.MatchString(para) {
+				return ProvExterna
+			}
+			break
+		}
 	}
 	return ProvCerebro
 }
@@ -371,6 +395,14 @@ func provenanceOf(rel, para string) string {
 // Hidden/backup directories and symlinks are never indexed.
 func Load(dir string) (*Store, error) {
 	s := &Store{df: map[string]int{}, dir: dir, loadedAt: time.Now()}
+	// Primero el inventario (barato, en orden), después la
+	// cuadrilla lee y tokeniza en paralelo con límite según el
+	// equipo. El ensamble respeta el orden del inventario: el
+	// índice queda idéntico al de la fila, solo llega antes.
+	type nota struct {
+		path, rel, date string
+	}
+	var notas []nota
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -384,39 +416,83 @@ func Load(dir string) (*Store, error) {
 		if d.Type()&os.ModeSymlink != 0 || !strings.HasSuffix(strings.ToLower(path), ".md") {
 			return nil
 		}
-		b, truncated, err := readCapped(path)
-		if err != nil {
-			return nil // unreadable file: skip, never crash the agent
-		}
 		rel, _ := filepath.Rel(dir, path)
-		if truncated {
-			s.truncated = append(s.truncated, filepath.ToSlash(rel))
-		}
 		date := ""
 		if dt, ok := dailyDate(rel); ok {
 			date = dt.Format("2006-01-02")
 		} else if info, ierr := d.Info(); ierr == nil {
 			date = info.ModTime().Format("2006-01-02")
 		}
-		for _, para := range splitParagraphs(string(b)) {
-			prov := provenanceOf(rel, para)
-			if prov == ProvExterna {
-				s.quarantined++
-			}
-			s.docs = append(s.docs, Doc{Path: rel, Text: para, Date: date,
-				Provenance: prov, secret: LooksSecretText(para)})
-			seen := map[string]bool{}
-			for _, t := range tokenize(para) {
-				if !seen[t] {
-					s.df[t]++
-					seen[t] = true
-				}
-			}
-		}
+		notas = append(notas, nota{path, rel, date})
 		return nil
 	})
 	if err != nil {
 		return s, err
+	}
+	type resultado struct {
+		docs        []Doc
+		df          map[string]int
+		quarantined int
+		truncated   string
+	}
+	resultados := make([]resultado, len(notas))
+	workers := runtime.NumCPU()
+	if workers > 8 {
+		workers = 8
+	}
+	if workers < 1 {
+		workers = 1
+	}
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				n := notas[i]
+				r := resultado{df: map[string]int{}}
+				b, truncated, rerr := readCapped(n.path)
+				if rerr != nil {
+					resultados[i] = r // ilegible: se salta, nunca tumba al agente
+					continue
+				}
+				if truncated {
+					r.truncated = filepath.ToSlash(n.rel)
+				}
+				for _, para := range splitParagraphs(string(b)) {
+					prov := provenanceOf(n.rel, para)
+					if prov == ProvExterna {
+						r.quarantined++
+					}
+					r.docs = append(r.docs, Doc{Path: n.rel, Text: para, Date: n.date,
+						Provenance: prov, secret: LooksSecretText(para)})
+					seen := map[string]bool{}
+					for _, t := range tokenize(para) {
+						if !seen[t] {
+							r.df[t]++
+							seen[t] = true
+						}
+					}
+				}
+				resultados[i] = r
+			}
+		}()
+	}
+	for i := range notas {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	for _, r := range resultados {
+		if r.truncated != "" {
+			s.truncated = append(s.truncated, r.truncated)
+		}
+		s.quarantined += r.quarantined
+		s.docs = append(s.docs, r.docs...)
+		for t, n := range r.df {
+			s.df[t] += n
+		}
 	}
 	sort.Strings(s.truncated)
 	if man, _, _, merr := ScanIncremental(dir, emptyManifest()); merr == nil {

@@ -232,35 +232,48 @@ func (c *Client) Brief(ctx context.Context, city string, headlineLimit int) stri
 	b.WriteString(c.now().In(bogota()).Format("2006-01-02 15:04"))
 	b.WriteString(" America/Bogota)\n")
 
+	// Cuadrilla: clima, dólar y titulares son esperas de red
+	// independientes; salen en paralelo y se componen en el
+	// mismo orden de siempre. Una sección caída no tumba otra.
+	var clima, dolar, titulares string
+	var wg sync.WaitGroup
 	if strings.TrimSpace(city) != "" {
-		if w, err := c.Weather(ctx, city); err != nil {
-			fmt.Fprintf(&b, "\nClima: no pude consultarlo para %q (%v).\n", city, err)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if w, err := c.Weather(ctx, city); err != nil {
+				clima = fmt.Sprintf("\nClima: no pude consultarlo para %q (%v).\n", city, err)
+			} else {
+				clima = "\n" + FormatWeather(w) + "\n"
+			}
+		}()
+	}
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if r, err := c.USDToCOP(ctx); err != nil {
+			dolar = fmt.Sprintf("\nDólar: no pude consultar la TRM (%v).\n", err)
 		} else {
-			b.WriteString("\n")
-			b.WriteString(FormatWeather(w))
-			b.WriteString("\n")
+			dolar = "\n" + FormatRate(r) + "\n"
 		}
-	}
-
-	if r, err := c.USDToCOP(ctx); err != nil {
-		fmt.Fprintf(&b, "\nDólar: no pude consultar la TRM (%v).\n", err)
-	} else {
-		b.WriteString("\n")
-		b.WriteString(FormatRate(r))
-		b.WriteString("\n")
-	}
-
-	res, err := c.FetchHeadlines(ctx, headlineLimit)
-	if err != nil {
-		fmt.Fprintf(&b, "\nTitulares: no pude leer ningún feed (%v).\n", err)
-	} else {
-		b.WriteString("\n")
-		b.WriteString(FormatHeadlines(res.Headlines))
+	}()
+	go func() {
+		defer wg.Done()
+		res, err := c.FetchHeadlines(ctx, headlineLimit)
+		if err != nil {
+			titulares = fmt.Sprintf("\nTitulares: no pude leer ningún feed (%v).\n", err)
+			return
+		}
+		t := "\n" + FormatHeadlines(res.Headlines)
 		if len(res.Errors) > 0 {
-			fmt.Fprintf(&b, "\n(%d feed(s) fallaron y se omitieron.)", len(res.Errors))
+			t += fmt.Sprintf("\n(%d feed(s) fallaron y se omitieron.)", len(res.Errors))
 		}
-		b.WriteString("\n")
-	}
+		titulares = t + "\n"
+	}()
+	wg.Wait()
+	b.WriteString(clima)
+	b.WriteString(dolar)
+	b.WriteString(titulares)
 	return strings.TrimRight(b.String(), "\n")
 }
 

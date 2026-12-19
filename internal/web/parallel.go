@@ -1,0 +1,270 @@
+package web
+
+// Concurrencia con criterio (fortalecimiento de goroutines,
+// 2026-12-19, orden de Lucas): la cuadrilla trabaja en paralelo
+// solo donde hay espera de red y ninguna pieza pisa a otra.
+//
+// Búsqueda escalonada (hedged): el primer motor sale ya; si en
+// HedgeDelay no respondió, sale el siguiente EN PARALELO y gana
+// el primero con resultados buenos; el resto se cancela. Límite
+// de gasto: un motor PAGO (brave/tavily) jamás se lanza por
+// impaciencia, solo cuando los anteriores ya terminaron vacío o
+// en error, igual que en la fila de antes. Entre motores gratis
+// (searxng propio, duckduckgo, bing, wikipedia) el escalonado
+// no quema cuota ni tokens: solo ahorra la espera.
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// HedgeDelay es la espera antes de lanzar el siguiente motor
+// gratis en paralelo. Cero = valor por defecto (400 ms);
+// negativo = apagado, fila clásica.
+func (c *Client) hedgeDelay() time.Duration {
+	if c.HedgeDelay < 0 {
+		return 0
+	}
+	if c.HedgeDelay == 0 {
+		return 400 * time.Millisecond
+	}
+	return c.HedgeDelay
+}
+
+func paidProvider(p string) bool { return p == "brave" || p == "tavily" }
+
+type searchOutcome struct {
+	idx      int
+	provider string
+	res      []Result
+	err      error
+}
+
+func (c *Client) runProvider(ctx context.Context, p, query string) ([]Result, error) {
+	var res []Result
+	var err error
+	switch p {
+	case "searxng":
+		res, err = c.searchSearXNG(ctx, query)
+	case "brave":
+		res, err = c.searchBrave(ctx, query)
+	case "tavily":
+		res, err = c.searchTavily(ctx, query)
+	case "duckduckgo":
+		res, err = c.searchDuckDuckGo(ctx, query)
+	case "bing":
+		res, err = c.searchBing(ctx, query)
+	case "wikipedia":
+		res, err = c.searchWikipedia(ctx, query)
+	}
+	var clean []Result
+	for _, r := range res {
+		if u, perr := url.Parse(r.URL); perr == nil && u.Host != "" &&
+			(u.Scheme == "http" || u.Scheme == "https") {
+			clean = append(clean, r)
+		}
+	}
+	return clean, err
+}
+
+// searchHedged es el corazón escalonado. Devuelve resultados,
+// motor ganador, intentos en orden de cadena y error agregado.
+func (c *Client) searchHedged(ctx context.Context, query string) ([]Result, string, []SearchAttempt, error) {
+	providers := c.SearchProviders()
+	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
+	defer cancel()
+
+	outcomes := make(chan searchOutcome, len(providers))
+	launched := 0
+	finished := 0
+	byIdx := map[int]searchOutcome{}
+	var winner *searchOutcome
+
+	launch := func(idx int) {
+		launched++
+		go func() {
+			res, err := c.runProvider(ctx, providers[idx], query)
+			outcomes <- searchOutcome{idx: idx, provider: providers[idx], res: res, err: err}
+		}()
+	}
+	launch(0)
+	next := 1
+	delay := c.hedgeDelay()
+	var timer *time.Timer
+	var timerC <-chan time.Time
+	arm := func() {
+		if timer != nil {
+			timer.Stop()
+		}
+		timer, timerC = nil, nil
+		// Solo se escala por impaciencia hacia un motor gratis.
+		if delay > 0 && next < len(providers) && !paidProvider(providers[next]) && finished < launched {
+			timer = time.NewTimer(delay)
+			timerC = timer.C
+		}
+	}
+	arm()
+
+	for finished < len(providers) {
+		if winner != nil {
+			break
+		}
+		// Si nadie está en vuelo y queda cadena, sale el siguiente
+		// ya (incluido un pago: los anteriores ya fallaron).
+		if finished == launched && next < len(providers) {
+			launch(next)
+			next++
+			arm()
+			continue
+		}
+		if finished == launched && next >= len(providers) {
+			break
+		}
+		select {
+		case o := <-outcomes:
+			finished++
+			byIdx[o.idx] = o
+			if o.err == nil && len(o.res) > 0 {
+				oc := o
+				winner = &oc
+			} else {
+				arm()
+			}
+		case <-timerC:
+			if next < len(providers) {
+				launch(next)
+				next++
+			}
+			arm()
+		case <-ctx.Done():
+			// Plazo global: se recoge lo que haya y se cierra.
+			goto collect
+		}
+	}
+collect:
+	if timer != nil {
+		timer.Stop()
+	}
+	cancel() // el resto de la cuadrilla se detiene ya
+	// Recoger cancelados con tope corto: el registro de intentos
+	// queda honesto sin colgar la respuesta por un motor sordo.
+	if winner != nil && finished < launched {
+		deadline := time.NewTimer(250 * time.Millisecond)
+		for finished < launched {
+			select {
+			case o := <-outcomes:
+				finished++
+				if _, ok := byIdx[o.idx]; !ok {
+					byIdx[o.idx] = o
+				}
+			case <-deadline.C:
+				goto build
+			}
+		}
+		deadline.Stop()
+	}
+build:
+	idxs := make([]int, 0, len(byIdx))
+	for i := range byIdx {
+		idxs = append(idxs, i)
+	}
+	sort.Ints(idxs)
+	var attempts []SearchAttempt
+	var errs []string
+	for _, i := range idxs {
+		o := byIdx[i]
+		attempt := SearchAttempt{Provider: o.provider, Query: query, Results: len(o.res)}
+		if o.err != nil {
+			attempt.Results = 0
+			if winner != nil && o.idx != winner.idx {
+				attempt.Err = "cancelado: otro motor respondió primero"
+			} else {
+				attempt.Err = o.err.Error()
+			}
+		}
+		attempts = append(attempts, attempt)
+		if winner == nil {
+			if o.err != nil {
+				errs = append(errs, o.provider+": "+o.err.Error())
+			} else {
+				errs = append(errs, o.provider+": sin resultados")
+			}
+		}
+	}
+	if winner != nil {
+		res := winner.res
+		if c.MaxResults > 0 && len(res) > c.MaxResults {
+			res = res[:c.MaxResults]
+		}
+		return res, winner.provider, attempts, nil
+	}
+	if len(errs) == 0 {
+		errs = append(errs, "sin motores disponibles")
+	}
+	return nil, "", attempts, fmt.Errorf("búsqueda falló (%s)", strings.Join(errs, "; "))
+}
+
+// FetchMany lee varias páginas en paralelo con límite de
+// concurrencia y cortesía por dominio: máximo una petición en
+// vuelo por host, máximo 4 hosts a la vez (o el límite pedido).
+// El orden de salida es el de entrada; cada página trae su error.
+type FetchOutcome struct {
+	URL  string
+	Page Page
+	Err  error
+}
+
+func (c *Client) FetchMany(ctx context.Context, urls []string, limit int) []FetchOutcome {
+	out := make([]FetchOutcome, len(urls))
+	if limit <= 0 || limit > 8 {
+		limit = 4
+	}
+	sem := make(chan struct{}, limit)
+	var mu sync.Mutex
+	hostSem := map[string]chan struct{}{}
+	hostChan := func(host string) chan struct{} {
+		mu.Lock()
+		defer mu.Unlock()
+		ch, ok := hostSem[host]
+		if !ok {
+			ch = make(chan struct{}, 1)
+			hostSem[host] = ch
+		}
+		return ch
+	}
+	var wg sync.WaitGroup
+	for i, raw := range urls {
+		wg.Add(1)
+		go func(i int, raw string) {
+			defer wg.Done()
+			host := ""
+			if u, err := url.Parse(raw); err == nil {
+				host = u.Host
+			}
+			hc := hostChan(host)
+			select {
+			case hc <- struct{}{}:
+				defer func() { <-hc }()
+			case <-ctx.Done():
+				out[i] = FetchOutcome{URL: raw, Err: ctx.Err()}
+				return
+			}
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				out[i] = FetchOutcome{URL: raw, Err: ctx.Err()}
+				return
+			}
+			page, err := c.Fetch(ctx, raw)
+			out[i] = FetchOutcome{URL: raw, Page: page, Err: err}
+		}(i, raw)
+	}
+	wg.Wait()
+	return out
+}
