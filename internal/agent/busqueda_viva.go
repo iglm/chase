@@ -33,6 +33,12 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	if webStatusRe.MatchString(n) {
 		return a.webStatusLive(), true
 	}
+	// Adulto legal primero, en Go y sin modelo que censure:
+	// consulta limpia, relevancia filtrada, salud sexual directa
+	// (adulto_legal.go). Límites duros también salen aquí.
+	if rep, ok := a.adultoLegalAnswer(msg); ok {
+		return rep, true
+	}
 	// Precedencia del router: esta ruta corre en answerInner antes
 	// de las plantillas, del cálculo determinista y del modelo, así
 	// que una intención actual detectada aquí va al buscador real
@@ -75,9 +81,8 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 	if comparativa && !strings.Contains(normalizeChatTokens(query), "precio") {
 		query += " precio"
 	}
-	if adult && !strings.Contains(normalizeChatTokens(query), "colombia") {
-		query += " Colombia"
-	}
+	// Sin pegar «Colombia»: la ruta adulta ya salió arriba con su
+	// consulta limpia; aquí adult solo queda como señal histórica.
 	clase := EvidenciaGeneral
 	if comparativa || precioRe.MatchString(n) {
 		clase = EvidenciaPrecio
@@ -164,7 +169,7 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 		}
 	}
 	b.WriteString(registroRuta(intentos))
-	b.WriteString("\n\n¿Quieres que abra alguno o que filtre por ciudad?")
+	b.WriteString("\n\n¿Quieres que abra alguno o que busque con otra consulta?")
 	return Reply{Text: b.String(), Route: "web"}, true
 }
 

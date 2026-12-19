@@ -856,11 +856,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.memoriaNoSeAnswer(msg); ok {
 		return rep, nil
 	}
-	// Diagnóstico real del equipo (celular en Termux primero):
-	// «repara mi celular» lee el equipo a 0 tokens, sin modelo.
-	if rep, ok := deviceDiagAnswer(msg); ok {
-		return rep, nil
-	}
 	// Reno7/ColorOS en lenguaje natural: diagnóstico y limpieza
 	// segura paso a paso, antes de que la web lo secuestre.
 	if rep, ok := reno7Answer(msg); ok {
@@ -1366,6 +1361,33 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	route := "cheap"
 	if strong {
 		route = "strong"
+	}
+	// Adulto legal: un rechazo del modelo nunca es la respuesta
+	// final (Lucas, 2026-12-18). Se reintenta con los modelos
+	// uncensored/abliterated del catálogo vivo por precio y, si
+	// aun así rechaza, resuelve la ruta determinista/búsqueda.
+	// Límites duros ya salieron antes del modelo.
+	if adultoLegalIntent(msg) && model.EsRechazo(answer) {
+		if inTok+outTok > 0 {
+			a.recordModel(route, est, "", inTok, outTok)
+		}
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+			return a.Client.AskUncensoredMessages(systemPrompt, userPrompt, maxOut)
+		})
+		if err2 == nil && strings.TrimSpace(ans2) != "" && !model.EsRechazo(ans2) {
+			answer, inTok, outTok = ans2, in2, out2
+		} else if rep, ok := a.adultoLegalAnswer(msg); ok {
+			if in2+out2 > 0 {
+				a.recordModel(route, est, "", in2, out2)
+			}
+			rep.Input, rep.Output = in2, out2
+			return rep, nil
+		} else {
+			// Conversación adulta sin ruta de búsqueda: respuesta
+			// directa honesta, jamás el rechazo pelado.
+			answer = respuestaSaludSexual(msg)
+			inTok, outTok = in2, out2
+		}
 	}
 	// Ledger records accounting only, never the question text:
 	// questions must not contaminate memory or logs.

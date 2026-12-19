@@ -310,7 +310,6 @@ func (r *Router) help(lang string) string {
 		"• «¿qué modelo eres?» — identidad y modelo configurado\n" +
 		"• «¿qué hora es?» / «¿qué día es hoy?»\n" +
 		"• «busca quién es…» / «busca precio del café» — web citada, sin comandos que aprender\n" +
-		"• «diagnostica mi celular» / «repara mi celular» — diagnóstico real del equipo donde corro, a 0 tokens, con plan para no comprar uno nuevo\n" +
 		"• pégame cualquier enlace — lo leo (X/Facebook también, sin cuenta, 0 tokens)\n" +
 		"• «recuérdame mañana a las 7…» — cron seguro, sin shell\n" +
 		"• «encárgale a Gemini que…» — tarea grande en el espacio conjunto (lease + verificación)\n" +
