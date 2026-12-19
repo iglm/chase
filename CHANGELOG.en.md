@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.23] — General document-flow structure with evidence
+
+New discoverable `flujo_evidencia` tool: local inbox or pasted text, extraction with source, classification, differences, missing data without inventing, expirations, totals with evidence, Excel with live formulas, plain explanation, human approval and local privacy. Generic for any domain; not an accounting module and submits nothing to third parties. Synthetic 50-document seeded-error test green. Note: [docs/version-0.23.md](docs/version-0.23.md)
+
 ## [0.22] — Shared-client race fixed and release gate added
 
 v0.21 shipped with CI red: `go vet` and `go test` green, but `go test -race` failing in two runs (TestSwarmMixedMemoryCalcDeterministic and TestDedupReinforced). Root cause from the Actions logs: one `model.Client` shared by swarm, filita and channels wrote its `Last*` fields unsynchronized on every call while other turns read them for the spend ledger and status. Fix without weakening assertions: `Last*` fields now sit under `lastMu`, every write goes through package helpers and every external read through `LastSnapshot()`; new concurrent test in `internal/model`. Mechanical gate: the test job in `release.yml` and `release-linux.yml` now also runs the `-race` subset (including `internal/model`, same as CI), and since build/publish depend on test, a release no longer ships with race red. Note: [docs/version-0.22.en.md](docs/version-0.22.en.md)

@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.23] — Estructura general de flujo de documentos con evidencia
+
+Nueva herramienta descubrible `flujo_evidencia`: bandeja local o texto pegado, extracción con fuente, clasificación, diferencias, faltantes sin inventar, vencimientos, totales con evidencia, Excel con fórmulas vivas, explicación sencilla, aprobación humana y privacidad local. Genérica para cualquier dominio; no es un módulo contable ni presenta nada ante terceros. Prueba sintética de 50 documentos con errores sembrados en verde. Nota: [docs/version-0.23.md](docs/version-0.23.md)
+
 ## [0.22] — Race del cliente compartido reparado y compuerta en la release
 
 La v0.21 se publicó con el CI en rojo: `go vet` y `go test` en verde, pero `go test -race` en failure en dos corridas (TestSwarmMixedMemoryCalcDeterministic y TestDedupReinforced). Causa raíz desde los logs de Actions: un solo `model.Client` compartido por enjambre, filita y canales escribía sus campos `Last*` sin sincronizar en cada llamada mientras otros turnos los leían para el libro de gasto y el estado. Corrección sin debilitar aserciones: los `Last*` quedan bajo `lastMu`, toda escritura pasa por helpers del paquete y toda lectura externa por `LastSnapshot()`; prueba concurrente nueva en `internal/model`. Compuerta mecánica: el job test de `release.yml` y de `release-linux.yml` ahora corre también el subconjunto `-race` (con `internal/model` incluido, igual que CI), y como build/publish dependen de test, una release ya no sale con race en rojo. Nota: [docs/version-0.22.md](docs/version-0.22.md)

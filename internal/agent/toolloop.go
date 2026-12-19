@@ -94,6 +94,7 @@ var toolArgSchema = map[string]string{
 	"enjambre_chase":       "consulta",
 	"comandante_chase":     "consulta",
 	"olvidar_chase":        "consulta",
+	"flujo_evidencia":      "consulta",
 }
 
 // parseToolCall extracts a tool request. ok=false means plain
@@ -198,7 +199,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 	raw, present := tc.Args[argName]
 	val, isStr := raw.(string)
 	maxArg := 500
-	if tc.Tool == "comandante_chase" || tc.Tool == "enjambre_chase" || tc.Tool == "documentos" {
+	if tc.Tool == "comandante_chase" || tc.Tool == "enjambre_chase" || tc.Tool == "documentos" || tc.Tool == "flujo_evidencia" {
 		maxArg = 30000
 	}
 	if !present || !isStr || strings.TrimSpace(val) == "" || len([]rune(val)) > maxArg {
@@ -339,7 +340,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 		}
 		return "", "NOT_FOUND: encargo no aplicable"
 	case "descubrir_herramientas":
-		return "Herramientas especializadas descubribles: resumen_dia{consulta}, reuniones{consulta}, documentos{consulta}, herramientas_locales{consulta}, manos_locales{consulta}, delegar_encargo{consulta}, configuracion_chase{consulta}, auxiliares_locales{consulta}, modelo_local{consulta}, informe_uso{consulta}, offline_chase{consulta}, microbios_chase{consulta}, equipo_chase{consulta}, meta_chase{consulta}, memoria_chase{consulta}, modelo_chase{consulta}, conectores_chase{consulta}, correo_chase{consulta}, enjambre_chase{consulta}, comandante_chase{consulta}, olvidar_chase{consulta}. Invócalas igual por JSON.", ""
+		return "Herramientas especializadas descubribles: resumen_dia{consulta}, reuniones{consulta}, documentos{consulta}, herramientas_locales{consulta}, manos_locales{consulta}, delegar_encargo{consulta}, configuracion_chase{consulta}, auxiliares_locales{consulta}, modelo_local{consulta}, informe_uso{consulta}, offline_chase{consulta}, microbios_chase{consulta}, equipo_chase{consulta}, meta_chase{consulta}, memoria_chase{consulta}, modelo_chase{consulta}, conectores_chase{consulta}, correo_chase{consulta}, enjambre_chase{consulta}, comandante_chase{consulta}, olvidar_chase{consulta}, flujo_evidencia{consulta} (estructura general de documentos con evidencia para cualquier dominio: bandeja local o texto separado por ---DOCUMENTO---, diferencias, faltantes, vencimientos, totales con fuente; prefijo excel: guarda Excel con fórmulas). Invócalas igual por JSON.", ""
 	case "resumen_dia":
 		if rep, ok := a.naturalScheduleAnswer(val); ok {
 			return rep.Text, ""
@@ -522,6 +523,11 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 			}
 		}
 		return fmt.Sprintf("Olvido aplicado: retiré %d fragmento(s) del hilo/resumen/notas que coincidían; los derivados de sesión también salieron.", removed), ""
+	case "flujo_evidencia":
+		if out, ok := flujoEvidenciaAnswer(val); ok {
+			return out, ""
+		}
+		return "", "NOT_FOUND: bandeja sin documentos legibles; pasa una ruta local o texto separado por ---DOCUMENTO---"
 	case "manos_locales":
 		if rep, ok := a.handsAnswer(val); ok {
 			return rep.Text, ""
