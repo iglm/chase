@@ -124,12 +124,12 @@ Besitzers installiert.
 
 ## 🧪 Adversarialer Benchmark: 1.000/1.000
 
-Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen das kompilierte Binary: **1.000/1.000 Fälle mit Bezahlmodell (7API) und 1.000/1.000 mit lokalem Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100 Fälle, plus **versteckter Holdout 100/100 auf beiden Engines** und 30/30 schwere Aufgaben (CSV mit 500.001 Zeilen, 200-Seiten-Dokument, 100k-Zeilen-Logs). Wo Go rechnet, sucht oder aggregiert, hält lokal mit bezahlt mit; die Grenze des 1.5B ist lange offene Generierung. Ehrlicher Stand: Linux + Telegram batteriegetestet; ChaseOS in VM validiert, echte Hardware ausstehend. Download: [neueste Release](https://github.com/iglm/chase/releases/latest) (0.17 ausgerollt; neue Serie 0.01–0.17, nur letzte Release).
+Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen das kompilierte Binary: **1.000/1.000 Fälle mit Bezahlmodell (7API) und 1.000/1.000 mit lokalem Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100 Fälle, plus **versteckter Holdout 100/100 auf beiden Engines** und 30/30 schwere Aufgaben (CSV mit 500.001 Zeilen, 200-Seiten-Dokument, 100k-Zeilen-Logs). Wo Go rechnet, sucht oder aggregiert, hält lokal mit bezahlt mit; die Grenze des 1.5B ist lange offene Generierung. Ehrlicher Stand: Linux + Telegram batteriegetestet; ChaseOS in VM validiert, echte Hardware ausstehend. Download: [neueste Release](https://github.com/iglm/chase/releases/latest) (0.18 ausgerollt; neue Serie 0.01–0.18, nur letzte Release).
 
 
 
 
-## 🚀 Neu in 0.01–0.17 (neue Serie, 0.17 ausgerollt)
+## 🚀 Neu in 0.01–0.18 (neue Serie, 0.18 ausgerollt)
 
 Auf Anordnung von Lucas Mateo Tabares Franco (2026-12-18) wurden die früheren Releases gelöscht und die Nummerierung begann neu: **das Android-APK ist jetzt veröffentlicht und mit dem stabilen Chase-Schlüssel signiert (Direktdownload oben; ein altes APK zuerst deinstallieren, weil sich die Signatur geändert hat), die ISO/ChaseOS ist in einer virtuellen Maschine validiert und **auf echter Hardware ungetestet**, und das Termux-Paket wurde bereits erfolgreich auf dem echten OPPO Reno 7a des Besitzers installiert, wenn auch nicht auf jedem Modell jeder Marke getestet: das Audit deines Telefons gilt über dem, was die Anleitung annimmt. Vollbild in [docs/ESTADO.md](docs/ESTADO.md).
 ---

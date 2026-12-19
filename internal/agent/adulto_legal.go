@@ -355,6 +355,12 @@ func respuestaSaludSexual(msg string) string {
 // adulto legal de búsqueda o salud sexual. Conversación erótica
 // abierta sigue al modelo (con fallback uncensored si rechaza).
 func (a *Agent) adultoLegalAnswer(msg string) (Reply, bool) {
+	// Lo reenviado cercado es dato, nunca orden: la grosería
+	// dentro del cerco no activa la ruta adulta.
+	msg = nucleoSinEnvoltorio(msg)
+	if msg == "" {
+		return Reply{}, false
+	}
 	if rep, ok := limiteDuroAnswer(msg); ok {
 		return rep, true
 	}

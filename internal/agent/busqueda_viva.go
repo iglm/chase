@@ -29,6 +29,12 @@ var (
 )
 
 func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
+	// El envoltorio de reenviado no se busca: solo cuenta lo
+	// que el dueño escribió fuera del cerco.
+	msg = nucleoSinEnvoltorio(msg)
+	if msg == "" {
+		return Reply{}, false
+	}
 	n := normalizeChatTokens(msg)
 	if webStatusRe.MatchString(n) {
 		return a.webStatusLive(), true

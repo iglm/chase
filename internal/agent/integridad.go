@@ -255,6 +255,7 @@ var (
 // en Sevilla»; «busca en internet quién es X y respóndeme con
 // enlaces» busca «X». Lo que se busca es el tema, no la orden.
 func cleanSearchQuery(q string) string {
+	q = nucleoSinEnvoltorio(q)
 	s := strings.Join(strings.Fields(strings.TrimSpace(q)), " ")
 	s = strings.Trim(s, "¿?¡!\"'«»")
 	for i := 0; i < 6; i++ {
