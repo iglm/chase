@@ -20,7 +20,7 @@ VERSION="${CHASE_VERSION:-0.13.0}"
 # versionCode grows with the release version (0.13.0 -> 1300) so
 # Android accepts each stable APK as an update over the previous one.
 IFS=. read -r _MAJOR _MINOR _PATCH <<<"$VERSION"
-CODE="${CHASE_VERSION_CODE:-$((_MAJOR * 10000 + _MINOR * 100 + _PATCH))}"
+CODE="${CHASE_VERSION_CODE:-$((10#${_MAJOR:-0} * 10000 + 10#${_MINOR:-0} * 100 + 10#${_PATCH:-0}))}"
 OUT="$ROOT/android/dist"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
