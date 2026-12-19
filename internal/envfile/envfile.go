@@ -82,7 +82,10 @@ func DefaultCerebro() string {
 	if d, err := os.UserConfigDir(); err == nil && d != "" {
 		return filepath.Join(d, "Chase", "cerebro")
 	}
-	return "examples/cerebro"
+	if h, err := os.UserHomeDir(); err == nil && h != "" {
+		return filepath.Join(h, ".chase", "cerebro")
+	}
+	return filepath.Join(".chase", "cerebro")
 }
 
 // EnsureCerebro creates the memory dir with a seed index if missing.

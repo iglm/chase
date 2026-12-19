@@ -53,6 +53,7 @@ foreach ($Dir in @([Environment]::GetFolderPath("Desktop"),
   $Lnk.Save()
 }
 Write-Host "Chase instalado en $Dest\chase.exe (acceso directo Chase en el Escritorio)"
-Write-Host "Siguiente paso, una sola vez: chase setup"
+Write-Host "Ahora se abre la configuracion guiada, una sola vez. Si la cierras, puedes repetirla con: chase setup"
+& (Join-Path $Dest "chase.exe") setup
 Write-Host "Despues, hablar con Chase:  chase          (chat en terminal)"
 Write-Host "                            chase desktop  (chat de escritorio)"

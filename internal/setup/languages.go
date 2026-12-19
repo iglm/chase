@@ -146,16 +146,14 @@ func diagnoseLang(lang string) onboarding.Lang {
 // askLanguage shows the numbered native-name menu (Enter = Español)
 // and also accepts a typed code or name, including languages whose
 // wizard is not translated yet.
+// askLanguage is one friendly line, not a 21-row wall before
+// any welcome (Lucas 2026-12-18): Enter is Spanish, typing a
+// language name or code works, a number still works for anyone
+// who knows it, and "?" shows the full list only on request.
 func (w *wizard) askLanguage() (string, error) {
-	var menu strings.Builder
-	menu.WriteString("Idioma / Language / Langue / Sprache / Язык / 语言 / 言語 / ភាសា")
-	for i, l := range setupLanguages {
-		fmt.Fprintf(&menu, "\n  %d) %s (%s)", i+1, l.Native, l.Code)
-	}
-	other := len(setupLanguages) + 1
-	fmt.Fprintf(&menu, "\n  %d) Otro / Other: escribe el código ISO (sw, bn, ur, fa, el, sv…)", other)
+	w.println("🐶 Chase — instalador guiado / guided installer")
 	for {
-		fmt.Fprintf(w.out, "%s [1]: ", menu.String())
+		fmt.Fprint(w.out, "Idioma / Language [Enter = Español · escribe English u otro idioma · ? = ver lista]: ")
 		s, err := w.line()
 		if err != nil {
 			return "", err
@@ -163,21 +161,15 @@ func (w *wizard) askLanguage() (string, error) {
 		if s == "" {
 			return "es", nil
 		}
+		if s == "?" {
+			for i, l := range setupLanguages {
+				fmt.Fprintf(w.out, "  %d) %s (%s)\n", i+1, l.Native, l.Code)
+			}
+			continue
+		}
 		if n, err := strconv.Atoi(s); err == nil {
 			if n >= 1 && n <= len(setupLanguages) {
 				return setupLanguages[n-1].Code, nil
-			}
-			if n == other {
-				fmt.Fprint(w.out, "Código ISO del idioma / ISO language code: ")
-				code, err := w.line()
-				if err != nil {
-					return "", err
-				}
-				if lang := normalizeSetupLang(code); lang != "" {
-					return lang, nil
-				}
-				w.println(w.t.invalid)
-				continue
 			}
 			w.println(w.t.invalid)
 			continue

@@ -20,6 +20,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/httpx"
@@ -36,6 +37,11 @@ import (
 	"strings"
 	"time"
 )
+
+// ErrAborted means the person said no; the wizard already
+// explained it on screen once, so callers must not print it
+// again as an error (Lucas 2026-12-18: no double cancellation).
+var ErrAborted = errors.New("setup aborted by owner")
 
 // Config wires the wizard. In/Out default to stdin/stdout. ReadSecret
 // receives the shared line reader and the prompt; nil means "read a
@@ -98,11 +104,11 @@ type texts struct {
 }
 
 var es = texts{
-	welcome:             "🐶 Chase — instalador guiado\nTe voy guiando paso a paso, como Hermes. Enter acepta el valor entre [corchetes].\nLas claves se escriben ocultas y quedan solo en tu archivo de entorno (permisos 600).",
+	welcome:             "🐶 Chase — instalador guiado\nTe voy guiando paso a paso, como Hermes. Enter acepta el valor entre [corchetes].\nLas claves se escriben ocultas y quedan solo en tu archivo de configuración, que solo tu usuario puede leer.",
 	langQ:               "Idioma / Language: 1) Español  2) English",
 	invalid:             "⚠️  Valor no válido, inténtalo otra vez.",
 	eofAbort:            "instalación cancelada (fin de la entrada)",
-	overwriteQ:          "Ya existe %s. ¿Reconfigurar? Se guarda una copia de respaldo (600) antes de reemplazarlo",
+	overwriteQ:          "Ya existe %s. ¿Reconfigurar? Se guarda una copia de respaldo antes de reemplazarlo",
 	aborted:             "Instalación cancelada. No se escribió nada.",
 	stepAPI:             "\n— Paso 1 de 5 · Modelo (API) —\nSin clave, Chase responde solo lo determinista y la memoria (0 tokens). Puedes agregarla después.",
 	apiChoice:           "Proveedor (lista desplegable; Enter = OpenRouter recomendado)",
@@ -153,10 +159,10 @@ var es = texts{
 	testTGok:            "✅ Telegram responde: tu bot es @%s.",
 	testTGfail:          "⚠️  Telegram no aceptó el token: %v",
 	continueQ:           "¿Seguir y guardar igual? Puedes corregir después reejecutando el instalador",
-	summary:             "\n— Resumen (secretos enmascarados) —",
+	summary:             "\n— Resumen en palabras sencillas —",
 	writeQ:              "¿Escribir la configuración en %s?",
-	written:             "✅ Configuración escrita en %s (permisos 600).",
-	backupNote:          "Copia del archivo anterior: %s (permisos 600).",
+	written:             "✅ Configuración guardada en %s (solo tu usuario puede leerla).",
+	backupNote:          "Copia del archivo anterior: %s.",
 	nextSteps:           "\nListo. Habla con Chase sin Telegram ni WhatsApp:\n  chase            # chat en esta terminal, como Hermes\n  chase desktop    # chat de escritorio en tu navegador local\nLa configuración se carga sola; no tienes que cargar ningún archivo.\nTelegram/WhatsApp son opcionales: chase -telegram solo si los conectaste.",
 	yes:                 "s",
 	no:                  "n",
@@ -174,11 +180,11 @@ var es = texts{
 }
 
 var en = texts{
-	welcome:             "🐶 Chase — guided installer\nI will walk you through it step by step, Hermes-style. Enter accepts the value in [brackets].\nKeys are typed hidden and land only in your environment file (0600 permissions).",
+	welcome:             "🐶 Chase — guided installer\nI will walk you through it step by step, Hermes-style. Enter accepts the value in [brackets].\nKeys are typed hidden and land only in your configuration file, readable only by your user.",
 	langQ:               "Idioma / Language: 1) Español  2) English",
 	invalid:             "⚠️  Invalid value, please try again.",
 	eofAbort:            "setup cancelled (end of input)",
-	overwriteQ:          "%s already exists. Reconfigure? A backup copy (0600) is kept before replacing it",
+	overwriteQ:          "%s already exists. Reconfigure? A backup copy is kept before replacing it",
 	aborted:             "Setup cancelled. Nothing was written.",
 	stepAPI:             "\n— Step 1 of 5 · Model (API) —\nWithout a key, Chase answers deterministic + memory only (0 tokens). You can add it later.",
 	apiChoice:           "Provider (dropdown list; Enter = recommended OpenRouter)",
@@ -229,10 +235,10 @@ var en = texts{
 	testTGok:            "✅ Telegram answers: your bot is @%s.",
 	testTGfail:          "⚠️  Telegram did not accept the token: %v",
 	continueQ:           "Continue and save anyway? You can fix it later by re-running the installer",
-	summary:             "\n— Summary (secrets masked) —",
+	summary:             "\n— Summary in plain words —",
 	writeQ:              "Write the configuration to %s?",
-	written:             "✅ Configuration written to %s (0600 permissions).",
-	backupNote:          "Backup of the previous file: %s (0600 permissions).",
+	written:             "✅ Configuration written to %s (readable only by your user).",
+	backupNote:          "Backup of the previous file: %s (readable only by your user).",
 	nextSteps:           "\nNext steps — talk to Chase with no Telegram or WhatsApp:\n  chase            # terminal chat, Hermes-style\n  chase desktop    # desktop chat in your local browser\nConfiguration loads by itself; you never source any file.\nTelegram/WhatsApp are optional: chase -telegram only if you connected them.",
 	yes:                 "y",
 	no:                  "n",
@@ -250,15 +256,16 @@ var en = texts{
 }
 
 type wizard struct {
-	cfg    Config
-	r      *bufio.Reader
-	out    io.Writer
-	t      texts
-	lang   string
-	values map[string]string
-	order  []string
-	secret map[string]bool
-	aux    map[model.AuxClass]string
+	cfg          Config
+	r            *bufio.Reader
+	out          io.Writer
+	t            texts
+	lang         string
+	values       map[string]string
+	order        []string
+	secret       map[string]bool
+	aux          map[model.AuxClass]string
+	skipChannels bool
 }
 
 func (w *wizard) set(key, value string, isSecret bool) {
@@ -494,7 +501,7 @@ func Run(cfg Config) (Result, error) {
 		}
 		if !ok {
 			w.println(w.t.aborted)
-			return Result{}, fmt.Errorf("%s", w.t.aborted)
+			return Result{}, ErrAborted
 		}
 	}
 
@@ -518,20 +525,14 @@ func Run(cfg Config) (Result, error) {
 	}
 
 	w.println(w.t.summary)
-	for _, k := range w.order {
-		v := w.values[k]
-		if w.secret[k] {
-			v = fmt.Sprintf(w.t.masked, len(v))
-		}
-		fmt.Fprintf(w.out, "  %s=%s\n", k, v)
-	}
+	w.printPlainSummary()
 	ok, err := w.yesNo(fmt.Sprintf(w.t.writeQ, cfg.OutPath), true)
 	if err != nil {
 		return Result{}, err
 	}
 	if !ok {
 		w.println(w.t.aborted)
-		return Result{}, fmt.Errorf("%s", w.t.aborted)
+		return Result{}, ErrAborted
 	}
 	backup, err := w.writeEnv()
 	if err != nil {
@@ -543,6 +544,67 @@ func Run(cfg Config) (Result, error) {
 	}
 	fmt.Fprintln(w.out, w.t.nextSteps)
 	return Result{Path: cfg.OutPath, Keys: append([]string{}, w.order...), Lang: w.lang}, nil
+}
+
+// printPlainSummary says what was configured in plain words,
+// never a dump of environment variables (Lucas 2026-12-18).
+// Secrets are only ever "guardada", never shown.
+func (w *wizard) printPlainSummary() {
+	es := w.lang == "es" || w.lang == "pt"
+	provider := w.values["CHASE_PROVIDER"]
+	modelName := w.values["CHASE_MODEL_CHEAP"]
+	if provider == "google" {
+		modelName = w.values["CHASE_GEMINI_MODEL"]
+	}
+	switch {
+	case provider == "":
+		if es {
+			w.println("  · Modelo: ninguno por ahora; Chase responde lo determinista y su memoria, sin costo.")
+		} else {
+			w.println("  · Model: none for now; Chase answers from deterministic tools and memory, at no cost.")
+		}
+	case provider == "llamacpp" && w.values["CHASE_LOCAL_MODEL_FILE"] != "":
+		if es {
+			fmt.Fprintf(w.out, "  · Modelo local recomendado: %s, en tu equipo, sin clave API.\n", modelName)
+		} else {
+			fmt.Fprintf(w.out, "  · Recommended local model: %s, on your machine, no API key.\n", modelName)
+		}
+	default:
+		name := provider
+		if preset, ok := model.ProviderByID(provider); ok {
+			name = preset.Name
+		}
+		if es {
+			fmt.Fprintf(w.out, "  · Proveedor: %s · modelo: %s · clave guardada oculta.\n", name, modelName)
+		} else {
+			fmt.Fprintf(w.out, "  · Provider: %s · model: %s · key stored hidden.\n", name, modelName)
+		}
+	}
+	channels := []string{}
+	if w.values["CHASE_TELEGRAM_BOT_TOKEN"] != "" {
+		channels = append(channels, "Telegram")
+	}
+	if w.values["CHASE_WHATSAPP_ALLOWED_NUMBERS"] != "" {
+		channels = append(channels, "WhatsApp")
+	}
+	if w.values["CHASE_GEMBRIDGE_URL"] != "" {
+		channels = append(channels, "GemBridge")
+	}
+	if es {
+		if len(channels) == 0 {
+			w.println("  · Canales: ninguno; hablas con Chase en esta terminal o en su escritorio.")
+		} else {
+			fmt.Fprintf(w.out, "  · Canales conectados: %s.\n", strings.Join(channels, ", "))
+		}
+		fmt.Fprintf(w.out, "  · Memoria de Chase: %s\n", w.values["CHASE_CEREBRO"])
+	} else {
+		if len(channels) == 0 {
+			w.println("  · Channels: none; you talk to Chase in this terminal or its desktop.")
+		} else {
+			fmt.Fprintf(w.out, "  · Connected channels: %s.\n", strings.Join(channels, ", "))
+		}
+		fmt.Fprintf(w.out, "  · Chase memory: %s\n", w.values["CHASE_CEREBRO"])
+	}
 }
 
 // stepAPI is the Paso 1 selector, Hermes-simple (Lucas
@@ -841,6 +903,30 @@ func (w *wizard) stepPreset(preset model.ProviderPreset) error {
 	} else {
 		w.println(fmt.Sprintf(w.t.providerReady, preset.Name))
 	}
+	if preset.ID == "google" {
+		// Real model choice, never a silent default dressed as
+		// "pick your models" (Lucas 2026-12-18).
+		if w.lang == "es" || w.lang == "pt" {
+			w.println("Escoge tu modelo de Gemini:\n  1) gemini-3.1-flash-lite — rápido y económico (recomendado)\n  2) gemini-2.5-flash — más capaz\n  3) Otro: escribe el nombre exacto")
+		} else {
+			w.println("Pick your Gemini model:\n  1) gemini-3.1-flash-lite — fast and economical (recommended)\n  2) gemini-2.5-flash — more capable\n  3) Other: type the exact name")
+		}
+		n, err := w.choice("Modelo / Model", 1, 3)
+		if err != nil {
+			return err
+		}
+		switch n {
+		case 1:
+			cheap = "gemini-3.1-flash-lite"
+		case 2:
+			cheap = "gemini-2.5-flash"
+		case 3:
+			cheap, err = w.ask(w.t.cheapModel, "", false, nil)
+			if err != nil {
+				return err
+			}
+		}
+	}
 	if preset.Local {
 		// Local runtimes serve whatever model the owner loaded or
 		// downloaded; Enter keeps the preset default, typing the
@@ -1055,8 +1141,31 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 }
 
 func (w *wizard) stepTelegram() error {
+	// One fast exit for people who only want to talk to Chase:
+	// "saltar" skips Telegram, WhatsApp and GemBridge together.
+	if w.lang == "es" || w.lang == "pt" {
+		w.println("\n— Canales opcionales —\nTelegram, WhatsApp y GemBridge son extras. Si solo quieres hablar con Chase, escribe «saltar» y terminamos ya.")
+	} else {
+		w.println("\n— Optional channels —\nTelegram, WhatsApp and GemBridge are extras. If you only want to talk to Chase, type \"skip\" and we finish now.")
+	}
+	fmt.Fprintf(w.out, "%s [%s]: ", w.t.telegramQ, strings.ToUpper(w.t.no))
+	answer, err := w.line()
+	if err != nil {
+		return err
+	}
+	switch strings.ToLower(strings.TrimSpace(answer)) {
+	case "saltar", "skip":
+		w.skipChannels = true
+		w.set("CHASE_SHARED_DIR", "", false)
+		return nil
+	case "", "n", "no", "não", "nao", "non", "nein", "nee":
+		return nil
+	case "s", "si", "sí", "y", "yes", "sim", "oui", "ja":
+	default:
+		w.println(w.t.invalid)
+		return w.stepTelegram()
+	}
 	w.println(w.t.stepTelegram)
-	ok, err := w.yesNo(w.t.telegramQ, false)
 	if err != nil || !ok {
 		return err
 	}
@@ -1080,6 +1189,9 @@ func (w *wizard) stepTelegram() error {
 }
 
 func (w *wizard) stepWhatsApp() error {
+	if w.skipChannels {
+		return nil
+	}
 	w.println(w.t.stepWhatsApp)
 	ok, err := w.yesNo(w.t.whatsappQ, false)
 	if err != nil || !ok {
@@ -1145,6 +1257,9 @@ func (w *wizard) stepWhatsApp() error {
 }
 
 func (w *wizard) stepGemBridge() error {
+	if w.skipChannels {
+		return nil
+	}
 	w.println(w.t.stepGemBridge)
 	ok, err := w.yesNo(w.t.gemQ, false)
 	if err != nil {
@@ -1245,7 +1360,7 @@ func (w *wizard) testConnections() error {
 		}
 		if !ok {
 			w.println(w.t.aborted)
-			return fmt.Errorf("%s", w.t.aborted)
+			return ErrAborted
 		}
 	}
 	return nil

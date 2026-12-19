@@ -137,7 +137,7 @@ func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// English, no model, no Telegram, no WhatsApp, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n25\nn\nn\nn\ns\n"
+	input := "2\n6\nn\nn\nn\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -452,5 +452,44 @@ func TestWizardSevenAPIPreconfiguredOption(t *testing.T) {
 	}
 	if strings.Contains(out, fakeKey) {
 		t.Fatal("key leaked into wizard output")
+	}
+}
+
+// Auditoría de intuición (Lucas 2026-12-18): cancelar no se
+// imprime dos veces, Gemini deja escoger modelo de verdad,
+// «saltar» evita los tres canales y el resumen es en palabras
+// sencillas, sin variables de entorno ni jerga de permisos.
+func TestWizardAuditIntuitiveFlow(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "chase.env")
+	if err := os.WriteFile(path, []byte("OLD=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, out, err := runWizard(t, "1\nn\n", Config{OutPath: path})
+	if err != ErrAborted {
+		t.Fatalf("abort err = %v, want ErrAborted\n%s", err, out)
+	}
+	if strings.Count(out, "Instalación cancelada") != 1 {
+		t.Fatalf("cancellation must print once:\n%s", out)
+	}
+	path2 := filepath.Join(dir, "chase2.env")
+	input := "1\ngoogle\n2\n" + fakeKey + "\nsaltar\ns\ns\n"
+	_, out, err = runWizard(t, input, Config{OutPath: path2})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	data, _ := os.ReadFile(path2)
+	if !strings.Contains(string(data), "CHASE_GEMINI_MODEL='gemini-2.5-flash'") {
+		t.Fatalf("gemini model choice not saved:\n%s", data)
+	}
+	for _, want := range []string{"Resumen en palabras sencillas", "Canales: ninguno", "Memoria de Chase:"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("plain summary missing %q:\n%s", want, out)
+		}
+	}
+	for _, banned := range []string{"CHASE_PROVIDER=", "permisos 600", "examples/cerebro"} {
+		if strings.Contains(out, banned) {
+			t.Fatalf("summary/screen must not show %q:\n%s", banned, out)
+		}
 	}
 }

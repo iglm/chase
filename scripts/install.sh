@@ -102,3 +102,11 @@ case ":$PATH:" in
     ;;
 esac
 [ -f "$DEST/uninstall.sh" ] && echo "Desinstalar cuando quieras:  sh $DEST/uninstall.sh"
+
+# Abrir la configuración guiada de una vez (Lucas 2026-12-18):
+# la persona no debe quedar escribiendo comandos. Con curl | sh
+# la entrada es la tubería, así que se lee de la terminal real.
+if [ -z "${CHASE_NO_SETUP:-}" ] && [ -e /dev/tty ]; then
+  echo "Ahora se abre la configuración guiada, una sola vez. Si la cierras, puedes repetirla con: chase setup"
+  "$BIN_DIR/chase" setup </dev/tty || echo "La configuración no terminó; repítela cuando quieras con: chase setup"
+fi

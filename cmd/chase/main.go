@@ -11,6 +11,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -392,6 +393,9 @@ func main() {
 			Lang: *setupLang, OutPath: *setupOut, Force: *setupForce,
 			ReadSecret: readSecret,
 		}); err != nil {
+			if errors.Is(err, setup.ErrAborted) {
+				return // already explained once, on screen
+			}
 			fmt.Fprintln(os.Stderr, "setup:", err)
 			os.Exit(1)
 		}
