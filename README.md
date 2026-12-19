@@ -106,12 +106,12 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.09 desplegado; serie nueva 0.01–0.09, solo la última release).
+El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.10 desplegado; serie nueva 0.01–0.10, solo la última release).
 
 
 
 
-## 🚀 Novedades 0.01–0.09 (serie nueva, 0.09 desplegado)
+## 🚀 Novedades 0.01–0.10 (serie nueva, 0.10 desplegado)
 
 Por orden de Lucas Mateo Tabares Franco (2026-12-18) se borraron las releases anteriores y la numeración arrancó de nuevo: **la APK Android ya está publicada y firmada con la clave estable de Chase (descarga directa arriba; si venías de una APK vieja, desinstálala primero porque la firma cambió), la ISO/ChaseOS está validada en máquina virtual y **sin probar en hardware real**, y el paquete Termux ya se instaló con éxito en el OPPO Reno 7a real del dueño, aunque no está probado en cada modelo de cada marca: la auditoría de tu teléfono manda sobre lo que la guía supone. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 ## 🔓 Sin censura propia: Chase no limita el contenido adulto legal
@@ -287,8 +287,9 @@ no instala— para que ningún cliente se quede viejo sin saberlo.
 | Modelo local que sí baja en Termux, auxiliares visibles y APK con interfaz desktop (0.07) | Disponible | [docs/version-0.07.md](docs/version-0.07.md) |
 | Presupuesto de modelo local y modo reunión local con acta (0.07) | Disponible | [docs/cosecha-modelo-local-reunion.md](docs/cosecha-modelo-local-reunion.md) |
 | Extracción web cortés e ingeniería de agentes (0.09) | Disponible | [docs/cosecha-scrapling-anthropic.md](docs/cosecha-scrapling-anthropic.md) |
+| Despliegue propio con vuelta atrás (0.10) | Disponible | [docs/cosecha-coolify.md](docs/cosecha-coolify.md) |
 | Selector corto del Paso 1 y configuración guiada que se abre sola (0.05) | Disponible | [docs/setup.md](docs/setup.md) |
-| Historial de versiones | Al día (0.09) | [CHANGELOG.md](CHANGELOG.md) |
+| Historial de versiones | Al día (0.10) | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Qué trae en la mochila
 

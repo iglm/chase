@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.10] — Coolify harvest: own-server deployment with rollback
+
+Coolify method in native Go without a phone panel: one-command deployment on the owner's server with health proof and automatic rollback, small curated catalog of real services, automatic HTTPS with the owner's domain and the service on localhost, 0600 secrets without showing values, backups with SHA-256 manifest and restore test, spam-free phone alerts, JSONL audit, and preview before publishing. Measured with a deliberately broken test site: healthy rollback, 1 alert, complete audit. Note: [docs/cosecha-coolify.en.md](docs/cosecha-coolify.en.md)
+
 ## [0.09] — Scrapling and Anthropic-method harvest
 
 Polite web extraction in native Go after studying Scrapling (D4Vinci, BSD-3-Clause, credited): adaptive selector with fingerprint and confidence, similars, cost ladder from structured data, web-injection sanitization, per-domain pacing with backoff, pausable resumable crawling with limits, encrypted revocable owner sessions, saved responses, robust selectors, redirect SSRF, honest statistics; no anti-bot evasion. Agent engineering after Anthropic's method: context as a finite budget, progressive tool index, filtering in code, structured memory, checkpoints, evaluations with real phrases (before 5/12 and web 5 times; after 12/12 and web 3), containment, and multi-agent only where work partitions. Note: [docs/cosecha-scrapling-anthropic.en.md](docs/cosecha-scrapling-anthropic.en.md)

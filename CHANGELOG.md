@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.10] — Cosecha Coolify: despliegue propio con vuelta atrás
+
+Método Coolify en Go nativo sin panel en el celular: despliegue en un comando en el servidor propio con prueba de salud y vuelta atrás automática, catálogo pequeño y curado de los servicios reales, HTTPS automático con dominio propio y servicio en localhost, secretos 0600 sin mostrar valores, copias con manifiesto SHA-256 y prueba de restauración, alertas al celular sin spam, auditoría JSONL y vista previa antes de publicar. Medido con sitio de prueba roto a propósito: vuelta atrás sana, 1 alerta, auditoría completa. Nota: [docs/cosecha-coolify.md](docs/cosecha-coolify.md)
+
 ## [0.09] — Cosecha Scrapling y método Anthropic
 
 Extracción web cortés en Go nativo tras estudiar Scrapling (D4Vinci, BSD-3-Clause, con crédito): selector adaptativo con huella y confianza, similares, escalera por costo desde datos estructurados, saneado contra inyección web, ritmo por dominio con retroceso, rastreo pausable y reanudable con límites, sesiones del dueño cifradas y revocables, respuestas guardadas, selectores robustos, SSRF en redirecciones y estadísticas honestas; sin evasión antibot. Ingeniería de agentes tras el método de Anthropic: contexto como presupuesto finito, índice progresivo de herramientas, filtrado en código, memoria estructurada, checkpoints, evaluaciones con frases reales (antes 5/12 y web 5 veces; después 12/12 y web 3), contención y multiagente solo donde se parte. Nota: [docs/cosecha-scrapling-anthropic.md](docs/cosecha-scrapling-anthropic.md)
