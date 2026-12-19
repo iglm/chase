@@ -36,7 +36,7 @@ func TestMemorySearchAndPackBudget(t *testing.T) {
 	if est > 320 {
 		t.Fatalf("packed prompt over budget: %d tokens", est)
 	}
-	if !strings.Contains(prompt, "Pregunta:") {
+	if !strings.Contains(prompt, "Mensaje actual del dueño:") {
 		t.Fatal("prompt missing question")
 	}
 }

@@ -181,7 +181,7 @@ func shrinkSystem(system string, budget int) string {
 // splitTask separates the owner's task/question (kept verbatim,
 // outside any fences) from the evidence that can be paged.
 func splitTask(user string) (task, evidence string) {
-	for _, marker := range []string{"\nPregunta:", "\nQuestion:", "Pregunta: (del usuario"} {
+	for _, marker := range []string{"\nMensaje actual del dueño:", "\nPregunta:", "\nQuestion:", "Pregunta: (del usuario"} {
 		if i := strings.LastIndex(user, marker); i >= 0 {
 			return strings.TrimSpace(user[i:]), strings.TrimSpace(user[:i])
 		}
