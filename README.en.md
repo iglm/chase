@@ -325,8 +325,7 @@ client stays old without knowing.
   owner-approved pairing, WhatsApp with a fail-closed allowlist
   and safe shell-free cron. The native Android APK code exists in
   the repo —chat, Keystore-encrypted settings, Spanish voice and
-  OCR— but the APK is **not published** because of the stable
-  keystore blocker; on Android today you use Termux or
+  OCR— and the APK is **published and signed with the stable Chase key** (direct download above; uninstall any old APK first, the signature changed)
   Telegram/WhatsApp.
 - **`/goal`, planner and prompt improver**: persistent planned
   goal, plan engine with dependencies and mandatory evidence,
@@ -427,7 +426,7 @@ cmd/chase/     CLI and services (Telegram, WhatsApp, scheduler)
 internal/      110 packages: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
                delegate, gembridge, telegram, whatsapp, updater…
-android/       native APK code (not published yet); same Go binary as libchase.so
+android/       native APK code (published, signed with the stable key); same Go binary as libchase.so
 docs/          bilingual ES/EN docs with images and diagrams
 benchmarks/    reproducible harness and raw data
 examples/      fictional example brain
@@ -572,8 +571,7 @@ for destructive/consequential actions, anti-SSRF, no covert
 shell):
 [docs/sin-filtros-propios.en.md](docs/sin-filtros-propios.en.md).
 
-Declared pending items: **no published APK (keystore
-blocker)**, **ISO/ChaseOS untested on real hardware** (validated
+Declared pending items: **the Android APK is published and signed with the stable key** (direct download above; uninstall any old APK first)
 in a virtual machine); Termux already installed successfully on
 the owner's real OPPO Reno 7a and the diagnosis test on that same
 device is still pending, dedicated WhatsApp number for real
