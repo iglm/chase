@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — 直接APK
 
-**Android：現在の APK は未公開（keystore の壁）。Termux か WhatsApp/Telegram を使用**
+**Android：[⬇️ Chase.apk をダウンロード](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** — APK は Chase の安定キーで署名済み。電話で開き、Android が求めたらブラウザからのインストールを許可してください。
 · すべてのプラットフォームとバージョン：
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | あなたの機器 | ダウンロード | すること |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解凍して`chase.exe setup`を実行；次に`chase.exe` |
-| 🤖 Android（電話） | APK はまだ公開されていません — Termux | Termux か Telegram/WhatsApp を使用 |
+| 🤖 Android（電話） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | ダウンロードしてファイルを開きインストール。古い Chase APK は先にアンインストール |
 | 💾 ポータブルUSB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USBに解凍し、Telegram/Desktopランチャーを開く；ガイド：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USBミニOS | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 最小AlpineとコンソールのChaseでUSBからx86_64 PCを起動；ガイド：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/サーバ | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解凍（または`sudo apt install ./chase-linux-amd64.deb`）して`chase setup` |
@@ -112,8 +112,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 「すべて見る」の後ろにある完全なプロバイダ一覧を含む短い画面です。
 「diagnostica mi celular」は 0 トークンでデバイスをローカルに読み、
 正直な判定と安全な改善計画を示します。会話の糸は、1 ターンで数万
-トークンを燃やすことなく維持されます。APK は keystore の障害のため
-まだ公開されておらず、Android では Termux か Telegram/WhatsApp を使い、
+APK は公開され Chase の安定キーで署名されています（上に直接ダウンロード）。Android では直接インストールするか、Termux か Telegram/WhatsApp を使い続けられます。
 Termux は所有者の実機 OPPO Reno 7a にすでに正常にインストールされました。
 
 ---
