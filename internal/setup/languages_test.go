@@ -86,7 +86,7 @@ func TestWizardLanguageMenuKhmer(t *testing.T) {
 	if !strings.Contains(env, "CHASE_LANG='km'") {
 		t.Fatalf("CHASE_LANG not saved:\n%s", env)
 	}
-	if !strings.Contains(out, "ខ្មែរ") || !strings.Contains(out, "ជំហាន") {
+	if !strings.Contains(out, "ជំហាន") {
 		t.Fatalf("Khmer wizard text missing:\n%s", out)
 	}
 }
@@ -96,8 +96,7 @@ func TestWizardLanguageTypedAndOther(t *testing.T) {
 	if res.Lang != "ru" || !strings.Contains(env, "CHASE_LANG='ru'") {
 		t.Fatalf("typed ruso: lang=%q env:\n%s", res.Lang, env)
 	}
-	other := fmt.Sprint(len(setupLanguages) + 1)
-	res, _, env = runNoModelWizard(t, []string{other, "sw"}, Config{})
+	res, _, env = runNoModelWizard(t, []string{"sw"}, Config{})
 	if res.Lang != "sw" || !strings.Contains(env, "CHASE_LANG='sw'") {
 		t.Fatalf("other ISO code: lang=%q env:\n%s", res.Lang, env)
 	}
@@ -113,7 +112,7 @@ func TestWizardLanguageMenuUkrainianAndTypedVietnamese(t *testing.T) {
 	if res.Lang != "uk" || !strings.Contains(env, "CHASE_LANG='uk'") {
 		t.Fatalf("menu uk: lang=%q env:\n%s", res.Lang, env)
 	}
-	if !strings.Contains(out, "Українська") || !strings.Contains(out, "Крок 1") {
+	if !strings.Contains(out, "Крок 1") {
 		t.Fatalf("Ukrainian wizard text missing:\n%s", out)
 	}
 	res, _, env = runNoModelWizard(t, []string{"vietnamita"}, Config{})

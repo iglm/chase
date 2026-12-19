@@ -173,7 +173,7 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 	input := strings.Join([]string{
 		"s",                          // reconfigurar
 		"99",                         // proveedor inválido
-		"24",                         // otro OpenAI-compatible
+		"4",                          // Custom
 		"http://evil.example.com/v1", // URL inválida (http no local)
 		"https://api.example.com/v1",
 		"modelo-barato",
