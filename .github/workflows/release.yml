@@ -204,7 +204,9 @@ jobs:
     # APK bloqueado por keystore no bloquea instaladores: se espera
     # a android para incluir el APK si existe, pero publish corre
     # igual si android falla, siempre que build haya pasado.
-    needs: [build, android]
+    # Sin keystore estable el APK no se firma y ese trabajo
+    # falla a proposito; no debe bloquear los instaladores.
+    needs: [build]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
