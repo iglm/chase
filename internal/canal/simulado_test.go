@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 func agentePrueba(t *testing.T) *agent.Agent {
@@ -15,6 +16,7 @@ func agentePrueba(t *testing.T) *agent.Agent {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	return a
 }
 

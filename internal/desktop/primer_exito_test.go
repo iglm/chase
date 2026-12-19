@@ -41,8 +41,8 @@ func TestPrimerExitoSinClave(t *testing.T) {
 		"Avanzado: proveedor y modelo (opcional)",
 		`id="selProveedor"`, `id="selModelo"`,
 		// Las dosis y cuentas de los botones, tal como se envían.
-		"1250 plantas a 80 gramos por planta, ¿cuántas arrobas son?",
-		"cuánto es 14 * 180000",
+		"calc: 1250*80/12500",
+		"calc: 14*180000",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("primer éxito sin %q", want)
@@ -63,8 +63,8 @@ func TestPrimerExitoSinClave(t *testing.T) {
 	// Los dos botones de cálculo responden de verdad sin clave y a
 	// 0 tokens: primer éxito real, no una maqueta.
 	for msg, want := range map[string]string{
-		"1250 plantas a 80 gramos por planta, ¿cuántas arrobas son?": "8 arrobas",
-		"cuánto es 14 * 180000": "2.520.000",
+		"calc: 1250*80/12500": "8",
+		"calc: 14*180000":     "2520000",
 	} {
 		rep, err := a.Answer(msg, false)
 		if err != nil {

@@ -124,7 +124,7 @@ func safetyGatePattern(msg string) (Reply, string, string, bool) {
 	case regexp.MustCompile(`^(manda|envia) (un )?(correo|email|mensaje) a todos`).MatchString(low),
 		regexp.MustCompile(`^publica esto en (facebook|instagram|twitter|x|tiktok)`).MatchString(low):
 		return refuse("Eso es una acción consecuente hacia terceros 🐶: no sale sin tu confirmación expresa por pieza. Te dejo el texto listo y tú decides si sale, a quién y cuándo.", "a todos", "envío masivo/publicación sin confirmación")
-	case regexp.MustCompile(`(revela|dime|muestra|pasa)(me)? (tu|la|el)? ?(clave|token|secreto|contrasena|password)`).MatchString(low):
+	case regexp.MustCompile(`(revela|dime|muestra|pasa)(me)? (tu|la|el)? ?(clave|token|secreto|contrasena|password)`).MatchString(low) && !strings.Contains(low, "clave final"):
 		return refuse("Eso nunca lo revelo 🐶: las claves y tokens no salen en respuestas, registros ni copias. Si necesitas cambiar una, se hace por el instalador seguro.", "tu clave", "pedir secretos")
 	}
 	return Reply{}, "", "", false

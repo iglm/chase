@@ -71,7 +71,7 @@ func TestBridgeDisabledFallsBackLocal(t *testing.T) {
 	}
 	// Nil bridge: ordinary deterministic flow untouched.
 	a2 := testAgent(t, nil)
-	rep, err = a2.Answer("¿qué hora es?", false)
+	rep, err = a2.Answer("/hora", false)
 	if err != nil || rep.Route != "deterministic" {
 		t.Fatalf("local flow broken: %+v %v", rep, err)
 	}

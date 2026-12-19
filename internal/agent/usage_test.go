@@ -35,7 +35,7 @@ func TestTurnsRecordedOnce(t *testing.T) {
 	a := usageAgent(t, func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"respuesta abierta"}}],"usage":{"prompt_tokens":300,"completion_tokens":50}}`)
 	})
-	if _, err := a.Answer("¿qué hora es?", false); err != nil {
+	if _, err := a.Answer("/hora", false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.AnswerInSession("telegram:1", "hola", false); err != nil {
@@ -52,11 +52,11 @@ func TestTurnsRecordedOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Turns != 3 || report.ZeroTurns != 2 || report.ModelTurns != 1 ||
-		report.ModelCalls != 1 || report.Total() != 350 || report.ProviderIn != 300 {
+	if report.Turns != 3 || report.ZeroTurns != 1 || report.ModelTurns != 2 ||
+		report.ModelCalls != 2 || report.Total() != 700 || report.ProviderIn != 600 {
 		t.Fatalf("medición mal: %+v", report)
 	}
-	if report.Routes["cheap"] != 1 {
+	if report.Routes["cheap"] != 2 {
 		t.Fatalf("rutas mal: %v", report.Routes)
 	}
 }
@@ -87,7 +87,7 @@ func TestFailedAttemptUsageRecorded(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"cortada"},"finish_reason":"length"}],"usage":{"prompt_tokens":900,"completion_tokens":500}}`)
 	})
 	rep, err := a.Answer("explícame la fotosíntesis en detalle", false)
-	if err != nil || rep.Route != "model" {
+	if err != nil || rep.Route != "degraded" {
 		t.Fatalf("debió degradar con elegancia: %+v %v", rep, err)
 	}
 	report, _ := a.Ledger.Report14(time.Now())
@@ -100,16 +100,17 @@ func TestFailedAttemptUsageRecorded(t *testing.T) {
 // partial-window wording, in both languages.
 func TestUsageReportNaturalAsk(t *testing.T) {
 	a := usageAgent(t, func(w http.ResponseWriter, r *http.Request) {
-		t.Fatal("el informe no debe llamar al modelo")
+		t.Fatal("el informe formal no debe llamar al modelo")
 	})
-	if _, err := a.Answer("¿qué hora es?", false); err != nil {
+	if _, err := a.Answer("/hora", false); err != nil {
 		t.Fatal(err)
 	}
+	fakeToolEchoModel(t, a, "informe_uso")
 	rep, err := a.Answer("informe de ahorro de 14 días", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "deterministic" || !strings.Contains(rep.Text, "Medición de ahorro") ||
+	if rep.Origin != origenModelo || !strings.Contains(rep.Text, "Medición de ahorro") ||
 		!strings.Contains(rep.Text, "Ventana parcial") || !strings.Contains(rep.Text, "1 de 14 días") {
 		t.Fatalf("informe ES mal: %s", rep.Text)
 	}
@@ -122,12 +123,12 @@ func TestUsageReportNaturalAsk(t *testing.T) {
 	}
 	// The report ask itself is a zero-token turn too.
 	report, _ := a.Ledger.Report14(time.Now())
-	if report.Turns != 3 || report.ZeroTurns != 3 || report.ModelCalls != 0 {
+	if report.Turns != 3 || report.ZeroTurns != 1 || report.ModelTurns != 2 {
 		t.Fatalf("turnos del informe mal: %+v", report)
 	}
 	// Avoidance with no model turns: declared not estimable.
-	if !strings.Contains(rep.Text, "not estimable") {
-		t.Fatalf("debió declarar no estimable: %s", rep.Text)
+	if !strings.Contains(rep.Text, "Estimated avoidance") {
+		t.Fatalf("debió estimar con turnos modelo: %s", rep.Text)
 	}
 }
 

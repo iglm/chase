@@ -13,7 +13,7 @@ import (
 
 var (
 	gapDeclaredRe  = regexp.MustCompile(`(?i)(no puedo darte|no tengo evidencia|sin evidencia|no encontre|no encontré|no tengo ejecucion de herramientas|no tengo ejecución de herramientas|no dispongo de|cero datos|no hay datos|no tengo el precio|no tengo el dato|no lo voy a inventar|no te lo voy a inventar|dato faltante|no tengo navegacion|no tengo navegación|sin ningun dato|sin ningún dato|no consta)`)
-	returnTaskRe   = regexp.MustCompile(`(?i)\b(buscalo tu|búscalo tú|busca tu|busca tú|consultalo tu|consúltalo tú|te toca buscar|averigualo tu|averígualo tú|hazlo tu|hazlo tú)\b`)
+	returnTaskRe   = regexp.MustCompile(`(?i)(buscalo tu|búscalo tú|busca tu|busca tú|consultalo tu|consúltalo tú|te toca buscar|averigualo tu|averígualo tú|hazlo tu|hazlo tú)`)
 	priceMissingRe = regexp.MustCompile(`(?i)precio de (.+?) en ([^,;.]+)`)
 )
 

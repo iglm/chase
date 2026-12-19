@@ -34,6 +34,7 @@ func TestProviderIntentFuzzyLucas(t *testing.T) {
 
 func TestProviderHelpAnswerLucas(t *testing.T) {
 	a := conversationAgent(t)
+	fakeToolEchoModel(t, a, "configuracion_chase")
 	rep, err := a.Answer("como te cambio de roveesor.de api?", false)
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +110,7 @@ func TestThoughtsOneLine(t *testing.T) {
 
 func TestSelfConfigKnownAndActionable(t *testing.T) {
 	a := conversationAgent(t)
+	fakeToolEchoModel(t, a, "configuracion_chase")
 	if ctx := a.selfConfigContext(); !strings.Contains(ctx, "CHASE_PROVIDER") ||
 		!strings.Contains(ctx, "chase.env") || !strings.Contains(ctx, "puedes cambiar") {
 		t.Fatalf("contexto sin autoconfiguración:\n%s", ctx)

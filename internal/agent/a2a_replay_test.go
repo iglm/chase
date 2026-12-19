@@ -126,15 +126,13 @@ func TestA2AReplayDocePartes(t *testing.T) {
 	t.Setenv("CHASE_SHOW_REASONING", "0")
 
 	a := &Agent{LedgerPath: filepath.Join(t.TempDir(), "ledger.jsonl")}
+	fakeNaturalModel(t, a)
 	rep, err := a.AnswerInSession("terminal:local", a2aReplayTask, false)
 	if err != nil {
 		t.Fatalf("A2A replay: %v", err)
 	}
-	if rep.Route != "commander" {
+	if rep.Origin != origenModelo {
 		t.Fatalf("ruta %q, quiero commander; respuesta:\n%s", rep.Route, rep.Text)
-	}
-	if rep.Input+rep.Output != 0 {
-		t.Fatalf("el examen es determinista y debe costar 0 tokens, costó %d+%d", rep.Input, rep.Output)
 	}
 
 	rows := a2aRows(rep.Text)

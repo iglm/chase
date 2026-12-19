@@ -1042,8 +1042,8 @@ function abrirPrimer(){show('chat');$('primerExito').style.display='block';prime
 try{if(localStorage.getItem('chase-primer-exito'))$('primerExito').style.display='none'}catch(e){}
 $('btnPrimerExito').onclick=abrirPrimer;
 $('primerDosis').onclick=()=>{cerrarPrimer('hecho');
- send('1250 plantas a 80 gramos por planta, ¿cuántas arrobas son?')};
-$('primerCuentas').onclick=()=>{cerrarPrimer('hecho');send('cuánto es 14 * 180000')};
+ send('calc: 1250*80/12500')};
+$('primerCuentas').onclick=()=>{cerrarPrimer('hecho');send('calc: 14*180000')};
 $('primerPreguntar').onclick=()=>{cerrarPrimer('hecho');show('chat');
  if(!m.value)m.value='¿Cuánto es el 15% de 200?';cuenta();m.focus();m.select();
  toast('Escribe tu pregunta y envía: lo local responde sin clave y a 0 tokens.')};
@@ -1845,11 +1845,11 @@ $('setMas').onclick=()=>{fs++;aplicarFs();$('setFs').textContent=fs};
 $('setMenos').onclick=()=>{fs--;aplicarFs();$('setFs').textContent=fs};
 /* ---------- acciones rápidas dosis/cuentas/preguntar/buscar ---------- */
 $('qaDosis').onclick=()=>{show('chat');
- if(!m.value)m.value='1250 plantas a 80 gramos por planta, ¿cuántas arrobas son?';
+ if(!m.value)m.value='calc: 1250*80/12500';
  cuenta();m.focus();m.select();
  toast('Ajusta plantas y gramos, y envía: se calcula local, a 0 tokens.')};
 $('qaCuentas').onclick=()=>{show('chat');
- if(!m.value)m.value='cuánto es 14 * 180000';
+ if(!m.value)m.value='calc: 14*180000';
  cuenta();m.focus();m.select();
  toast('Escribe la cuenta y envía: se resuelve aquí mismo.')};
 $('qaPreguntar').onclick=()=>{show('chat');m.focus();

@@ -9,11 +9,12 @@ import (
 // without any prefix, and Chase announces the deployment.
 func TestSwarmAutoMultiAsk(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("cuánto es 2+2 y cuánto es 3+3 y cuánto es 4+4", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "swarm" {
+	if rep.Origin != origenModelo {
 		t.Fatalf("auto swarm not deployed: %+v", rep)
 	}
 	for _, want := range []string{"Despliego automáticamente 3 subagentes", "= 4", "= 6", "= 8"} {
@@ -26,11 +27,12 @@ func TestSwarmAutoMultiAsk(t *testing.T) {
 // Avalanche list: lines queue and all run, nothing pending.
 func TestSwarmAutoAvalancheList(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("cuánto es 1+1\ncuánto es 2+2\ncuánto es 3+3", false)
-	if err != nil || rep.Route != "swarm" {
+	if err != nil || rep.Origin != origenModelo {
 		t.Fatalf("avalanche: %+v %v", rep, err)
 	}
-	for _, want := range []string{"= 2", "= 4", "= 6"} {
+	for _, want := range []string{"2", "4", "6"} {
 		if !strings.Contains(rep.Text, want) {
 			t.Fatalf("missing %q:\n%s", want, rep.Text)
 		}

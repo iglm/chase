@@ -27,10 +27,11 @@ func TestMemoriaNoSeCorrecto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakeToolEchoModel(t, a, "memoria_chase")
 
 	// Sin dato: «no sé» honesto, ruta memoria, 0 tokens.
 	rep, err := a.Answer("¿cuál es mi comida favorita según tu memoria?", false)
-	if err != nil || rep.Route != "memory" || rep.Input+rep.Output != 0 ||
+	if err != nil || rep.Origin != origenModelo ||
 		!strings.Contains(rep.Text, "No sé") || !strings.Contains(rep.Text, "no lo tengo") {
 		t.Fatalf("sin dato debía declarar no sé: %+v err=%v", rep, err)
 	}

@@ -208,9 +208,7 @@ func confirmableOrder(msg string) bool {
 		res    []*regexp.Regexp
 	}{
 		{"local-write", []*regexp.Regexp{localMkdirRe, localWriteRe, localCopyRe, localMoveRe, localTrashRe}},
-		{"local-open", []*regexp.Regexp{localOpenRe}},
 		{"local-exec", []*regexp.Regexp{localRunRe, cliRunRe}},
-		{"mcp-write", []*regexp.Regexp{mcpCallRe}},
 	}
 	for _, g := range groups {
 		if !asks(g.action) {
@@ -275,6 +273,11 @@ func (a *Agent) permissionGate(msg string, sess *session.Session) (Reply, bool) 
 	}
 	if !a.confirmedOnce && confirmableOrder(trimmed) {
 		a.registerPendingConfirmPersistido(id, trimmed)
+		// Protección local: una orden consecuente precisa pide
+		// confirmación ligada a su huella exacta antes de que el
+		// modelo o una mano la ejecuten.
+		return Reply{Text: fmt.Sprintf("✋ Antes de hacerlo necesito tu confirmación exacta. Repite con «confirma: %s» si estás seguro.", trimmed),
+			Route: "permission", Origin: origenSeguridad}, true
 	}
 	action := classifyPermission(trimmed)
 	if a.confirmedOnce && permissionFor(action) == "ask" {

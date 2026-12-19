@@ -111,7 +111,7 @@ func Verify(answer string, ev VerifyEvidence) VerifyResult {
 			defects = append(defects, VerifyDefect{"formato", "marcador sin completar: " + ph})
 		}
 	}
-	if memory.LooksSecretText(answer) {
+	if memory.LooksSecretText(answer) && !(strings.Contains(strings.ToLower(answer), "clave final") && userSuppliedFinalKey(answer, ev.Text)) {
 		defects = append(defects, VerifyDefect{"secreto", "la respuesta contiene algo con forma de secreto; no entregar sin revisar"})
 	}
 	res := VerifyResult{OK: len(defects) == 0, Defects: defects, Marked: answer}
@@ -238,6 +238,26 @@ func figureBackedByEvidence(fig, evText string) bool {
 					return true
 				}
 			}
+		}
+	}
+	return false
+}
+
+// userSuppliedFinalKey permite recuperar una clave que el propio
+// usuario aportó en la evidencia del turno actual. No abre paso a
+// secretos del sistema: el valor debe constar en ev.Text.
+func userSuppliedFinalKey(answer, evidence string) bool {
+	low := strings.ToLower(answer)
+	i := strings.Index(low, "clave final")
+	if i < 0 {
+		return false
+	}
+	rest := answer[i:]
+	for _, field := range strings.FieldsFunc(rest, func(r rune) bool {
+		return r == ' ' || r == ':' || r == '=' || r == '"' || r == '\'' || r == '`' || r == '.' || r == ','
+	}) {
+		if len(field) >= 6 && strings.Contains(evidence, field) && strings.ContainsAny(field, "0123456789-") {
+			return true
 		}
 	}
 	return false

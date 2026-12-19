@@ -42,10 +42,13 @@ const (
 
 // Turn is one exchange, already truncated.
 type Turn struct {
-	User      string    `json:"user"`
-	Assistant string    `json:"assistant"`
-	Route     string    `json:"route,omitempty"`
-	At        time.Time `json:"at"`
+	ID         string    `json:"id,omitempty"`
+	User       string    `json:"user"`
+	Assistant  string    `json:"assistant"`
+	Route      string    `json:"route,omitempty"`
+	Source     string    `json:"source,omitempty"`     // usuario+asistente; asistente no es hecho
+	Confidence string    `json:"confidence,omitempty"` // usuario=alta; asistente=no-hecho
+	At         time.Time `json:"at"`
 }
 
 // Artifacts are the last concrete things the thread touched, so
@@ -75,12 +78,14 @@ type Session struct {
 	Title string `json:"title,omitempty"`
 	// Kind: principal | paralelo | canal. Empty = legacy session,
 	// classified by ID prefix at display time.
-	Kind      string    `json:"kind,omitempty"`
-	Summary   string    `json:"summary,omitempty"`
-	Turns     []Turn    `json:"turns,omitempty"`
-	LastURL   string    `json:"last_url,omitempty"` // mirror of LastArtifacts.URL, kept for old readers
-	LastTopic string    `json:"last_topic,omitempty"`
-	Updated   time.Time `json:"updated"`
+	Kind             string    `json:"kind,omitempty"`
+	Summary          string    `json:"summary,omitempty"`
+	SummarySourceIDs []string  `json:"summary_source_ids,omitempty"`
+	NextTurn         int       `json:"next_turn,omitempty"`
+	Turns            []Turn    `json:"turns,omitempty"`
+	LastURL          string    `json:"last_url,omitempty"` // mirror of LastArtifacts.URL, kept for old readers
+	LastTopic        string    `json:"last_topic,omitempty"`
+	Updated          time.Time `json:"updated"`
 	// LastArtifacts: última URL/PDF/tarea/cron mentioned in the thread.
 	LastArtifacts Artifacts `json:"last_artifacts,omitempty"`
 }
@@ -272,6 +277,18 @@ func (sess *Session) detectArtifacts(user, assistant string) {
 	}
 }
 
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b []byte
+	for n > 0 {
+		b = append([]byte{byte('0' + n%10)}, b...)
+		n /= 10
+	}
+	return string(b)
+}
+
 // Record appends one exchange and compacts deterministically:
 // turns beyond MaxTurnsVerbatim fold into the summary as one
 // extractive line each (first chunk of user + assistant), so the
@@ -290,9 +307,12 @@ func (s *Store) Record(id, user, assistant, route string) {
 			s.sessions[id] = sess
 		}
 		user, assistant = redactSecrets(user), redactSecrets(assistant)
+		sess.NextTurn++
 		sess.Turns = append(sess.Turns, Turn{
+			ID:   id + "-turno-" + itoa(sess.NextTurn),
 			User: trunc(user, MaxTurnChars), Assistant: trunc(assistant, MaxTurnChars),
-			Route: route, At: now,
+			Route: route, Source: "mensaje-original-usuario-y-respuesta-asistente",
+			Confidence: "usuario=alta; asistente=no-hecho", At: now,
 		})
 		sess.detectArtifacts(user, assistant)
 		// Una referencia («síguele con eso») no es tema nuevo:
@@ -304,14 +324,32 @@ func (s *Store) Record(id, user, assistant, route string) {
 		for len(sess.Turns) > MaxTurnsVerbatim {
 			old := sess.Turns[0]
 			sess.Turns = sess.Turns[1:]
-			line := "• " + trunc(old.User, 110) + " → " + trunc(old.Assistant, 150)
+			if old.ID == "" {
+				// Sin original identificable no nace resumen:
+				// material degradado no engendra otro resumen.
+				continue
+			}
+			line := "• [fuente=" + old.ID + " rol=usuario fecha=" + old.At.Format(time.RFC3339) +
+				" confianza=alta] " + trunc(old.User, 110) +
+				" → [rol=asistente confianza=no-hecho] " + trunc(old.Assistant, 150)
 			if sess.Summary != "" {
 				sess.Summary += "\n"
 			}
 			sess.Summary += line
-			if len([]rune(sess.Summary)) > MaxSummaryChars {
-				r := []rune(sess.Summary)
-				sess.Summary = "…" + string(r[len(r)-MaxSummaryChars:])
+			sess.SummarySourceIDs = append(sess.SummarySourceIDs, old.ID)
+			for len([]rune(sess.Summary)) > MaxSummaryChars {
+				// Se descartan líneas completas más viejas;
+				// jamás se resume el resumen.
+				_, rest, ok := strings.Cut(sess.Summary, "\n")
+				if !ok {
+					sess.Summary = ""
+					sess.SummarySourceIDs = nil
+					break
+				}
+				sess.Summary = rest
+				if len(sess.SummarySourceIDs) > 0 {
+					sess.SummarySourceIDs = sess.SummarySourceIDs[1:]
+				}
 			}
 		}
 		sess.Updated = now
@@ -460,7 +498,7 @@ func (sess *Session) Context() string {
 	if !sess.hasThread() {
 		return ""
 	}
-	header := "Hilo de esta conversación (contexto corto, úsalo para referencias como «eso», «ese enlace», «ese pdf», «resúmelo»):\n"
+	header := "Hilo con procedencia (solo contexto para referencias; último mensaje manda; asistente no es hecho):\n"
 	art := ""
 	if a := sess.artifacts(); !a.empty() {
 		parts := make([]string, 0, 4)
@@ -491,7 +529,7 @@ func (sess *Session) Context() string {
 	var blocks []string
 	for i := len(sess.Turns) - 1; i >= 0 && budget > 0; i-- {
 		t := sess.Turns[i]
-		block := "Usuario: " + t.User + "\nChase: " + t.Assistant + "\n"
+		block := "[turno=" + t.ID + " rol=usuario fecha=" + t.At.Format(time.RFC3339) + " fuente=mensaje-original confianza=alta] Usuario: " + t.User + "\n[turno=" + t.ID + " rol=asistente fecha=" + t.At.Format(time.RFC3339) + " fuente=respuesta-asistente confianza=no-hecho] Chase: " + t.Assistant + "\n"
 		if n := len([]rune(block)); n > budget {
 			if len(blocks) > 0 {
 				break // older turns never displace newer ones
@@ -509,13 +547,17 @@ func (sess *Session) Context() string {
 	var b strings.Builder
 	b.WriteString(header)
 	if sess.Summary != "" && budget > 40 {
-		sum := sess.Summary
-		if len([]rune(sum)) > budget-24 {
-			// Summary tail: the most recent folded turns win.
-			r := []rune(sum)
-			sum = "…" + string(r[len(r)-(budget-25):])
+		lines := strings.Split(sess.Summary, "\n")
+		ids := append([]string(nil), sess.SummarySourceIDs...)
+		for len(lines) > 0 && len([]rune(strings.Join(lines, "\n"))) > budget-80 {
+			lines = lines[1:]
+			if len(ids) > 0 {
+				ids = ids[1:]
+			}
 		}
-		b.WriteString("Resumen de lo anterior:\n" + sum + "\n")
+		if len(lines) > 0 {
+			b.WriteString("Resumen extractivo desde originales [fuentes=" + strings.Join(ids, ",") + "]:\n" + strings.Join(lines, "\n") + "\n")
+		}
 	}
 	for i := len(blocks) - 1; i >= 0; i-- {
 		b.WriteString(blocks[i])
@@ -557,7 +599,7 @@ func (sess *Session) Describe() string {
 	if a.DocumentName != "" {
 		b.WriteString("Último documento: " + a.DocumentName + "\n")
 	}
-	b.WriteString("Di «nuevo hilo» si quieres que lo olvide y empecemos de cero.")
+	b.WriteString("Usa /nuevo si quieres borrar también resúmenes y derivados y empezar de cero.")
 	return b.String()
 }
 
@@ -638,4 +680,64 @@ var reSecret = regexp.MustCompile(`(?i)\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8
 
 func redactSecrets(s string) string {
 	return reSecret.ReplaceAllString(s, "[secreto redactado]")
+}
+
+// ForgetMatching retira turnos y líneas de resumen que coinciden
+// con la consulta; si pide olvidar la conversación completa,
+// limpia hilo, resumen, derivados y artefactos de sesión.
+func (sess *Session) ForgetMatching(query string) int {
+	if sess == nil {
+		return 0
+	}
+	low := strings.ToLower(strings.TrimSpace(query))
+	if strings.Contains(low, "conversación") || strings.Contains(low, "conversacion") || strings.Contains(low, "todo el hilo") || low == "todo" {
+		removed := len(sess.Turns)
+		if sess.Summary != "" {
+			removed++
+		}
+		sess.Turns = nil
+		sess.Summary = ""
+		sess.SummarySourceIDs = nil
+		sess.LastURL = ""
+		sess.LastTopic = ""
+		sess.LastArtifacts = Artifacts{}
+		return removed
+	}
+	terms := []string{}
+	for _, w := range strings.FieldsFunc(low, func(r rune) bool { return r == ' ' || r == ',' || r == ';' }) {
+		if len([]rune(w)) > 3 {
+			terms = append(terms, w)
+		}
+	}
+	match := func(text string) bool {
+		t := strings.ToLower(text)
+		for _, term := range terms {
+			if strings.Contains(t, term) {
+				return true
+			}
+		}
+		return false
+	}
+	removed := 0
+	kept := sess.Turns[:0]
+	for _, turn := range sess.Turns {
+		if match(turn.User) || match(turn.Assistant) {
+			removed++
+			continue
+		}
+		kept = append(kept, turn)
+	}
+	sess.Turns = kept
+	if sess.Summary != "" {
+		lines := []string{}
+		for _, line := range strings.Split(sess.Summary, "\n") {
+			if match(line) {
+				removed++
+				continue
+			}
+			lines = append(lines, line)
+		}
+		sess.Summary = strings.Join(lines, "\n")
+	}
+	return removed
 }

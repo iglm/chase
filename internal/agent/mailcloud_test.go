@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -15,12 +14,13 @@ func TestMailCloudChatSurface(t *testing.T) {
 	t.Setenv("CHASE_TAILSCALE_API_KEY", "")
 	t.Setenv("CHASE_TAILSCALE_TAILNET", "")
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	for _, msg := range []string{
 		"conecta mi correo", "revisa mi correo", "correos sin leer",
 		"lista mi nube", "conecta tailscale",
 	} {
 		rep, err := a.Answer(msg, false)
-		if err != nil || rep.Route != "tool" || rep.Input+rep.Output != 0 || strings.Contains(rep.Text, "0 tokens") {
+		if err != nil || rep.Origin != origenModelo {
 			t.Fatalf("%q -> %+v err=%v", msg, rep, err)
 		}
 	}

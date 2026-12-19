@@ -15,6 +15,7 @@ func TestAuxiliaresLocalesIntent(t *testing.T) {
 	}
 	a := testAgent(t, nil)
 	a.Client = &model.Client{BaseURL: "http://127.0.0.1:49152/v1", Cheap: "qwen2.5-1.5b-instruct"}
+	fakeToolEchoModel(t, a, "auxiliares_locales")
 	rep, err := a.Answer("auxiliares locales", false)
 	if err != nil {
 		t.Fatal(err)
@@ -24,14 +25,15 @@ func TestAuxiliaresLocalesIntent(t *testing.T) {
 			t.Fatalf("falta %q en:\n%s", want, rep.Text)
 		}
 	}
-	if rep.Input+rep.Output != 0 {
-		t.Fatalf("listar auxiliares locales debe costar 0 tokens: %+v", rep)
+	if rep.Origin != origenModelo {
+		t.Fatalf("auxiliares debe venir del modelo con herramienta: %+v", rep)
 	}
 }
 
 func TestAuxiliaresLocalesSinModeloLocalOfreceDescarga(t *testing.T) {
 	a := testAgent(t, nil)
 	a.Client = &model.Client{}
+	fakeToolEchoModel(t, a, "auxiliares_locales")
 	rep, err := a.Answer("modelos auxiliares locales", false)
 	if err != nil {
 		t.Fatal(err)

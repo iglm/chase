@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/web"
 )
@@ -173,7 +172,7 @@ func TestToolFirstToolsTry(t *testing.T) {
 // honest memory fallback, and opinion stays conversational.
 func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 	a := conversationAgent(t)
-	a.Client = &model.Client{Cheap: "deepseek-v4.1-flash"} // sin endpoint ni clave: no hay red posible
+	fakeNaturalModel(t, a)
 	a.Web = &web.Client{NoDefaultSearch: true}
 
 	toolCases := map[string]string{
@@ -189,7 +188,7 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Answer(%q): %v", msg, err)
 		}
-		if rep.Route != "tool" || rep.Input+rep.Output != 0 || !strings.Contains(rep.Text, want) {
+		if rep.Origin != origenModelo || !strings.Contains(rep.Text, want) {
 			t.Errorf("Answer(%q) = ruta %q, %d+%d tokens, %q; esperaba ruta tool, 0 tokens, con %q",
 				msg, rep.Route, rep.Input, rep.Output, rep.Text, want)
 		}
@@ -202,8 +201,7 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route == "web" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "no tengo modelo configurado") {
+	if rep.Route == "web" || rep.Origin != origenModelo {
 		t.Fatalf("factual común sin modelo: %+v", rep)
 	}
 
@@ -214,8 +212,8 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "web" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "sin motores (búsqueda apagada)") ||
+	if rep.Origin != origenModelo ||
+		!strings.Contains(rep.Text, "búsqueda web está apagada") ||
 		strings.Contains(rep.Text, "Esto sí lo tengo en la memoria") {
 		t.Fatalf("explícita con web apagada: %+v", rep)
 	}
@@ -226,8 +224,7 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route == "tool" || rep.Route == "web" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "no tengo modelo configurado") {
+	if rep.Route == "tool" || rep.Route == "web" || rep.Origin != origenModelo {
 		t.Fatalf("opinión sin modelo: %+v", rep)
 	}
 }

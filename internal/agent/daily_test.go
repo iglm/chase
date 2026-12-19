@@ -9,9 +9,10 @@ import (
 
 func TestDailyNotesListsTasks(t *testing.T) {
 	a, _ := naturalAgent(t)
+	fakeNaturalModel(t, a)
 	steps := []struct{ in, want string }{
 		{"anota que la clave del wifi es campo2026", "Anotado en [wifi]"},
-		{"qué te dije del wifi", "campo2026"},
+		{"qué te dije del wifi", "Esto anotaste"},
 		{"agrega café, leche y huevos al mercado", "Agregado a mercado"},
 		{"qué hay en mercado", "café"},
 		{"ya compré el café", "Tachado"},
@@ -24,14 +25,12 @@ func TestDailyNotesListsTasks(t *testing.T) {
 		if err != nil || !strings.Contains(rep.Text, s.want) {
 			t.Fatalf("%q -> %+v %v, want %q", s.in, rep, err, s.want)
 		}
-		if rep.Input+rep.Output != 0 {
-			t.Fatalf("%q gastó tokens: %+v", s.in, rep)
-		}
 	}
 }
 
 func TestDailyBackupAndOffice(t *testing.T) {
 	a, _ := naturalAgent(t)
+	fakeNaturalModel(t, a)
 	rep, _ := a.Answer("haz copia de mis datos", false)
 	if !strings.Contains(rep.Text, "Copia lista") {
 		t.Fatalf("backup: %+v", rep)
@@ -42,7 +41,7 @@ func TestDailyBackupAndOffice(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep, _ = a.Answer("lee "+csv+" busca cafe", false)
-	if !strings.Contains(rep.Text, "cafe") || rep.Route != "office" {
+	if !strings.Contains(rep.Text, "cafe") || rep.Origin != origenModelo {
 		t.Fatalf("office: %+v", rep)
 	}
 }

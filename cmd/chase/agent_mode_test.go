@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 func TestAgentJSONLMultiTurno(t *testing.T) {
@@ -13,6 +14,7 @@ func TestAgentJSONLMultiTurno(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	in := strings.NewReader(
 		"{\"message\":\"convierte 2 cargas a kilos\",\"session\":\"plataforma-1\"}\n" +
 			"{\"message\":\"¿de qué hablamos?\",\"session\":\"plataforma-1\"}\n" +

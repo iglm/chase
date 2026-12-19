@@ -13,6 +13,7 @@ func TestPaquetesNuevosDespacho(t *testing.T) {
 	dir := t.TempDir()
 	a := &Agent{LedgerPath: filepath.Join(dir, "ledger.jsonl")}
 	sess := &session.Session{ID: "s1"}
+	fakeNaturalModel(t, a)
 	cases := []struct{ msg, want string }{
 		{"¿cuánto fertilizante aplico?", "datos"},
 		{"aplica fertilizante en 2 ha a 300 kg/ha, ¿cuánto compro?", "600 kg"},

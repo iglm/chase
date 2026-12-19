@@ -117,7 +117,7 @@ func TestFase3FieldAntesDeDegradar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "memory" || !strings.Contains(rep.Text, "no tengo modelo configurado") {
+	if rep.Route != "degraded" || !strings.Contains(rep.Text, "no tengo modelo configurado") {
 		t.Fatalf("degradación cambiada: %+v", rep)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 type fakeSender struct {
@@ -29,6 +30,7 @@ func testChannel(t *testing.T) (*Channel, *fakeSender) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	ch := New(Config{AllowedNumbers: ParseAllowedNumbers("+57 300 111 2233"), VerifyToken: "vt"}, a)
 	fs := &fakeSender{}
 	ch.Sender = fs

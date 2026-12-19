@@ -16,6 +16,7 @@ func TestMetaGoalPlanPrompt(t *testing.T) {
 	if !strings.Contains(rep.Text, "vender el libro") {
 		t.Fatalf("goal summary: %s", rep.Text)
 	}
+	fakeNaturalModel(t, a)
 	rep, _ = a.Answer("planifica: analizar costos de cafe en una tabla", false)
 	if !strings.Contains(rep.Text, "Plan antes de ejecutar") {
 		t.Fatalf("plan: %s", rep.Text)

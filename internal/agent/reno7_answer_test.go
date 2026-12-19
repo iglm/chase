@@ -51,11 +51,12 @@ func TestReno7NoSecuestra(t *testing.T) {
 // por Answer y sale la guía, sin modelo ni red.
 func TestReno7EnFlujoCompleto(t *testing.T) {
 	a := &Agent{LedgerPath: t.TempDir() + "/ledger.jsonl"}
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("mi reno7 está lento y se llena el almacenamiento, limpieza segura paso a paso", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "reno7-guia" || !strings.Contains(rep.Text, "Respaldo primero") {
+	if rep.Origin != origenModelo || !strings.Contains(rep.Text, "Respaldo primero") {
 		t.Fatalf("route=%q text=%q", rep.Route, rep.Text)
 	}
 }

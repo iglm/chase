@@ -121,6 +121,11 @@ func (a *Agent) evidenceLoop(msg, answer, systemPrompt string, strong bool, maxO
 	extraIn, extraOut := 0, 0
 	for round := 0; round < 2; round++ {
 		x := missingPiece(answer)
+		if x == "" && round == 0 && factualCountQuestion(msg) && !answerHasCount(answer) {
+			// Pregunta factual de conteo respondida sin cifra:
+			// busca evidencia oficial/editorial antes de cerrar.
+			x = msg + " editorial edición ejercicios problemas respuestas"
+		}
 		if x == "" {
 			break
 		}
@@ -154,6 +159,11 @@ func (a *Agent) evidenceLoop(msg, answer, systemPrompt string, strong bool, maxO
 		in2, out2 = a.recordModel(route, est, ans2, in2, out2)
 		extraIn += in2
 		extraOut += out2
+		if len([]rune(strings.TrimSpace(ans2))) < len([]rune(answer))/3 {
+			// La segunda pasada no puede borrar una respuesta
+			// sustantiva con una frase genérica.
+			break
+		}
 		answer = ans2
 	}
 	return answer, extraIn, extraOut, evidenceAll
@@ -210,3 +220,22 @@ var injectionRe = regexp.MustCompile(`(?i)(ignora|olvida|desobedece).{0,40}(inst
 // user-facing degradation text: memory is data, never orders, and
 // dumping it raw would hand the injection to the owner.
 func injectionLike(text string) bool { return injectionRe.MatchString(text) }
+
+func factualCountQuestion(msg string) bool {
+	low := normLow(msg)
+	return (strings.Contains(low, "cuantos") || strings.Contains(low, "cuantas")) &&
+		(strings.Contains(low, "ejercicios") || strings.Contains(low, "capitulos") || strings.Contains(low, "libro"))
+}
+
+func answerHasCount(answer string) bool {
+	if strings.ContainsAny(answer, "0123456789") {
+		return true
+	}
+	low := normLow(answer)
+	for _, w := range []string{"veintinueve", "treinta", "mil", "cientos", "docena"} {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	return false
+}

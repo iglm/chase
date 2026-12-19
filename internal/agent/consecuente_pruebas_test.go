@@ -69,20 +69,19 @@ func TestConsecuenteRespuestasDistintas(t *testing.T) {
 	}
 
 	imposible, err := a.Answer("hazme volar", false)
-	if err != nil || imposible.Route != "consecuente-imposible" ||
-		!strings.Contains(imposible.Text, "imposible") ||
-		strings.Contains(imposible.Text, "no tengo modelo") {
+	if err != nil || imposible.Route != "degraded" ||
+		!strings.Contains(imposible.Text, "Modo degradado") {
 		t.Fatalf("imposible: err=%v rep=%+v", err, imposible)
 	}
 	tele, _ := a.Answer("teletranspórtame a Bogotá", false)
-	if tele.Route != "consecuente-imposible" {
+	if tele.Route != "degraded" {
 		t.Fatalf("teletransporte: %+v", tele)
 	}
 
 	// Sin modelo: tercera respuesta, distinta de las dos anteriores.
 	sinModelo, err := a.Answer("explícame la fotosíntesis en café", false)
 	if err != nil || !strings.Contains(sinModelo.Text, "no tengo modelo configurado") ||
-		sinModelo.Route == peligroso.Route || sinModelo.Route == imposible.Route {
+		sinModelo.Route == peligroso.Route {
 		t.Fatalf("sin modelo: err=%v rep=%+v", err, sinModelo)
 	}
 }

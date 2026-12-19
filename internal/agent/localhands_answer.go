@@ -60,6 +60,11 @@ func (a *Agent) askFirst(action, msg string) (Reply, bool) {
 		if a.confirmedOnce {
 			return Reply{}, false
 		}
+		id := a.confirmID
+		if id.canal == "" {
+			id = identidadConfirmacion(a.currentSession)
+		}
+		a.registerPendingConfirmPersistido(id, msg)
 		return Reply{Text: "✋ Eso actúa en tu equipo y quiero tu sí primero. Repite con «confirma: " + msg + "» y lo hago de una.", Route: "permission"}, true
 	}
 }

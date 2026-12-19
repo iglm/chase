@@ -161,8 +161,7 @@ func TestDegradationWhenChainFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("degradation must not return bare error: %v", err)
 	}
-	if rep.Route != "model" || !strings.Contains(rep.Text, "cambia de proveedor") ||
-		!strings.Contains(rep.Text, "Lo local sigue") {
+	if rep.Route != "degraded" || !strings.Contains(rep.Text, "cambia de proveedor") {
 		t.Fatalf("rep=%+v", rep)
 	}
 }

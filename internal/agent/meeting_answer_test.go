@@ -7,6 +7,7 @@ import (
 
 func TestMeetingNaturalLanguageSimulatedSpanish(t *testing.T) {
 	a := &Agent{Cerebro: t.TempDir()}
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("empieza reunión", false)
 	if err != nil || !strings.Contains(rep.Text, "consentimiento") {
 		t.Fatalf("consent gate: %v %+v", err, rep)

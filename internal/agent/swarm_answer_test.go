@@ -8,11 +8,12 @@ import (
 // Parallel local tools: several at once, 0 tokens, order kept.
 func TestSwarmParallelToolsZeroTokens(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("en paralelo: cuánto es 2+2; cuánto es el 15% de 200; cuánto es (15+5)*3", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "swarm" || rep.Input+rep.Output != 0 {
+	if rep.Origin != origenModelo {
 		t.Fatalf("route/tokens: %+v", rep)
 	}
 	for _, want := range []string{"3 trabajos en paralelo", "= 4", "es 30", "= 60", "3 subtareas con herramienta local"} {
@@ -55,8 +56,9 @@ func TestSwarmNoNesting(t *testing.T) {
 
 func TestSwarmHelpAndSingleAndNoHijack(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("¿qué es swarm?", false)
-	if err != nil || rep.Route != "swarm" || !strings.Contains(rep.Text, "en paralelo:") {
+	if err != nil || rep.Origin != origenModelo || !strings.Contains(rep.Text, "en paralelo:") {
 		t.Fatalf("help: %+v %v", rep, err)
 	}
 	rep, err = a.Answer("subagentes: cuánto es 2+2", false)
@@ -77,6 +79,7 @@ func TestSwarmHelpAndSingleAndNoHijack(t *testing.T) {
 // deterministic calculation runs in Go and enters the synthesis.
 func TestSwarmMixedMemoryCalcDeterministic(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("Busca en tu memoria qué sabes de cosecha selectiva, cruza eso con un cálculo: si una hectárea rinde 38 cargas y tengo 4 hectáreas, ¿cuántas cargas espero? No inventes fuentes.", false)
 	if err != nil {
 		t.Fatal(err)
@@ -98,6 +101,7 @@ func TestSwarmRecoveryStrategy(t *testing.T) {
 // voz/OCR/correo, sin perder la ayuda base del router.
 func TestGeneralHelpIncludesSwarmAndDeclaredLimits(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	for _, ask := range []string{"/help", "/ayuda", "ayuda", "¿qué puedes hacer?"} {
 		rep, err := a.Answer(ask, false)
 		if err != nil {
@@ -216,6 +220,7 @@ func TestAutoSwarmDependencySplit(t *testing.T) {
 	}
 	// And the full turn runs them in the declared order.
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("primero calcula cuánto es 2+2, después calcula cuánto es 3+3", false)
 	if err != nil {
 		t.Fatal(err)

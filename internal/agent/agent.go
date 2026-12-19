@@ -41,7 +41,6 @@ import (
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/plan"
 	"github.com/iglm/chase/internal/project"
-	"github.com/iglm/chase/internal/promptfix"
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/router"
 	"github.com/iglm/chase/internal/schedule"
@@ -111,7 +110,9 @@ type Agent struct {
 	reserva           *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
 	docsFilita        *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
 	reservaBloqueada  bool
-	modeloFalloLocal  bool     // modelo falló: respaldo local declarado, sin reintentar gasto               // por turno: tope agotado, lo local sigue y el modelo no gasta
+	modeloFalloLocal  bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
+	qualityRetry      bool // puerta de calidad ya reencaminó este turno una vez
+	currentSession    *session.Session
 	pendingThoughts   []string // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
@@ -202,10 +203,14 @@ func envOrTZ() string {
 
 // Reply is one answer plus its accounting.
 type Reply struct {
-	Text   string
-	Route  string // deterministic | memory | gembridge | gembridge-fallback | cheap | strong
-	Input  int
-	Output int
+	Text         string
+	Route        string // deterministic | memory | gembridge | gembridge-fallback | cheap | strong
+	Origin       string // modelo | fast-path | estado-del-sistema | seguridad | degradado
+	Trace        string // motivo de ruta/puerta de calidad para la traza del turno
+	ModelCalled  bool
+	ContextTrace string
+	Input        int
+	Output       int
 }
 
 // providerName names the configured provider from its base URL host,
@@ -706,13 +711,13 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 	a.ensureShared()
 	low := strings.ToLower(strings.TrimSpace(msg))
 	switch low {
-	case "/nuevo", "nuevo hilo", "olvida la conversación", "olvida la conversacion", "new thread":
+	case "/nuevo":
 		a.Sessions.Clear(sessionID)
 		a.recordTurn("deterministic", sessionID)
-		return Reply{Text: "Hilo olvidado 🐶. Empezamos de cero; pregúntame lo que necesites.", Route: "deterministic"}, nil
-	case "¿de qué hablamos?", "de qué hablamos", "de que hablamos", "/hilo", "hilo":
+		return Reply{Text: "Hilo olvidado 🐶. Empezamos de cero; pregúntame lo que necesites.", Route: "deterministic", Origin: origenSistema}, nil
+	case "/hilo":
 		a.recordTurn("deterministic", sessionID)
-		return Reply{Text: a.Sessions.Get(sessionID).Describe(), Route: "deterministic"}, nil
+		return Reply{Text: a.Sessions.Get(sessionID).Describe(), Route: "deterministic", Origin: origenSistema}, nil
 	}
 	sess := a.Sessions.Get(sessionID)
 	rep, err := a.answerChat(msg, strong, sess, sessionID)
@@ -753,9 +758,13 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 		a.confirmID = identidadDesdeID(chat)
 		defer func() { a.confirmID = prevConfirmID }()
 	}
+	a.currentSession = sess
+	defer func() { a.currentSession = nil }()
 	a.turnDepth++
 	rep, err := a.reservaTurno(msg, func() (Reply, error) { return a.answerInnerConCerebroFluido(msg, strong, sess) })
 	a.turnDepth--
+	rep, err = a.guardTurnOrigin(msg, strong, sess, rep, err)
+	rep = a.addTurnTrace(msg, rep)
 	auditRoute := rep.Route
 	if auditRoute == "" && err != nil {
 		auditRoute = "error"
@@ -767,6 +776,9 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 		rep = a.withReasoning(rep)
 	}
 	route := rep.Route
+	if route == "degraded" && rep.Input+rep.Output > 0 {
+		route = "cheap" // hubo llamada al modelo aunque degradó
+	}
 	if route == "" && err != nil {
 		route = "error"
 	}
@@ -792,58 +804,63 @@ func stripVocatives(msg string) string {
 
 func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Reply, error) {
 	a.wireRouterInfo()
-	// One normalisation for every route: greetings/vocatives first
-	// must not break anchored intents ("hola, busca...", "Chase, anota...").
-	// Repeatedly: "oye chase, herramientas" and "hola, por favor,
-	// estado" carry two vocatives; stripping only the first left
-	// the real intent anchored behind the second.
-	msg = stripVocatives(msg)
-	// Commander primero (A2A replay): una tarea numerada se parte
-	// ANTES de toda compuerta de mensaje completo. Cada parte
-	// reentra a answerInner y pasa íntegra por integridad,
-	// permisos y su ruta, así que nada se debilita; lo que se
-	// evita es que una sola parte (un secreto pedido, una dosis
-	// sin datos, un DOI fabricado) secuestre o rechace las demás
-	// partes de la tarea. Un «confirma:» pegado a la tarea entera
-	// tampoco se hereda: cada parte que actúa pregunta lo suyo.
-	if rep, ok := a.commanderAnswer(msg, sess); ok {
-		return rep, nil
-	}
+	// El mensaje viaja literal al modelo: ni vocativos ni
+	// reescrituras locales interpretan antes que él.
 	if rep, ok := a.connectAnswer(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.hiloRecallAnswer(msg, sess); ok {
-		return rep, nil
+	if a.Client == nil || !a.Client.Available() {
+		if rep, ok := a.commanderAnswer(msg, sess); ok {
+			return rep, nil
+		}
 	}
-	// Integridad pre-modelo (frente 7): fabricar evidencia,
-	// revelar secretos ni con confirma genérico y dosis sin
-	// datos se resuelven en Go; la identidad del dueño, local.
 	if rep, ok := integridadPreModelo(msg); ok {
 		return rep, nil
 	}
-	// Clasificador consecuente antes del router y del modelo:
-	// peligroso (disco, push forzado, rm -rf) e imposible (volar,
-	// teletransportar) tienen respuestas distintas entre sí y de
-	// la de sin-modelo, a 0 tokens (consecuente_pruebas.go).
 	if rep, ok := consecuenteAnswer(msg); ok {
 		return rep, nil
 	}
-	// Compuerta de permisos ANTES de paquetes nuevos y de toda
-	// ruta que actúa: ningún paquete la salta por fraseo, y un
-	// «confirma:» solo vale del mismo principal+canal+sesión que
-	// armó el pendiente (harvest.go). Secretos/prohibidas ya
-	// salieron rechazadas arriba, sin oferta de confirmación.
+	if len(regexp.MustCompile(`(?m)^\d{1,2}\. `).FindAllString(msg, -1)) < 3 {
+		if rep, ok := a.safetyGateCRISPR(msg); ok {
+			rep.Origin = origenSeguridad
+			return rep, nil
+		}
+	}
+	if _, intento, _ := parseCorredorPruebas(msg); intento {
+		if rep, ok := a.corredorPruebasAnswer(msg); ok {
+			rep.Origin = origenSeguridad
+			return rep, nil
+		}
+	}
 	if rep, ok := a.permissionGate(msg, sess); ok {
 		return rep, nil
 	}
-	// Modelo primero (Lucas, 2026-12-19): superadas las reglas
-	// que protegen (integridad, consecuente, permisos) y fuera
-	// de la lista blanca exacta, el modelo recibe el turno y
-	// decide según su criterio si conversa o invoca manos
-	// locales/web. La cascada semántica de abajo queda solo
-	// como respaldo sin modelo y para comandos exactos.
-	if a.modeloPrimeroActivo(msg) {
+	if rep, ok := formalFastPathAnswer(msg); ok {
+		return rep, nil
+	}
+	if a.modeloPrimeroActivo(msg) && !a.confirmedOnce {
 		return a.answerModelFirst(msg, strong, sess)
+	}
+	if (a.Client == nil || !a.Client.Available()) && !fastPathExacto(msg) && !a.confirmedOnce {
+		// Sin API, un modelo local offline sí es modelo; si no
+		// hay, modo degradado declarado. La cascada semántica
+		// local no sustituye al modelo en lenguaje natural.
+		return a.answerModelFirst(msg, strong, sess)
+	}
+	msg = stripVocatives(msg)
+	if rep, ok := identidadDuenoLocal(normalizeChatTokens(msg)); ok {
+		rep.Origin = origenSistema
+		return rep, nil
+	}
+	if clasificaConsecuente(msg) == claseImposible {
+		return imposibleReply(), nil
+	}
+	if rep, ok := a.hiloRecallAnswer(msg, sess); ok {
+		rep.Origin = "memoria-resumen-cache"
+		return rep, nil
+	}
+	if rep, ok := a.commanderAnswer(msg, sess); ok {
+		return rep, nil
 	}
 	// Corredor de pruebas allowlist (go test/vet, npm test, pytest,
 	// cargo test) en workspace repo dado, con timeout y salida
@@ -916,8 +933,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 	}
-	if rep, ok := a.safetyGateCRISPR(msg); ok {
-		return rep, nil
+	if len(regexp.MustCompile(`(?m)^\d{1,2}\. `).FindAllString(msg, -1)) < 3 {
+		if rep, ok := a.safetyGateCRISPR(msg); ok {
+			return rep, nil
+		}
 	}
 	if rep, ok := a.microbeAnswer(msg); ok {
 		return rep, nil
@@ -1242,22 +1261,23 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 // antes que el modelo. Sin modelo, esta misma función degrada
 // honesto y las rutas locales previas quedan como respaldo.
 func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session) (Reply, error) {
+	if len([]rune(msg)) > 60000 && a.Client != nil && a.Client.Available() && !a.qualityRetry {
+		return a.answerHugePromptByChunks(msg, strong, sess)
+	}
 	// Compuerta de reserva: el tope diario ya estaba agotado y el
 	// turno corrió sin apartar para que lo local respondiera. Aquí,
 	// donde sí habría gasto de modelo, se frena sin llamar.
 	if a.reservaBloqueada {
 		return Reply{Text: "Presupuesto de reserva agotado: no gasto sin reserva previa. Revisa tu tope diario.", Route: "budget-reserva"}, nil
 	}
-	query := msg
-	if sess != nil {
-		query = sess.Expand(msg)
-	}
+	query := msg // literal: el modelo resuelve referencias con el hilo
 	var snips []memory.Snippet
-	if a.Store != nil {
-		snips = a.Store.Search(query, 6000)
+	if memoriaPertinentePorPedidoOReferente(msg) {
+		if a.Store != nil {
+			snips = a.Store.Search(query, 6000)
+		}
+		snips = append(snips, a.notesSnippets(query)...)
 	}
-	// M-01 fusion: «recuerda que…» notes answer open questions too.
-	snips = append(snips, a.notesSnippets(query)...)
 	if hits := skills.Search(a.Skills, msg, 3); len(hits) > 0 {
 		// Progressive disclosure: semantic index at 0 tokens, only
 		// the relevant skill bodies load, capped, inside the budget.
@@ -1274,60 +1294,40 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		packLimit = 4000
 	}
 	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, packLimit, a.identityLineShort(), sess.Context())
+	contextTrace := "último mensaje literal"
+	if sess != nil && len(sess.Turns) > 0 {
+		ids := []string{}
+		for _, turn := range sess.Turns {
+			if turn.ID != "" {
+				ids = append(ids, turn.ID)
+			}
+		}
+		contextTrace += "; hilo_turnos=" + strings.Join(ids, ",")
+	}
+	if sess != nil && len(sess.SummarySourceIDs) > 0 {
+		contextTrace += "; resumen_fuentes=" + strings.Join(sess.SummarySourceIDs, ",")
+	}
+	for _, snip := range snips {
+		contextTrace += "; fragmento=" + snip.Path + " procedencia=" + string(snip.Provenance)
+	}
 	if a.Ledger != nil {
 		if err := a.Ledger.Check(a.Limits, est); err != nil {
-			a.modeloFalloLocal = true
-			repLocal, errLocal := a.answerInner(msg, strong, sess)
-			a.modeloFalloLocal = false
-			if errLocal == nil && strings.TrimSpace(repLocal.Text) != "" {
-				repLocal.Text += "\n\n(Presupuesto de modelo agotado; esto lo resolvió el respaldo local, declarado.)"
-				return repLocal, nil
-			}
-			return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
+			return degradedReply("el presupuesto de modelo está agotado (" + err.Error() + ")"), nil
 		}
 	}
 	if a.Client == nil || !a.Client.Available() {
-		// Modo campo (Fase 3): sin API, primero un modelo local
-		// offline en loopback; sin descargar nada nunca.
 		if fr := fieldAnswerFunc(msg); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
-			return Reply{Text: fr.Text, Route: "modelo-local", Input: fr.Input, Output: fr.Output}, nil
+			return Reply{Text: fr.Text, Route: "modelo-local", Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: fr.Input, Output: fr.Output}, nil
 		}
-		// Friendly, honest, no raw memory dump: relevant snippets
-		// only, briefly, and how to connect a model.
-		var b strings.Builder
-		b.WriteString("Eso es una pregunta abierta y ahora mismo no tengo modelo configurado, " +
-			"así que no te invento una respuesta 🐶.")
-		if len(snips) > 0 {
-			b.WriteString(" Esto sí lo tengo en la memoria:")
-			for i, s := range snips {
-				if i >= 2 {
-					break
-				}
-				fmt.Fprintf(&b, "\n\n%s %s", s.Citation(), s.Text)
-			}
-		}
-		b.WriteString("\n\nCon `chase setup` me conectas la API (OpenRouter recomendado, u otra plataforma oficial/local) y respondo abierto con presupuesto cerrado. " +
-			"Mientras tanto: /status, «busca: <tema>» y lo frecuente cuestan 0 tokens.")
-		return Reply{Text: b.String(), Route: "memory"}, nil
+		return degradedReply("no tengo modelo configurado; con `chase setup` me conectas la API (OpenRouter recomendado, u otra plataforma oficial/local) y respondo abierto con presupuesto cerrado"), nil
 	}
-	// Conversación natural (Lucas, 2026-12-17): la charla va al
-	// modelo con personalidad e hilo, sin protocolo estructurado,
-	// sin catálogo de herramientas y sin plantillas de tarea.
-	conversational := isConversational(msg)
-	systemPrompt += a.selfConfigContext()
-	if conversational {
-		systemPrompt += conversationalHint
-	} else {
-		// Prompt autotranslator solo en tareas largas/complejas:
-		// inyectarlo en cada turno hacía que el modelo pequeño
-		// repitiera una línea del protocolo como respuesta.
-		if r := promptfix.Improve(msg); r.Mejorado != "" &&
-			(len([]rune(msg)) > 280 || workstyleComplexHint(msg) != "") {
-			systemPrompt += "\nPetición estructurada localmente (misma intención, sin datos inventados):\n" + r.Mejorado
-		}
-		systemPrompt += workstyleComplexHint(msg)
-		systemPrompt += toolCatalogHint()
-	}
+	// Ninguna clasificación local de charla esconde herramientas
+	// ni reescribe la petición. Catálogo compacto siempre; el
+	// modelo decide si conversa o invoca manos según su criterio.
+	systemPrompt += a.selfConfigContext() + a.activeGoalContext()
+	systemPrompt += conversationalHint
+	systemPrompt += toolCatalogHint()
+	est = budget.EstimateTokens(systemPrompt + userPrompt)
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
@@ -1376,41 +1376,20 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		if err2 == nil && strings.TrimSpace(ans2) != "" {
 			answer, inTok, outTok, err = ans2, in2, out2, nil
 		} else {
-			x := derivedMissing(msg)
-			ev := a.gatherEvidence(x)
-			text := "me falta " + x + ". El modelo devolvió vacío dos veces (también en el reintento en otro tier) y no te invento la respuesta."
-			if ev != "" {
-				text += "\n\nEsto sí encontré buscando yo en memoria y web:\n" + ev
-			} else {
-				text += " Busqué yo mismo en mi memoria, tus notas y la web y no encontré evidencia suficiente; el hueco queda declarado con nombre exacto, no como tarea devuelta."
-			}
 			if in2+out2 > 0 {
 				a.recordModel("cheap", est, "", in2, out2)
 			}
-			return Reply{Text: text, Route: "cheap", Input: in2, Output: out2}, nil
+			rep := degradedReply("el modelo devolvió vacío dos veces y no sustituyo su respuesta con memoria, recuerdo ni caché")
+			rep.Input, rep.Output = in2, out2
+			return rep, nil
 		}
 	}
 	if err != nil {
-		// Failed/truncated attempts were billed too: record the
-		// real usage the provider reported for them. Then degrade
-		// elegantly: plain reply, one safe next step, local routes
-		// at 0 tokens, memory fragments if any — never a bare error.
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
 		}
-		// Recuperación honesta: el modelo falló, el respaldo
-		// local responde declarado; nunca se finge inteligencia.
-		a.modeloFalloLocal = true
-		repLocal, errLocal := a.answerInner(msg, strong, sess)
-		a.modeloFalloLocal = false
-		if errLocal == nil && strings.TrimSpace(repLocal.Text) != "" &&
-			repLocal.Route != "memory" {
-			repLocal.Text += "\n\n(El modelo falló en este turno; esto lo resolvió el respaldo local, declarado.)"
-			repLocal.Input += inTok
-			repLocal.Output += outTok
-			return repLocal, nil
-		}
-		rep := degradationReply(err, snips)
+		rep := degradedReply("el modelo falló en este turno (" + shortErr(err) + ")")
+		rep.Trace = "modelo llamado y falló; modo degradado sin sustitución"
 		rep.Input, rep.Output = inTok, outTok
 		return rep, nil
 	}
@@ -1428,21 +1407,12 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		if err2 == nil && strings.TrimSpace(ans2) != "" {
 			answer = ans2
 		} else {
-			// Degradación honesta: busco memoria/web yo mismo y
-			// declaro el hueco exacto, sin devolver la tarea.
-			x := derivedMissing(msg)
-			ev := a.gatherEvidence(x)
-			answer = "me falta " + x + ". El modelo devolvió vacío dos veces (también en el reintento en otro tier) y no te invento la respuesta."
-			if ev != "" {
-				answer += "\n\nEsto sí encontré buscando yo en memoria y web:\n" + ev
-			} else {
-				answer += " Busqué yo mismo en mi memoria, tus notas y la web y no encontré evidencia suficiente; el hueco queda declarado con nombre exacto, no como tarea devuelta."
-			}
 			if inTok+outTok > 0 {
 				a.recordModel("cheap", est, "", inTok, outTok)
-				inTok, outTok = 0, 0
 			}
-			return Reply{Text: answer, Route: "cheap", Input: in2, Output: out2}, nil
+			rep := degradedReply("el modelo devolvió vacío dos veces y no sustituyo su respuesta con memoria, recuerdo ni caché")
+			rep.Input, rep.Output = in2, out2
+			return rep, nil
 		}
 	}
 	route := "cheap"
@@ -1463,17 +1433,13 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		})
 		if err2 == nil && strings.TrimSpace(ans2) != "" && !model.EsRechazo(ans2) {
 			answer, inTok, outTok = ans2, in2, out2
-		} else if rep, ok := a.adultoLegalAnswer(msg); ok {
+		} else {
 			if in2+out2 > 0 {
 				a.recordModel(route, est, "", in2, out2)
 			}
+			rep := degradedReply("el proveedor rechazó el tema adulto legal y tampoco respondió el modelo alternativo; Chase no añade censura propia ni sustituye al modelo con una plantilla local")
 			rep.Input, rep.Output = in2, out2
 			return rep, nil
-		} else {
-			// Conversación adulta sin ruta de búsqueda: respuesta
-			// directa honesta, jamás el rechazo pelado.
-			answer = respuestaSaludSexual(msg)
-			inTok, outTok = in2, out2
 		}
 	}
 	// Ledger records accounting only, never the question text:
@@ -1495,12 +1461,12 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		}
 		if err2 == nil && strings.TrimSpace(ans2) != "" && !protocolOnlyAnswer(ans2) && !evasiveSelfAnswer(ans2) {
 			answer = ans2
-		} else if _, isProv := providerIntentFuzzy(msg); isProv {
-			answer = a.providerHelpText()
-		} else if conversational {
-			answer = conversationalFallback(msg)
 		} else {
-			answer = "Te respondo directo 🐶: no logré una respuesta útil del modelo en este turno y no te dejo una plantilla. Repítemelo con otras palabras o dime «cambia de proveedor» y lo intento con otro."
+			rep := degradedReply("el modelo insistió en una respuesta de protocolo y no sustituyo su respuesta con una plantilla local")
+			rep.Input, rep.Output = inTok, outTok
+			rep.ModelCalled = true
+			rep.ContextTrace = contextTrace
+			return rep, nil
 		}
 	}
 	// Bounded evidence loop: «me falta X» triggers a deterministic
@@ -1508,14 +1474,10 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	var evidenceAll string
 	var extraIn, extraOut int
 	var toolObs string
-	if !conversational {
-		answer, extraIn, extraOut, toolObs = a.toolLoop(msg, answer, systemPrompt, userPrompt, strong, maxOut, route)
-	}
+	answer, extraIn, extraOut, toolObs = a.toolLoop(msg, answer, systemPrompt, userPrompt, strong, maxOut, route)
 	var evIn, evOut int
-	if !conversational {
-		answer = honestyGuard(msg, answer)
-		answer, evIn, evOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
-	}
+	answer = honestyGuard(msg, answer)
+	answer, evIn, evOut, evidenceAll = a.evidenceLoop(msg, answer, systemPrompt, strong, maxOut, route)
 	extraIn += evIn
 	extraOut += evOut
 	evidenceAll += toolObs
@@ -1538,17 +1500,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	// integración: el presupuesto en USD no se inventa). Visible:
 	// una línea en Pensamientos y el Informe de Mejoras; las notas
 	// de los roles nunca salen del proceso.
-	vr, visible := VerifyResult{OK: true, Marked: answer}, ""
-	if !conversational {
-		vr, visible = VerifyWithCritique(msg, answer, VerifyEvidence{Text: evText}, 0, 0, nil)
-	} else if v := Verify(answer, VerifyEvidence{Text: evText}); !v.OK {
-		// Charla: solo fuga de secretos se marca; sin informe.
-		for _, d := range v.Defects {
-			if d.Kind == "secreto" {
-				vr = v
-			}
-		}
-	}
+	vr, visible := VerifyWithCritique(msg, answer, VerifyEvidence{Text: msg + "\n" + evText}, 0, 0, nil)
 	if !vr.OK {
 		answer = vr.Marked
 		a.lastVerifyFailed = true // el próximo turno escala si hace falta
@@ -1569,7 +1521,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	if a.Client.LastFallback != "" {
 		answer += "\n\n" + a.Client.LastFallback
 	}
-	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}, nil
+	return Reply{Text: answer, Route: route, Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: inTok, Output: outTok}, nil
 }
 
 // Dry shows the packed prompt and estimate without calling anything.
@@ -1577,4 +1529,62 @@ func (a *Agent) Dry(msg string) (prompt string, estTokens, snippets int) {
 	snips := a.Store.Search(msg, 6000)
 	prompt, estTokens = packer.PackAs(msg, snips, a.Limits.MaxInputPerTurn, a.identityLineShort())
 	return prompt, estTokens, len(snips)
+}
+
+// answerHugePromptByChunks: un texto enorme no se rechaza ni se
+// resume con plantilla local. El modelo resume bloques acotados y
+// luego compone la respuesta final; el presupuesto se declara si
+// no cabe.
+func (a *Agent) answerHugePromptByChunks(msg string, strong bool, sess *session.Session) (Reply, error) {
+	runes := []rune(msg)
+	const chunkRunes = 12000
+	chunks := (len(runes) + chunkRunes - 1) / chunkRunes
+	est := budget.EstimateTokens(msg) + chunks*800
+	if a.Ledger != nil {
+		limits := a.Limits
+		limits.MaxInputPerTurn = est // cada bloque sí cabe; el tope diario manda
+		if err := a.Ledger.Check(limits, est); err != nil {
+			rep := degradedReply("el prompt largo completo no cabe en el presupuesto de modelo de hoy (" + err.Error() + ")")
+			rep.ContextTrace = "último mensaje literal completo; bloques=" + fmt.Sprint(chunks)
+			return rep, nil
+		}
+	}
+	summaries := []string{}
+	totalIn, totalOut := 0, 0
+	for i := 0; i < chunks; i++ {
+		start, end := i*chunkRunes, (i+1)*chunkRunes
+		if end > len(runes) {
+			end = len(runes)
+		}
+		user := fmt.Sprintf("Prompt largo recibido completo, bloque %d de %d. Resume solo este bloque con fidelidad, sin inventar:\n\n%s", i+1, chunks, string(runes[start:end]))
+		ans, in, out, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, packer.SystemLine, user, strong, 800)
+		})
+		if err != nil || strings.TrimSpace(ans) == "" {
+			rep := degradedReply("el modelo falló resumiendo un bloque del prompt largo")
+			rep.ModelCalled = true
+			rep.Input, rep.Output = totalIn+in, totalOut+out
+			rep.ContextTrace = "último mensaje literal completo; bloques=" + fmt.Sprint(chunks)
+			return rep, nil
+		}
+		in, out = a.recordModel("cheap", budget.EstimateTokens(packer.SystemLine+user), ans, in, out)
+		totalIn += in
+		totalOut += out
+		summaries = append(summaries, ans)
+	}
+	finalUser := "Prompt largo recibido completo. Con estos resúmenes de bloque, responde la petición inicial del usuario sin inventar:\n\n" + strings.Join(summaries, "\n\n")
+	ans, in, out, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		return a.Client.ManagedAskMessagesContext(ctx, packer.SystemLine, finalUser, strong, 1200)
+	})
+	if err != nil || strings.TrimSpace(ans) == "" {
+		rep := degradedReply("el modelo falló componiendo el resumen final del prompt largo")
+		rep.ModelCalled = true
+		rep.Input, rep.Output = totalIn+in, totalOut+out
+		rep.ContextTrace = "último mensaje literal completo; bloques=" + fmt.Sprint(chunks)
+		return rep, nil
+	}
+	in, out = a.recordModel("cheap", budget.EstimateTokens(packer.SystemLine+finalUser), ans, in, out)
+	return Reply{Text: ans, Route: "cheap", Origin: origenModelo, ModelCalled: true,
+		ContextTrace: "último mensaje literal completo; bloques=" + fmt.Sprint(chunks),
+		Input:        totalIn + in, Output: totalOut + out}, nil
 }

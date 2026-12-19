@@ -18,8 +18,9 @@ func microbeTestAgent(t *testing.T) *Agent {
 
 func TestSporeChatRoundTripAndTamperRejection(t *testing.T) {
 	a := microbeTestAgent(t)
+	fakeToolEchoModel(t, a, "microbios_chase")
 	rep, err := a.Answer("haz espora", false)
-	if err != nil || rep.Route != "deterministic" || !strings.Contains(rep.Text, "Espora guardada") {
+	if err != nil || rep.Origin != origenModelo || !strings.Contains(rep.Text, "Espora guardada") {
 		t.Fatalf("haz espora: %+v err=%v", rep, err)
 	}
 	raw, err := os.ReadFile(a.sporePath())
@@ -86,8 +87,9 @@ func TestCRISPRBlocksReincidenceWithExtraWords(t *testing.T) {
 
 func TestBacterialStatusHonestNumbers(t *testing.T) {
 	a := microbeTestAgent(t)
+	fakeToolEchoModel(t, a, "microbios_chase")
 	rep, err := a.Answer("estado bacteriano", false)
-	if err != nil || rep.Route != "deterministic" {
+	if err != nil || rep.Origin != origenModelo {
 		t.Fatalf("estado bacteriano: %+v err=%v", rep, err)
 	}
 	for _, want := range []string{"Endospora: ninguna", "CRISPR: 0 firmas", "Plásmidos", "Quimiotaxis", "todavía no está cableado"} {

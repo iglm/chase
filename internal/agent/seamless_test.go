@@ -33,6 +33,7 @@ func TestSeamlessKeepsExplicitMeta(t *testing.T) {
 
 func TestSeamlessEndToEndGreetingAndStatus(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeConversationModel(t, a)
 	rep, err := a.Answer("hola", false)
 	if err != nil || strings.Contains(rep.Text, "0 tokens") || !strings.Contains(rep.Text, "Chase") {
 		t.Fatalf("greeting must be seamless: %+v err=%v", rep, err)

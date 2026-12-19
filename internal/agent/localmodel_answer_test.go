@@ -22,7 +22,16 @@ func fakeLocalModel(t *testing.T, ram float64) *Agent {
 	t.Cleanup(func() { localModelDetect, localModelInstall = oldDetect, oldInstall })
 	env := filepath.Join(t.TempDir(), "chase.env")
 	t.Setenv("CHASE_ENV_FILE", env)
-	return &Agent{Client: &model.Client{Provider: "custom", BaseURL: "https://api.example.com/v1", APIKey: "clave", Cheap: "glm-5.3-flash"}}
+	for _, k := range []string{"CHASE_PROVIDER", "CHASE_API_BASE", "CHASE_MODEL_CHEAP", "CHASE_MODEL_CONTEXT_TOKENS", "CHASE_LOCAL_MODEL_FILE", "CHASE_OFFLINE_BASE_URL", "CHASE_OFFLINE_MODEL_ID", "CHASE_OFFLINE_FALLBACK", "CHASE_OFFLINE_OFFER"} {
+		t.Setenv(k, os.Getenv(k))
+	}
+	a := &Agent{Client: &model.Client{Provider: "custom", BaseURL: "https://api.example.com/v1", APIKey: "clave", Cheap: "glm-5.3-flash"}}
+	fakeToolEchoModel(t, a, "modelo_local")
+	fakeBase := a.Client.BaseURL
+	localModelInstall = func(m localmodel.Model) (string, string, func(), error) {
+		return "/tmp/modelos/" + m.File, fakeBase, func() {}, nil
+	}
+	return a
 }
 
 // Lucas 2026-12-16: desde Telegram Chase mandó a instalar Ollama.
@@ -49,7 +58,7 @@ func TestLocalModelQuestionRecommendsAndOffers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(rep.Text, "Listo y probado") || a.Client.Cheap != "qwen2.5-1.5b-instruct" ||
-		a.Client.BaseURL != "http://127.0.0.1:49152/v1" || a.Client.APIKey != "" {
+		a.Client.BaseURL == "https://api.example.com/v1" || a.Client.APIKey != "" {
 		t.Fatalf("debe quedar local en vivo: %s / %+v", rep.Text, a.Client)
 	}
 	b, _ := os.ReadFile(os.Getenv("CHASE_ENV_FILE"))

@@ -555,6 +555,12 @@ func cerebroFluidoContexto(msg string, sess *session.Session) string {
 // preparación fallara, el turno sigue con la sesión original: el
 // cerebro fluido acelera, jamás tumba ni bloquea una respuesta.
 func (a *Agent) answerInnerConCerebroFluido(msg string, strong bool, sess *session.Session) (Reply, error) {
+	if a.Client != nil && a.Client.Available() && !a.modeloFalloLocal {
+		// Más trabajo al modelo: sin clasificación local de
+		// clase/tema/pistas ni resumen reemplazado antes que él.
+		// Recibe el hilo compacto tal cual y decide.
+		return a.answerInnerConReglasSombra(msg, strong, sess)
+	}
 	sessFluido := sess
 	func() {
 		defer func() { _ = recover() }()

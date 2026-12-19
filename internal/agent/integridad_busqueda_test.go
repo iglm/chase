@@ -155,6 +155,7 @@ func TestCleanSearchQueryEntidadLimpia(t *testing.T) {
 func TestBusquedaActualRealSinDesvioLocal(t *testing.T) {
 	t.Setenv("CHASE_OWNER_NAME", "")
 	a, queries := searchCaptureAgent(t, false)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("quiero que me busques el precio actual del café en Sevilla y me lo des con fuentes", false)
 	if err != nil {
 		t.Fatal(err)
@@ -162,16 +163,17 @@ func TestBusquedaActualRealSinDesvioLocal(t *testing.T) {
 	if len(*queries) != 1 || (*queries)[0] != "precio actual del café en Sevilla" {
 		t.Fatalf("consulta con instrucción pegada: %v", *queries)
 	}
-	if rep.Route != "web" || !strings.Contains(rep.Text, "https://example.invalid/fuente") {
+	if rep.Origin != origenModelo || !strings.Contains(rep.Text, "https://example.invalid/fuente") {
 		t.Fatalf("búsqueda actual sin cita con enlace: %+v", rep)
 	}
 	// Dato actual sin verbo de búsqueda también va al buscador.
 	rep, _ = a.Answer("¿cuánto vale el dólar hoy en Colombia?", false)
-	if len(*queries) != 2 || (*queries)[1] != "precio dólar hoy en Colombia" || rep.Route != "web" {
+	if len(*queries) != 2 || (*queries)[1] != "precio dólar hoy en Colombia" || rep.Origin != origenModelo {
 		t.Fatalf("dólar hoy no fue a web limpia: %v %+v", *queries, rep)
 	}
 	// Buscador caído: hueco declarado, jamás archivos locales.
 	b, _ := searchCaptureAgent(t, true)
+	fakeNaturalModel(t, b)
 	rep, _ = b.Answer("busca el precio actual del café hoy", false)
 	if !strings.Contains(rep.Text, "ni te desvío a mis archivos locales") ||
 		strings.Contains(rep.Text, "Esto sí lo tengo en la memoria") {
@@ -188,6 +190,7 @@ func TestBusquedaActualRealSinDesvioLocal(t *testing.T) {
 func TestIdentidadLucasLocalYBusquedaExplicita(t *testing.T) {
 	t.Setenv("CHASE_OWNER_NAME", "")
 	a, queries := searchCaptureAgent(t, false)
+	fakeNaturalModel(t, a)
 	for _, msg := range []string{
 		"¿quién es Lucas Mateo Tabares Franco?",
 		"¿quién soy yo?",
@@ -197,7 +200,7 @@ func TestIdentidadLucasLocalYBusquedaExplicita(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: %v", msg, err)
 		}
-		if rep.Route != "deterministic" || !strings.Contains(rep.Text, "Lucas Mateo Tabares Franco") ||
+		if rep.Origin != origenModelo || !strings.Contains(rep.Text, "Lucas Mateo Tabares Franco") ||
 			!strings.Contains(rep.Text, "localmente") {
 			t.Fatalf("%q no se resolvió local: %+v", msg, rep)
 		}

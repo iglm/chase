@@ -50,7 +50,7 @@ func TestMultiTurnThread(t *testing.T) {
 	if strings.Contains(prompts[1], "🧠 Pensamientos") {
 		t.Fatalf("thoughts block polluted the thread prompt:\n%s", prompts[1])
 	}
-	if !strings.Contains(prompts[1], "Hilo de esta conversación") ||
+	if !strings.Contains(prompts[1], "Hilo con procedencia") ||
 		!strings.Contains(prompts[1], "roya del café") {
 		t.Fatalf("segundo prompt sin hilo:\n%s", prompts[1])
 	}
@@ -61,17 +61,22 @@ func TestMultiTurnThread(t *testing.T) {
 	if strings.Contains(prompts[2], "roya del café") {
 		t.Fatal("hilo filtrado a otro chat")
 	}
-	// /hilo deterministic, 0 tokens, mentions the topic.
+	// La pregunta natural por el hilo la recibe el modelo con el
+	// hilo en el prompt; /hilo exacto sigue determinista.
 	rep, _ = a.AnswerInSession("telegram:1", "¿de qué hablamos?", false)
+	if rep.Input+rep.Output == 0 || !strings.Contains(prompts[len(prompts)-1], "roya") {
+		t.Fatalf("de qué hablamos no llegó al modelo con hilo: %+v", rep)
+	}
+	rep, _ = a.AnswerInSession("telegram:1", "/hilo", false)
 	if rep.Input+rep.Output != 0 || !strings.Contains(rep.Text, "roya") {
 		t.Fatalf("/hilo mal: %+v", rep)
 	}
 	// nuevo hilo clears.
-	rep, _ = a.AnswerInSession("telegram:1", "nuevo hilo", false)
+	rep, _ = a.AnswerInSession("telegram:1", "/nuevo", false)
 	if !strings.Contains(rep.Text, "olvidado") {
 		t.Fatalf("nuevo hilo mal: %q", rep.Text)
 	}
-	rep, _ = a.AnswerInSession("telegram:1", "¿de qué hablamos?", false)
+	rep, _ = a.AnswerInSession("telegram:1", "/hilo", false)
 	if strings.Contains(rep.Text, "roya") {
 		t.Fatalf("hilo no olvidado: %q", rep.Text)
 	}

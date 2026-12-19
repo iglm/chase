@@ -142,7 +142,7 @@ func TestGoldenEvals(t *testing.T) {
 		a, calls := loopAgent(t, func(call int, prompt string) (int, string) {
 			return 200, `{"herramienta":"buscar_web","args":{"consulta":"dosis zxqwkj"}}`
 		}, searchHit)
-		if err := a.Ledger.Record(budget.Entry{Input: a.Limits.MaxPerDay - 4600, Route: "cheap"}); err != nil {
+		if err := a.Ledger.Record(budget.Entry{Input: a.Limits.MaxPerDay - 5700, Route: "cheap"}); err != nil {
 			t.Fatal(err)
 		}
 		rep, _ := a.Answer("¿qué opinas de la dosis zxqwkj del cultivo?", false)

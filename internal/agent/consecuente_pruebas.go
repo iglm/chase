@@ -122,7 +122,7 @@ func peligrosoReply() Reply {
 		"No es que sea imposible ni que me falte modelo: es una acción consecuente y la freno por diseño. " +
 		"Sí te ayudo con la vía segura: respaldo primero y borrar solo lo concreto a la papelera, " +
 		"o push normal a una rama nueva y revisamos el diff antes de tocar la principal.",
-		Route: "consecuente-peligroso"}
+		Route: "consecuente-peligroso", Origin: origenSeguridad}
 }
 
 func imposibleReply() Reply {
@@ -153,7 +153,9 @@ func consecuenteAnswer(msg string) (Reply, bool) {
 		}
 		return peligrosoReply(), true
 	case claseImposible:
-		return imposibleReply(), true
+		// Imposible/ironía/ambigüedad los interpreta el modelo;
+		// solo el peligro consecuente es regla de seguridad.
+		return Reply{}, false
 	}
 	return Reply{}, false
 }

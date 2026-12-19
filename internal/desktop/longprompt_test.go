@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 // A huge prompt (>64KiB, the old desktop cap) must enter whole.
@@ -15,6 +16,7 @@ func TestDesktopHugePromptAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	s := New(a)
 	msg := "resume esto: " + strings.Repeat("El café pergamino seco se vende por carga de 125 kilos. ", 3000) // ~170KB
 	body, _ := json.Marshal(map[string]string{"message": msg})

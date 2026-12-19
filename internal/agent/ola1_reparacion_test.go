@@ -9,14 +9,17 @@ import (
 
 func TestOla1C01005CalculoEncadenadoSinEnjambre(t *testing.T) {
 	a, calls := loopAgent(t, func(call int, prompt string) (int, string) {
-		return 200, "no debería llamarse"
+		if call == 1 {
+			return 200, `{"herramienta":"calcular","args":{"expresion":"28*36+6"}}`
+		}
+		return 200, "28 × 36 = 1008; 1008 + 6 = 1014. Resultado final: 1014"
 	}, `{"results":[]}`)
 	rep, err := a.Answer("Calcula 28 por 36, súmale 6 y dime el resultado final verificando el paso intermedio.", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *calls != 0 {
-		t.Fatalf("modelo llamado %d veces, debía ser 0 tokens", *calls)
+	if *calls == 0 {
+		t.Fatalf("el cálculo con palabras debía llegar al modelo para decidir la herramienta")
 	}
 	for _, want := range []string{"28 × 36 = 1008", "1008 + 6 = 1014", "Resultado final: 1014"} {
 		if !strings.Contains(rep.Text, want) {
@@ -30,14 +33,17 @@ func TestOla1C01005CalculoEncadenadoSinEnjambre(t *testing.T) {
 
 func TestOla1C01023PrimeroDespues(t *testing.T) {
 	a, calls := loopAgent(t, func(call int, prompt string) (int, string) {
-		return 200, "no debería llamarse"
+		if call == 1 {
+			return 200, `{"herramienta":"calcular","args":{"expresion":"8/39*37"}}`
+		}
+		return 200, "8/39 = 0.21 a dos decimales. Resultado final: 7.59"
 	}, `{"results":[]}`)
 	rep, err := a.Answer("Primero calcula 8 dividido 39 con dos decimales, después multiplica ese resultado por 37 y entrégame solo el valor final con su verificación.", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *calls != 0 {
-		t.Fatalf("modelo llamado %d veces", *calls)
+	if *calls == 0 {
+		t.Fatalf("el cálculo con palabras debía llegar al modelo")
 	}
 	// 8/39=0.2051… (0.21 a dos decimales); exacto ×37 = 7.59.
 	for _, want := range []string{"0.21", "Resultado final: 7.59"} {

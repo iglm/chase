@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 func newTestServer(t *testing.T) *Server {
@@ -17,6 +18,7 @@ func newTestServer(t *testing.T) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	return New(a)
 }
 

@@ -55,7 +55,7 @@ func agenteReserva(t *testing.T, maxPerDay, gastoHoy int) (*Agent, *atomic.Int32
 func TestReservaLocalNoApartaNiSeBloqueaConTopeAgotado(t *testing.T) {
 	a, hits := agenteReserva(t, 5000, 5000) // tope ya agotado hoy
 	// Durante el turno local no hay nada apartado.
-	_, err := a.reservaTurno("festivos de Colombia 2026", func() (Reply, error) {
+	_, err := a.reservaTurno("/hora", func() (Reply, error) {
 		if _, reserved, _ := a.reserva.Snapshot(); reserved.Tokens != 0 || reserved.Calls != 0 {
 			t.Errorf("turno local apartó %+v, quiero 0", reserved)
 		}
@@ -65,8 +65,8 @@ func TestReservaLocalNoApartaNiSeBloqueaConTopeAgotado(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Y la ruta real responde local con el tope agotado, sin modelo.
-	rep, err := a.Answer("festivos de Colombia 2026", false)
-	if err != nil || !strings.Contains(rep.Text, "Festivos") || rep.Route == "budget-reserva" {
+	rep, err := a.Answer("/hora", false)
+	if err != nil || !strings.Contains(rep.Text, "Son las") || rep.Route == "budget-reserva" {
 		t.Fatalf("local bloqueado con tope agotado: %+v err=%v", rep, err)
 	}
 	if hits.Load() != 0 {
@@ -91,11 +91,7 @@ func TestReservaModeloBloqueadoConTopeAgotado(t *testing.T) {
 
 func TestReservaClasificacionLocalVsModelo(t *testing.T) {
 	a, _ := agenteReserva(t, 100000, 0)
-	locales := []string{
-		"festivos de Colombia 2026", "¿cuánto es 2+2?", "/status", "hola",
-		"herramientas", "aplica fertilizante en 2 ha a 300 kg/ha, ¿cuánto compro?",
-		"convierte 37,5 arrobas a kilos", "muestra tu razonamiento",
-	}
+	locales := []string{"/status", "/hora", "calc: 2+2", "2+2", "web: precio del café hoy"}
 	for _, msg := range locales {
 		if !a.turnoLocalDeterminista(msg) {
 			t.Errorf("%q clasificado como gasto de modelo, es local", msg)
@@ -106,7 +102,7 @@ func TestReservaClasificacionLocalVsModelo(t *testing.T) {
 		"busca quién es el ministro de agricultura hoy",
 		"analiza el documento /tmp/informe.pdf y dime los riesgos",
 		"en paralelo: resume el café; resume el cacao",
-		"web: precio del café hoy",
+		"festivos de Colombia 2026", "hola", "herramientas",
 	}
 	for _, msg := range modelo {
 		if a.turnoLocalDeterminista(msg) {
@@ -136,7 +132,7 @@ func TestReservaSiembraDesdeLedgerYRotacionDiaria(t *testing.T) {
 	}
 	manana := time.Now().Add(48 * time.Hour)
 	a.reserva.ahora = func() time.Time { return manana }
-	if _, err := a.reservaTurno("festivos de Colombia 2026", func() (Reply, error) {
+	if _, err := a.reservaTurno("/hora", func() (Reply, error) {
 		return Reply{Text: "Festivos", Route: "deterministic"}, nil
 	}); err != nil {
 		t.Fatal(err)

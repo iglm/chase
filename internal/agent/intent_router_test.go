@@ -57,6 +57,7 @@ func TestClassifyIntentLucasPhrases(t *testing.T) {
 func TestCronCapabilityNeverWebAndCreatesRealJob(t *testing.T) {
 	dir := t.TempDir()
 	a := &Agent{Cerebro: dir, LedgerPath: filepath.Join(dir, "ledger.jsonl"), Schedule: schedule.FromEnv(filepath.Join(dir, "ledger.jsonl"))}
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("consulta pueedes hacer cronjobs", false)
 	if err != nil {
 		t.Fatal(err)

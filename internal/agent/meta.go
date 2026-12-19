@@ -683,3 +683,12 @@ func (a *Agent) executeGoal() (Reply, bool) {
 	done, _ := a.goalStore().Complete()
 	return Reply{Text: header + rep.Text + "\n\n✅ Meta ejecutada y completada (" + fmt.Sprint(len(done.Pasos)) + "/" + fmt.Sprint(len(done.Pasos)) + " pasos).", Route: rep.Route, Input: rep.Input, Output: rep.Output}, true
 }
+
+func (a *Agent) activeGoalContext() string {
+	g, ok, err := a.goalStore().Current()
+	if err != nil || !ok || g.Estado != goal.StatusActivo {
+		return ""
+	}
+	return "\nMeta activa guardada por el dueño [fuente=archivo-meta confianza=alta]: " + g.Texto +
+		". Si el último mensaje la confirma («sí», «ejecuta la meta»), invoca meta_chase{consulta:\"ejecuta la meta\"}; si no la confirma, no la ejecutes ni la recites."
+}

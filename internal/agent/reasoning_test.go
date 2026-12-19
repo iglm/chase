@@ -9,6 +9,7 @@ import (
 
 func TestReasoningBlockShownByDefaultAndToggleOffOn(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer("hola", false)
 	if err != nil {
 		t.Fatal(err)

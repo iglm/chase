@@ -81,6 +81,7 @@ func TestModelCommandListFilterSwitchPersist(t *testing.T) {
 	if !strings.Contains(rep.Text, "1 coinciden") || strings.Contains(rep.Text, ") anthropic/claude-sonnet") {
 		t.Fatalf("filter: %s", rep.Text)
 	}
+	fakeToolEchoModel(t, a, "modelo_chase")
 	rep, _ = a.Answer("modelo actual", false)
 	if !strings.Contains(rep.Text, "Diario: deepseek/deepseek-v4.1-flash") {
 		t.Fatalf("actual: %s", rep.Text)

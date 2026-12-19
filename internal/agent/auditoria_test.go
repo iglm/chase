@@ -22,6 +22,7 @@ func TestAuditoriaRutasCompletas(t *testing.T) {
 	a.LedgerPath = filepath.Join(t.TempDir(), "ledger.jsonl")
 	a.LocalHands = &localhands.Hands{Roots: []string{home}, Home: home}
 	a.Notes = notes.New(filepath.Join(t.TempDir(), "notes.json"))
+	fakeNaturalModel(t, a)
 	ask := func(msg string) Reply {
 		rep, err := a.Answer(msg, false)
 		if err != nil {
@@ -38,7 +39,7 @@ func TestAuditoriaRutasCompletas(t *testing.T) {
 		"abre descargas",
 	} {
 		rep := ask(phrase)
-		if rep.Route != "tool" || !strings.Contains(rep.Text, "factura.pdf") {
+		if rep.Origin != origenModelo || !strings.Contains(rep.Text, "factura.pdf") {
 			t.Errorf("%q -> route %q text %q, want tool listing Downloads", phrase, rep.Route, rep.Text)
 		}
 	}

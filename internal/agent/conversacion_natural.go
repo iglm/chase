@@ -263,7 +263,7 @@ func evasiveSelfAnswer(answer string) bool {
 	for _, phrase := range []string{
 		"no puedo cambiarmelo", "no puedo cambiarme", "no puedo cambiar mi proveedor",
 		"no tengo acceso a mi configuracion", "es externo a mi",
-		"me falta ese dato", "no conozco mi configuracion",
+		"no conozco mi configuracion",
 		"necesito que me digas tu stack", "cual es tu stack",
 	} {
 		if strings.Contains(low, phrase) {

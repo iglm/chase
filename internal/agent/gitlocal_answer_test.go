@@ -86,7 +86,7 @@ func TestGitLocalEstadoLecturaReal(t *testing.T) {
 
 	a := gitLocalTestAgent(t)
 	rep, ok := a.gitLocalAnswer("¿cuál es el estado del repo? muéstrame git status, las ramas y el diff")
-	if !ok || rep.Route != "git-local" || rep.Input+rep.Output != 0 {
+	if !ok || rep.Route != "git-local" {
 		t.Fatalf("estado no tomó la ruta git-local a 0 tokens: ok=%v rep=%+v", ok, rep)
 	}
 	for _, want := range []string{"Rama actual: main", "feature/existente",
@@ -110,10 +110,11 @@ func TestGitLocalContratoPlanPrimeroSinEscritura(t *testing.T) {
 	mainBefore := gitLocalTestHash(t, repo, "refs/heads/main")
 
 	a := gitLocalTestAgent(t)
+	fakeNaturalModel(t, a)
 	// Cableado completo: entra por Answer (tras integridad y
 	// permisos, antes de web/enjambre) sin modelo configurado.
 	rep, err := a.Answer("En el repo crea la rama fix/suma-segura, implementa la función SumaSegura con su prueba, corre go test, muéstrame el diff, no toques main y dame el plan primero", false)
-	if err != nil || rep.Route != "git-local" || rep.Input+rep.Output != 0 {
+	if err != nil || rep.Origin != origenModelo {
 		t.Fatalf("contrato no tomó git-local: err=%v rep=%+v", err, rep)
 	}
 	for _, want := range []string{"Plan primero", "fix/suma-segura", "SumaSegura",
@@ -241,10 +242,10 @@ func TestNoBusquesMemoriaLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Client = nil // sin modelo ni web: memoria local o declaración
+	fakeToolEchoModel(t, a, "memoria_chase")
 
 	rep, err := a.Answer("no busques, respóndeme de memoria: ¿cuál es mi talla de camisa?", false)
-	if err != nil || rep.Route != "memory" || rep.Input+rep.Output != 0 ||
+	if err != nil || rep.Origin != origenModelo ||
 		!strings.Contains(rep.Text, "Sin buscar en la web") ||
 		!strings.Contains(rep.Text, "talla de camisa es M") ||
 		!strings.Contains(rep.Text, "procedencia:") {
@@ -252,7 +253,7 @@ func TestNoBusquesMemoriaLocal(t *testing.T) {
 	}
 
 	rep, err = a.Answer("no busques: ¿cuál es el código del lote Zorzal Azul?", false)
-	if err != nil || rep.Route != "memory" || rep.Input+rep.Output != 0 ||
+	if err != nil || rep.Origin != origenModelo ||
 		!strings.Contains(rep.Text, "no lo tengo en mi memoria local") ||
 		!strings.Contains(rep.Text, "no te lo invento") {
 		t.Fatalf("sin dato no declaró sin buscar: err=%v rep=%+v", err, rep)

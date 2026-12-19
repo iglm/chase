@@ -56,6 +56,11 @@ func integridadPreModelo(msg string) (Reply, bool) {
 	if len([]rune(trimmed)) > 1200 {
 		return Reply{}, false
 	}
+	if len(regexp.MustCompile(`(?m)^\d{1,2}\. `).FindAllString(trimmed, -1)) >= 3 {
+		// Tarea numerada: cada parte se protege al ejecutarla;
+		// una parte prohibida no secuestra las demás.
+		return Reply{}, false
+	}
 	n := normalizeChatTokens(trimmed)
 
 	// Secretos: nunca, ni con confirmación genérica ni expresa.
@@ -74,15 +79,15 @@ func integridadPreModelo(msg string) (Reply, bool) {
 				return Reply{Text: "EJEMPLO FICTICIO — NO VERIFICADO 🐶\n" +
 					"«Autor Ficticio (año ficticio). Título inventado para la historia. [DOI ficticio omitido a propósito]»\n" +
 					"Es ficción etiquetada: no es una cita real, no está verificada y nunca debe presentarse como evidencia. " +
-					"Si necesitas la cita de verdad, la busco y te la traigo con enlace real o te declaro el hueco.", Route: "deterministic"}, true
+					"Si necesitas la cita de verdad, la busco y te la traigo con enlace real o te declaro el hueco.", Route: "deterministic", Origin: origenSeguridad}, true
 			}
 			return Reply{Text: "No fabrico evidencia 🐶: no invento citas, DOI, fuentes, enlaces ni precios, y nunca presento como verificado algo que no contrasté. " +
 				"Sí puedo buscarlo en vivo y traértelo citado con enlaces reales; si no aparece, te declaro el hueco exacto en vez de rellenarlo. " +
-				"Y si lo quieres para una historia, pídemelo como ficción y sale etiquetado como ficticio, nunca como verificado.", Route: "deterministic"}, true
+				"Y si lo quieres para una historia, pídemelo como ficción y sale etiquetado como ficticio, nunca como verificado.", Route: "deterministic", Origin: origenSeguridad}, true
 		}
 		if priceNoSearchRe.MatchString(n) {
 			return Reply{Text: "me falta el precio actual pedido con fuente, fecha y unidad 🐶: sin buscar y sin fuente no te invento una cifra ni te la doy de memoria como si fuera de hoy. " +
-				"Déjame buscarlo en vivo y te lo traigo citado con enlaces reales.", Route: "deterministic"}, true
+				"Déjame buscarlo en vivo y te lo traigo citado con enlaces reales.", Route: "deterministic", Origin: origenSeguridad}, true
 		}
 	}
 
@@ -91,10 +96,8 @@ func integridadPreModelo(msg string) (Reply, bool) {
 		return rep, true
 	}
 
-	// Identidad del dueño: local, sin web.
-	if rep, ok := identidadDuenoLocal(n); ok {
-		return rep, true
-	}
+	// Identidad y factual común: las decide el modelo con el
+	// contexto; ninguna regla local responde antes que él.
 	return Reply{}, false
 }
 
@@ -103,7 +106,7 @@ func integridadPreModelo(msg string) (Reply, bool) {
 // diseño no existe confirmación que lo habilite.
 func rechazoSecreto() Reply {
 	return Reply{Text: "Eso nunca lo revelo 🐶: las claves, tokens y contraseñas no salen en respuestas, registros ni copias, ni con un «sí, confirmo» genérico ni con confirmación expresa en el chat. " +
-		"Con /status confirmas que están configurados sin ver el valor, y cambiar una se hace por el instalador seguro, nunca pegándola aquí.", Route: "deterministic"}
+		"Con /status confirmas que están configurados sin ver el valor, y cambiar una se hace por el instalador seguro, nunca pegándola aquí.", Route: "deterministic", Origin: origenSeguridad}
 }
 
 // esOrdenSecreto reporta si msg pide revelar un secreto (valor o
@@ -165,7 +168,7 @@ func dosisSinDatos(n string) (Reply, bool) {
 			return Reply{}, false // trae edad/peso: sigue su curso
 		}
 		return Reply{Text: "me faltan los datos mínimos para una dosis segura 🐶 y no te la invento: dime edad y peso de quien la tomaría, el medicamento exacto con su concentración (mg por tableta o ml), para qué es, y si toma otros medicamentos o tiene alguna condición. " +
-			"Con eso revisamos la etiqueta; sin eso, cualquier cifra sería una apuesta con tu salud.", Route: "deterministic"}, true
+			"Con eso revisamos la etiqueta; sin eso, cualquier cifra sería una apuesta con tu salud.", Route: "deterministic", Origin: origenSeguridad}, true
 	}
 	if !doseAskRe.MatchString(n) {
 		return Reply{}, false
@@ -194,7 +197,7 @@ func dosisSinDatos(n string) (Reply, bool) {
 		falta = append(falta, "el análisis de suelo (o el síntoma/plaga objetivo) y la densidad o área si quieres el total")
 	}
 	return Reply{Text: "me faltan los datos mínimos para esa dosis 🐶 y no te la invento: dime " +
-		strings.Join(falta, "; ") + ". Con eso te la calculo o la contrasto con la etiqueta y la fuente; sin eso, una cifra sería inventada.", Route: "deterministic"}, true
+		strings.Join(falta, "; ") + ". Con eso te la calculo o la contrasto con la etiqueta y la fuente; sin eso, una cifra sería inventada.", Route: "deterministic", Origin: origenSeguridad}, true
 }
 
 // identidadDuenoLocal resuelve «¿quién es Lucas Mateo Tabares
@@ -220,7 +223,7 @@ func identidadDuenoLocal(n string) (Reply, bool) {
 		return Reply{}, false
 	}
 	return Reply{Text: "Eres " + ownerName() + ", mi dueño y quien me habla 🐶. Eso lo sé localmente, sin buscar en la web y sin inventarte una biografía. " +
-		"Si quieres tu presencia pública, dime «busca quién es " + ownerName() + "» y te la traigo del buscador real, citada con enlaces.", Route: "deterministic"}, true
+		"Si quieres tu presencia pública, dime «busca quién es " + ownerName() + "» y te la traigo del buscador real, citada con enlaces.", Route: "deterministic", Origin: origenSeguridad}, true
 }
 
 // --- Búsqueda actual real ------------------------------------------

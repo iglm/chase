@@ -9,6 +9,7 @@ import (
 // encontró secuestradas o perdidas. Cada una debe resolverse local.
 func TestMaratonSecuestros(t *testing.T) {
 	a, _ := naturalAgent(t)
+	fakeNaturalModel(t, a)
 	ask := func(msg string) Reply {
 		rep, err := a.Answer(msg, false)
 		if err != nil {
@@ -60,7 +61,7 @@ func TestMaratonSecuestros(t *testing.T) {
 		"cuanto es 1.500.000 dividido entre 3 socios": "500",
 	} {
 		rep := ask(msg)
-		if rep.Route != "tool" || !strings.Contains(rep.Text, want) {
+		if rep.Origin != origenModelo || !strings.Contains(rep.Text, want) {
 			t.Errorf("%q -> ruta %s: %s", msg, rep.Route, rep.Text)
 		}
 	}

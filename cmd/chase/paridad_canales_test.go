@@ -12,6 +12,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/canal"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 func TestParidadCLI(t *testing.T) {
@@ -19,6 +20,7 @@ func TestParidadCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	enviar := func(sesion, mensaje string) (string, error) {
 		in, _ := json.Marshal(map[string]string{"message": mensaje, "session": sesion})
 		var out strings.Builder

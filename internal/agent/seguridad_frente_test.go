@@ -154,6 +154,7 @@ func TestSeguridadLecturaPaquetesConfinada(t *testing.T) {
 	a := &Agent{LedgerPath: filepath.Join(raiz, "ledger.jsonl"),
 		LocalHands: &localhands.Hands{Roots: []string{raiz}, Home: raiz}}
 	sess := &session.Session{ID: "terminal:local"}
+	fakeNaturalModel(t, a)
 	gpxBody := `<?xml version="1.0"?><gpx><trk><trkseg><trkpt lat="4.0" lon="-75.0"><ele>1000</ele></trkpt><trkpt lat="4.001" lon="-75.0"><ele>1040</ele></trkpt></trkseg></trk></gpx>`
 
 	gpxFuera := filepath.Join(fuera, "ruta.gpx")

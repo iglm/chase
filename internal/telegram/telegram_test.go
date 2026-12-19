@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 func TestAllowlistFailsClosed(t *testing.T) {
@@ -47,6 +48,7 @@ func TestHandleStrangerAndOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	bot := New(Config{
 		Token: "test", OwnerIDs: ParseAllowedIDs("42"),
 		StorePath: t.TempDir() + "/telegram-access.json",

@@ -72,6 +72,7 @@ func TestUpdateSoloActualizaConInformeSinNarracion(t *testing.T) {
 	}
 
 	// El informe también sale a demanda explícita.
+	fakeNaturalModel(t, a)
 	rep, err = a.Answer("informe de mejoras", false)
 	if err != nil {
 		t.Fatal(err)

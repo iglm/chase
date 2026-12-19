@@ -67,11 +67,8 @@ func TestPybotSombraReglaNuevaRegistraSinSecuestrar(t *testing.T) {
 		salida.Input != rep.Input || salida.Output != rep.Output {
 		t.Fatalf("la sombra secuestró la respuesta: %+v", salida)
 	}
-	for _, want := range []string{"Reglas en sombra", "regla-nueva",
-		"quedó registrada en auditoría", "no cambió esta respuesta"} {
-		if !strings.Contains(salida.Text, want) {
-			t.Errorf("pie veraz sin %q: %q", want, salida.Text)
-		}
+	if salida.Text != rep.Text {
+		t.Errorf("la sombra añadió pie visible que interpreta el turno: %q", salida.Text)
 	}
 	if len(*capturadas) != 1 || (*capturadas)[0].Regla != "regla-nueva" {
 		t.Fatalf("decisión no registrada: %+v", *capturadas)
@@ -109,8 +106,8 @@ func TestPybotSombraClasesExistentesMandaLaRutaActual(t *testing.T) {
 	if err != nil || !strings.HasPrefix(salida.Text, rep.Text) || salida.Route != rep.Route {
 		t.Fatalf("la respuesta existente cambió: %+v err=%v", salida, err)
 	}
-	if !strings.Contains(salida.Text, "ya la resolvió la ruta existente") {
-		t.Errorf("pie sin declarar la ruta existente: %q", salida.Text)
+	if salida.Text != rep.Text {
+		t.Errorf("la sombra añadió pie visible: %q", salida.Text)
 	}
 	if len(*capturadas) != 1 || !(*capturadas)[0].Existente {
 		t.Fatalf("registro de clase existente mal: %+v", *capturadas)

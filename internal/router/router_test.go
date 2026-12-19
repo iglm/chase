@@ -32,8 +32,8 @@ func TestMemorySearchAndPackBudget(t *testing.T) {
 	if len(snips) == 0 {
 		t.Fatal("expected memory hits")
 	}
-	prompt, est := packer.Pack("¿cómo ahorro tokens?", snips, 300)
-	if est > 320 {
+	prompt, est := packer.Pack("¿cómo ahorro tokens?", snips, 1100)
+	if est > 1120 {
 		t.Fatalf("packed prompt over budget: %d tokens", est)
 	}
 	if !strings.Contains(prompt, "Mensaje actual del dueño:") {

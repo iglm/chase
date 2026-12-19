@@ -102,7 +102,9 @@ var (
 	officePathRe = regexp.MustCompile(`(?i)((?:/|~/|\./)[\w./~-]+\.(?:xlsx|ods|gpx|kml|docx|odt|csv|tsv|json|md|txt|html)|[\w~-]+\.(?:xlsx|ods|gpx|kml|docx|odt|csv|tsv|json|md|txt|html))\b`)
 )
 
-func det(text, route string) (Reply, bool) { return Reply{Text: text, Route: route}, true }
+func det(text, route string) (Reply, bool) {
+	return Reply{Text: text, Route: route, Origin: origenSistema}, true
+}
 
 // dailyAnswer handles round-2 daily intents. sess may be nil (CLI).
 func canonicalListName(s string) string {

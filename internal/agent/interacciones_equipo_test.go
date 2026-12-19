@@ -10,6 +10,7 @@ import (
 // veraz sin citas inventadas.
 func TestEquipoCaficultorContador(t *testing.T) {
 	a := conversationAgent(t)
+	fakeToolEchoModel(t, a, "equipo_chase")
 	rep, err := a.AnswerInSession("equipo-cafe", "Tengo 2,6 hectáreas de café, aplico 260 kg por hectárea, los sacos son de 50 kg a 180.000 pesos. ¿Cuántos sacos compro y cuánto pago?", false)
 	if err != nil {
 		t.Fatal(err)

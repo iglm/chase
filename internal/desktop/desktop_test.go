@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/fakemodel"
 )
 
 // testReq builds a loopback request like the real browser does:
@@ -23,6 +24,7 @@ func TestDesktopChatLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakemodel.Attach(t, a)
 	s := New(a)
 	// index
 	rec := httptest.NewRecorder()

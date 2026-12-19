@@ -47,7 +47,7 @@ func TestStatusDetailedBalanceAndTokensByModel(t *testing.T) {
 			APIKey: "test-key", Cheap: "deepseek/deepseek-v4.1-flash",
 			Strong: "anthropic/claude-sonnet-5.5", HTTP: srv.Client()},
 	}
-	rep, err := a.Answer("estado", false)
+	rep, err := a.Answer("/status", false)
 	if err != nil {
 		t.Fatal(err)
 	}

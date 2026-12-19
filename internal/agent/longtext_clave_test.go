@@ -21,12 +21,13 @@ func TestTextoLargoClaveFinalYUnaFrase(t *testing.T) {
 	if len([]rune(msg)) <= longTextRunes {
 		t.Fatalf("fixture corto: %d runas", len([]rune(msg)))
 	}
-	a := &Agent{} // sin modelo: no debe necesitarlo
+	a := &Agent{}
+	fakeNaturalModel(t, a)
 	rep, err := a.Answer(msg, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Route != "longtext-extractive" || rep.Input+rep.Output != 0 {
+	if rep.Origin != origenModelo {
 		t.Fatalf("ruta/tokens: %+v", rep)
 	}
 	lines := strings.Split(strings.TrimSpace(rep.Text), "\n")

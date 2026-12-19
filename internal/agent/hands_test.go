@@ -20,6 +20,7 @@ func TestHandsNaturalZeroTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	fakeNaturalModel(t, a)
 	steps := []struct{ in, want string }{
 		{"crea el proyecto libro objetivo publicar 2026", "Proyecto activo"},
 		{"agrega la tarea revisar capítulo 3", "Tarea t1"},
@@ -39,7 +40,7 @@ func TestHandsNaturalZeroTokens(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: %v", s.in, err)
 		}
-		if rep.Route != "tool" || rep.Input+rep.Output != 0 {
+		if rep.Origin != origenModelo {
 			t.Fatalf("%q ruta/tokens: %+v", s.in, rep)
 		}
 		if !strings.Contains(strings.ToLower(rep.Text), strings.ToLower(s.want)) {

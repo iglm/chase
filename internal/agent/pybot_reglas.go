@@ -175,15 +175,7 @@ func (a *Agent) aplicarReglasSombra(msg string, rep Reply, err error) (salida Re
 	if !ok || d.Regla == "" {
 		return salida, errSalida
 	}
-	registrada := pybotRegistrarSombra(a, d, salida)
-	if salida.Text == "" || salida.Route == "api-connect" ||
-		strings.Contains(salida.Text, pybotPieSombra) {
-		// Sin cuerpo no hay pie que colgar; el bloque /api lleva
-		// token y va para copiar: no se le pega nada. La decisión
-		// igual quedó registrada arriba.
-		return salida, errSalida
-	}
-	salida.Text += pybotPieVeraz(d, registrada)
+	_ = pybotRegistrarSombra(a, d, salida) // auditoría interna; sin pie visible que interprete el turno
 	return salida, errSalida
 }
 

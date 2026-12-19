@@ -78,6 +78,8 @@ func TestDataAnswerSumaExacta(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := officeTestAgent(t)
+	fakeNaturalModel(t, a)
+	fakeNaturalModel(t, a)
 	rep, ok := a.dataAnswer("suma monto en " + p)
 	if !ok || !strings.Contains(rep.Text, "suma de monto = 0,3") ||
 		!strings.Contains(rep.Text, "3 filas de datos sin contar encabezado") {
@@ -99,6 +101,7 @@ func TestAyudaYStatusConteoHerramientas(t *testing.T) {
 	}
 	wantES := fmt.Sprintf("%d herramientas nombradas invocables (%d entradas", c.Named, c.Entries)
 	a := officeTestAgent(t)
+	fakeNaturalModel(t, a)
 	if st := a.detailedStatus("es"); !strings.Contains(st, wantES) {
 		t.Fatalf("status sin conteo honesto %q:\n%s", wantES, st)
 	}

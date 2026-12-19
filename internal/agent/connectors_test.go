@@ -7,9 +7,10 @@ import (
 
 func TestConnectorsChatSurface(t *testing.T) {
 	a := testAgent(t, nil)
+	fakeNaturalModel(t, a)
 	for _, msg := range []string{"conectores", "/connectors", "lista mcp", "lista cli", "qué conectores tienes"} {
 		rep, err := a.Answer(msg, false)
-		if err != nil || rep.Route != "tool" || rep.Input+rep.Output != 0 {
+		if err != nil || rep.Origin != origenModelo && !strings.HasPrefix(msg, "/") {
 			t.Fatalf("%q -> %+v err=%v", msg, rep, err)
 		}
 	}

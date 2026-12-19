@@ -24,7 +24,6 @@ import (
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/taskstate"
 	"github.com/iglm/chase/internal/toolcontract"
-	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/verifier"
 )
 
@@ -534,113 +533,20 @@ func (r *reservaCompartida) Snapshot() (spent, reserved, remaining budget.Reserv
 // gratis.
 func (a *Agent) turnoLocalDeterminista(msg string) bool {
 	if a.Client == nil || !a.Client.Available() {
-		return true // sin modelo no hay gasto de tokens que apartar
-	}
-	msg = stripVocatives(msg)
-	low := normLow(msg)
-	if len([]rune(msg)) > longTextRunes {
-		if _, ok := deterministicLongAnswer(msg); ok {
-			return true
-		}
-		return len([]rune(msg)) > maxLongRunes // extractivo por techo duro
-	}
-	if longTextQuestionRe.MatchString(msg) {
 		return true
 	}
-	for _, pre := range []string{"web:", "lee:", "leer:", "fetch:", "x:", "facebook:", "investiga:", "programa:", "schedule:"} {
-		if strings.HasPrefix(low, pre) {
-			return false
-		}
-	}
-	if explicitSearchIntent(msg) || strings.Contains(low, "en paralelo") ||
-		strings.HasPrefix(low, "swarm:") || strings.HasPrefix(low, "enjambre") {
-		return false
-	}
-	for _, ext := range []string{".pdf", ".xlsx", ".xls", ".csv", ".docx", ".pptx", ".odt", ".ods"} {
-		if strings.Contains(low, ext) {
-			return false // documento/datos pesados pueden llamar al modelo
-		}
+	if fastPathExacto(msg) || connectCommand(msg) != "" {
+		return true
 	}
 	if _, ok := integridadPreModelo(msg); ok {
 		return true
 	}
-	// Slash-command y saludos/estado exactos del router determinista.
-	if f := strings.Fields(msg); len(f) > 0 && strings.HasPrefix(f[0], "/") &&
-		!strings.Contains(f[0][1:], "/") {
+	if _, ok := consecuenteAnswer(msg); ok {
 		return true
-	}
-	switch normLow(msg) {
-	case "hola", "buenas", "buenas tardes", "buenas noches", "buenos dias",
-		"estado", "status", "gracias", "que hora es", "como estas":
-		return true
-	}
-	if connectCommand(msg) != "" {
-		return true
-	}
-	if reasoningOnRe.MatchString(strings.ToLower(msg)) || reasoningOffRe.MatchString(strings.ToLower(msg)) {
-		return true
-	}
-	// Paquetes nuevos locales por patrón (sin ejecutar la ruta:
-	// dosisVerificada persiste estado y filetx deshace, no se sonda).
-	if strings.Contains(low, "festivos") || strings.HasPrefix(low, "herramienta:") {
-		return true
-	}
-	dec := router2.Route(msg, router2.Context{})
-	if dec.Action == "aclarar" && (dec.Intent == "dosis-fertilizante" || dec.Intent == "plan-fertilizacion") {
-		return true
-	}
-	if dec.Action == "ejecutar" && (dec.Intent == "dosis-fertilizante" ||
-		(dec.Intent == "conversion" && strings.Contains(low, "arroba"))) {
-		return true
-	}
-	// Sondas puras (cálculo determinista en Go, sin efectos).
-	for _, probe := range []func(string) (Reply, bool){
-		coffeePlannerAnswer, doseArrobasAnswer, naturalArithAnswer,
-		chainedCalcAnswer, salesCalcAnswer, streamingCalcAnswer,
-		avgMaxAnswer, businessAnswer, durabilityAnswer, securityAnswer,
-		codeTaskAnswer, planCriticalAnswer,
-	} {
-		if _, ok := probe(msg); ok {
-			return true
-		}
-	}
-	if a.templateAllowed(msg) {
-		for _, probe := range []func(string) (Reply, bool){
-			codeSnippetAnswer, spanishTaskAnswer, criterioAnswer,
-			memoryContextAnswer, keyExtractAnswer,
-		} {
-			if _, ok := probe(msg); ok {
-				return true
-			}
-		}
-		if a.Router != nil {
-			if _, ok := a.routeGuarded(msg); ok {
-				return true
-			}
-		}
-	}
-	if _, ok := tools.TryIn(msg, a.Cerebro); ok {
-		return true
-	}
-	// Comandos locales exactos de manos/agenda/confirmación: la
-	// compuerta de permisos y las manos resuelven en Go.
-	for _, pre := range []string{"confirma:", "crea carpeta ", "recuérdame ", "recuerdame ",
-		"anota ", "agenda ", "herramientas", "que herramientas", "qué herramientas"} {
-		if strings.HasPrefix(low, pre) {
-			return true
-		}
 	}
 	return false
 }
 
-// reservaTurno envuelve el turno con la reserva de presupuesto:
-// clasifica primero; lo local/determinista (0 tokens) no aparta ni
-// se bloquea con el tope agotado, solo se contabiliza al cerrar.
-// Lo que puede gastar modelo aparta antes y liquida con tokens
-// reales; si no cabe, el turno corre con la compuerta de gasto
-// cerrada (reservaBloqueada): las rutas locales responden igual y
-// la cola de modelo frena sin llamar. Fallo cerrado para gastar,
-// nunca para responder local.
 func (a *Agent) reservaTurno(msg string, fn func() (Reply, error)) (Reply, error) {
 	// Estado compartido entre clones, inicializado una sola vez
 	// (agent.go): sin esto cada clon concurrente estrenaba su
