@@ -20,3 +20,9 @@ ChaseOS Alpine route: Alpine Linux packages keep their own licenses
 The user downloads Alpine from its official source today; any future
 preloaded USB sale must ship licenses, notices and the GPL
 corresponding-source offer with the medium.
+
+Ideas studied and reimplemented in native Go (no code copied,
+no binaries bundled), reviewed in their sources 2026-12-19:
+ripgrep by BurntSushi (Unlicense or MIT), fd and hyperfine by
+sharkdp (MIT or Apache-2.0), ast-grep (MIT) and tokei
+(MIT or Apache-2.0). Credit in docs/version-0.15.md.

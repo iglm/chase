@@ -123,12 +123,12 @@ installé avec succès sur le vrai OPPO Reno 7a du propriétaire.
 
 ## 🧪 Benchmark adversarial : 1 000/1 000
 
-Le 2026-12-17, Chase a réussi une batterie adversariale réelle contre le binaire compilé : **1 000/1 000 cas en modèle payant (7API) et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100 cas, plus **holdout caché 100/100 sur les deux moteurs** et 30/30 tâches lourdes (CSV de 500 001 lignes, document de 200 pages, logs de 100k lignes). Là où Go calcule, cherche ou agrège, le local égale le payant ; le plafond du 1.5B est la génération ouverte longue. État honnête : Linux + Telegram testés en batterie ; ChaseOS validé en VM, matériel réel en attente. Téléchargement : [dernière release](https://github.com/iglm/chase/releases/latest) (0.14 déployé ; nouvelle série 0.01–0.14, dernière release seulement).
+Le 2026-12-17, Chase a réussi une batterie adversariale réelle contre le binaire compilé : **1 000/1 000 cas en modèle payant (7API) et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100 cas, plus **holdout caché 100/100 sur les deux moteurs** et 30/30 tâches lourdes (CSV de 500 001 lignes, document de 200 pages, logs de 100k lignes). Là où Go calcule, cherche ou agrège, le local égale le payant ; le plafond du 1.5B est la génération ouverte longue. État honnête : Linux + Telegram testés en batterie ; ChaseOS validé en VM, matériel réel en attente. Téléchargement : [dernière release](https://github.com/iglm/chase/releases/latest) (0.15 déployé ; nouvelle série 0.01–0.15, dernière release seulement).
 
 
 
 
-## 🚀 Nouveautés 0.01–0.14 (nouvelle série, 0.14 déployé)
+## 🚀 Nouveautés 0.01–0.15 (nouvelle série, 0.15 déployé)
 
 Sur ordre de Lucas Mateo Tabares Franco (2026-12-18), les releases précédentes ont été supprimées et la numérotation a recommencé : **l'APK Android est maintenant publié et signé avec la clé stable de Chase (téléchargement direct ci-dessus ; désinstalle d'abord un ancien APK, la signature a changé), l'ISO/ChaseOS est validée en machine virtuelle et **non testée sur matériel réel**, et le paquet Termux s'est déjà installé avec succès sur le vrai OPPO Reno 7a du propriétaire, même s'il n'est pas testé sur chaque modèle de chaque marque : l'audit de ton téléphone prime sur ce que le guide suppose. Photo complète dans [docs/ESTADO.md](docs/ESTADO.md).
 ---
