@@ -856,6 +856,11 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.memoriaNoSeAnswer(msg); ok {
 		return rep, nil
 	}
+	// Diagnóstico real del equipo (celular en Termux primero):
+	// «repara mi celular» lee el equipo a 0 tokens, sin modelo.
+	if rep, ok := deviceDiagAnswer(msg); ok {
+		return rep, nil
+	}
 	// Reno7/ColorOS en lenguaje natural: diagnóstico y limpieza
 	// segura paso a paso, antes de que la web lo secuestre.
 	if rep, ok := reno7Answer(msg); ok {

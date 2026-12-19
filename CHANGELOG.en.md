@@ -1,8 +1,10 @@
 # Changelog — Chase
 
-## [0.06] — Legal adult content without censorship
+## [0.06] — Legal adult content without censorship + real phone diagnosis
 
-Deterministic route before the model for legal adult porn/pornstar/escorts/sexual-health requests (typo-tolerant): real web search with a clean query (no filler, no glued-on country), relevance-filtered results, one reformulation and a fitting closing; masturbation/sex answered with direct useful information, never a refusal; if a model refuses legal adult content, automatic retry with uncensored/abliterated models from the live catalog by price, then the deterministic route. Hard limits unchanged: minors, non-consensual and illegal content are still refused. Note: [docs/version-0.06.en.md](docs/version-0.06.en.md)
+Deterministic route before the model for legal adult porn/pornstar/escorts/sexual-health requests (typo-tolerant): real web search with a clean query (no filler, no glued-on country), relevance-filtered results, one reformulation and a fitting closing; masturbation/sex answered with direct useful information, never a refusal; if a model refuses legal adult content, automatic retry with uncensored/abliterated models from the live catalog by price, then the deterministic route. Hard limits unchanged: minors, non-consensual and illegal content are still refused.
+
+"Diagnose my phone" / "fix my phone" reads the device Chase runs on (Termux Android first) at 0 tokens with no model: model, Android, RAM, storage, battery when readable and large folders, with a verdict on whether it still serves without buying a new one and a safe improvement plan. Nothing is deleted without confirmation. Note: [docs/version-0.06.en.md](docs/version-0.06.en.md)
 
 ## [0.05] — Termux installer and complete Step 1
 

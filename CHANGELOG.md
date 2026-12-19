@@ -1,8 +1,10 @@
 # Changelog — Chase
 
-## [0.06] — Adulto legal sin censura
+## [0.06] — Adulto legal sin censura + diagnóstico real del celular
 
-Ruta determinista antes del modelo para porno/pornstar/escorts/salud sexual adulta legal (tolerante a typos): búsqueda web real con consulta limpia sin muletillas ni «Colombia» pegado, resultados filtrados por relevancia, reformulación única y cierre acorde; masturbación/sexo con información directa útil sin rechazo; si un modelo rechaza adulto legal, reintento automático con uncensored/abliterated del catálogo vivo por precio y, si aun así, ruta determinista. Límites duros intactos: menores, no consensuado e ilegal se siguen rechazando. Nota: [docs/version-0.06.md](docs/version-0.06.md)
+Ruta determinista antes del modelo para porno/pornstar/escorts/salud sexual adulta legal (tolerante a typos): búsqueda web real con consulta limpia sin muletillas ni «Colombia» pegado, resultados filtrados por relevancia, reformulación única y cierre acorde; masturbación/sexo con información directa útil sin rechazo; si un modelo rechaza adulto legal, reintento automático con uncensored/abliterated del catálogo vivo por precio y, si aun así, ruta determinista. Límites duros intactos: menores, no consensuado e ilegal se siguen rechazando.
+
+«Diagnostica mi celular» / «repara mi celular» lee el equipo donde Chase corre (Termux Android primero) a 0 tokens y sin modelo: modelo, Android, RAM, almacenamiento, batería si se deja leer y carpetas grandes, con veredicto de si todavía sirve sin comprar uno nuevo y plan de mejora seguro. Nada se borra sin confirmación. Nota: [docs/version-0.06.md](docs/version-0.06.md)
 
 ## [0.05] — Instalador Termux y Paso 1 completo
 
