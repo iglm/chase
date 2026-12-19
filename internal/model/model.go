@@ -440,6 +440,7 @@ type chatReq struct {
 	// usage.cost. Omitted for every other host.
 	Provider *providerPrefs `json:"provider,omitempty"`
 	Usage    *usagePrefs    `json:"usage,omitempty"`
+	Tools    []ToolDef      `json:"tools,omitempty"`
 }
 
 type providerPrefs struct {
@@ -470,8 +471,9 @@ type chatResp struct {
 			// Providers name the reasoning channel differently:
 			// DeepSeek/llama.cpp reasoning_content, OpenRouter
 			// reasoning. Either may be absent.
-			ReasoningContent string `json:"reasoning_content"`
-			Reasoning        string `json:"reasoning"`
+			ReasoningContent string           `json:"reasoning_content"`
+			Reasoning        string           `json:"reasoning"`
+			ToolCalls        []nativeToolCall `json:"tool_calls"`
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
@@ -778,6 +780,9 @@ func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, m
 	}
 	msgs = append(msgs, Message{Role: "user", Content: user})
 	req := chatReq{Model: ep.Model, MaxTokens: maxOutput, ReasoningEffort: effort, Messages: msgs}
+	if wantsNativeTools(system) {
+		req.Tools = NativeToolDefs()
+	}
 	if isOpenRouterBase(ep.BaseURL) {
 		req.Usage = &usagePrefs{Include: true}
 		if isAutoModel(ep.Model) {
@@ -797,6 +802,9 @@ func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, m
 		switch {
 		case strings.Contains(low, "reasoning"):
 			req.ReasoningEffort = ""
+			return c.postChat(ctx, ep, req)
+		case strings.Contains(low, "tool"):
+			req.Tools = nil
 			return c.postChat(ctx, ep, req)
 		case strings.Contains(low, "max_tokens") || strings.Contains(low, "max_completion_tokens"):
 			req.MaxCompletionTokens, req.MaxTokens = req.MaxTokens, 0
@@ -840,6 +848,9 @@ func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string
 		c.LastCostUSD += cr.Usage.Cost
 	}
 	content := cr.Choices[0].Message.Content
+	if tc := nativeCallsToContract(cr.Choices[0].Message.ToolCalls); tc != "" {
+		content = tc
+	}
 	// Capture the model's reasoning separately from the answer:
 	// dedicated field first, then a <think> block some local
 	// models inline in the content (lifted out so the answer

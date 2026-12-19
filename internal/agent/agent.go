@@ -110,8 +110,9 @@ type Agent struct {
 	auditChain        *audit.Chain       // cadena SHA-256 perezosa junto al ledger
 	reserva           *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
 	docsFilita        *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
-	reservaBloqueada  bool               // por turno: tope agotado, lo local sigue y el modelo no gasta
-	pendingThoughts   []string           // líneas para el bloque Pensamientos de este turno
+	reservaBloqueada  bool
+	modeloFalloLocal  bool     // modelo falló: respaldo local declarado, sin reintentar gasto               // por turno: tope agotado, lo local sigue y el modelo no gasta
+	pendingThoughts   []string // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
 	// revés). already=true si ya respondía en esa dirección.
@@ -835,6 +836,15 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.permissionGate(msg, sess); ok {
 		return rep, nil
 	}
+	// Modelo primero (Lucas, 2026-12-19): superadas las reglas
+	// que protegen (integridad, consecuente, permisos) y fuera
+	// de la lista blanca exacta, el modelo recibe el turno y
+	// decide según su criterio si conversa o invoca manos
+	// locales/web. La cascada semántica de abajo queda solo
+	// como respaldo sin modelo y para comandos exactos.
+	if a.modeloPrimeroActivo(msg) {
+		return a.answerModelFirst(msg, strong, sess)
+	}
 	// Corredor de pruebas allowlist (go test/vet, npm test, pytest,
 	// cargo test) en workspace repo dado, con timeout y salida
 	// citada; pide confirmación como las manos que actúan.
@@ -1219,6 +1229,19 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		rep, _ := a.bridgeAnswer(rest)
 		return rep, nil
 	}
+	if a.modeloFalloLocal {
+		return Reply{Route: "memory"}, nil
+	}
+	return a.answerModelFirst(msg, strong, sess)
+}
+
+// answerModelFirst es el runtime modelo-primero: el modelo recibe
+// el turno con contexto compacto y catálogo de herramientas, decide
+// según su criterio si conversa o invoca manos locales/web, y
+// sintetiza la respuesta final. Lo local ejecuta; no interpreta
+// antes que el modelo. Sin modelo, esta misma función degrada
+// honesto y las rutas locales previas quedan como respaldo.
+func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session) (Reply, error) {
 	// Compuerta de reserva: el tope diario ya estaba agotado y el
 	// turno corrió sin apartar para que lo local respondiera. Aquí,
 	// donde sí habría gasto de modelo, se frena sin llamar.
@@ -1229,7 +1252,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if sess != nil {
 		query = sess.Expand(msg)
 	}
-	snips := a.Store.Search(query, 6000)
+	var snips []memory.Snippet
+	if a.Store != nil {
+		snips = a.Store.Search(query, 6000)
+	}
 	// M-01 fusion: «recuerda que…» notes answer open questions too.
 	snips = append(snips, a.notesSnippets(query)...)
 	if hits := skills.Search(a.Skills, msg, 3); len(hits) > 0 {
@@ -1248,8 +1274,17 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		packLimit = 4000
 	}
 	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, packLimit, a.identityLineShort(), sess.Context())
-	if err := a.Ledger.Check(a.Limits, est); err != nil {
-		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
+	if a.Ledger != nil {
+		if err := a.Ledger.Check(a.Limits, est); err != nil {
+			a.modeloFalloLocal = true
+			repLocal, errLocal := a.answerInner(msg, strong, sess)
+			a.modeloFalloLocal = false
+			if errLocal == nil && strings.TrimSpace(repLocal.Text) != "" {
+				repLocal.Text += "\n\n(Presupuesto de modelo agotado; esto lo resolvió el respaldo local, declarado.)"
+				return repLocal, nil
+			}
+			return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
+		}
 	}
 	if a.Client == nil || !a.Client.Available() {
 		// Modo campo (Fase 3): sin API, primero un modelo local
@@ -1305,7 +1340,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	verifyFailed := a.lastVerifyFailed
 	a.lastVerifyFailed = false
 	remaining := -1
-	if used, uerr := a.Ledger.TodayTotal(); uerr == nil && a.Limits.MaxPerDay > 0 {
+	if used, uerr := func() (int, error) {
+		if a.Ledger == nil {
+			return 0, fmt.Errorf("sin ledger")
+		}
+		return a.Ledger.TodayTotal()
+	}(); uerr == nil && a.Limits.MaxPerDay > 0 {
 		remaining = a.Limits.MaxPerDay - used
 		if remaining < 0 {
 			remaining = 0
@@ -1357,6 +1397,18 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		// at 0 tokens, memory fragments if any — never a bare error.
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
+		}
+		// Recuperación honesta: el modelo falló, el respaldo
+		// local responde declarado; nunca se finge inteligencia.
+		a.modeloFalloLocal = true
+		repLocal, errLocal := a.answerInner(msg, strong, sess)
+		a.modeloFalloLocal = false
+		if errLocal == nil && strings.TrimSpace(repLocal.Text) != "" &&
+			repLocal.Route != "memory" {
+			repLocal.Text += "\n\n(El modelo falló en este turno; esto lo resolvió el respaldo local, declarado.)"
+			repLocal.Input += inTok
+			repLocal.Output += outTok
+			return repLocal, nil
 		}
 		rep := degradationReply(err, snips)
 		rep.Input, rep.Output = inTok, outTok
