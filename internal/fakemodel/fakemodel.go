@@ -42,9 +42,9 @@ func Attach(t *testing.T, a *agent.Agent) {
 		}
 		low := strings.ToLower(current)
 		answer := ""
-		if strings.Contains(last, "observación de herramienta") {
+		if strings.Contains(last, "Con esa observación:") { // observación nueva, no la del hilo
 			obs := last
-			if i := strings.Index(obs, "observación de herramienta"); i >= 0 {
+			if i := strings.LastIndex(obs, "observación de herramienta"); i >= 0 {
 				obs = obs[i:]
 			}
 			// Sintetiza: conserva la evidencia útil sin el cerco.

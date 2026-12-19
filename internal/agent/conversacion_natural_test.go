@@ -92,6 +92,7 @@ func TestProtocolOnlyAnswer(t *testing.T) {
 
 func TestThoughtsOneLine(t *testing.T) {
 	a := conversationAgent(t)
+	a.setShowReasoning(true) // traza solo si el dueño la pide (2026-12-19)
 	rep, err := a.Answer("hola", false)
 	if err != nil {
 		t.Fatal(err)

@@ -41,10 +41,10 @@ func TestMultiTurnThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Answer body exact once the visible-thoughts block (owner
-	// order 2026-12-16) is stripped; the block itself must show.
+	// Thoughts hidden by default (owner order 2026-12-19): the
+	// answer body is clean, no trace block at the end.
 	if stripReasoning(rep.Text) != "respuesta con hilo" ||
-		!strings.Contains(rep.Text, "🧠 Pensamientos") || len(prompts) != 2 {
+		strings.Contains(rep.Text, "🧠 Pensamientos") || len(prompts) != 2 {
 		t.Fatalf("multi-turno mal: %q prompts=%d", rep.Text, len(prompts))
 	}
 	if strings.Contains(prompts[1], "🧠 Pensamientos") {

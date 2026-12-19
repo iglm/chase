@@ -113,7 +113,8 @@ type Agent struct {
 	modeloFalloLocal  bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
 	qualityRetry      bool // puerta de calidad ya reencaminó este turno una vez
 	currentSession    *session.Session
-	pendingThoughts   []string // líneas para el bloque Pensamientos de este turno
+	prefijoCache      *prefijoHolder // cosecha jcode: prefijo estable entre turnos
+	pendingThoughts   []string       // líneas para el bloque Pensamientos de este turno
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
 	// revés). already=true si ya respondía en esa dirección.
@@ -1286,13 +1287,10 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 				Provenance: memory.ProvSkill}}, snips...)
 		}
 	}
-	packLimit := a.Limits.MaxInputPerTurn
-	if len([]rune(msg)) <= 280 && !strong && packLimit > 4000 {
-		// Turno corto, contexto corto: una pregunta breve no
-		// puede quemar dieciocho mil tokens de entrada en hilo
-		// y memoria que no necesita (fallo real 2026-12-18).
-		packLimit = 4000
-	}
+	// Techo de contexto por sesión (cosecha jcode): presupuesto
+	// efectivo del turno, no la ventana completa del modelo.
+	// Turno corto, techo corto (fallo real 2026-12-18).
+	packLimit := techoContextoSesion(a.Limits, msg, strong)
 	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, packLimit, a.identityLineShort(), sess.Context())
 	contextTrace := "último mensaje literal"
 	if sess != nil && len(sess.Turns) > 0 {
@@ -1324,10 +1322,21 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	// Ninguna clasificación local de charla esconde herramientas
 	// ni reescribe la petición. Catálogo compacto siempre; el
 	// modelo decide si conversa o invoca manos según su criterio.
+	// Prefijo estable primero (cosecha jcode): lo cacheable por el
+	// proveedor va antes; lo dinámico después, para no perder la
+	// caché en silencio entre turnos. AGENTS.md por referencia
+	// (cosecha OpenCode), nunca el cuerpo entero.
+	estable := conversationalHint + toolCatalogHint() + referenciaAgentsMD(a.Cerebro)
+	contextTrace += "; " + a.registrarPrefijo(estable)
+	systemPrompt += estable
 	systemPrompt += a.selfConfigContext() + a.activeGoalContext()
-	systemPrompt += conversationalHint
-	systemPrompt += toolCatalogHint()
+	var ahorradosTecho int
+	systemPrompt, userPrompt, ahorradosTecho = aplicarTechoContexto(systemPrompt, userPrompt, packLimit)
 	est = budget.EstimateTokens(systemPrompt + userPrompt)
+	contextTrace += "; " + medidorContexto(packLimit, est)
+	if ahorradosTecho > 0 {
+		contextTrace += fmt.Sprintf("; compactado_contra_techo_ahorro~%d", ahorradosTecho)
+	}
 	maxOut, profileIns := a.profileFor(msg)
 	if profileIns != "" {
 		systemPrompt += "\nFormato pedido: " + profileIns
@@ -1507,7 +1516,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	} else {
 		answer = vr.Marked
 	}
-	if visible != "" && !vr.Blocked {
+	if visible != "" && !vr.Blocked && a.showReasoning() { // informe/traza solo si el dueño lo pide (2026-12-19)
 		line, informe, _ := strings.Cut(visible, "\n")
 		if strings.HasPrefix(line, "•") {
 			a.pendingThoughts = append(a.pendingThoughts, line)

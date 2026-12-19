@@ -1,0 +1,9 @@
+# Chase 0.25 — Cosecha jcode + OpenCode y pensamientos apagados por defecto
+
+Lucas pidió incluir lo que la auditoría de la 0.24 demostró que no había entrado. En código Go, con pruebas y medición de tokens:
+
+- **jcode** (1jehuang/jcode, MIT; comportamiento reimplementado, sin copiar código): recorte adaptativo de búsqueda que omite líneas ya vistas en el turno dejando constancia (prueba: 31 → 25 tokens estimados en el caso sembrado); prefijo estable del prompt primero (conversación, catálogo y referencia AGENTS.md) con lo dinámico después y aviso de pérdida de caché en la traza interna si el prefijo cambia entre turnos; techo de contexto por sesión con medidor visible en traza y compactación contra el techo (prueba: ~11.000 → 3.992 tokens usados contra techo 4.000).
+- **OpenCode** (anomalyco/opencode, MIT; comportamiento reimplementado): modos Plan/Build impuestos en código — en Plan toda escritura se deniega, no por ruego en el prompt —; matriz de permisos allow/ask/deny por herramienta y recurso, con secretos y directorios sensibles denegados siempre y ask solo ante lo destructivo sin confirmación del dueño (su orden directa ya cuenta como confirmación); guarda anti-bucle que a la tercera repetición de la misma llamada pausa y exige síntesis; AGENTS.md del proyecto por referencia (ruta, huella, encabezados; prueba: cuerpo ~1.556 tokens, referencia ~76).
+- **Pensamientos apagados por defecto** (captura de Lucas en Telegram, 2026-12-19): nada de bloque al final con traza, ruta ni tokens. La traza interna y el Informe de Mejoras solo se muestran si el dueño los pide («muestra tu razonamiento» o `CHASE_SHOW_REASONING=1`). Un fallo de auditoría sí se declara en claro, porque es un hecho y no traza.
+
+No probado en hardware real de Lucas en esta nota: Oppo Reno 7a y PC Windows quedan para su prueba instalando encima.

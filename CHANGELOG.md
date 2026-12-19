@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.25] — Cosecha jcode + OpenCode y pensamientos apagados por defecto
+
+Lo que la auditoría de la 0.24 demostró que no había entrado, ahora sí en código Go con pruebas: de jcode (MIT, comportamiento reimplementado) recorte adaptativo de búsqueda por líneas ya vistas en el turno, prefijo estable del prompt primero con aviso de pérdida de caché en la traza interna y techo de contexto por sesión con medidor y compactación contra el techo; de OpenCode (MIT) modos Plan/Build impuestos en código (Plan deniega escritura), matriz de permisos allow/ask/deny por herramienta y recurso (secretos denegados siempre, ask solo ante lo destructivo sin confirmación del dueño), guarda anti-bucle de tres repeticiones y AGENTS.md del proyecto cargado por referencia (ruta, huella y encabezados, nunca el cuerpo entero). Además, por captura de Lucas en Telegram, el bloque de pensamientos con traza, ruta y tokens queda apagado por defecto: la traza interna solo se muestra si el dueño la pide («muestra tu razonamiento» o CHASE_SHOW_REASONING=1), y el Informe de Mejoras sigue la misma regla. Nota: [docs/version-0.25.md](docs/version-0.25.md)
+
 ## [0.24] — Bucle Hermes sin destruir Chase
 
 Cosecha de comportamiento, no fork ni conversión a Go: memoria de sesiones buscable como herramienta del modelo (`buscar_sesiones`, evidencia con procedencia, nunca respuesta por sí misma), skills reutilizables que se crean y refinan desde la conversación (`guardar_skill` en `skills/<slug>/SKILL.md`, conservando el cuerpo anterior), salida de herramientas compacta (observación máxima de 16.000 a 6.000 runas, sin volcados crudos) y batería permanente con las frases reales de Lucas. El bucle modelo primero, el cron en lenguaje natural y los subagentes aislados sin anidar ya vivían y quedan probados en la misma batería. Nota: [docs/version-0.24.md](docs/version-0.24.md)

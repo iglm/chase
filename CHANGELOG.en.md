@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.25] — jcode + OpenCode harvest and thoughts off by default
+
+What the 0.24 audit proved had not landed is now in Go code with tests: from jcode (MIT, behaviour reimplemented) adaptive search trimming of lines already seen in the turn, stable prompt prefix first with cache-loss notice in the internal trace, and a per-session context ceiling with meter and compaction against it; from OpenCode (MIT) Plan/Build modes enforced in code (Plan denies writes), an allow/ask/deny permission matrix per tool and resource (secrets always denied, ask only for destructive actions without owner confirmation), a three-repeat anti-loop guard, and project AGENTS.md loaded by reference (path, hash and headings, never the whole body). Also, per Lucas Telegram capture, the thoughts block with trace, route and tokens is off by default: the internal trace only shows when the owner asks ("muestra tu razonamiento" or CHASE_SHOW_REASONING=1), and the improvement report follows the same rule. Note: [docs/version-0.25.md](docs/version-0.25.md)
+
+
 ## [0.24] — Hermes loop without destroying Chase
 
 Behaviour harvest, no fork and no Go conversion: searchable session memory as a model tool (`buscar_sesiones`, evidence with provenance, never an answer by itself), reusable skills created and refined from conversation (`guardar_skill`), compact tool output (16,000 to 6,000 runes) and a permanent battery with Lucas real phrases. Note: [docs/version-0.24.md](docs/version-0.24.md)

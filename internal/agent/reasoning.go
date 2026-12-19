@@ -11,15 +11,19 @@ import (
 	"github.com/iglm/chase/internal/statefile"
 )
 
-// Visible reasoning (owner order 2026-12-16: "me gusta que me
-// muestre el reasoning para uno ver los pensamientos"). Every
-// reply carries a short "🧠 Pensamientos" block after the answer:
+// Visible reasoning: OFF by default (owner order 2026-12-19,
+// captura de Telegram: que deje de poner al final pensamientos,
+// traza, ruta y tokens). The trace is internal and only shows
+// when the owner asks ("muestra tu razonamiento") or sets
+// CHASE_SHOW_REASONING=1. Historically (2026-12-16) it was ON;
+// that order is superseded. When shown, a reply carries a short
+// "🧠 Pensamientos" block after the answer:
 // how Chase routed the turn and, when the model returned its own
 // reasoning (reasoning_content / reasoning / <think>), those
 // thoughts verbatim but capped and secret-redacted, never mixed
-// into the answer itself. It is ON by default and the owner can
-// turn it off in natural language ("oculta tu razonamiento") or
-// with CHASE_SHOW_REASONING=0; the preference persists next to
+// into the answer itself. The owner can turn it on in natural
+// language ("muestra tu razonamiento") or with
+// CHASE_SHOW_REASONING=1; the preference persists next to
 // the ledger so Telegram, desktop, terminal and WhatsApp agree.
 // This deliberately supersedes the silent-route narration rule
 // for the trace block only: the answer body stays clean, the
@@ -46,7 +50,7 @@ func (a *Agent) reasoningPrefPath() string {
 
 // showReasoning: env wins when set (0/false/no/off hides,
 // 1/true/yes/on shows); otherwise the persisted owner
-// preference; default ON per the owner's order.
+// preference; default OFF per the owner's 2026-12-19 order.
 func (a *Agent) showReasoning() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("CHASE_SHOW_REASONING"))) {
 	case "0", "false", "no", "off":
@@ -67,7 +71,7 @@ func (a *Agent) showReasoning() bool {
 			}
 		}
 	}
-	return true
+	return false
 }
 
 func (a *Agent) setShowReasoning(show bool) {
@@ -150,7 +154,18 @@ func capReasoning(s string) string {
 func (a *Agent) withReasoning(rep Reply) Reply {
 	extra := a.pendingThoughts
 	a.pendingThoughts = nil
-	if rep.Text == "" || !a.showReasoning() {
+	if rep.Text == "" {
+		return rep
+	}
+	if !a.showReasoning() {
+		// Sin bloque de pensamientos por defecto. Solo un fallo de
+		// auditoría se declara en claro: es un hecho que el dueño
+		// debe saber, no traza interna de ruta/tokens.
+		for _, line := range extra {
+			if strings.Contains(line, "Auditoría: no pude") {
+				rep.Text += "\n\n" + strings.TrimSpace(strings.TrimPrefix(line, "•"))
+			}
+		}
 		return rep
 	}
 	// Una sola línea breve (Lucas, 2026-12-17): ruta, modelo y

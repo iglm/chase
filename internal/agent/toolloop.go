@@ -157,6 +157,14 @@ func pruneObs(s string) string {
 // for the model without raw traces: TRANSIENT, INVALID_ARGS,
 // PERMISSION_DENIED, NOT_FOUND.
 func (a *Agent) execTool(tc toolCall) (string, string) {
+	return a.execToolModo(tc, modoBuild, true)
+}
+
+// execToolModo impone el gobierno OpenCode en código: modo Plan
+// deniega escritura, la matriz allow/ask/deny decide por
+// herramienta y recurso, y lo consecuente exige confirmación del
+// dueño en su mensaje, nunca en la llamada del modelo.
+func (a *Agent) execToolModo(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
 	if tc.Tool == "paralelo" {
 		// Lecturas independientes en paralelo acotado; cualquier
 		// escritura (programar) sale del lote y va en serie tras.
@@ -169,7 +177,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 				sub.Tool = sub.Herramienta
 			}
 			if sub.Tool == "programar_recordatorio" || sub.Tool == "manos_locales" || sub.Tool == "guardar_skill" {
-				results[i].out, results[i].err = a.execTool(sub)
+				results[i].out, results[i].err = a.execToolModo(sub, modo, confirmado)
 				continue
 			}
 			wg.Add(1)
@@ -177,7 +185,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()
-				results[i].out, results[i].err = a.execTool(sub)
+				results[i].out, results[i].err = a.execToolModo(sub, modo, confirmado)
 			}(i, sub)
 		}
 		wg.Wait()
@@ -209,6 +217,17 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 		return "", fmt.Sprintf("INVALID_ARGS: se espera {\"%s\":\"texto no vacío, máximo %d caracteres\"}", argName, maxArg)
 	}
 	val = strings.TrimSpace(val)
+	switch permisoHerramienta(tc.Tool, val, modo) {
+	case permisoDeny:
+		if modo == modoPlan && herramientasEscritura[tc.Tool] {
+			return "", "PERMISSION_DENIED: modo Plan de solo lectura; analiza y propone sin tocar archivos ni estado"
+		}
+		return "", "PERMISSION_DENIED: recurso protegido por la matriz de permisos (secreto o directorio externo)"
+	case permisoAsk:
+		if !confirmado {
+			return "", "PERMISSION_ASK: acción consecuente; pide confirmación expresa del dueño antes de ejecutarla"
+		}
+	}
 	switch tc.Tool {
 	case "buscar_memoria":
 		var b strings.Builder
@@ -306,7 +325,8 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 		}
 		return "", "NOT_FOUND: sin resultados en archivos para esa consulta"
 	case "estado_chase":
-		if strings.Contains(normLow(val), "herramienta") {
+		if strings.Contains(normLow(val), "herramienta") || strings.Contains(normLow(val), "puedes hacer") ||
+			strings.Contains(normLow(val), "0 tokens") || strings.Contains(normLow(val), "ayuda") {
 			return a.detailedStatus("es"), ""
 		}
 		if rep, ok := a.metaAnswerSess(val, nil); ok {
@@ -573,11 +593,13 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bool, maxOut int, route string) (string, int, int, string) {
 	deadline := turnTimeout()
 	start := time.Now()
-	seen := map[string]bool{}
+	modo := detectarModo(msg)
+	confirmado := confirmadoPorDueno(msg)
+	guarda := &guardaAntiBucle{}
+	lineasVistas := map[string]bool{}
 	observations := ""
 	extraIn, extraOut := 0, 0
 	repaired := false
-	repeats := 0
 	lastObs := ""
 	for step := 0; step < toolLoopMaxSteps; step++ {
 		tc, ok, looksTool := parseToolCall(answer)
@@ -593,9 +615,8 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 			obs = "INVALID_ARGS: tu JSON de herramienta no validó. Responde SOLO {\"tool\":\"nombre\",\"args\":{...}} con el catálogo, o la respuesta final normal."
 		} else {
 			hash := toolCallHash(tc)
-			if seen[hash] {
-				repeats++
-				if repeats >= 2 {
+			if intento := guarda.registrar(hash); intento > 1 {
+				if intento >= antiBucleMaxIntentos {
 					if strings.TrimSpace(lastObs) != "" {
 						user := userPrompt + "\n\n" + packer.FenceUntrusted("observación de herramienta", lastObs) +
 							"\n\nResponde final ahora, sin pedir herramientas, sintetizando esa evidencia y declarando el hueco si falta algo. No entregues la observación cruda."
@@ -614,8 +635,7 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				}
 				obs = "INVALID_ARGS: llamada repetida bloqueada (misma herramienta y argumentos). Cambia la consulta o responde final con lo que tienes, declarando el hueco si falta."
 			} else {
-				seen[hash] = true
-				out, classErr := a.execTool(tc)
+				out, classErr := a.execToolModo(tc, modo, confirmado)
 				// Cierre de herramienta en la cadena de auditoría:
 				// nombre y resultado clasificado, nunca argumentos.
 				auditSummary := "ok"
@@ -626,7 +646,7 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				if classErr != "" {
 					obs = classErr
 				} else {
-					obs = pruneObs(memory.RedactSecrets(out))
+					obs, _ = recortarYaVisto(pruneObs(memory.RedactSecrets(out)), lineasVistas)
 					lastObs = obs
 					observations += "\n" + obs
 				}

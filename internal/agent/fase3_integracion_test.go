@@ -19,6 +19,7 @@ func TestFase3CritiqueSoloComplejo(t *testing.T) {
 	a, _ := loopAgent(t, func(call int, prompt string) (int, string) {
 		return 200, answer
 	}, searchHit)
+	a.setShowReasoning(true) // informe/traza solo si el dueño lo pide (2026-12-19)
 	complex := "Quiero tu opinión detallada sobre cómo organizar la siembra de la finca durante todo el año, " +
 		"teniendo en cuenta las lluvias de cada mes, la mano de obra disponible en la vereda, el estado de los lotes, " +
 		"la distancia al pueblo, el transporte de la cosecha y el cuidado del suelo en cada temporada del calendario agrícola."

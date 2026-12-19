@@ -34,6 +34,7 @@ func TestEquipoCaficultorContador(t *testing.T) {
 
 func TestEquipoPieVerazSinCitas(t *testing.T) {
 	a := conversationAgent(t)
+	a.setShowReasoning(true) // pie solo si el dueño pide traza (2026-12-19)
 	rep := a.withReasoning(Reply{Text: "Busqué y no hubo resultados verificables.", Route: "web"})
 	if strings.Contains(rep.Text, "cité fuentes") {
 		t.Fatalf("pie afirma citas inexistentes: %s", rep.Text)

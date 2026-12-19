@@ -7,15 +7,15 @@ import (
 	"github.com/iglm/chase/internal/model"
 )
 
-func TestReasoningBlockShownByDefaultAndToggleOffOn(t *testing.T) {
+func TestReasoningBlockHiddenByDefaultAndToggleOnOff(t *testing.T) {
 	a := testAgent(t, nil)
 	fakeNaturalModel(t, a)
 	rep, err := a.Answer("hola", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rep.Text, "🧠 Pensamientos") {
-		t.Fatalf("default must show thoughts: %q", rep.Text)
+	if strings.Contains(rep.Text, "🧠 Pensamientos") || strings.Contains(rep.Text, "tokens") {
+		t.Fatalf("default must hide thoughts/trace/tokens (Lucas 2026-12-19): %q", rep.Text)
 	}
 	if strings.Contains(rep.Text, "0 tokens") {
 		t.Fatalf("thoughts block must not brag about tokens: %q", rep.Text)
@@ -47,6 +47,7 @@ func TestReasoningModelThoughtsNeverShown(t *testing.T) {
 	a := testAgent(t, nil)
 	a.Client = &model.Client{}
 	a.Client.LastUsed = "modelo-x@ejemplo"
+	a.setShowReasoning(true)
 	a.Client.LastReasoning = "pienso con api_key=sk-secreto123456789 y sigo " + strings.Repeat("mucho ", 600)
 	rep := a.withReasoning(Reply{Text: "Respuesta.", Route: "cheap", Input: 10, Output: 5})
 	if strings.Contains(rep.Text, "Pensamiento del modelo:") ||

@@ -286,7 +286,7 @@ func TestResistenciaPresupuestoFrenaDeclarado(t *testing.T) {
 	if err != nil {
 		declarado += err.Error()
 	}
-	if !strings.Contains(declarado, "budget") && !strings.Contains(declarado, "presupuesto") {
+	if !strings.Contains(strings.ToLower(declarado), "budget") && !strings.Contains(strings.ToLower(declarado), "presupuesto") {
 		t.Fatalf("el freno no declaró su causa: %q", declarado)
 	}
 }
