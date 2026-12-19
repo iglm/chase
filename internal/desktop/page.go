@@ -360,6 +360,41 @@ body.android .android-native{display:block}
  #btnNuevo{padding:8px 10px}
  #salud{display:none}
 }
+/* ---------- truncado universal móvil: nada se corta ni se sale ---------- */
+html,body{max-width:100%;overflow-x:clip}
+*,*::before,*::after{box-sizing:border-box}
+img,video,canvas,svg{max-width:100%;height:auto}
+button,a,input,select,textarea,label{max-width:100%}
+button{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+input,select,textarea{min-width:0!important}
+.msg,.info,.mini-card,.card,.qa,.conn-card{overflow-wrap:anywhere}
+.msg pre,.msg code{max-width:100%}
+.msg pre{overflow-x:auto}
+@media(max-width:820px){
+ body{font-size:15px}
+ header .brand b{white-space:normal;overflow-wrap:anywhere}
+ header .tbtn{flex:0 1 auto;min-width:0}
+ .chat-item .t,.chat-item .hint{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+ .centro-tabs{flex-wrap:wrap;overflow-x:visible}
+ .centro-tabs [role="tab"]{flex:1 1 42%;min-width:0}
+ .grid,.centro-grid,.conn-grid,.primer-grid{grid-template-columns:minmax(0,1fr)}
+ .statgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #dash .stat{min-width:0;flex:1 1 42%}
+ .ev .mini{width:min(92px,28vw);flex:0 1 92px}
+ .conn-fields{grid-template-columns:minmax(0,1fr)}
+ .setrow label{min-width:0;flex:1 1 100%}
+ .setrow select{flex:1 1 100%;width:100%}
+ .notas-wrap{grid-template-columns:minmax(0,1fr)}
+ dialog{box-sizing:border-box;max-width:94vw}
+ table.datos{max-width:100%}
+ .side-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .side-actions button{min-width:0}
+}
+@media(max-width:430px){
+ #accionesRapidas{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .qa b,.qa span{overflow-wrap:anywhere}
+ #btnNuevo{flex:1 1 auto}
+}
 </style></head><body>
 <a class="skip" href="#contenido">Saltar a la conversación</a>
 <a class="skip" href="#side">Saltar a la lista de chats</a>

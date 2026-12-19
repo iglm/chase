@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.08] — Universal mobile truncation fixed
+
+The desktop interface also used by the APK no longer cuts text or splits buttons on phones: real width rules, buttons wrap their text, chat titles read in full on mobile instead of ending in ellipsis, grids and tabs adapt without overflowing, tables and code scroll inside their box, and no content pushes the screen sideways. Verified by rendering at 320, 360, and 412 pixel widths with no horizontal overflow and no clipped text. Note: [docs/version-0.08.en.md](docs/version-0.08.en.md)
+
 ## [0.07] — Local model that downloads, visible auxiliaries, APK with the desktop interface
 
 Local model and engine downloads now use the robust Android resolver: if Termux points to a nonexistent local DNS such as `[::1]:53`, Chase falls back to public DNS, retries, resumes partial downloads with `Range`, and verifies size and SHA-256 before activating the model. Guided setup offers auxiliary models before the large local download and also on API routes: auxiliary text, decisions, and meaning-based memory with the same local engine and no extra download when the device can handle it, plus reranking only when RAM allows. The Android APK no longer has a separate cream interface; it shows the same Windows desktop interface adapted to a phone screen, with its sections and capabilities, plus phone-only actions inside the same screen. WhatsApp is removed from guided setup, README, and public surfaces because it is not ready for a new real user yet: it needs a public webhook, a dedicated number, and a real end-to-end test that do not exist today as a complete guided route. Includes rebuilt intent routing so own capabilities and cronjobs never go to web, and the approved local-model budget and local meeting mode harvest with consent and local acta. Note: [docs/version-0.07.en.md](docs/version-0.07.en.md)
