@@ -206,7 +206,10 @@ jobs:
     # igual si android falla, siempre que build haya pasado.
     # Sin keystore estable el APK no se firma y ese trabajo
     # falla a proposito; no debe bloquear los instaladores.
-    needs: [build]
+    # Espera tambien a android para que el APK firmado entre en la
+    # release; si android falla, publish corre igual (condicion
+    # sobre build) y los instaladores no quedan bloqueados.
+    needs: [build, android]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
