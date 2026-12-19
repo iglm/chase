@@ -144,6 +144,21 @@ func PackMessagesAsContext(question string, snippets []memory.Snippet, maxInputT
 	var user strings.Builder
 	used := budget.EstimateTokens(system) + budget.EstimateTokens(question) + 55 // fence labels/nonces overhead
 	if thread != "" {
+		// El hilo nunca puede comerse el presupuesto: un turno
+		// corto quemó 18.447 tokens de entrada porque el hilo
+		// viajaba entero sin tope. Se conserva la cola reciente
+		// que quepa dejando aire para memoria y pregunta.
+		threadBudget := maxInputTokens - used - 800
+		if threadBudget < 0 {
+			threadBudget = 0
+		}
+		if budget.EstimateTokens(thread) > threadBudget {
+			runes := []rune(thread)
+			keep := threadBudget * 3
+			if keep < len(runes) {
+				thread = "…(hilo recortado por presupuesto)…\n" + string(runes[len(runes)-keep:])
+			}
+		}
 		block := FenceUntrusted("hilo de la conversación", thread) + "\n\n"
 		user.WriteString(block)
 		used += budget.EstimateTokens(block)

@@ -1217,7 +1217,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 				Provenance: memory.ProvSkill}}, snips...)
 		}
 	}
-	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, a.Limits.MaxInputPerTurn, a.identityLineShort(), sess.Context())
+	packLimit := a.Limits.MaxInputPerTurn
+	if len([]rune(msg)) <= 280 && !strong && packLimit > 4000 {
+		// Turno corto, contexto corto: una pregunta breve no
+		// puede quemar dieciocho mil tokens de entrada en hilo
+		// y memoria que no necesita (fallo real 2026-12-18).
+		packLimit = 4000
+	}
+	systemPrompt, userPrompt, est := packer.PackMessagesAsContext(msg, snips, packLimit, a.identityLineShort(), sess.Context())
 	if err := a.Ledger.Check(a.Limits, est); err != nil {
 		return Reply{Route: "budget"}, fmt.Errorf("presupuesto: %w", err)
 	}
