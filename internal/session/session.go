@@ -37,7 +37,7 @@ const (
 	MaxSummaryChars  = 1200
 	MaxContextChars  = 2400 // ~600 tokens worst case, usually far less
 	MaxSessions      = 50
-	TTL              = 48 * time.Hour
+	TTL              = 30 * 24 * time.Hour // el hilo del dueño sobrevive entre sesiones; vive en su equipo (0600)
 )
 
 // Turn is one exchange, already truncated.
@@ -289,12 +289,16 @@ func (s *Store) Record(id, user, assistant, route string) {
 			sess = &Session{ID: id}
 			s.sessions[id] = sess
 		}
+		user, assistant = redactSecrets(user), redactSecrets(assistant)
 		sess.Turns = append(sess.Turns, Turn{
 			User: trunc(user, MaxTurnChars), Assistant: trunc(assistant, MaxTurnChars),
 			Route: route, At: now,
 		})
 		sess.detectArtifacts(user, assistant)
-		if len([]rune(user)) >= 12 {
+		// Una referencia («síguele con eso») no es tema nuevo:
+		// pisar LastTopic con ella rompía el hilo al turno
+		// siguiente, que ya no sabía a qué se refería «eso».
+		if len([]rune(user)) >= 12 && !EsReferencia(user) {
 			sess.LastTopic = trunc(user, 140)
 		}
 		for len(sess.Turns) > MaxTurnsVerbatim {
@@ -561,9 +565,11 @@ func (sess *Session) Describe() string {
 // short messages, pronouns/demonstratives, "resúmelo", "y eso?"…
 var reReferencia = regexp.MustCompile(`(?i)^\s*[¿¡]?\s*(y\s+)?(eso|esto|esa|ese|esos|esas|lo mismo|res[uú]melo|res[uú]mela|expl[ií]calo|expl[ií]cala|ampl[ií]a|contin[uú]a|sigue|y qu[eé] m[aá]s|cu[aá]nto (era|es|fue)|por qu[eé]|c[oó]mo as[ií]|y el enlace|y ese enlace|ese enlace|esa p[aá]gina|y el pdf|y la tarea|y el cron|y ese pdf|y esa tarea|y ese cron|el anterior|lo anterior)\b`)
 
+var reReferenciaEnFrase = regexp.MustCompile(`(?i)\b(s[ií]guele|s[ií]gue|contin[uú]a con eso|lo anterior|el anterior|la anterior|el mismo|la misma|ese mismo|esa misma|lo mismo de antes|busca lo mismo|haz lo mismo|y el otro|y la otra|ese tema|ese asunto|de eso mismo)\b`)
+
 func EsReferencia(msg string) bool {
 	msg = strings.TrimSpace(msg)
-	if reReferencia.MatchString(msg) {
+	if reReferencia.MatchString(msg) || reReferenciaEnFrase.MatchString(msg) {
 		return true
 	}
 	// Very short follow-ups lean on the thread ("¿y?", "ok, ¿y?").
@@ -623,4 +629,13 @@ func (s *Store) SetDocument(id, name, text string) {
 		sess.Updated = now
 		s.pruneLocked(now)
 	})
+}
+
+// redactSecrets: el hilo es del dueño y queda en su equipo, pero
+// una clave pegada en el chat nunca se guarda tal cual en el
+// registro de sesiones.
+var reSecret = regexp.MustCompile(`(?i)\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|xox[baprs]-[A-Za-z0-9-]{8,}|AIza[A-Za-z0-9_-]{8,}|(?:api[_-]?key|clave|token|password|contrasena)\s*[:=]\s*\S+)`)
+
+func redactSecrets(s string) string {
+	return reSecret.ReplaceAllString(s, "[secreto redactado]")
 }

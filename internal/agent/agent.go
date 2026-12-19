@@ -869,7 +869,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := plataformaAnswer(msg); ok {
 		return rep, nil
 	}
-	if rep, ok := a.busquedaVivaAnswer(msg); ok {
+	// La ruta local también lleva hilo: «busca lo mismo» se
+	// expande contra el tema anterior antes de buscar.
+	if rep, ok := a.busquedaVivaAnswer(sess.Expand(msg)); ok {
 		return rep, nil
 	}
 	// Búsqueda actual real (frente 8): explícita o dato de hoy
