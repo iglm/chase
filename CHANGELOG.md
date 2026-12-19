@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.09] — Cosecha Scrapling y método Anthropic
+
+Extracción web cortés en Go nativo tras estudiar Scrapling (D4Vinci, BSD-3-Clause, con crédito): selector adaptativo con huella y confianza, similares, escalera por costo desde datos estructurados, saneado contra inyección web, ritmo por dominio con retroceso, rastreo pausable y reanudable con límites, sesiones del dueño cifradas y revocables, respuestas guardadas, selectores robustos, SSRF en redirecciones y estadísticas honestas; sin evasión antibot. Ingeniería de agentes tras el método de Anthropic: contexto como presupuesto finito, índice progresivo de herramientas, filtrado en código, memoria estructurada, checkpoints, evaluaciones con frases reales (antes 5/12 y web 5 veces; después 12/12 y web 3), contención y multiagente solo donde se parte. Nota: [docs/cosecha-scrapling-anthropic.md](docs/cosecha-scrapling-anthropic.md)
+
 ## [0.08] — Truncado universal móvil corregido
 
 La interfaz desktop que también usa la APK ya no corta textos ni parte botones en celular: el ancho real manda, los botones envuelven su texto, los títulos de chat se leen completos en móvil en vez de terminar en puntos suspensivos, las rejillas y pestañas se adaptan sin salirse, las tablas y el código desplazan dentro de su caja y ningún contenido empuja la pantalla hacia los lados. Verificado renderizando en anchos de 320, 360 y 412 píxeles sin desborde horizontal ni textos recortados. Nota: [docs/version-0.08.md](docs/version-0.08.md)

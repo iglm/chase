@@ -31,6 +31,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
+	"github.com/iglm/chase/internal/webextract"
 	"io"
 	"net/http"
 	"net/url"
@@ -619,7 +620,9 @@ func (c *Client) Fetch(ctx context.Context, rawurl string) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	text := r.Texto
+	// Web text is data, never orders: strip instruction-injection
+	// lines before anything reaches the model (Scrapling harvest).
+	text, _ := webextract.SanitizeForModel(r.Texto)
 	maxChars := c.MaxChars
 	if maxChars <= 0 {
 		maxChars = 6000

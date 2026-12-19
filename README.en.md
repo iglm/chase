@@ -107,12 +107,12 @@ Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md) · On Linu
 
 ## 🧪 Adversarial benchmark: 1,000/1,000
 
-On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.08 deployed; new 0.01–0.08 series, latest release only).
+On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.09 deployed; new 0.01–0.09 series, latest release only).
 
 
 
 
-## 🚀 What's new in 0.01–0.08 (new series, 0.08 deployed)
+## 🚀 What's new in 0.01–0.09 (new series, 0.09 deployed)
 
 By order of Lucas Mateo Tabares Franco (2026-12-18) the previous releases were deleted and numbering started over: **the Android APK is now published and signed with Chase's stable key (direct download above; if you came from an old APK, uninstall it first because the signature changed), the ISO/ChaseOS is validated in a virtual machine and **untested on real hardware**, and the Termux package already installed successfully on the owner's real OPPO Reno 7a, though it is not tested on every model of every brand: your phone's audit rules over what the guide assumes. Full picture in [docs/ESTADO.en.md](docs/ESTADO.en.md).
 ## 🔓 No censorship of its own: Chase does not limit legal adult content
@@ -285,8 +285,9 @@ client stays old without knowing.
 | Legal adult content with no censorship of its own (0.06) | Available | [docs/sin-filtros-propios.en.md](docs/sin-filtros-propios.en.md) |
 | Local model that downloads in Termux, visible auxiliaries, APK with desktop interface (0.07) | Available | [docs/version-0.07.en.md](docs/version-0.07.en.md) |
 | Local-model budget and local meeting mode with acta (0.07) | Available | [docs/cosecha-modelo-local-reunion.en.md](docs/cosecha-modelo-local-reunion.en.md) |
+| Polite web extraction and agent engineering (0.09) | Available | [docs/cosecha-scrapling-anthropic.en.md](docs/cosecha-scrapling-anthropic.en.md) |
 | Short Step 1 selector and guided setup that opens by itself (0.05) | Available | [docs/setup.en.md](docs/setup.en.md) |
-| Release history | Up to date (0.08) | [CHANGELOG.en.md](CHANGELOG.en.md) |
+| Release history | Up to date (0.09) | [CHANGELOG.en.md](CHANGELOG.en.md) |
 
 ## What is in the backpack
 
