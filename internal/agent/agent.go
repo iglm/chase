@@ -339,23 +339,26 @@ type modelCallResult struct {
 	err    error
 }
 
-// boundedModelCall runs fn with the turn deadline. The underlying
-// HTTP attempt may outlive the deadline in its goroutine (the model
-// client takes no context yet — documented redesign), but the
-// channel/user never waits past the deadline.
-func boundedModelCall(timeout time.Duration, fn func() (string, int, int, error)) (string, int, int, error) {
+// boundedModelCall runs fn with the turn deadline and propagates
+// cancellation into the model HTTP request (auditoría de
+// goroutines 2026-12-19): al vencer el plazo se corta el socket,
+// sin goroutine ni cobro huérfanos en segundo plano. La llamada
+// sigue siendo una sola: jamás modelos en paralelo por impaciencia.
+func boundedModelCall(timeout time.Duration, fn func(ctx context.Context) (string, int, int, error)) (string, int, int, error) {
 	if timeout <= 0 {
-		return fn()
+		return fn(context.Background())
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 	ch := make(chan modelCallResult, 1)
 	go func() {
-		ans, in, out, err := fn()
+		ans, in, out, err := fn(ctx)
 		ch <- modelCallResult{ans, in, out, err}
 	}()
 	select {
 	case r := <-ch:
 		return r.answer, r.inTok, r.outTok, r.err
-	case <-time.After(timeout):
+	case <-ctx.Done():
 		return "", 0, 0, fmt.Errorf("plazo del turno vencido (%s): el proveedor no respondió a tiempo; lo local sigue a 0 tokens", timeout)
 	}
 }
@@ -1303,12 +1306,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	sig := model.DifficultySignals{Text: msg, VerifyFailed: verifyFailed,
 		BudgetRemaining: remaining, EstimatedCost: est + maxOut, ExplicitStrong: strong}
 	dec := model.ClassifyDifficulty(sig)
-	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
+	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 		if !strong && dec.Strong && dec.Allowed {
-			ans, in, out, _, terr := a.Client.AskMessagesTier(systemPrompt, userPrompt, sig, maxOut)
+			ans, in, out, _, terr := a.Client.AskMessagesTierContext(ctx, systemPrompt, userPrompt, sig, maxOut)
 			return model.CleanManagedAnswer(ans), in, out, terr
 		}
-		return a.Client.ManagedAskMessages(systemPrompt, userPrompt, strong, maxOut)
+		return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, userPrompt, strong, maxOut)
 	})
 	if !strong && dec.Strong && dec.Allowed {
 		strong = true // ruta y registro honestos: el turno sí fue fuerte
@@ -1319,8 +1322,8 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
 		}
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-			return a.Client.ManagedAskMessages(systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
 		})
 		if err2 == nil && strings.TrimSpace(ans2) != "" {
 			answer, inTok, outTok, err = ans2, in2, out2, nil
@@ -1358,8 +1361,8 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
 		}
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-			return a.Client.ManagedAskMessages(systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
 		})
 		inTok, outTok = in2, out2
 		if err2 == nil && strings.TrimSpace(ans2) != "" {
@@ -1395,8 +1398,8 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if inTok+outTok > 0 {
 			a.recordModel(route, est, "", inTok, outTok)
 		}
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-			return a.Client.AskUncensoredMessages(systemPrompt, userPrompt, maxOut)
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.AskUncensoredMessagesContext(ctx, systemPrompt, userPrompt, maxOut)
 		})
 		if err2 == nil && strings.TrimSpace(ans2) != "" && !model.EsRechazo(ans2) {
 			answer, inTok, outTok = ans2, in2, out2
@@ -1420,8 +1423,8 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// solo una frase del protocolo interno. Un reintento natural;
 	// si insiste, fallback conversacional propio.
 	if protocolOnlyAnswer(answer) || evasiveSelfAnswer(answer) {
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-			return a.Client.ManagedAskMessages(systemPrompt,
+		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt,
 				"Responde natural, directo y con personalidad a esto, sin protocolos, sin verificaciones y sin plantillas: "+msg,
 				strong, maxOut)
 		})

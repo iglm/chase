@@ -141,8 +141,8 @@ func (a *Agent) executePlanBatch(store *plan.Store) (plan.Plan, string, error) {
 				return p, strings.Join(reportes, "\n"), nil
 			}
 		}
-		answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-			return a.Client.ManagedAskMessages(system, user, false, maxOut)
+		answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, system, user, false, maxOut)
 		})
 		inTok, outTok = a.recordModel("cheap", est, answer, inTok, outTok)
 		if err != nil || strings.TrimSpace(answer) == "" {

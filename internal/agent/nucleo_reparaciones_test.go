@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +26,7 @@ func TestRouterHijackGuard(t *testing.T) {
 // Audit A8: el plazo del turno corta una llamada colgada.
 func TestBoundedModelCallTimeout(t *testing.T) {
 	start := time.Now()
-	_, _, _, err := boundedModelCall(50*time.Millisecond, func() (string, int, int, error) {
+	_, _, _, err := boundedModelCall(50*time.Millisecond, func(ctx context.Context) (string, int, int, error) {
 		time.Sleep(2 * time.Second)
 		return "tarde", 1, 1, nil
 	})
@@ -35,7 +36,7 @@ func TestBoundedModelCallTimeout(t *testing.T) {
 	if time.Since(start) > time.Second {
 		t.Fatal("el plazo no cortó a tiempo")
 	}
-	ans, _, _, err := boundedModelCall(time.Second, func() (string, int, int, error) {
+	ans, _, _, err := boundedModelCall(time.Second, func(ctx context.Context) (string, int, int, error) {
 		return "ok", 1, 1, nil
 	})
 	if err != nil || ans != "ok" {

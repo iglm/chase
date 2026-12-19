@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/chase/internal/statefile"
@@ -366,10 +368,108 @@ func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs
 		return true
 	}
 
-	for _, cand := range w.candidates {
-		if err := ctx.Err(); err != nil {
-			return nil, report, err
+	// Ventana deslizante ordenada (auditoría de goroutines
+	// 2026-12-19): una cuadrilla acotada lee, hashea y extrae por
+	// adelantado solo unos pocos candidatos, mientras la
+	// consolidación de abajo sigue estrictamente en orden, para
+	// que duplicados, alias y topes globales queden idénticos a
+	// la fila. La ventana se acota por trabajadores y por bytes
+	// en vuelo, para no disparar la RAM de un celular humilde
+	// parseando archivos grandes por adelantado.
+	type prepared struct {
+		sha        string
+		readErr    error
+		doc        *Document
+		extractErr error
+		done       chan struct{}
+	}
+	needsWork := func(cand candidate) bool {
+		if cand.size > lim.MaxFileBytes {
+			return false
 		}
+		if sameExtraction && !o.ForceRehash {
+			if pf, ok := prevByPath[cand.rel]; ok && pf.matches(cand) {
+				if pf.doc != nil && docReusable(pf.doc) {
+					return false
+				}
+				if pf.err != nil && (pf.err.Stage == "extraccion" ||
+					(pf.err.Stage == "limite" && sameGlobalCaps)) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	workers := runtime.NumCPU()
+	if workers > 4 {
+		workers = 4
+	}
+	if workers < 1 {
+		workers = 1
+	}
+	const windowBytes = 32 << 20
+	prepCtx, prepCancel := context.WithCancel(ctx)
+	defer prepCancel()
+	preps := map[int]*prepared{}
+	nextLaunch := 0
+	inFlight, inFlightBytes := 0, int64(0)
+	var prepWG sync.WaitGroup
+	launchAhead := func(from int) {
+		for nextLaunch < len(w.candidates) && inFlight < workers {
+			cand := w.candidates[nextLaunch]
+			idx := nextLaunch
+			nextLaunch++
+			if idx < from || !needsWork(cand) {
+				continue
+			}
+			if inFlight > 0 && inFlightBytes+cand.size > windowBytes {
+				nextLaunch-- // se reintenta cuando la ventana avance
+				break
+			}
+			pr := &prepared{done: make(chan struct{})}
+			preps[idx] = pr
+			inFlight++
+			inFlightBytes += cand.size
+			prepWG.Add(1)
+			go func(cand candidate, pr *prepared) {
+				defer prepWG.Done()
+				defer close(pr.done)
+				if prepCtx.Err() != nil {
+					pr.readErr = prepCtx.Err()
+					return
+				}
+				data, sha, err := readAndHash(cand, lim.MaxFileBytes)
+				pr.sha, pr.readErr = sha, err
+				if err != nil {
+					return
+				}
+				// Extracción especulativa: si al consolidar en
+				// orden resulta duplicado o reutilizable por
+				// huella, el documento se descarta y manda la
+				// consolidación, nunca el adelanto.
+				pr.doc, pr.extractErr = extractDocument(filepath.Base(cand.rel), cand.format, data, lim)
+			}(cand, pr)
+		}
+	}
+	currentPrep := -1
+	preparedFor := func(cand candidate) *prepared {
+		pr := preps[currentPrep]
+		if pr == nil {
+			// Sin adelanto (ventana llena por bytes): se hace
+			// aquí mismo, en orden, como antes.
+			pr = &prepared{done: make(chan struct{})}
+			data, sha, err := readAndHash(cand, lim.MaxFileBytes)
+			pr.sha, pr.readErr = sha, err
+			if err == nil {
+				pr.doc, pr.extractErr = extractDocument(filepath.Base(cand.rel), cand.format, data, lim)
+			}
+			close(pr.done)
+			return pr
+		}
+		<-pr.done
+		return pr
+	}
+	processOne := func(cand candidate) {
 		seenPaths[cand.rel] = true
 
 		// 1) size+mtime shortcut: trust the previous verdict. Only
@@ -384,13 +484,13 @@ func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs
 						insert(cand, pf.doc.clone())
 					}
 					report.ReusedFiles++
-					continue
+					return
 				}
 				if pf.err != nil && (pf.err.Stage == "extraccion" ||
 					(pf.err.Stage == "limite" && sameGlobalCaps)) {
 					lib.Errors = append(lib.Errors, *pf.err)
 					report.ReusedErrors++
-					continue
+					return
 				}
 			}
 		}
@@ -402,23 +502,25 @@ func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs
 				SizeBytes: cand.size, ModTime: cand.modTime,
 				Error: fmt.Sprintf("pesa %s y el límite por archivo es %s; no se indexó", humanSize(cand.size), humanSize(lim.MaxFileBytes)),
 			})
-			continue
+			return
 		}
 
 		// 3) read once, hash, verify it did not change under us.
-		data, sha, err := readAndHash(cand, lim.MaxFileBytes)
+		// La lectura y extracción ya vienen adelantadas por la ventana.
+		prep := preparedFor(cand)
+		sha, err := prep.sha, prep.readErr
 		if err != nil {
 			lib.Errors = append(lib.Errors, FileError{
 				Path: cand.rel, Format: cand.format, Stage: "lectura",
 				SizeBytes: cand.size, ModTime: cand.modTime, Error: err.Error(),
 			})
-			continue
+			return
 		}
 
 		// 4) exact duplicate of something already indexed this run.
 		if existing, dup := current[sha]; dup {
 			existing.Paths = append(existing.Paths, FileRef{Path: cand.rel, SizeBytes: cand.size, ModTime: cand.modTime})
-			continue
+			return
 		}
 
 		// 5) known content from the previous index (moved/copied/
@@ -427,7 +529,7 @@ func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs
 			if prevDoc, ok := prevDocs[sha]; ok && prevDoc.Format == cand.format && docReusable(prevDoc) {
 				report.ReusedByHash++
 				insert(cand, prevDoc.clone())
-				continue
+				return
 			}
 			if prevErr, ok := prevErrByHash[sha+"|"+cand.format]; ok {
 				prevErr.Path = cand.rel
@@ -435,25 +537,43 @@ func scan(ctx context.Context, root string, prev *Library, o Options, excludeAbs
 				prevErr.ModTime = cand.modTime
 				lib.Errors = append(lib.Errors, prevErr)
 				report.ReusedErrors++
-				continue
+				return
 			}
 		}
 
 		// 6) genuinely new content: parse it. Failure is per file.
-		doc, err := extractDocument(filepath.Base(cand.rel), cand.format, data, lim)
+		doc, err := prep.doc, prep.extractErr
 		if err != nil {
 			lib.Errors = append(lib.Errors, FileError{
 				Path: cand.rel, Format: cand.format, Stage: "extraccion",
 				SizeBytes: cand.size, ModTime: cand.modTime, SHA256: sha,
 				Error: err.Error(),
 			})
-			continue
+			return
 		}
 		doc.ID = sha
 		doc.SHA256 = sha
 		report.ParsedFiles++
 		insert(cand, doc)
 	}
+	for i, cand := range w.candidates {
+		if err := ctx.Err(); err != nil {
+			prepCancel()
+			prepWG.Wait()
+			return nil, report, err
+		}
+		launchAhead(i)
+		currentPrep = i
+		processOne(cand)
+		if pr, ok := preps[i]; ok {
+			<-pr.done
+			delete(preps, i)
+			inFlight--
+			inFlightBytes -= cand.size
+		}
+		launchAhead(i + 1)
+	}
+	prepWG.Wait()
 
 	if prev != nil && prev.Root == absRoot {
 		for p := range prevPaths {

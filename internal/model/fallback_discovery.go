@@ -12,7 +12,7 @@ import (
 // cheapest first, so a 503 on the configured chain falls to a
 // model that actually exists for this key instead of dying.
 // Cached 5 minutes; failures return nil, never mask the answer.
-func (c *Client) discoveredFallbacks(exclude map[string]bool) []Endpoint {
+func (c *Client) discoveredFallbacks(ctx context.Context, exclude map[string]bool) []Endpoint {
 	c.mu.Lock()
 	cached, at := c.catalogCache, c.catalogAt
 	c.mu.Unlock()
@@ -20,7 +20,7 @@ func (c *Client) discoveredFallbacks(exclude map[string]bool) []Endpoint {
 	if len(cached) > 0 && c.now().Sub(at) < 5*time.Minute {
 		infos = cached
 	} else {
-		got, err := c.ListModels(context.Background())
+		got, err := c.ListModels(ctx)
 		if err != nil {
 			return nil
 		}

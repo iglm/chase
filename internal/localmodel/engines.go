@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -134,9 +135,21 @@ func (e Engine) EnvLines() []string {
 // Probe checks which engines answer on this machine right now.
 // Short timeout, localhost only: this never leaves the machine and
 // never sends any key. baseOverride lets tests point at a fake.
+//
+// Cuadrilla (auditoría de goroutines 2026-12-19): antes tocaba
+// puerta por puerta en fila, hasta 9 x 700 ms si un firewall o
+// Termux retenía la conexión, y consultaba dos veces la dirección
+// compartida de llamacpp/localai. Ahora cada dirección única se
+// sondea una sola vez y todas a la vez; el orden del catálogo se
+// conserva al recoger.
 func Probe(ctx context.Context, baseOverride map[string]string) []Engine {
 	client := &http.Client{Timeout: 700 * time.Millisecond}
-	var found []Engine
+	type target struct {
+		url string
+	}
+	var targets []*target
+	byURL := map[string]*target{}
+	engineURL := map[string]string{}
 	for _, e := range Engines {
 		base := e.BaseURL
 		if baseOverride != nil {
@@ -146,18 +159,41 @@ func Probe(ctx context.Context, baseOverride map[string]string) []Engine {
 				continue
 			}
 		}
-		// BaseURL already ends in /v1; probe <base>/models.
 		url := strings.TrimSuffix(base, "/") + "/models"
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if err != nil {
-			continue
+		engineURL[e.ID] = url
+		t, ok := byURL[url]
+		if !ok {
+			t = &target{url: url}
+			byURL[url] = t
+			targets = append(targets, t)
 		}
-		resp, err := client.Do(req)
-		if err != nil {
-			continue
-		}
-		resp.Body.Close()
-		if resp.StatusCode >= 200 && resp.StatusCode < 500 {
+	}
+	alive := make([]bool, len(targets))
+	var wg sync.WaitGroup
+	for i, t := range targets {
+		wg.Add(1)
+		go func(i int, t *target) {
+			defer wg.Done()
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.url, nil)
+			if err != nil {
+				return
+			}
+			resp, err := client.Do(req)
+			if err != nil {
+				return
+			}
+			resp.Body.Close()
+			alive[i] = resp.StatusCode >= 200 && resp.StatusCode < 500
+		}(i, t)
+	}
+	wg.Wait()
+	aliveURL := map[string]bool{}
+	for i, t := range targets {
+		aliveURL[t.url] = alive[i]
+	}
+	var found []Engine
+	for _, e := range Engines {
+		if url, ok := engineURL[e.ID]; ok && aliveURL[url] {
 			found = append(found, e)
 		}
 	}

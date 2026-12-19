@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"os"
 	"regexp"
 	"strings"
@@ -127,6 +128,14 @@ func managedValid(s string) bool {
 // non-agentic model leaks format. Token usage of every attempt
 // is accumulated and returned, exactly like AskMessages.
 func (c *Client) ManagedAskMessages(system, user string, strong bool, maxOutput int) (string, int, int, error) {
+	return c.ManagedAskMessagesContext(context.Background(), system, user, strong, maxOutput)
+}
+
+// ManagedAskMessagesContext es ManagedAskMessages con cancelación
+// propagada hasta la petición HTTP (auditoría de goroutines
+// 2026-12-19): vencer el plazo corta el socket, sin goroutine ni
+// cobro huérfanos.
+func (c *Client) ManagedAskMessagesContext(ctx context.Context, system, user string, strong bool, maxOutput int) (string, int, int, error) {
 	profile := c.ProfileFor(strong)
 	switch profile {
 	case ProfileTiny:
@@ -150,7 +159,7 @@ func (c *Client) ManagedAskMessages(system, user string, strong bool, maxOutput 
 	for attempt := 0; attempt < 3; attempt++ {
 		plan := planContext(system, user, maxOutput, window, scale)
 		var aIn, aOut int
-		answer, aIn, aOut, err = c.AskMessages(plan.system, plan.user, strong, plan.maxOut)
+		answer, aIn, aOut, err = c.AskMessagesContext(ctx, plan.system, plan.user, strong, plan.maxOut)
 		inTok += aIn
 		outTok += aOut
 		if err == nil || !isContextOverflow(err) || window <= 512 {
@@ -172,7 +181,7 @@ func (c *Client) ManagedAskMessages(system, user string, strong bool, maxOutput 
 	// re-asks shorter instead of delivering leakage or giving up.
 	repairUser := "Tu respuesta anterior no cumplió el formato. Responde de nuevo SOLO la respuesta final breve, sin razonamiento, sin JSON y sin herramientas.\n\nPregunta original:\n" + capRunes(user, 800, 2200)
 	repairPlan := planContext(tinyContract, repairUser, maxOutput, window, scale)
-	answer2, in2, out2, err2 := c.AskMessages(repairPlan.system, repairPlan.user, strong, repairPlan.maxOut)
+	answer2, in2, out2, err2 := c.AskMessagesContext(ctx, repairPlan.system, repairPlan.user, strong, repairPlan.maxOut)
 	inTok += in2
 	outTok += out2
 	if err2 != nil {

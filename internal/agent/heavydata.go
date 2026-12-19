@@ -11,6 +11,7 @@ package agent
 
 import (
 	"bufio"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"hash/fnv"
@@ -226,8 +227,8 @@ func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
 	if maxOut < 1600 {
 		maxOut = 1600
 	}
-	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-		return a.Client.ManagedAskMessages(system, user, strong, maxOut)
+	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		return a.Client.ManagedAskMessagesContext(ctx, system, user, strong, maxOut)
 	})
 	if err != nil || strings.TrimSpace(answer) == "" {
 		if inTok+outTok > 0 {

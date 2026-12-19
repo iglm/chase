@@ -76,6 +76,9 @@ func (c *Client) runProvider(ctx context.Context, p, query string) ([]Result, er
 // motor ganador, intentos en orden de cadena y error agregado.
 func (c *Client) searchHedged(ctx context.Context, query string) ([]Result, string, []SearchAttempt, error) {
 	providers := c.SearchProviders()
+	if len(providers) == 0 {
+		return nil, "", nil, fmt.Errorf("búsqueda falló (sin motores disponibles)")
+	}
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
 
@@ -224,47 +227,77 @@ func (c *Client) FetchMany(ctx context.Context, urls []string, limit int) []Fetc
 	if limit <= 0 || limit > 8 {
 		limit = 4
 	}
-	sem := make(chan struct{}, limit)
-	var mu sync.Mutex
-	hostSem := map[string]chan struct{}{}
-	hostChan := func(host string) chan struct{} {
-		mu.Lock()
-		defer mu.Unlock()
-		ch, ok := hostSem[host]
-		if !ok {
-			ch = make(chan struct{}, 1)
-			hostSem[host] = ch
-		}
-		return ch
-	}
-	var wg sync.WaitGroup
+	// Pool fijo con despacho por dominio (auditoría de goroutines
+	// 2026-12-19): antes se lanzaba una goroutine por URL
+	// esperando en semáforos; con lotes grandes eso crea pilas
+	// sin acotar en un celular humilde. Ahora solo existen
+	// `limit` trabajadores, el despachador nunca entrega dos
+	// trabajos del mismo dominio a la vez (cortesía de una
+	// petición en vuelo por host) y un dominio lento no secuestra
+	// a los demás trabajadores.
+	hosts := make([]string, len(urls))
 	for i, raw := range urls {
-		wg.Add(1)
-		go func(i int, raw string) {
-			defer wg.Done()
-			host := ""
-			if u, err := url.Parse(raw); err == nil {
-				host = u.Host
-			}
-			hc := hostChan(host)
-			select {
-			case hc <- struct{}{}:
-				defer func() { <-hc }()
-			case <-ctx.Done():
-				out[i] = FetchOutcome{URL: raw, Err: ctx.Err()}
-				return
-			}
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				out[i] = FetchOutcome{URL: raw, Err: ctx.Err()}
-				return
-			}
-			page, err := c.Fetch(ctx, raw)
-			out[i] = FetchOutcome{URL: raw, Page: page, Err: err}
-		}(i, raw)
+		if u, err := url.Parse(raw); err == nil {
+			hosts[i] = u.Host
+		}
 	}
+	type job struct{ i int }
+	jobs := make(chan job)
+	done := make(chan int, limit)
+	var wg sync.WaitGroup
+	workers := limit
+	if workers > len(urls) {
+		workers = len(urls)
+	}
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				raw := urls[j.i]
+				if ctx.Err() != nil {
+					out[j.i] = FetchOutcome{URL: raw, Err: ctx.Err()}
+				} else {
+					page, err := c.Fetch(ctx, raw)
+					out[j.i] = FetchOutcome{URL: raw, Page: page, Err: err}
+				}
+				done <- j.i
+			}
+		}()
+	}
+	pending := make([]int, len(urls))
+	for i := range urls {
+		pending[i] = i
+	}
+	busyHost := map[string]bool{}
+	running := 0
+	for len(pending) > 0 || running > 0 {
+		// Despachar todo lo despachable: trabajador libre y
+		// dominio libre.
+		dispatched := false
+		if running < workers {
+			for pi, i := range pending {
+				if !busyHost[hosts[i]] {
+					pending = append(pending[:pi], pending[pi+1:]...)
+					busyHost[hosts[i]] = true
+					running++
+					jobs <- job{i}
+					dispatched = true
+					break
+				}
+			}
+		}
+		if dispatched {
+			continue
+		}
+		if running == 0 {
+			break // no debería pasar; nunca colgar la respuesta
+		}
+		i := <-done
+		running--
+		delete(busyHost, hosts[i])
+	}
+	close(jobs)
 	wg.Wait()
 	return out
 }

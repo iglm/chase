@@ -24,6 +24,8 @@
 package memory
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"math"
@@ -401,6 +403,8 @@ func Load(dir string) (*Store, error) {
 	// índice queda idéntico al de la fila, solo llega antes.
 	type nota struct {
 		path, rel, date string
+		size            int64
+		modNano         int64
 	}
 	var notas []nota
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
@@ -418,12 +422,15 @@ func Load(dir string) (*Store, error) {
 		}
 		rel, _ := filepath.Rel(dir, path)
 		date := ""
-		if dt, ok := dailyDate(rel); ok {
-			date = dt.Format("2006-01-02")
-		} else if info, ierr := d.Info(); ierr == nil {
+		var size, modNano int64
+		if info, ierr := d.Info(); ierr == nil {
+			size, modNano = info.Size(), info.ModTime().UnixNano()
 			date = info.ModTime().Format("2006-01-02")
 		}
-		notas = append(notas, nota{path, rel, date})
+		if dt, ok := dailyDate(rel); ok {
+			date = dt.Format("2006-01-02")
+		}
+		notas = append(notas, nota{path: path, rel: rel, date: date, size: size, modNano: modNano})
 		return nil
 	})
 	if err != nil {
@@ -434,6 +441,8 @@ func Load(dir string) (*Store, error) {
 		df          map[string]int
 		quarantined int
 		truncated   string
+		stamp       FileStamp
+		stampOK     bool
 	}
 	resultados := make([]resultado, len(notas))
 	workers := runtime.NumCPU()
@@ -459,6 +468,21 @@ func Load(dir string) (*Store, error) {
 				}
 				if truncated {
 					r.truncated = filepath.ToSlash(n.rel)
+				}
+				// Huella en la misma pasada (auditoría de
+				// goroutines 2026-12-19): antes Load volvía a
+				// caminar y leer cada nota en fila con
+				// ScanIncremental solo para el manifiesto. La
+				// cuadrilla ya tiene los bytes: huella en memoria
+				// y solo la nota truncada se hashea completa.
+				r.stamp = FileStamp{Rel: filepath.ToSlash(n.rel), Size: n.size, ModUnixNano: n.modNano}
+				if truncated {
+					if h, herr := hashFile(n.path); herr == nil {
+						r.stamp.SHA256, r.stampOK = h, true
+					}
+				} else {
+					sum := sha256.Sum256(b)
+					r.stamp.SHA256, r.stampOK = hex.EncodeToString(sum[:]), true
 				}
 				for _, para := range splitParagraphs(string(b)) {
 					prov := provenanceOf(n.rel, para)
@@ -495,7 +519,20 @@ func Load(dir string) (*Store, error) {
 		}
 	}
 	sort.Strings(s.truncated)
-	if man, _, _, merr := ScanIncremental(dir, emptyManifest()); merr == nil {
+	// Manifiesto ensamblado en orden desde la misma pasada, sin
+	// segunda lectura de disco. Si alguna nota no se pudo leer o
+	// hashear, el manifiesto queda vacío como antes (la
+	// actualización lo reconstruye con ScanIncremental).
+	man := emptyManifest()
+	manOK := true
+	for _, r := range resultados {
+		if !r.stampOK {
+			manOK = false
+			break
+		}
+		man.Files[r.stamp.Rel] = r.stamp
+	}
+	if manOK {
 		s.manifest = man
 	}
 	s.buildTurbo()

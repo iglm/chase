@@ -137,8 +137,8 @@ func (a *Agent) evidenceLoop(msg, answer, systemPrompt string, strong bool, maxO
 			answer += "\n\nEncontré evidencia de «" + x + "» pero la segunda pasada no cabe en el presupuesto de hoy; queda declarado el hueco."
 			break
 		}
-		ans2, in2, out2, err := boundedModelCall(turnTimeout(), func() (string, int, int, error) {
-			return a.Client.ManagedAskMessages(systemPrompt, user, strong, maxOut)
+		ans2, in2, out2, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
 		})
 		if err != nil || strings.TrimSpace(ans2) == "" {
 			if in2+out2 > 0 {

@@ -247,8 +247,8 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				return answer + "\n\n(Paré el bucle de herramientas por plazo global del turno; queda declarado.)", extraIn, extraOut, observations
 			}
 		}
-		ans, in, out, err := boundedModelCall(timeout, func() (string, int, int, error) {
-			return a.Client.ManagedAskMessages(systemPrompt, user, strong, maxOut)
+		ans, in, out, err := boundedModelCall(timeout, func(ctx context.Context) (string, int, int, error) {
+			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
 		})
 		if err != nil || strings.TrimSpace(ans) == "" {
 			if in+out > 0 {

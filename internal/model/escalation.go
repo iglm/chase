@@ -6,7 +6,10 @@ package model
 // cabe en lo que queda del día, el tier baja; sin presupuesto no se
 // llama. El chat simple nunca activa el tier fuerte.
 
-import "strings"
+import (
+	"context"
+	"strings"
+)
 
 // Tier es el nivel de modelo elegido por dificultad.
 type Tier string
@@ -153,6 +156,12 @@ func ClassifyDifficulty(sig DifficultySignals) TierDecision {
 // tier y el reasoning_effort elegidos. Sin presupuesto devuelve
 // error declarado sin tocar la red.
 func (c *Client) AskMessagesTier(system, user string, sig DifficultySignals, maxOutput int) (string, int, int, TierDecision, error) {
+	return c.AskMessagesTierContext(context.Background(), system, user, sig, maxOutput)
+}
+
+// AskMessagesTierContext es AskMessagesTier con cancelación
+// propagada hasta la petición HTTP.
+func (c *Client) AskMessagesTierContext(ctx context.Context, system, user string, sig DifficultySignals, maxOutput int) (string, int, int, TierDecision, error) {
 	if sig.Text == "" {
 		sig.Text = user
 	}
@@ -160,7 +169,7 @@ func (c *Client) AskMessagesTier(system, user string, sig DifficultySignals, max
 	if !dec.Allowed {
 		return "", 0, 0, dec, errNoBudget
 	}
-	ans, in, out, err := c.askMessagesEffort(system, user, dec.Strong, maxOutput, dec.ReasoningEffort)
+	ans, in, out, err := c.askMessagesEffort(ctx, system, user, dec.Strong, maxOutput, dec.ReasoningEffort)
 	return ans, in, out, dec, err
 }
 

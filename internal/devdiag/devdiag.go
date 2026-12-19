@@ -114,7 +114,13 @@ func Intent(msg string) bool {
 }
 
 // Collect lee el equipo real. Nunca borra ni modifica nada.
-func Collect() Snapshot {
+func Collect() Snapshot { return CollectContext(context.Background()) }
+
+// CollectContext es Collect con cancelación: si el dueño cierra
+// la aplicación o cancela la consulta, el pesaje de carpetas se
+// detiene en vez de seguir leyendo disco hasta agotar su plazo
+// (auditoría de goroutines 2026-12-19).
+func CollectContext(ctx context.Context) Snapshot {
 	s := Snapshot{OS: runtime.GOOS, BatteryPct: -1, Load1: -1, NumCPU: runtime.NumCPU()}
 	if isAndroid() {
 		s.OS = "android"
@@ -141,7 +147,7 @@ func Collect() Snapshot {
 	}
 	s.BatteryPct, s.BatteryTempC, s.BatteryState = readBattery()
 	s.Load1 = readLoad1()
-	s.BigFolders = bigFolders(home, storagePath)
+	s.BigFolders = bigFolders(ctx, home, storagePath)
 	return s
 }
 
@@ -243,7 +249,7 @@ func readBattery() (pct int, tempC float64, state string) {
 // bigFolders suma las carpetas de primer nivel del usuario con
 // límites duros de tiempo y de entradas, para señalar el peso sin
 // tardar ni tocar nada. Solo lectura.
-func bigFolders(roots ...string) []Folder {
+func bigFolders(ctx context.Context, roots ...string) []Folder {
 	deadline := time.Now().Add(2500 * time.Millisecond)
 	seen := map[string]bool{}
 	var dirs []string
@@ -273,9 +279,13 @@ func bigFolders(roots ...string) []Folder {
 		wg.Add(1)
 		go func(i int, d string) {
 			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			sizes[i] = dirSize(d, deadline, 8000)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				return
+			}
+			sizes[i] = dirSize(ctx, d, deadline, 8000)
 		}(i, d)
 	}
 	wg.Wait()
@@ -292,7 +302,7 @@ func bigFolders(roots ...string) []Folder {
 	return out
 }
 
-func dirSize(root string, deadline time.Time, maxEntries int) int64 {
+func dirSize(ctx context.Context, root string, deadline time.Time, maxEntries int) int64 {
 	var total int64
 	count := 0
 	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
@@ -303,7 +313,7 @@ func dirSize(root string, deadline time.Time, maxEntries int) int64 {
 			return nil
 		}
 		count++
-		if count > maxEntries || time.Now().After(deadline) {
+		if count > maxEntries || time.Now().After(deadline) || ctx.Err() != nil {
 			return filepath.SkipAll
 		}
 		if d.Type().IsRegular() {
@@ -446,3 +456,6 @@ func Report(s Snapshot) string {
 
 // Diagnose es el atajo completo: leer el equipo y reportar.
 func Diagnose() string { return Report(Collect()) }
+
+// DiagnoseContext es Diagnose con cancelación propagada.
+func DiagnoseContext(ctx context.Context) string { return Report(CollectContext(ctx)) }

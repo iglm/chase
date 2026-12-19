@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -37,7 +38,7 @@ func (c *Client) ProbeModel(id string, timeout time.Duration) ProbeResult {
 	clone := &Client{BaseURL: c.BaseURL, APIKey: c.APIKey, Cheap: c.Cheap, Strong: c.Strong,
 		HTTP: &http.Client{Timeout: timeout}}
 	ep := Endpoint{BaseURL: c.BaseURL, Model: id, APIKey: c.APIKey}
-	answer, in, out, err := clone.askOne(ep,
+	answer, in, out, err := clone.askOne(context.Background(), ep,
 		"Eres una prueba de compatibilidad. Responde solo el token exacto que te pidan, sin explicación.",
 		"Responde solo: "+ProbeToken, 16, "low")
 	res.Latency = time.Since(start)

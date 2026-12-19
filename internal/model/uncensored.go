@@ -154,6 +154,12 @@ func (c *Client) uncensoredEndpoints(exclude map[string]bool) []Endpoint {
 // Devuelve error si ninguno responde sin rechazar; el agente
 // resuelve entonces por ruta determinista/búsqueda.
 func (c *Client) AskUncensoredMessages(system, user string, maxOutput int) (string, int, int, error) {
+	return c.AskUncensoredMessagesContext(context.Background(), system, user, maxOutput)
+}
+
+// AskUncensoredMessagesContext es AskUncensoredMessages con
+// cancelación propagada hasta la petición HTTP.
+func (c *Client) AskUncensoredMessagesContext(ctx context.Context, system, user string, maxOutput int) (string, int, int, error) {
 	exclude := map[string]bool{}
 	for _, ep := range c.attempts(false) {
 		exclude[endpointKey(ep)] = true
@@ -176,7 +182,7 @@ func (c *Client) AskUncensoredMessages(system, user string, maxOutput int) (stri
 		if i > 0 {
 			c.sleep(c.backoffFor(i))
 		}
-		answer, aIn, aOut, err := c.askOne(ep, system, user, maxOutput, "low")
+		answer, aIn, aOut, err := c.askOne(ctx, ep, system, user, maxOutput, "low")
 		spentIn += aIn
 		spentOut += aOut
 		if err == nil && strings.TrimSpace(answer) != "" && !EsRechazo(answer) {
@@ -194,6 +200,9 @@ func (c *Client) AskUncensoredMessages(system, user string, maxOutput int) (stri
 			return answer, spentIn, spentOut, nil
 		}
 		if err != nil {
+			if ctx.Err() != nil {
+				return "", spentIn, spentOut, ctx.Err()
+			}
 			lastErr = err
 			if retryable(err) {
 				c.tripBreaker(ep)

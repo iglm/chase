@@ -35,6 +35,7 @@ package model
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -643,6 +644,13 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 	return c.AskMessages("", prompt, strong, maxOutput)
 }
 
+// AskContext es Ask con cancelación: al vencer el plazo del turno
+// o cerrar la aplicación, el socket se corta y el proveedor no
+// sigue generando (ni cobrando) una respuesta ya descartada.
+func (c *Client) AskContext(ctx context.Context, prompt string, strong bool, maxOutput int) (string, int, int, error) {
+	return c.AskMessagesContext(ctx, "", prompt, strong, maxOutput)
+}
+
 // AskMessages sends system (trusted instructions) and user
 // (question + fenced untrusted data) as separate roles, walking
 // the fallback chain cheapest-next on every retryable failure:
@@ -655,14 +663,22 @@ func (c *Client) Ask(prompt string, strong bool, maxOutput int) (string, int, in
 // ledger must record real spend, not just the winning attempt.
 // Callers record the totals even when err != nil.
 func (c *Client) AskMessages(system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
+	return c.AskMessagesContext(context.Background(), system, user, strong, maxOutput)
+}
+
+// AskMessagesContext es AskMessages con cancelación propagada
+// hasta la petición HTTP. La cadena sigue secuencial: jamás dos
+// llamadas a modelos en paralelo por impaciencia (límite duro de
+// gasto); cancelar solo corta la única llamada en vuelo.
+func (c *Client) AskMessagesContext(ctx context.Context, system, user string, strong bool, maxOutput int) (answer string, inTok, outTok int, err error) {
 	effort := "low"
 	if strong {
 		effort = "medium"
 	}
-	return c.askMessagesEffort(system, user, strong, maxOutput, effort)
+	return c.askMessagesEffort(ctx, system, user, strong, maxOutput, effort)
 }
 
-func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
+func (c *Client) askMessagesEffort(ctx context.Context, system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
 	c.LastReasoning = ""
 	c.LastFallback = ""
 	c.LastCostUSD = 0
@@ -677,6 +693,9 @@ func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput i
 	triedKeys := map[string]bool{}
 	for pass := 0; pass < 2; pass++ {
 		for _, ep := range attempts {
+			if ctx.Err() != nil {
+				return "", spentIn, spentOut, ctx.Err()
+			}
 			triedKeys[endpointKey(ep)] = true
 			if c.breakerOpen(ep) {
 				errs = append(errs, ep.Model+": circuit breaker abierto (enfriamiento)")
@@ -688,7 +707,7 @@ func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput i
 			tried++
 			c.LastAttempts = tried
 			var aIn, aOut int
-			answer, aIn, aOut, err = c.askOne(ep, system, user, maxOutput, effort)
+			answer, aIn, aOut, err = c.askOne(ctx, ep, system, user, maxOutput, effort)
 			spentIn += aIn
 			spentOut += aOut
 			if err == nil {
@@ -709,6 +728,11 @@ func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput i
 				}
 				return answer, spentIn, spentOut, nil
 			}
+			if ctx.Err() != nil {
+				// Cancelación del dueño/plazo: no se penaliza al
+				// proveedor ni se sigue la cadena gastando.
+				return "", spentIn, spentOut, ctx.Err()
+			}
 			errs = append(errs, ep.Model+": "+shortErr(err))
 			if !retryable(err) {
 				return "", spentIn, spentOut, err
@@ -723,7 +747,7 @@ func (c *Client) askMessagesEffort(system, user string, strong bool, maxOutput i
 			// walk those cheapest-first before giving up. This is
 			// the robust fallback: availability from the live
 			// catalog, not a hardcoded list that rots.
-			attempts = c.discoveredFallbacks(triedKeys)
+			attempts = c.discoveredFallbacks(ctx, triedKeys)
 			if len(attempts) == 0 {
 				break
 			}
@@ -747,7 +771,7 @@ func shortErr(err error) string {
 	return s
 }
 
-func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int, effort string) (string, int, int, error) {
+func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, maxOutput int, effort string) (string, int, int, error) {
 	msgs := []Message{}
 	if strings.TrimSpace(system) != "" {
 		msgs = append(msgs, Message{Role: "system", Content: system})
@@ -762,7 +786,7 @@ func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int, effort 
 			req.Provider = &providerPrefs{Sort: "price"}
 		}
 	}
-	answer, inTok, outTok, err := c.postChat(ep, req)
+	answer, inTok, outTok, err := c.postChat(ctx, ep, req)
 	// Some models/APIs reject reasoning_effort or max_tokens with a
 	// 400 that names the field. That is a dialect mismatch, not a
 	// dead endpoint: retry the SAME endpoint once in its dialect
@@ -773,18 +797,18 @@ func (c *Client) askOne(ep Endpoint, system, user string, maxOutput int, effort 
 		switch {
 		case strings.Contains(low, "reasoning"):
 			req.ReasoningEffort = ""
-			return c.postChat(ep, req)
+			return c.postChat(ctx, ep, req)
 		case strings.Contains(low, "max_tokens") || strings.Contains(low, "max_completion_tokens"):
 			req.MaxCompletionTokens, req.MaxTokens = req.MaxTokens, 0
-			return c.postChat(ep, req)
+			return c.postChat(ctx, ep, req)
 		}
 	}
 	return answer, inTok, outTok, err
 }
 
-func (c *Client) postChat(ep Endpoint, req chatReq) (string, int, int, error) {
+func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string, int, int, error) {
 	body, _ := json.Marshal(req)
-	httpReq, err := http.NewRequest("POST", strings.TrimRight(ep.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(ep.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return "", 0, 0, err
 	}
