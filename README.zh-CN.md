@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — 直接 APK
 
-**Android：当前 APK 未发布（keystore 阻塞）；请用 Termux 或 WhatsApp/Telegram**
+**Android：[⬇️ 下载 Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** — APK 已用 Chase 的稳定密钥签名；在手机上打开它，如 Android 询问，请允许从浏览器安装。
 · 所有平台和版本：
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 你的设备 | 下载 | 你要做什么 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解压并运行 `chase.exe setup`；然后 `chase.exe` |
-| 🤖 Android（手机） | APK 尚未发布 — Termux | 使用 Termux 或 Telegram/WhatsApp |
+| 🤖 Android（手机） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | 下载、打开文件并安装；如有旧版 Chase APK，请先卸载 |
 | 💾 便携 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | 解压到 USB，打开 Telegram/Desktop 启动器；指南：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 迷你操作系统 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 用最小 Alpine 和控制台中的 Chase 从 USB 启动 x86_64 电脑；指南：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux 电脑/服务器 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解压（或 `sudo apt install ./chase-linux-amd64.deb`）并 `chase setup` |
@@ -109,8 +109,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 引导式 Custom，以及藏在“查看全部”后面的完整提供商列表；
 “diagnostica mi celular”以 0 tokens 在本地读取你的设备，给出诚实的
 结论和安全的改进计划；对话线索得以保持，不会每轮烧掉数万 tokens；
-APK 因 keystore 阻塞尚未发布，在 Android 上你使用 Termux 或
-Telegram/WhatsApp，而 Termux 已经成功安装在所有者真实的 OPPO Reno 7a 上。
+APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在 Android 上可直接安装，也可继续使用 Termux 或 Telegram/WhatsApp，而
 
 ---
 
