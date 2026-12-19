@@ -190,3 +190,14 @@ by default or any OpenAI-compatible API, with an automatic fallback
 chain), the model enters only for the open-ended question, under a
 hard budget. GemBridge/Gemini is optional everywhere and mandatory
 nowhere.
+
+## Permanent rule: every platform, always (Lucas, 2026-12-18)
+
+Every new Chase release updates and verifies **every** platform —
+Windows, Linux, macOS, Termux Android, and the Android APK — plus
+the server, with regenerated, verified installers on each. No
+platform is left behind or declared ready without its proof. If a
+platform cannot be verified in a batch, that is declared honestly,
+with the reason, without selling the release as complete. The gate
+lives in the release workflow: without an installer for every
+platform, the release is not published as complete.

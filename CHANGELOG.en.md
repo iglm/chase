@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.11] — Permanent rule: every platform, always
+
+Every release updates and verifies Windows, Linux, macOS, Termux Android, the Android APK, and the server, with regenerated, verified installers; no platform is left behind or declared ready without its proof, and if one cannot be verified that is declared with the reason. Mechanical gate in the release workflow. Note: [docs/version-0.11.en.md](docs/version-0.11.en.md)
+
 ## [0.10] — Coolify harvest: own-server deployment with rollback
 
 Coolify method in native Go without a phone panel: one-command deployment on the owner's server with health proof and automatic rollback, small curated catalog of real services, automatic HTTPS with the owner's domain and the service on localhost, 0600 secrets without showing values, backups with SHA-256 manifest and restore test, spam-free phone alerts, JSONL audit, and preview before publishing. Measured with a deliberately broken test site: healthy rollback, 1 alert, complete audit. Note: [docs/cosecha-coolify.en.md](docs/cosecha-coolify.en.md)

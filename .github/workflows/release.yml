@@ -201,16 +201,14 @@ jobs:
             android/dist/Chase.apk
             android/dist/Chase.apk.sha256
   publish:
-    # APK bloqueado por keystore no bloquea instaladores: se espera
-    # a android para incluir el APK si existe, pero publish corre
-    # igual si android falla, siempre que build haya pasado.
-    # Sin keystore estable el APK no se firma y ese trabajo
-    # falla a proposito; no debe bloquear los instaladores.
-    # Espera tambien a android para que el APK firmado entre en la
-    # release; si android falla, publish corre igual (condicion
-    # sobre build) y los instaladores no quedan bloqueados.
+    # REGLA PERMANENTE (Lucas, 2026-12-18): cada versión actualiza y
+    # verifica TODAS las plataformas —Windows, Linux, macOS, Termux
+    # Android y APK Android, además del servidor— y ninguna queda
+    # atrás ni se declara lista sin su prueba. Si una plataforma
+    # falla, la release NO se publica como completa: se declara con
+    # honestidad cuál falta y por qué.
     needs: [build, android]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -257,7 +255,12 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           cd dist
-          SUMS="chase-* chaseusb.apkovl.tar.gz"; [ -f Chase.apk ] && SUMS="$SUMS Chase.apk"
+          # Compuerta de plataformas: sin un instalador de cada
+          # plataforma no hay release completa que publicar.
+          for f in chase-windows-amd64.zip chase-linux-amd64.tar.gz chase-macos-amd64.tar.gz chase-macos-arm64.tar.gz chase-termux-android-arm64.tar.gz Chase.apk; do
+            if [ ! -f "$f" ]; then echo "ERROR: falta $f; versión incompleta, no se publica como completa" >&2; exit 1; fi
+          done
+          SUMS="chase-* chaseusb.apkovl.tar.gz Chase.apk"
           sha256sum $SUMS > SHA256SUMS.txt; cat SHA256SUMS.txt
           # Notas reales de la versión (informe de mejoras de /update):
           # docs/version-X.Y.Z.md del tag; genérico solo de respaldo.
@@ -267,7 +270,7 @@ jobs:
           else
             NOTES_ARG="--notes Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256"
           fi
-          ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt"; [ -f Chase.apk ] && ASSETS="$ASSETS Chase.apk Chase.apk.sha256"
+          ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt Chase.apk Chase.apk.sha256"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # La release Linux del mismo tag ya existe: se completan
             # los instaladores de las demás plataformas sobre ella

@@ -23,3 +23,7 @@ Thank you for your interest in **chase**. Contributions of code and documentatio
 - New texts should be in Spanish and English when the repository is already bilingual.
 - By contributing, you agree that your contribution is published under the license stated in this repository.
 - The no-censorship policy over legal adult content is the owner's express decision (docs/sin-filtros-propios.en.md): no change that reverts it, weakens the legal-adult route or removes the README declaration merges without his express word on record.
+
+## Regla permanente de plataformas
+
+Cada versión actualiza y verifica todas las plataformas (Windows, Linux, macOS, Termux Android, APK Android) y el servidor, con instaladores regenerados y verificados. Ninguna queda atrás ni se declara lista sin su prueba; si una no se puede verificar, se declara cuál falta y por qué. Detalle: [docs/plataformas.md](docs/plataformas.md).

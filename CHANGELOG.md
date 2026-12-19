@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.11] — Regla permanente: todas las plataformas, siempre
+
+Cada versión actualiza y verifica Windows, Linux, macOS, Termux Android, APK Android y el servidor, con instaladores regenerados y verificados; ninguna plataforma queda atrás ni se declara lista sin su prueba, y si una no se puede verificar se declara cuál falta y por qué. Compuerta mecánica en el workflow de release. Nota: [docs/version-0.11.md](docs/version-0.11.md)
+
 ## [0.10] — Cosecha Coolify: despliegue propio con vuelta atrás
 
 Método Coolify en Go nativo sin panel en el celular: despliegue en un comando en el servidor propio con prueba de salud y vuelta atrás automática, catálogo pequeño y curado de los servicios reales, HTTPS automático con dominio propio y servicio en localhost, secretos 0600 sin mostrar valores, copias con manifiesto SHA-256 y prueba de restauración, alertas al celular sin spam, auditoría JSONL y vista previa antes de publicar. Medido con sitio de prueba roto a propósito: vuelta atrás sana, 1 alerta, auditoría completa. Nota: [docs/cosecha-coolify.md](docs/cosecha-coolify.md)

@@ -192,3 +192,15 @@ desde su memoria a 0 tokens; con clave (OpenRouter recomendado o cualquier ofici
 API compatible con OpenAI, con cadena de respaldo automática), el
 modelo entra solo para la pregunta abierta, bajo presupuesto duro.
 GemBridge/Gemini es opcional en todas y obligatorio en ninguna.
+
+## Regla permanente: todas las plataformas, siempre (Lucas, 2026-12-18)
+
+Cada versión nueva de Chase actualiza y verifica **todas** las
+plataformas —Windows, Linux, macOS, Termux Android y APK Android—
+además del servidor, con instaladores regenerados y verificados en
+cada una. Ninguna plataforma queda atrás ni se declara lista sin su
+prueba. Si una plataforma no se puede verificar en una tanda, se
+declara con honestidad cuál falta y por qué, sin vender la versión
+como completa. La compuerta vive en el workflow de release: sin
+instalador de cada plataforma, la release no se publica como
+completa.
