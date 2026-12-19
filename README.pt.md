@@ -114,9 +114,7 @@ pelo Chase segundo a tua RAM, 7API pré-configurado, Custom guiado e a
 lista completa de fornecedores atrás de «ver todos»; «diagnostica mi
 celular» lê o teu aparelho localmente com 0 tokens e dá um veredicto
 honesto com plano seguro; o fio da conversa mantém-se sem queimar
-dezenas de milhares de tokens por turno; o APK ainda não está
-publicado pelo bloqueio de keystore, no Android usas Termux ou
-Telegram/WhatsApp, e o Termux já se instalou com sucesso no OPPO Reno 7a
+dezenas de milhares de tokens por turno; o APK já está publicado e assinado com a chave estável do Chase (download direto acima), no Android podes instalá-lo direto ou seguir com Termux ou Telegram/WhatsApp, e o Termux já se instalou com sucesso no OPPO Reno 7a
 real do dono.
 
 ---
