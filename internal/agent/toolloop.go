@@ -26,11 +26,12 @@ import (
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/skills"
 	"github.com/iglm/chase/internal/tools"
 )
 
 const toolLoopMaxSteps = 20
-const toolObsMaxRunes = 16000
+const toolObsMaxRunes = 6000 // salida compacta: evidencia suficiente sin volcado crudo
 
 // toolCatalogHint is the compact read-only index riding the open
 // call's system prompt. Keep it short: token efficiency is law.
@@ -95,6 +96,8 @@ var toolArgSchema = map[string]string{
 	"comandante_chase":     "consulta",
 	"olvidar_chase":        "consulta",
 	"flujo_evidencia":      "consulta",
+	"buscar_sesiones":      "consulta",
+	"guardar_skill":        "consulta",
 }
 
 // parseToolCall extracts a tool request. ok=false means plain
@@ -165,7 +168,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 			if sub.Tool == "" {
 				sub.Tool = sub.Herramienta
 			}
-			if sub.Tool == "programar_recordatorio" || sub.Tool == "manos_locales" {
+			if sub.Tool == "programar_recordatorio" || sub.Tool == "manos_locales" || sub.Tool == "guardar_skill" {
 				results[i].out, results[i].err = a.execTool(sub)
 				continue
 			}
@@ -199,7 +202,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 	raw, present := tc.Args[argName]
 	val, isStr := raw.(string)
 	maxArg := 500
-	if tc.Tool == "comandante_chase" || tc.Tool == "enjambre_chase" || tc.Tool == "documentos" || tc.Tool == "flujo_evidencia" {
+	if tc.Tool == "comandante_chase" || tc.Tool == "enjambre_chase" || tc.Tool == "documentos" || tc.Tool == "flujo_evidencia" || tc.Tool == "guardar_skill" {
 		maxArg = 30000
 	}
 	if !present || !isStr || strings.TrimSpace(val) == "" || len([]rune(val)) > maxArg {
@@ -340,7 +343,7 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 		}
 		return "", "NOT_FOUND: encargo no aplicable"
 	case "descubrir_herramientas":
-		return "Herramientas especializadas descubribles: resumen_dia{consulta}, reuniones{consulta}, documentos{consulta}, herramientas_locales{consulta}, manos_locales{consulta}, delegar_encargo{consulta}, configuracion_chase{consulta}, auxiliares_locales{consulta}, modelo_local{consulta}, informe_uso{consulta}, offline_chase{consulta}, microbios_chase{consulta}, equipo_chase{consulta}, meta_chase{consulta}, memoria_chase{consulta}, modelo_chase{consulta}, conectores_chase{consulta}, correo_chase{consulta}, enjambre_chase{consulta}, comandante_chase{consulta}, olvidar_chase{consulta}, flujo_evidencia{consulta} (estructura general de documentos con evidencia para cualquier dominio: bandeja local o texto separado por ---DOCUMENTO---, diferencias, faltantes, vencimientos, totales con fuente; prefijo excel: guarda Excel con fórmulas). Invócalas igual por JSON.", ""
+		return "Herramientas especializadas descubribles: resumen_dia{consulta}, reuniones{consulta}, documentos{consulta}, herramientas_locales{consulta}, manos_locales{consulta}, delegar_encargo{consulta}, configuracion_chase{consulta}, auxiliares_locales{consulta}, modelo_local{consulta}, informe_uso{consulta}, offline_chase{consulta}, microbios_chase{consulta}, equipo_chase{consulta}, meta_chase{consulta}, memoria_chase{consulta}, modelo_chase{consulta}, conectores_chase{consulta}, correo_chase{consulta}, enjambre_chase{consulta}, comandante_chase{consulta}, olvidar_chase{consulta}, flujo_evidencia{consulta}, buscar_sesiones{consulta} (memoria de sesiones anteriores con procedencia; evidencia, no respuesta), guardar_skill{consulta} (crea/refina skill reutilizable con formato nombre|descripcion|disparador|cuerpo) (estructura general de documentos con evidencia para cualquier dominio: bandeja local o texto separado por ---DOCUMENTO---, diferencias, faltantes, vencimientos, totales con fuente; prefijo excel: guarda Excel con fórmulas). Invócalas igual por JSON.", ""
 	case "resumen_dia":
 		if rep, ok := a.naturalScheduleAnswer(val); ok {
 			return rep.Text, ""
@@ -528,6 +531,30 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 			return out, ""
 		}
 		return "", "NOT_FOUND: bandeja sin documentos legibles; pasa una ruta local o texto separado por ---DOCUMENTO---"
+	case "buscar_sesiones":
+		if a.Sessions == nil {
+			return "", "NOT_FOUND: sin sesiones"
+		}
+		hits := a.Sessions.Search(val, 8)
+		if len(hits) == 0 {
+			return "", "NOT_FOUND: sin sesiones anteriores para esa consulta"
+		}
+		var b strings.Builder
+		for _, h := range hits {
+			fmt.Fprintf(&b, "[sesion %s turno %s %s] usuario: %s | chase: %s\n", h.SessionID, h.TurnID, h.At.Format("2006-01-02"), h.User, h.Assistant)
+		}
+		return b.String(), ""
+	case "guardar_skill":
+		parts := strings.SplitN(val, "|", 4)
+		if len(parts) < 4 {
+			return "", "INVALID_ARGS: formato nombre|descripcion|disparador|cuerpo"
+		}
+		sk, err := skills.Write(a.Cerebro, parts[0], parts[1], parts[2], parts[3])
+		if err != nil {
+			return "", "INVALID_ARGS: " + err.Error()
+		}
+		a.Skills = skills.Load(a.Cerebro)
+		return "Skill reutilizable guardada: " + sk.Name + " en " + sk.Path, ""
 	case "manos_locales":
 		if rep, ok := a.handsAnswer(val); ok {
 			return rep.Text, ""

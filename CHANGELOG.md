@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.24] — Bucle Hermes sin destruir Chase
+
+Cosecha de comportamiento, no fork ni conversión a Go: memoria de sesiones buscable como herramienta del modelo (`buscar_sesiones`, evidencia con procedencia, nunca respuesta por sí misma), skills reutilizables que se crean y refinan desde la conversación (`guardar_skill` en `skills/<slug>/SKILL.md`, conservando el cuerpo anterior), salida de herramientas compacta (observación máxima de 16.000 a 6.000 runas, sin volcados crudos) y batería permanente con las frases reales de Lucas. El bucle modelo primero, el cron en lenguaje natural y los subagentes aislados sin anidar ya vivían y quedan probados en la misma batería. Nota: [docs/version-0.24.md](docs/version-0.24.md)
+
 ## [0.23] — Estructura general de flujo de documentos con evidencia
 
 Nueva herramienta descubrible `flujo_evidencia`: bandeja local o texto pegado, extracción con fuente, clasificación, diferencias, faltantes sin inventar, vencimientos, totales con evidencia, Excel con fórmulas vivas, explicación sencilla, aprobación humana y privacidad local. Genérica para cualquier dominio; no es un módulo contable ni presenta nada ante terceros. Prueba sintética de 50 documentos con errores sembrados en verde. Nota: [docs/version-0.23.md](docs/version-0.23.md)

@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.24] — Hermes loop without destroying Chase
+
+Behaviour harvest, no fork and no Go conversion: searchable session memory as a model tool (`buscar_sesiones`, evidence with provenance, never an answer by itself), reusable skills created and refined from conversation (`guardar_skill`), compact tool output (16,000 to 6,000 runes) and a permanent battery with Lucas real phrases. Note: [docs/version-0.24.md](docs/version-0.24.md)
+
 ## [0.23] — General document-flow structure with evidence
 
 New discoverable `flujo_evidencia` tool: local inbox or pasted text, extraction with source, classification, differences, missing data without inventing, expirations, totals with evidence, Excel with live formulas, plain explanation, human approval and local privacy. Generic for any domain; not an accounting module and submits nothing to third parties. Synthetic 50-document seeded-error test green. Note: [docs/version-0.23.md](docs/version-0.23.md)
