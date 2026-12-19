@@ -36,6 +36,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -110,25 +111,55 @@ const SemanticDim = 384
 // must clear to enter memory context.
 const SemanticFloor = 0.25
 
-// Store indexes a cerebro directory.
-type Store struct {
-	mu   sync.Mutex
-	dir  string
+// snapshot es la foto inmutable del cerebro: una vez publicada
+// nunca se muta. Los lectores la toman con atomic.Pointer y
+// buscan sin candado; el refresco construye otra foto completa
+// y la cambia de una sola vez, conservando la anterior si falla.
+type snapshot struct {
 	docs []Doc
-	df   map[string]int // document frequency per term
-	now  func() time.Time
-	// manifest/loadedAt drive the mtime refresh in Search;
-	// truncated names files read head+tail only (declared, M-08).
-	manifest   Manifest
-	loadedAt   time.Time
-	truncated  []string
-	refreshErr error
-	// turbo is the packed 4-bit index over paragraph embeddings;
-	// nil when the cerebro is empty. semRejected counts secret-
-	// looking paragraphs kept out of embedding AND out of Search.
+	df   map[string]int
+	// lens/tf/avgLen se calculan una vez al cargar la foto: la
+	// búsqueda ya no retokeniza todo el cerebro en cada pregunta.
+	lens        []int
+	tf          []map[string]int
+	avgLen      float64
+	manifest    Manifest
+	loadedAt    time.Time
+	truncated   []string
 	turbo       *semsearch.TurboIndex
 	semRejected int
-	quarantined int // párrafos externos en cuarentena (frente 4)
+	quarantined int
+}
+
+// Store indexes a cerebro directory.
+type Store struct {
+	dir string
+	now func() time.Time
+	// snap es la foto vigente. refreshMu serializa solo a quien
+	// refresca; jamás bloquea a los lectores de la foto anterior.
+	snap       atomic.Pointer[snapshot]
+	refreshMu  sync.Mutex
+	refreshErr atomic.Pointer[errorBox]
+}
+
+type errorBox struct{ err error }
+
+func (s *Store) current() *snapshot {
+	if s == nil {
+		return nil
+	}
+	if snap := s.snap.Load(); snap != nil {
+		return snap
+	}
+	return &snapshot{df: map[string]int{}}
+}
+
+func (s *Store) setRefreshErr(err error) {
+	if err == nil {
+		s.refreshErr.Store(nil)
+		return
+	}
+	s.refreshErr.Store(&errorBox{err: err})
 }
 
 func (s *Store) clock() time.Time {
@@ -396,7 +427,8 @@ func provenanceOf(rel, para string) string {
 // loaded too: they are small by design and point to the detail.
 // Hidden/backup directories and symlinks are never indexed.
 func Load(dir string) (*Store, error) {
-	s := &Store{df: map[string]int{}, dir: dir, loadedAt: time.Now()}
+	s := &Store{dir: dir}
+	snap := &snapshot{df: map[string]int{}, loadedAt: time.Now()}
 	// Primero el inventario (barato, en orden), después la
 	// cuadrilla lee y tokeniza en paralelo con límite según el
 	// equipo. El ensamble respeta el orden del inventario: el
@@ -439,6 +471,8 @@ func Load(dir string) (*Store, error) {
 	type resultado struct {
 		docs        []Doc
 		df          map[string]int
+		lens        []int
+		tf          []map[string]int
 		quarantined int
 		truncated   string
 		stamp       FileStamp
@@ -491,13 +525,16 @@ func Load(dir string) (*Store, error) {
 					}
 					r.docs = append(r.docs, Doc{Path: n.rel, Text: para, Date: n.date,
 						Provenance: prov, secret: LooksSecretText(para)})
-					seen := map[string]bool{}
-					for _, t := range tokenize(para) {
-						if !seen[t] {
+					toks := tokenize(para)
+					r.lens = append(r.lens, len(toks))
+					tf := map[string]int{}
+					for _, t := range toks {
+						if tf[t] == 0 {
 							r.df[t]++
-							seen[t] = true
 						}
+						tf[t]++
 					}
+					r.tf = append(r.tf, tf)
 				}
 				resultados[i] = r
 			}
@@ -510,15 +547,24 @@ func Load(dir string) (*Store, error) {
 	wg.Wait()
 	for _, r := range resultados {
 		if r.truncated != "" {
-			s.truncated = append(s.truncated, r.truncated)
+			snap.truncated = append(snap.truncated, r.truncated)
 		}
-		s.quarantined += r.quarantined
-		s.docs = append(s.docs, r.docs...)
+		snap.quarantined += r.quarantined
+		snap.docs = append(snap.docs, r.docs...)
+		snap.lens = append(snap.lens, r.lens...)
+		snap.tf = append(snap.tf, r.tf...)
 		for t, n := range r.df {
-			s.df[t] += n
+			snap.df[t] += n
 		}
 	}
-	sort.Strings(s.truncated)
+	sort.Strings(snap.truncated)
+	if len(snap.lens) > 0 {
+		total := 0
+		for _, n := range snap.lens {
+			total += n
+		}
+		snap.avgLen = float64(total) / float64(len(snap.lens))
+	}
 	// Manifiesto ensamblado en orden desde la misma pasada, sin
 	// segunda lectura de disco. Si alguna nota no se pudo leer o
 	// hashear, el manifiesto queda vacío como antes (la
@@ -533,43 +579,51 @@ func Load(dir string) (*Store, error) {
 		man.Files[r.stamp.Rel] = r.stamp
 	}
 	if manOK {
-		s.manifest = man
+		snap.manifest = man
 	}
-	s.buildTurbo()
+	buildTurbo(snap)
+	s.snap.Store(snap)
 	return s, nil
 }
 
-// refreshLocked reloads the cerebro when files changed on disk
-// since the last load (mtime/size manifest; only moved stamps are
-// hashed). Caller holds s.mu. A scan/reload failure keeps serving
-// the previous index and is declared via RefreshError, never a
-// silent stale-forever.
-func (s *Store) refreshLocked() {
-	if s.dir == "" {
+// maybeRefresh reloads the cerebro when files changed on disk.
+// Solo un refrescador trabaja a la vez; los demás lectores siguen
+// con la foto anterior sin esperar. Una falla conserva esa foto
+// y se declara vía RefreshError, nunca silencio eterno.
+func (s *Store) maybeRefresh() {
+	if s == nil || s.dir == "" {
 		return
 	}
-	man, changed, removed, err := ScanIncremental(s.dir, s.manifest)
+	if !s.refreshMu.TryLock() {
+		return
+	}
+	defer s.refreshMu.Unlock()
+	cur := s.current()
+	man, changed, removed, err := ScanIncremental(s.dir, cur.manifest)
 	if err != nil {
-		s.refreshErr = err
+		s.setRefreshErr(err)
 		return
 	}
 	if len(changed) == 0 && len(removed) == 0 {
-		s.manifest = man
-		s.refreshErr = nil
+		if len(cur.manifest.Files) == 0 && len(man.Files) > 0 {
+			next := *cur
+			next.manifest = man
+			s.snap.Store(&next)
+		}
+		s.setRefreshErr(nil)
 		return
 	}
 	fresh, err := Load(s.dir)
 	if err != nil {
-		s.refreshErr = err
+		s.setRefreshErr(err)
 		return
 	}
-	// Swap contents field by field: s.mu is held and must not be
-	// overwritten by the fresh store's unlocked mutex.
-	s.docs, s.df, s.turbo, s.semRejected = fresh.docs, fresh.df, fresh.turbo, fresh.semRejected
-	s.quarantined = fresh.quarantined
-	s.loadedAt, s.truncated = fresh.loadedAt, fresh.truncated
-	s.manifest = man
-	s.refreshErr = nil
+	next := fresh.current()
+	// El manifiesto del escaneo manda: puede traer sellos de
+	// archivos que Load saltó por ilegibles.
+	next.manifest = man
+	s.snap.Store(next)
+	s.setRefreshErr(nil)
 }
 
 // Dir is the cerebro directory this store indexes ("" if none).
@@ -577,8 +631,6 @@ func (s *Store) Dir() string {
 	if s == nil {
 		return ""
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	return s.dir
 }
 
@@ -587,9 +639,7 @@ func (s *Store) LoadedAt() time.Time {
 	if s == nil {
 		return time.Time{}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.loadedAt
+	return s.current().loadedAt
 }
 
 // TruncatedFiles names cerebro files read head+tail only because
@@ -598,9 +648,7 @@ func (s *Store) TruncatedFiles() []string {
 	if s == nil {
 		return nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]string(nil), s.truncated...)
+	return append([]string(nil), s.current().truncated...)
 }
 
 // RefreshError is the last disk-refresh failure, if any; the index
@@ -609,24 +657,25 @@ func (s *Store) RefreshError() error {
 	if s == nil {
 		return nil
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.refreshErr
+	if box := s.refreshErr.Load(); box != nil {
+		return box.err
+	}
+	return nil
 }
 
 // buildTurbo embeds paragraphs with the local concept hashing and
 // packs them into the TurboIndex. Failure degrades to BM25-only,
 // never to a broken agent.
-func (s *Store) buildTurbo() {
-	if len(s.docs) == 0 {
+func buildTurbo(snap *snapshot) {
+	if len(snap.docs) == 0 {
 		return
 	}
 	emb := semsearch.Hashing{Dimension: SemanticDim}
 	var ids []string
 	var texts []string
-	for i, d := range s.docs {
+	for i, d := range snap.docs {
 		if d.secret {
-			s.semRejected++
+			snap.semRejected++
 			continue
 		}
 		if d.Provenance == ProvExterna {
@@ -646,7 +695,7 @@ func (s *Store) buildTurbo() {
 	if err != nil || idx.Add(ids, vecs) != nil {
 		return
 	}
-	s.turbo = idx
+	snap.turbo = idx
 }
 
 // readCapped reads a whole file up to 2*MaxFileBytes; beyond that
@@ -703,42 +752,36 @@ func (s *Store) QuarantinedParagraphs() int {
 	if s == nil {
 		return 0
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.quarantined
+	return s.current().quarantined
 }
 
 func (s *Store) searchMode(query string, maxBytes int, quarantineOnly bool) []Snippet {
 	if s == nil {
 		return nil // nil store must never panic an open question
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.refreshLocked() // cerebro edited on disk shows up, 0 tokens
+	s.maybeRefresh() // cerebro edited on disk shows up, 0 tokens
+	snap := s.current()
 	terms := queryTerms(query)
-	if len(terms) == 0 || len(s.docs) == 0 {
+	if len(terms) == 0 || len(snap.docs) == 0 {
 		return nil
 	}
-	avgLen := 0.0
-	lens := make([]int, len(s.docs))
-	for i, d := range s.docs {
-		lens[i] = len(tokenize(d.Text))
-		avgLen += float64(lens[i])
+	avgLen := snap.avgLen
+	if avgLen == 0 {
+		avgLen = 1
 	}
-	avgLen /= float64(len(s.docs))
 
 	bm := map[int]float64{}
 	matched := map[int]int{}
-	for i, d := range s.docs {
+	for i, d := range snap.docs {
 		if d.secret {
 			continue // never toward the model, BM25 included
 		}
 		if (d.Provenance == ProvExterna) != quarantineOnly {
 			continue // cuarentena y primera mano nunca se mezclan
 		}
-		tf := map[string]int{}
-		for _, t := range tokenize(d.Text) {
-			tf[t]++
+		var tf map[string]int
+		if i < len(snap.tf) {
+			tf = snap.tf[i]
 		}
 		score := 0.0
 		for _, term := range terms {
@@ -746,9 +789,9 @@ func (s *Store) searchMode(query string, maxBytes int, quarantineOnly bool) []Sn
 			if f == 0 {
 				continue
 			}
-			idf := math.Log(1 + (float64(len(s.docs))-float64(s.df[term])+0.5)/(float64(s.df[term])+0.5))
+			idf := math.Log(1 + (float64(len(snap.docs))-float64(snap.df[term])+0.5)/(float64(snap.df[term])+0.5))
 			matched[i]++
-			score += idf * f * 2.2 / (f + 1.2*(0.25+0.75*float64(lens[i])/avgLen))
+			score += idf * f * 2.2 / (f + 1.2*(0.25+0.75*float64(snap.lens[i])/avgLen))
 		}
 		if score > 0 {
 			bm[i] = score
@@ -759,14 +802,14 @@ func (s *Store) searchMode(query string, maxBytes int, quarantineOnly bool) []Sn
 	// Only hits clearing SemanticFloor may enter on semantics
 	// alone; BM25 hits keep their place regardless.
 	sem := map[int]float64{}
-	if s.turbo != nil && !quarantineOnly {
+	if snap.turbo != nil && !quarantineOnly {
 		emb := semsearch.Hashing{Dimension: SemanticDim}
 		if q, err := emb.Embed([]string{query}); err == nil && len(q) == 1 {
 			pool := 50
-			if pool > len(s.docs) {
-				pool = len(s.docs)
+			if pool > len(snap.docs) {
+				pool = len(snap.docs)
 			}
-			if hits, err := s.turbo.Search(q[0], pool, nil); err == nil {
+			if hits, err := snap.turbo.Search(q[0], pool, nil); err == nil {
 				for _, h := range hits {
 					var i int
 					if _, err := fmt.Sscan(h.ID, &i); err == nil && h.Score >= SemanticFloor {
@@ -829,11 +872,11 @@ func (s *Store) searchMode(query string, maxBytes int, quarantineOnly bool) []Sn
 	var cands []cand
 	for _, id := range fused {
 		var i int
-		if _, err := fmt.Sscan(id, &i); err != nil || s.docs[i].secret ||
-			(s.docs[i].Provenance == ProvExterna) != quarantineOnly {
+		if _, err := fmt.Sscan(id, &i); err != nil || snap.docs[i].secret ||
+			(snap.docs[i].Provenance == ProvExterna) != quarantineOnly {
 			continue
 		}
-		d := s.docs[i]
+		d := snap.docs[i]
 		cands = append(cands, cand{
 			sn: Snippet{Path: d.Path, Text: d.Text, Date: d.Date, Provenance: d.Provenance,
 				Score: fusedScore[i] * weightFor(d.Path, s.clock()) * 100},
@@ -913,9 +956,8 @@ func (s *Store) Stats() (paragraphs int, terms int) {
 	if s == nil {
 		return 0, 0
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.docs), len(s.df)
+	snap := s.current()
+	return len(snap.docs), len(snap.df)
 }
 
 // HybridStats reports the turbovec-companion index behind Search:
@@ -925,12 +967,11 @@ func (s *Store) HybridStats() (indexed, rejectedSecret, packedBytes, float32Byte
 	if s == nil {
 		return 0, 0, 0, 0
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.turbo == nil {
+	snap := s.current()
+	if snap.turbo == nil {
 		// Rejected secrets are still counted: they are excluded
 		// from embedding and from Search alike.
-		return 0, s.semRejected, 0, 0
+		return 0, snap.semRejected, 0, 0
 	}
-	return s.turbo.Len(), s.semRejected, s.turbo.Bytes(), s.turbo.Float32Bytes()
+	return snap.turbo.Len(), snap.semRejected, snap.turbo.Bytes(), snap.turbo.Float32Bytes()
 }

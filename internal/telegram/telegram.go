@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
@@ -131,13 +132,22 @@ type Bot struct {
 	store  *AccessStore
 	filita *agent.Filita
 	box    *inbox.Store
+	// Carriles por chat: chats distintos se atienden en paralelo
+	// con tope global; el mismo chat conserva su orden. Un envío
+	// lento a un chat ya no frena el sondeo de los demás.
+	lanesMu sync.Mutex
+	lanes   map[int64]*sync.Mutex
+	laneSem chan struct{}
+	laneWG  sync.WaitGroup
 }
 
 func New(cfg Config, a *agent.Agent) *Bot {
 	b := &Bot{
 		cfg: cfg, agent: a,
-		log:   log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
-		store: &AccessStore{Path: cfg.StorePath},
+		log:     log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
+		store:   &AccessStore{Path: cfg.StorePath},
+		lanes:   map[int64]*sync.Mutex{},
+		laneSem: make(chan struct{}, 8),
 	}
 	b.openInbox()
 	// Filita tipo persona (Lucas 2026-12-16): una misión larga ya

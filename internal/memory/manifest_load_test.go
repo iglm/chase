@@ -28,11 +28,11 @@ func TestLoadManifiestoEnLaMismaPasada(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s.manifest.Files) != len(want.Files) {
-		t.Fatalf("manifiesto Load = %d archivos, ScanIncremental = %d", len(s.manifest.Files), len(want.Files))
+	if len(s.current().manifest.Files) != len(want.Files) {
+		t.Fatalf("manifiesto Load = %d archivos, ScanIncremental = %d", len(s.current().manifest.Files), len(want.Files))
 	}
 	for rel, w := range want.Files {
-		got, ok := s.manifest.Files[rel]
+		got, ok := s.current().manifest.Files[rel]
 		if !ok || got != w {
 			t.Fatalf("sello %s: Load %+v, ScanIncremental %+v", rel, got, w)
 		}

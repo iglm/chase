@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -45,18 +46,50 @@ func (b *Bot) openInbox() {
 // processUpdate encola durable, confirma offset y recién entonces
 // procesa. Devuelve el offset a guardar (update_id+1) siempre que
 // el encolado haya quedado en disco o el update ya existiera.
+// dispatchLane corre fn en el carril del chat: mismo chat en
+// orden, chats distintos en paralelo con tope global de 8.
+func (b *Bot) dispatchLane(chatID int64, fn func()) {
+	b.lanesMu.Lock()
+	if b.lanes == nil {
+		b.lanes = map[int64]*sync.Mutex{}
+	}
+	if b.laneSem == nil {
+		b.laneSem = make(chan struct{}, 8)
+	}
+	lane := b.lanes[chatID]
+	if lane == nil {
+		lane = &sync.Mutex{}
+		b.lanes[chatID] = lane
+	}
+	b.lanesMu.Unlock()
+	b.laneWG.Add(1)
+	go func() {
+		defer b.laneWG.Done()
+		b.laneSem <- struct{}{}
+		defer func() { <-b.laneSem }()
+		lane.Lock()
+		defer lane.Unlock()
+		fn()
+	}()
+}
+
+// waitLanes espera los carriles en curso (pruebas y apagado).
+func (b *Bot) waitLanes() { b.laneWG.Wait() }
+
 func (b *Bot) processUpdate(u update) {
+	chatID := int64(0)
+	if u.Message != nil {
+		chatID = u.Message.Chat.ID
+	}
 	if b.box == nil {
-		b.handle(u)
-		b.saveOffset(u.UpdateID + 1)
+		b.dispatchLane(chatID, func() {
+			b.handle(u)
+			b.saveOffset(u.UpdateID + 1)
+		})
 		return
 	}
 	raw, _ := json.Marshal(u)
-	chatID := "0"
-	if u.Message != nil {
-		chatID = strconv.FormatInt(u.Message.Chat.ID, 10)
-	}
-	msg, created, err := b.box.Enqueue("telegram", strconv.FormatInt(u.UpdateID, 10), chatID, string(raw))
+	msg, created, err := b.box.Enqueue("telegram", strconv.FormatInt(u.UpdateID, 10), strconv.FormatInt(chatID, 10), string(raw))
 	if err != nil {
 		// Sin encolado durable no se confirma offset: Telegram
 		// re-entregará el update en el siguiente poll.
@@ -67,10 +100,12 @@ func (b *Bot) processUpdate(u update) {
 	if !created && (msg.Status == inbox.Done || msg.Status == inbox.DeadLetter) {
 		return // re-entrega de algo ya cerrado: dedup
 	}
-	b.handle(u)
-	if err := b.box.Complete(msg.ID); err != nil {
-		b.log.Printf("inbox complete update=%d: %v", u.UpdateID, err)
-	}
+	b.dispatchLane(chatID, func() {
+		b.handle(u)
+		if err := b.box.Complete(msg.ID); err != nil {
+			b.log.Printf("inbox complete update=%d: %v", u.UpdateID, err)
+		}
+	})
 }
 
 // replayPending reanuda tras reinicio: primero trozos del outbox
