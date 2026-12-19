@@ -31,7 +31,7 @@ estado actual: [ESTADO.md](ESTADO.md).
 ## La idea en una frase por plataforma
 
 - **Linux** (PC, servidor, Raspberry Pi): la casa completa. Proceso
-  largo, Telegram/WhatsApp/cron 24/7, systemd si quieres, todas las
+  largo, Telegram/cron 24/7, systemd si quieres, todas las
   arquitecturas. Es donde Chase vive mejor sin pedir permiso a nadie.
 - **macOS** (Intel y Apple Silicon): la misma casa completa en tu
   Mac. Binario nativo por arquitectura; solo Gatekeeper pide un clic
@@ -52,9 +52,8 @@ estado actual: [ESTADO.md](ESTADO.md).
 | Capacidad | Linux | macOS | Windows | Android APK | Termux |
 |---|---|---|---|---|---|
 | Núcleo completo (router 0 tokens, memoria, notas, recordatorios, archivos, clima citado, web, cálculo) | Sí | Sí | Sí | Sí, mismo binario `libchase.so` | Sí, mismo binario |
-| Lenguaje natural sin comandos que aprender | Sí (CLI/Telegram/WhatsApp) | Sí | Sí | Sí, chat en la app | Sí, por CLI/Telegram |
+| Lenguaje natural sin comandos que aprender | Sí (CLI/Telegram) | Sí | Sí | Sí, chat en la app | Sí, por CLI/Telegram |
 | Proceso vivo 24/7 (Telegram, cron) | Sí, sin fricción | Sí, mientras el Mac esté despierto | Sí, mientras el PC esté encendido | Con servicio en primer plano visible; Android puede limitarlo (ver límites) | Sí con `termux-wake-lock` y sin optimización de batería; el fabricante aún puede matar |
-| WhatsApp recibiendo (webhook) | Sí, con endpoint alcanzable | Sí, con endpoint alcanzable | Sí, con endpoint alcanzable | No solo desde el teléfono: el webhook exige endpoint alcanzable | Igual: necesita endpoint alcanzable |
 | Archivos del dueño | Todo tu disco, con tu permiso | Todo tu disco, con tu permiso | Todo tu disco, con tu permiso | Solo el espacio privado de la app + el archivo que elijas con el selector del sistema | El espacio de Termux + almacenamiento compartido si das permiso |
 | Secretos | Entorno o archivo 600 del instalador | Entorno o archivo 600 | Entorno / configuración local | Cifrados con Keystore de Android | Entorno o archivo 600 en Termux |
 | Actualización | Binario nuevo de Releases + SHA-256 | Binario nuevo + SHA-256 | Binario nuevo + SHA-256 | APK nuevo (o Play, cuando exista ficha) | Binario nuevo + SHA-256 |
@@ -76,7 +75,7 @@ Esto merece decirse en claro, porque es una decisión de diseño:
 macOS y Windows Chase puede:
 
 - Vivir como proceso largo (Telegram por long polling, scheduler,
-  webhook de WhatsApp) sin servicio en primer plano, sin cuotas de
+  scheduler) sin servicio en primer plano, sin cuotas de
   6 horas y sin que el sistema lo mate por batería.
 - Leer y escribir los archivos que el dueño le autorice en su disco,
   no solo una carpeta privada de app.
@@ -101,7 +100,7 @@ a la casa las reglas del bolsillo.
 ## Android APK: poderoso, con los límites honestos de Android
 
 El APK lleva el binario Go real de Chase embebido (`libchase.so`,
-arm64-v8a) y una interfaz Java que lo ejecuta en el teléfono: chat,
+arm64-v8a) y la misma interfaz desktop adaptada a celular: chat,
 configuración cifrada con Keystore, memoria cerebro, ledger,
 recordatorios y cron en el almacenamiento privado de la app, sin
 Termux y sin servidor. Requiere Android 8.0+ (API 26). Ver
@@ -131,10 +130,7 @@ Los límites, dichos de frente:
    automatizar otras apps, ni SMS, ni superposición: eso no es
    Chase, y Google Play además lo restringe o lo prohíbe para
    agentes autónomos.
-5. **WhatsApp recibiendo no vive solo en el teléfono.** El webhook
-   oficial exige un endpoint alcanzable desde internet; el APK sirve
-   para chatear con Chase y para Telegram, no como servidor webhook.
-6. **Actualización por versión estable.** Nada de código descargado
+5. **Actualización por versión estable.** Nada de código descargado
    ni autoactualización: las herramientas nuevas llegan con la
    versión firmada del APK (con SHA-256), no una a una. No se
    recompila ni redistribuye el APK por cada ajuste.

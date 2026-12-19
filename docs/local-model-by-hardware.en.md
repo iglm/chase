@@ -15,7 +15,7 @@ chase modelo-local
 
 Lucas's order (2026-12-16): from Telegram Chase must do it just
 like in the terminal, never telling you to install anything. In
-any channel (Telegram, desktop, terminal, WhatsApp) plain
+any channel (Telegram, desktop, terminal) plain
 language is enough: "which local model fits this machine?"
 recommends by real RAM and offers to download it itself (asking
 changes nothing); "download it" or "use a local model" downloads

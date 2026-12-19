@@ -30,7 +30,7 @@ lower cost). See [chase-vs-hermes.en.md](chase-vs-hermes.en.md) and
 ## Weaknesses we do not hide
 
 - It does not replace a frontier coding agent on huge repositories.
-- Official WhatsApp, real-phone voice/OCR and iPhone are still maturing.
+- Official, real-phone voice/OCR and iPhone are still maturing.
 - Long drafted synthesis still needs a model; Chase provides cited
   evidence and minimal context, not magic.
 - The plugin ecosystem is small next to Hermes/OpenClaw/n8n.

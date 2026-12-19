@@ -38,7 +38,7 @@ stale lock recovery, GC symlink perimeter, allowlisted bridge
 and self-adjusting threshold.
 
 Honest limits: packages are proven as a library; full wiring into
-the message flow (Telegram/WhatsApp bursts, undo over plans/notes,
+the message flow (Telegram bursts, undo over plans/notes,
 scheduled GC, live hybrid bridge) lands in the next batch so it
 does not collide with the parallel plan-engine mission on
 `internal/agent`. Real-phone testing pending.

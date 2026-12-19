@@ -19,3 +19,5 @@ func platformRAMGB() float64 {
 	}
 	return float64(n) / 1024 / 1024 / 1024
 }
+
+func platformFreeRAMGB() float64 { return 0 }

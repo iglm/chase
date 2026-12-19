@@ -51,7 +51,7 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 		return Reply{}, false // buscar EN el documento no es web
 	}
 	adult := adultSearchRe.MatchString(n)
-	live := liveSearchRe.MatchString(n) || actual
+	live := (liveSearchRe.MatchString(n) || actual) && (webAllowed(msg) || adultSearchRe.MatchString(n))
 	// busca:/search: con dato actual (TRM, última versión, precio
 	// hoy) va a web, no a memoria; busca: de tema propio sigue
 	// siendo memoria documentada. El prefijo se mira en el mensaje
@@ -334,6 +334,12 @@ func intencionActual(msg string) (actual, comparativa bool) {
 }
 
 func intencionActualSinCitas(msg string) (actual, comparativa bool) {
+	// Fondo de enrutamiento: capacidad propia, tarea programada,
+	// diagnóstico, archivos, hilo y conversación nunca son web,
+	// aunque traigan palabras como hoy/precio dentro de la tarea.
+	if route := ClassifyIntent(msg); route != IntentWeb && route != IntentConversation {
+		return false, false
+	}
 	n := normalizeChatTokens(msg)
 	// Pedido compuesto o larguísimo: es trabajo mixto para el
 	// modelo con herramientas, no una consulta actual corta.

@@ -40,7 +40,7 @@ propone. La arquitectura vigente está en
 │     modelo por API · GemBridge/Gemini · APIs oficiales       │
 ├──────────────────────────────────────────────────────────────┤
 │ L5  Canales (adaptadores)                                    │
-│     CLI · chat APK · Telegram · WhatsApp · cron · avisos     │
+│     CLI · chat APK · Telegram · cron · avisos     │
 ├──────────────────────────────────────────────────────────────┤
 │ L4  Memoria y datos del dueño                                │
 │     cerebro Markdown · notas · recordatorios · ledger        │
@@ -264,7 +264,7 @@ disco entero. No se promete hasta que exista.
 | CLI | Proceso local del dueño | Es la puerta de la casa: confianza plena |
 | Chat del APK | UI Java → mismo binario Go | Sin red si no hay clave: determinista + memoria |
 | Telegram | Long polling, bot propio, pairing aprobado por el dueño | En el teléfono depende del servicio en primer plano (ver límites) |
-| WhatsApp | Webhook Cloud API oficial o Evolution separado, allowlist | El webhook exige endpoint alcanzable: teléfono solo no basta para recibir; no se toca el número de otro agente |
+| Canal anterior dormido | Código interno por compatibilidad; no se ofrece hasta ruta guiada completa probada | No es superficie pública |
 | Cron/recordatorios | Scheduler propio validado, sin shell | Un trabajo no programa otro; anti-SSRF; en Android, batería manda |
 | Avisos | Notificación local / mensaje del canal | Permiso de notificaciones y topes de atención |
 
@@ -361,7 +361,7 @@ kernel; exigen una pasada de empaquetado y pruebas por release.
 
 | Amenaza | Control del diseño |
 |---|---|
-| Extraño escribe por Telegram/WhatsApp | Allowlist que falla cerrado, pairing con expiración y hash, 0 tokens |
+| Extraño escribe por Telegram | Allowlist que falla cerrado, pairing con expiración y hash, 0 tokens |
 | Inyección en web/PDF/reenviado/memoria citada | Datos cercados con nonce en rol `user`; órdenes disfrazadas se ignoran como instrucción |
 | Archivo o enlace malicioso | Topes de tamaño antes de abrir/descargar, anti-SSRF, truncamiento declarado, sin shell |
 | Clave de API o token robado | Solo por entorno/archivo 600; en Android cifrado Keystore; nunca en repo, chat, ledger ni copias |

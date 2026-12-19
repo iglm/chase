@@ -15,9 +15,9 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.06** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.06.md](version-0.06.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.06"`); esta página debe
+- **Versión del código 0.07** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.07.md](version-0.07.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.07"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
 - **Un solo binario en Go, biblioteca estándar más una única
   dependencia propia versionada** (`github.com/iglm/lectura-web-universal`
@@ -34,8 +34,9 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 - **Sin clave de modelo, Chase igual trabaja**: determinista +
   memoria, 0 tokens. Presupuesto duro por turno y por día, ledger
   JSONL que nunca guarda el texto de las preguntas, falla cerrado.
-- **Canales listos:** CLI, chat del APK, Telegram (long polling,
-  pairing aprobado por el dueño), WhatsApp (webhook + allowlist),
+- **Canales listos:** CLI, APK con la misma interfaz desktop
+  adaptada a celular, Telegram (long polling, pairing aprobado por
+  el dueño),
   cron seguro sin shell. GemBridge/Gemini opcional para encargos
   grandes; sin él, Chase sigue completo.
 
@@ -101,7 +102,7 @@ salió el dato y de cuándo es, como un buen extensionista.
 
 ## Pendiente y límites honestos
 
-- **Número propio de WhatsApp** y **herramientas de escritura con
+- **Herramientas de escritura con
   aprobación** por pieza (enviar a terceros, gastar, publicar):
   pendientes declarados, no anunciados como hechos.
 - **Compactación de sesión** completa: pendiente; hoy el hilo corto

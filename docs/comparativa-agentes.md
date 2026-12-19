@@ -30,7 +30,7 @@ costo). Ver [chase-vs-hermes.md](chase-vs-hermes.md) y
 ## Debilidades que no escondemos
 
 - No reemplaza a un agente de código de frontera en repos enormes.
-- WhatsApp oficial, voz/OCR en teléfono real e iPhone aún están en
+- oficial, voz/OCR en teléfono real e iPhone aún están en
   maduración.
 - La síntesis larga redactada sigue necesitando modelo; Chase aporta
   evidencia citada y contexto mínimo, no magia.

@@ -106,7 +106,7 @@ natural language with no commands to learn, tries to resolve with
 local tools **before** any prompt exists.
 
 ```
-message (CLI / Telegram / WhatsApp / APK)
+message (CLI / Telegram / / APK)
   │
   1. Security and access ── fail-closed allowlist; strangers
   │                          cost 0 tokens
@@ -191,7 +191,7 @@ is. Without a citation, the datum is not presented as fact.
 - **Writes with an owner and approval:** reading is free for the
   owner; writing outside Chase's space, sending to third parties
   or spending money requires express confirmation per piece.
-  Fail-closed allowlist on Telegram and WhatsApp.
+  Fail-closed allowlist on Telegram.
 - **Atomic state:** temp-file + rename writes with a cross-process
   lock (`internal/statefile`), 0600 permissions, versioned schema
   with non-destructive migration.

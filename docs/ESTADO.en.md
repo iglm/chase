@@ -15,10 +15,10 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.06** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.06.en.md](version-0.06.en.md) (Spanish; English
+- **Code version 0.07** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.07.en.md](version-0.07.en.md) (Spanish; English
   note pending). The version lives in `internal/buildinfo`
-  (`Version = "0.06"`); this page must match that value, and
+  (`Version = "0.07"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
 - **A single Go binary, standard library plus one versioned
   dependency of the author's own** (`github.com/iglm/lectura-web-universal`
@@ -35,8 +35,9 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 - **With no model key, Chase still works**: deterministic + memory,
   0 tokens. Hard per-turn and per-day budget, JSONL ledger that
   never stores question text, fail-closed.
-- **Channels ready:** CLI, APK chat, Telegram (long polling,
-  owner-approved pairing), WhatsApp (webhook + allowlist), safe cron
+- **Channels ready:** CLI, APK with the same desktop interface
+  adapted to a phone, Telegram (long polling, owner-approved
+  pairing), safe cron
   with no shell. Optional GemBridge/Gemini for large tasks; without
   it, Chase stays complete.
 
@@ -102,7 +103,7 @@ the data came from and as of when, like a good extensionist.
 
 ## Pending and honest limits
 
-- **Own WhatsApp number** and **write tools with per-piece approval**
+- **Write tools with per-piece approval**
   (sending to third parties, spending, publishing): declared pending,
   not announced as done.
 - **Full session compaction:** pending; today the short thread and

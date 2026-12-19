@@ -3,7 +3,7 @@
 [English](manos-locales.en.md)
 
 Chase vive donde lo instalas — computador o celular — y tiene manos
-locales seguras, sin depender de Telegram, WhatsApp, servidor ni
+locales seguras, sin depender de Telegram, servidor ni
 GemBridge. Todo determinista cuesta 0 tokens.
 
 ## Permisos (tres niveles)

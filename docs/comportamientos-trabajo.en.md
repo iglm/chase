@@ -71,7 +71,7 @@ budget.
 ## What does not change
 
 The deterministic router, hard token budget, cerebro memory,
-channels (terminal, desktop, Telegram, WhatsApp, Android, Termux,
+channels (terminal, desktop, Telegram, Android, Termux,
 USB, server), local tools and secret/confirmation guardrails stay
 as they were. Chase does use AI, but extremely efficiently: this
 layer costs 0 tokens.

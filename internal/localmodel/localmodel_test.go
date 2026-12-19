@@ -1,12 +1,16 @@
 package localmodel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRecommendByRAM(t *testing.T) {
@@ -75,3 +79,54 @@ func TestDescribeSimple(t *testing.T) {
 		t.Error("small machine must point to API option")
 	}
 }
+
+func TestDownloadResumesPartialAndVerifiesHash(t *testing.T) {
+	payload := []byte("0123456789abcdef")
+	sum := sha256.Sum256(payload)
+	var ranges []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ranges = append(ranges, r.Header.Get("Range"))
+		if r.Header.Get("Range") == "bytes=6-" {
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write(payload[6:])
+			return
+		}
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+	m := Model{ID: "x", File: "x.gguf", URL: srv.URL, SizeBytes: int64(len(payload)), SHA256: hex.EncodeToString(sum[:])}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "x.gguf.part"), payload[:6], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst, err := Download(m, dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(dst)
+	if string(b) != string(payload) || len(ranges) != 1 || ranges[0] != "bytes=6-" {
+		t.Fatalf("resume failed content=%q ranges=%v", b, ranges)
+	}
+}
+
+func TestDownloadDNSFailureIsHumanAndRetries(t *testing.T) {
+	oldClient, oldDelay := downloadClient, downloadRetryDelay
+	defer func() { downloadClient, downloadRetryDelay = oldClient, oldDelay }()
+	downloadRetryDelay = func(int) time.Duration { return 0 }
+	attempts := 0
+	downloadClient = func() *http.Client {
+		return &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			return nil, &net.DNSError{Err: "read udp [::1]:53: connection refused", Name: "huggingface.co", IsTemporary: true}
+		})}
+	}
+	m := Model{ID: "x", File: "x.gguf", URL: "https://huggingface.co/model.gguf", SizeBytes: 10}
+	_, err := Download(m, t.TempDir(), nil)
+	if err == nil || attempts != 4 || !strings.Contains(err.Error(), "no pude resolver la dirección de descarga") || !strings.Contains(err.Error(), "reanudará") {
+		t.Fatalf("attempts=%d err=%v", attempts, err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

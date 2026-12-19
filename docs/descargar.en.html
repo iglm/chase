@@ -9,7 +9,7 @@
 <body>
 <p class="idioma"><a href="descargar.html">Español</a></p>
 <h1>Download Chase</h1>
-<p class="meta">Latest version: <strong id="meta-version">v0.41.0</strong> · published <span id="meta-fecha">December 17, 2026</span> · <span id="meta-fuente">fallback snapshot</span></p>
+<p class="meta">Latest version: <strong id="meta-version">v0.07</strong> · published <span id="meta-fecha">December 18, 2026</span> · <span id="meta-fuente">fallback snapshot</span></p>
 <p>Chase is free and open source (MIT). Downloading asks for no account, no card, no sign-up: the button fetches the installer straight from GitHub.</p>
 <div class="aviso" id="sin-internet" style="display:none"><p><strong>Without internet there is no download</strong> — the installer lives on GitHub and this page does not carry it inside. If Chase is already installed, it does work offline with the local model; downloading and web search are what need a connection. Come back when you have internet: no card and no account are asked at any step.</p></div>
 <section id="recomendado">
@@ -34,13 +34,14 @@
 <tr><td>Linux RISC-V</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz">chase-linux-riscv64.tar.gz</a></td><td data-tam="linuxRiscv"></td><td>Unzip and <code>chase setup</code></td></tr>
 <tr><td>Linux ppc64le</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz">chase-linux-ppc64le.tar.gz</a></td><td data-tam="linuxPpc"></td><td>Unzip and <code>chase setup</code></td></tr>
 <tr><td>Linux s390x</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz">chase-linux-s390x.tar.gz</a></td><td data-tam="linuxS390"></td><td>Unzip and <code>chase setup</code></td></tr>
+<tr><td>Android (APK)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/Chase.apk">Chase.apk</a></td><td data-tam="apk"></td><td>Download, open the file and install; same desktop interface adapted to a phone</td></tr>
 <tr><td>Android via Termux</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz">chase-termux-android-arm64.tar.gz</a></td><td data-tam="termux"></td><td>Install Termux, unzip inside it and run <code>chase setup</code></td></tr>
 <tr><td>Portable USB (Windows/Linux)</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip">chase-usb-portable.zip</a></td><td data-tam="usb"></td><td>Unzip onto the USB stick and open the launcher</td></tr>
 <tr><td>USB mini operating system</td><td><a href="https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz">chaseusb.apkovl.tar.gz</a></td><td data-tam="usbOs"></td><td>Boot an x86_64 PC from the USB stick</td></tr>
 <tr><td>Verify your download</td><td><a href="https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a></td><td data-tam="sha"></td><td>Compare your file's SHA-256 against this list</td></tr>
 </table>
-<h2>Android: the honest state today</h2><p><strong>There is no published APK yet</strong> (a stable signing keystore is still missing) and this page does not promise you one. The real way to run Chase on your phone today is <strong>Termux</strong> with the file above, or talking to your already-installed Chase over <strong>Telegram/WhatsApp</strong>. When the APK exists it will appear in the same release list and this page will show it.</p>
-<h2>iPhone/iPad</h2><p>There is no native iOS app. Talk to your Chase installed on another machine over Telegram or WhatsApp, or connect to its API.</p>
+<h2>Android: APK and Termux</h2><p><strong>The APK is published and signed with Chase's stable key</strong> and shows the same Windows desktop interface adapted to a phone screen. If you prefer a terminal, the <strong>Termux</strong> package in the table is also available. If you had an old Chase APK signed with another key, uninstall it once before installing the new one.</p>
+<h2>iPhone/iPad</h2><p>There is no native iOS app. Talk to your Chase installed on another machine over Telegram, or connect to its API.</p>
 <h2>If Windows or macOS blocks the installer</h2>
 <p>Chase binaries carry <strong>no commercial code signature</strong> (no Windows certificate, no Apple notarization: both cost yearly money and Chase is free), so your system may stop them the first time. That is an unsigned binary, not a virus. Before opening it, verify your file's SHA-256 matches <a href="https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> from the same release.</p>
 <ul>
@@ -54,12 +55,12 @@
  recTitulo: { windows:"We detected Windows", macos:"We detected macOS", linux:"We detected Linux",
    android:"We detected Android", ios:"We detected iPhone/iPad", desconocido:"We could not detect your device" },
  descargarPara: { windows:"Download Chase for Windows", macos:"Download Chase for macOS",
-   linux:"Download Chase for Linux", android:"Download Chase for Termux (Android)" },
- androidNota: "Heads up: there is no published APK yet (signing key still missing). This is the Termux package; the other way is Telegram/WhatsApp to your installed Chase.",
+   linux:"Download Chase for Linux", android:"Download Chase.apk for Android" },
+ androidNota: "APK signed with Chase's stable key, with the same desktop interface adapted to a phone. Termux remains as an alternative in the table.",
  macArchNota: "Your browser does not say whether your Mac is Apple Silicon or Intel: the button downloads Apple Silicon (M1 and later); if your Mac is Intel, use the other option below.",
  windowsNota: "Windows may show SmartScreen because the binary has no commercial signature: More info → Run anyway. Details and SHA-256 check below.",
  macosNota: "macOS may block it for lack of Apple notarization: right-click → Open. Details and SHA-256 check below.",
- iosNota: "There is no native iOS app and no honest button to offer: talk to your Chase installed elsewhere over Telegram or WhatsApp, or use its API.",
+ iosNota: "There is no native iOS app and no honest button to offer: talk to your Chase installed elsewhere over Telegram, or use its API.",
  desconocidoNota: "Pick your platform in the table below."
 };</script>
 <script src="assets/descargar.js"></script>

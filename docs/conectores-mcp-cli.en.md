@@ -27,7 +27,7 @@ installed, unconfigured, a disabled template, or not applicable.
 ## What ships
 
 - **Connectors**: local hands/files, cerebro memory, web,
-  documents/agenda/notes/local mail, Telegram, WhatsApp, GitHub
+  documents/agenda/notes/local mail, Telegram, GitHub
   API, Zenodo, X and Facebook via official APIs, RSS, and
   voice/OCR on Android.
 - **MCP**: GemBridge HTTP, generic MCP HTTP, generic MCP stdio,

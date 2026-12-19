@@ -1,6 +1,6 @@
 // Package setup is Chase's guided installer, in the spirit of the
 // Hermes setup wizard: it walks the owner step by step through the
-// model API, the Telegram and WhatsApp channels, the owner identity
+// model API, auxiliary models, the Telegram channel, the owner identity
 // and the optional GemBridge hands, then writes one environment file
 // with 0600 permissions.
 //
@@ -91,9 +91,6 @@ type texts struct {
 	fallbackModels, fallbackChain, geminiFallbackQ, geminiFallbackKey, geminiFallbackModel string
 	stepTelegram, telegramQ, telegramHelp, telegramToken                                   string
 	ownerID, allowedIDs                                                                    string
-	stepWhatsApp, whatsappQ, waCloud, waEvolution                                          string
-	waNumbers, waVerify, waSecret, waAccess, waPhoneID                                     string
-	waEvoURL, waEvoInst, waEvoKey, waEvoSecret                                             string
 	stepGemBridge, gemQ, gemURL, gemToken, gemTools, sharedDir                             string
 	stepPaths, cerebroPath, ledgerPath                                                     string
 	testQ, testAPIok, testAPIfail, testTGok, testTGfail                                    string
@@ -110,7 +107,7 @@ var es = texts{
 	eofAbort:            "instalación cancelada (fin de la entrada)",
 	overwriteQ:          "Ya existe %s. ¿Reconfigurar? Se guarda una copia de respaldo antes de reemplazarlo",
 	aborted:             "Instalación cancelada. No se escribió nada.",
-	stepAPI:             "\n— Paso 1 de 5 · Modelo (API) —\nSin clave, Chase responde solo lo determinista y la memoria (0 tokens). Puedes agregarla después.",
+	stepAPI:             "\n— Paso 1 de 4 · Modelo (API) —\nSin clave, Chase responde solo lo determinista y la memoria (0 tokens). Puedes agregarla después.",
 	apiChoice:           "Proveedor (lista desplegable; Enter = OpenRouter recomendado)",
 	apiNone:             "Modo determinista + memoria. Nada de gasto.",
 	apiOpenRouter:       "OpenRouter (recomendado): crea tu clave en openrouter.ai/keys y pégala aquí, no se verá. También sirven plataformas oficiales (Google, OpenAI, Groq, Together, DeepSeek, Mistral, xAI) o locales.",
@@ -125,32 +122,19 @@ var es = texts{
 	geminiFallbackQ:     "¿Agregar la API de Google (tier gratis oficial) como respaldo? El preset sigue siendo tu proveedor principal",
 	geminiFallbackKey:   "Clave de Google AI Studio (oculta; respeta límites, sin rotar claves)",
 	geminiFallbackModel: "Modelo Google de respaldo",
-	stepTelegram:        "\n— Paso 2 de 5 · Telegram (opcional, no lo necesitas para hablar con Chase) —\nSolo si quieres un bot además del chat local. Chase necesita su propio bot: en Telegram habla con @BotFather, /newbot, nombre Chase y un usuario terminado en bot. No reutilices el token de Hermes ni de otro bot en marcha (Telegram daría conflicto a los dos).",
+	stepTelegram:        "\n— Paso 2 de 4 · Telegram (opcional, no lo necesitas para hablar con Chase) —\nSolo si quieres un bot además del chat local. Chase necesita su propio bot: en Telegram habla con @BotFather, /newbot, nombre Chase y un usuario terminado en bot. No reutilices el token de Hermes ni de otro bot en marcha (Telegram daría conflicto a los dos).",
 	telegramQ:           "¿Conectar Telegram ahora?",
 	telegramHelp:        "El token te lo entrega BotFather al crear el bot.",
 	telegramToken:       "Token del bot de BotFather (oculto)",
 	ownerID:             "Tu ID numérico de Telegram (dueño: aprueba usuarios con /approve; si no lo sabes, Enter y Chase te lo dice al escribirle /start)",
 	allowedIDs:          "IDs aprobados extra, separados por coma (opcional)",
-	stepWhatsApp:        "\n— Paso 3 de 5 · WhatsApp (opcional) —\nRuta oficial de Meta con número dedicado (recomendada) o Evolution con instancia y número separados, nunca el número de otro agente.",
-	whatsappQ:           "¿Conectar WhatsApp ahora?",
-	waCloud:             "1) Cloud API oficial de Meta  2) Evolution API separada",
-	waEvolution:         "Evolution: instancia nueva y número sacrificable, emparejado por QR.",
-	waNumbers:           "Números permitidos con indicativo, separados por coma (ej. 573001234567)",
-	waVerify:            "Verify token del webhook (lo inventas tú, el mismo va en Meta)",
-	waSecret:            "App secret de Meta (oculto, obligatorio: sin él el webhook no acepta nada)",
-	waAccess:            "Access token de Meta (oculto)",
-	waPhoneID:           "Phone number ID de Meta",
-	waEvoURL:            "URL de Evolution API",
-	waEvoInst:           "Instancia de Evolution para Chase",
-	waEvoKey:            "API key de Evolution (oculta)",
-	waEvoSecret:         "Secreto del webhook que inventas tú (oculto, obligatorio; en Evolution configúralo como header X-Chase-Webhook-Secret)",
-	stepGemBridge:       "\n— Paso 4 de 5 · GemBridge (opcional) —\nManos en tu servidor vía MCP, solo lectura y con fallback local: Chase nunca depende totalmente de él.",
+	stepGemBridge:       "\n— Paso 3 de 4 · GemBridge (opcional) —\nManos en tu servidor vía MCP, solo lectura y con fallback local: Chase nunca depende totalmente de él.",
 	gemQ:                "¿Conectar GemBridge?",
 	gemURL:              "URL MCP de GemBridge",
 	gemToken:            "Token de GemBridge (oculto, opcional)",
 	gemTools:            "Herramientas permitidas, separadas por coma (opcional; vacío = solo lectura automática)",
 	sharedDir:           "Carpeta compartida de encargos (opcional)",
-	stepPaths:           "\n— Paso 5 de 5 · Memoria y registro —",
+	stepPaths:           "\n— Paso 4 de 4 · Memoria y registro —",
 	cerebroPath:         "Carpeta del cerebro (memoria Markdown)",
 	ledgerPath:          "Archivo ledger de tokens (opcional, Enter = junto al cerebro)",
 	testQ:               "¿Probar la conexión ahora? (API y Telegram, sin gastar tokens de modelo)",
@@ -163,14 +147,14 @@ var es = texts{
 	writeQ:              "¿Escribir la configuración en %s?",
 	written:             "✅ Configuración guardada en %s (solo tu usuario puede leerla).",
 	backupNote:          "Copia del archivo anterior: %s.",
-	nextSteps:           "\nListo. Habla con Chase sin Telegram ni WhatsApp:\n  chase            # chat en esta terminal, como Hermes\n  chase desktop    # chat de escritorio en tu navegador local\nLa configuración se carga sola; no tienes que cargar ningún archivo.\nTelegram/WhatsApp son opcionales: chase -telegram solo si los conectaste.",
+	nextSteps:           "\nListo. Habla con Chase sin Telegram:\n  chase            # chat en esta terminal, como Hermes\n  chase desktop    # chat de escritorio en tu navegador local\nLa configuración se carga sola; no tienes que cargar ningún archivo.\nTelegram es opcional: chase -telegram solo si lo conectaste.",
 	yes:                 "s",
 	no:                  "n",
 	optional:            "opcional",
 	secretHint:          "no se verá al escribir",
 	masked:              "•••• (%d caracteres)",
 	providerReady:       "✅ %s viene listo: URL automática. Escoge tus modelos y pega tu clave.",
-	stepPathsAuto:       "\n— Paso 5 de 5 · Memoria — creada sola en %s",
+	stepPathsAuto:       "\n— Paso 4 de 4 · Memoria — creada sola en %s",
 	noModel:             "Sin modelo por ahora",
 	customModel:         "Otro modelo: escribir su ID exacto (catálogo: openrouter.ai/models)",
 	exactModelID:        "ID exacto del modelo",
@@ -186,7 +170,7 @@ var en = texts{
 	eofAbort:            "setup cancelled (end of input)",
 	overwriteQ:          "%s already exists. Reconfigure? A backup copy is kept before replacing it",
 	aborted:             "Setup cancelled. Nothing was written.",
-	stepAPI:             "\n— Step 1 of 5 · Model (API) —\nWithout a key, Chase answers deterministic + memory only (0 tokens). You can add it later.",
+	stepAPI:             "\n— Step 1 of 4 · Model (API) —\nWithout a key, Chase answers deterministic + memory only (0 tokens). You can add it later.",
 	apiChoice:           "Provider (dropdown list; Enter = recommended OpenRouter)",
 	apiNone:             "Deterministic + memory mode. Zero spend.",
 	apiOpenRouter:       "OpenRouter (recommended): create your key at openrouter.ai/keys and paste it here, it will not be shown. Official platforms (Google, OpenAI, Groq, Together, DeepSeek, Mistral, xAI) or local runtimes also work.",
@@ -201,32 +185,19 @@ var en = texts{
 	geminiFallbackQ:     "Add the Google API (official free tier) as fallback? Your primary provider stays the preset",
 	geminiFallbackKey:   "Google AI Studio key (hidden; respect limits, no key rotation)",
 	geminiFallbackModel: "Google fallback model",
-	stepTelegram:        "\n— Step 2 of 5 · Telegram (optional, not needed to talk to Chase) —\nOnly if you want a bot besides the local chat. Chase needs its own bot: in Telegram talk to @BotFather, /newbot, name Chase and a username ending in bot. Never reuse the token of Hermes or any other running bot (Telegram would conflict both).",
+	stepTelegram:        "\n— Step 2 of 4 · Telegram (optional, not needed to talk to Chase) —\nOnly if you want a bot besides the local chat. Chase needs its own bot: in Telegram talk to @BotFather, /newbot, name Chase and a username ending in bot. Never reuse the token of Hermes or any other running bot (Telegram would conflict both).",
 	telegramQ:           "Connect Telegram now?",
 	telegramHelp:        "BotFather hands you the token when you create the bot.",
 	telegramToken:       "BotFather bot token (hidden)",
 	ownerID:             "Your numeric Telegram ID (owner: approves users with /approve; if unknown, Enter and Chase will tell you when you send /start)",
 	allowedIDs:          "Extra approved IDs, comma-separated (optional)",
-	stepWhatsApp:        "\n— Step 3 of 5 · WhatsApp (optional) —\nOfficial Meta Cloud API with a dedicated number (recommended), or Evolution with a separate instance and number — never another agent's number.",
-	whatsappQ:           "Connect WhatsApp now?",
-	waCloud:             "1) Official Meta Cloud API  2) Separate Evolution API",
-	waEvolution:         "Evolution: new instance and a sacrificial number, paired by QR.",
-	waNumbers:           "Allowed numbers with country code, comma-separated (e.g. 573001234567)",
-	waVerify:            "Webhook verify token (you invent it; the same goes into Meta)",
-	waSecret:            "Meta app secret (hidden, required: without it the webhook accepts nothing)",
-	waAccess:            "Meta access token (hidden)",
-	waPhoneID:           "Meta phone number ID",
-	waEvoURL:            "Evolution API URL",
-	waEvoInst:           "Evolution instance for Chase",
-	waEvoKey:            "Evolution API key (hidden)",
-	waEvoSecret:         "Webhook secret you invent (hidden, required; set it in Evolution as header X-Chase-Webhook-Secret)",
-	stepGemBridge:       "\n— Step 4 of 5 · GemBridge (optional) —\nHands on your server over MCP, read-only with local fallback: Chase never fully depends on it.",
+	stepGemBridge:       "\n— Step 3 of 4 · GemBridge (optional) —\nHands on your server over MCP, read-only with local fallback: Chase never fully depends on it.",
 	gemQ:                "Connect GemBridge?",
 	gemURL:              "GemBridge MCP URL",
 	gemToken:            "GemBridge token (hidden, optional)",
 	gemTools:            "Allowed tools, comma-separated (optional; empty = automatic read-only)",
 	sharedDir:           "Shared tasks folder (optional)",
-	stepPaths:           "\n— Step 5 of 5 · Memory and ledger —",
+	stepPaths:           "\n— Step 4 of 4 · Memory and ledger —",
 	cerebroPath:         "Cerebro folder (Markdown memory)",
 	ledgerPath:          "Token ledger file (optional, Enter = next to the cerebro)",
 	testQ:               "Test the connection now? (API and Telegram, no model tokens spent)",
@@ -239,14 +210,14 @@ var en = texts{
 	writeQ:              "Write the configuration to %s?",
 	written:             "✅ Configuration written to %s (readable only by your user).",
 	backupNote:          "Backup of the previous file: %s (readable only by your user).",
-	nextSteps:           "\nNext steps — talk to Chase with no Telegram or WhatsApp:\n  chase            # terminal chat, Hermes-style\n  chase desktop    # desktop chat in your local browser\nConfiguration loads by itself; you never source any file.\nTelegram/WhatsApp are optional: chase -telegram only if you connected them.",
+	nextSteps:           "\nNext steps — talk to Chase with no Telegram:\n  chase            # terminal chat, Hermes-style\n  chase desktop    # desktop chat in your local browser\nConfiguration loads by itself; you never source any file.\nTelegram is optional: chase -telegram only if you connected it.",
 	yes:                 "y",
 	no:                  "n",
 	optional:            "optional",
 	secretHint:          "will not be shown while typing",
 	masked:              "•••• (%d characters)",
 	providerReady:       "✅ %s is ready: URL is automatic. Pick your models, then paste your key.",
-	stepPathsAuto:       "\n— Step 5 of 5 · Memory — created automatically at %s",
+	stepPathsAuto:       "\n— Step 4 of 4 · Memory — created automatically at %s",
 	noModel:             "No model for now",
 	customModel:         "Another model: type its exact ID (catalog: openrouter.ai/models)",
 	exactModelID:        "Exact model ID",
@@ -265,6 +236,7 @@ type wizard struct {
 	order        []string
 	secret       map[string]bool
 	aux          map[model.AuxClass]string
+	auxOffered   bool
 	skipChannels bool
 }
 
@@ -508,10 +480,10 @@ func Run(cfg Config) (Result, error) {
 	if err := w.stepAPI(); err != nil {
 		return Result{}, err
 	}
-	if err := w.stepTelegram(); err != nil {
+	if err := w.stepAuxiliaries(); err != nil {
 		return Result{}, err
 	}
-	if err := w.stepWhatsApp(); err != nil {
+	if err := w.stepTelegram(); err != nil {
 		return Result{}, err
 	}
 	if err := w.stepGemBridge(); err != nil {
@@ -580,12 +552,16 @@ func (w *wizard) printPlainSummary() {
 			fmt.Fprintf(w.out, "  · Provider: %s · model: %s · key stored hidden.\n", name, modelName)
 		}
 	}
+	if w.values["CHASE_MODEL_TEXT"] != "" || w.values["CHASE_MODEL_DECISION"] != "" || w.values["CHASE_MODEL_EMBEDDINGS"] != "" {
+		if es {
+			w.println("  · Modelos auxiliares: configurados y activos; lo local sigue primero.")
+		} else {
+			w.println("  · Auxiliary models: configured and active; local tools still run first.")
+		}
+	}
 	channels := []string{}
 	if w.values["CHASE_TELEGRAM_BOT_TOKEN"] != "" {
 		channels = append(channels, "Telegram")
-	}
-	if w.values["CHASE_WHATSAPP_ALLOWED_NUMBERS"] != "" {
-		channels = append(channels, "WhatsApp")
 	}
 	if w.values["CHASE_GEMBRIDGE_URL"] != "" {
 		channels = append(channels, "GemBridge")
@@ -732,6 +708,44 @@ func (w *wizard) pickFromAllProviders() (model.ProviderPreset, bool, error) {
 // auxiliary pack the same engine can serve without extra memory,
 // in plain words, and says honestly when the machine cannot.
 func (w *wizard) stepLocalRecommended() error {
+	es := w.lang == "es" || w.lang == "pt"
+	// Offer auxiliaries BEFORE the big download (Lucas
+	// 2026-12-18): when the download failed on Termux he never
+	// even saw this indispensable step. The offer uses detected
+	// RAM; configuration is written only after a verified install.
+	ram := localmodel.Detect().RAMGB
+	if es {
+		w.println("Modelos auxiliares locales que tu equipo sí puede llevar, con el mismo motor y sin descargar nada más:")
+		w.println("  · Texto auxiliar: ayuda a redactar y resumir sin gastar API.")
+		w.println("  · Decisiones: clasifica y responde sí o no para que Chase escoja caminos.")
+		w.println("  · Memoria por significado: encuentra tus notas por la idea, no solo por la palabra exacta.")
+		if ram >= 4 {
+			w.println("  · Reordenar resultados (solo si el presupuesto de memoria lo deja cómodo): pone primero lo más parecido a lo que pediste, usando el auxiliar de decisiones.")
+		} else {
+			w.println("  · Reordenar resultados no te lo propongo: con tu memoria iría lento y puede ahogar el equipo.")
+		}
+		w.println("  · Ver imágenes y video no te lo propongo en local: este modelo probado es solo de texto.")
+	} else {
+		w.println("Local auxiliary models your machine can carry, on the same engine with nothing else to download:")
+		w.println("  · Auxiliary text: helps draft and summarize without spending API.")
+		w.println("  · Decisions: classifies and answers yes or no so Chase can pick paths.")
+		w.println("  · Meaning memory: finds your notes by the idea, not only by the exact word.")
+		if ram >= 4 {
+			w.println("  · Reordering results: puts what best matches your request first, using the decision auxiliary.")
+		} else {
+			w.println("  · I do not propose result reordering: with your memory it would be slow and could choke the machine.")
+		}
+		w.println("  · Seeing images and video is not proposed locally: this tested model is text-only.")
+	}
+	q := "¿Dejar configurados esos auxiliares locales? (Enter = sí)"
+	if !es {
+		q = "Leave those local auxiliaries configured? (Enter = yes)"
+	}
+	wantAux, err := w.yesNo(q, true)
+	if err != nil {
+		return err
+	}
+	w.auxOffered = true
 	install := w.cfg.LocalInstall
 	if install == nil {
 		install = installRecommendedLocal
@@ -747,52 +761,101 @@ func (w *wizard) stepLocalRecommended() error {
 	w.set("CHASE_FALLBACK_MODELS", "", false)
 	w.set("CHASE_FALLBACKS", "", true)
 	w.set("CHASE_LOCAL_MODEL_FILE", choice.ModelPath, false)
-	w.set("CHASE_MODEL_CONTEXT_TOKENS", "2048", false)
-	// Local auxiliaries on the same engine: no extra download and
-	// no second model in RAM. Vision/video are NOT proposed: the
-	// tested local catalog is text-only and claiming sight it
-	// does not have would be a lie.
-	es := w.lang == "es" || w.lang == "pt"
-	if es {
-		w.println("Modelos auxiliares locales que tu equipo sí puede llevar, con el mismo motor y sin descargar nada más:")
-		w.println("  · Texto auxiliar: ayuda a redactar y resumir sin gastar API.")
-		w.println("  · Decisiones: clasifica y responde sí o no para que Chase escoja caminos.")
-		w.println("  · Memoria por significado: encuentra tus notas por la idea, no solo por la palabra exacta.")
-		if choice.RAMGB >= 4 {
-			w.println("  · Reordenar resultados: pone primero lo más parecido a lo que pediste.")
-		} else {
-			w.println("  · Reordenar resultados no te lo propongo: con tu memoria iría lento y puede ahogar el equipo.")
-		}
-		w.println("  · Ver imágenes y video no te lo propongo en local: este modelo probado es solo de texto.")
-	} else {
-		w.println("Local auxiliary models your machine can carry, on the same engine with nothing else to download:")
-		w.println("  · Auxiliary text: helps draft and summarize without spending API.")
-		w.println("  · Decisions: classifies and answers yes or no so Chase can pick paths.")
-		w.println("  · Meaning memory: finds your notes by the idea, not only by the exact word.")
-		if choice.RAMGB >= 4 {
-			w.println("  · Reordering results: puts what best matches your request first.")
-		} else {
-			w.println("  · I do not propose result reordering: with your memory it would be slow and could choke the machine.")
-		}
-		w.println("  · Seeing images and video is not proposed locally: this tested model is text-only.")
-	}
-	q := "¿Dejar configurados esos auxiliares locales? (Enter = sí)"
-	if !es {
-		q = "Leave those local auxiliaries configured? (Enter = yes)"
-	}
-	ok, err := w.yesNo(q, true)
-	if err != nil {
-		return err
-	}
-	if ok {
+	w.set("CHASE_MODEL_CONTEXT_TOKENS", fmt.Sprint(localmodel.ContextTokensFor(localmodel.Detect(), localmodel.Model{PeakRAMMB: 1888})), false)
+	if wantAux {
 		for _, class := range []string{"TEXT", "DECISION", "EMBEDDINGS"} {
 			w.set("CHASE_MODEL_"+class, choice.ModelID, false)
 			w.set("CHASE_MODEL_"+class+"_BASE", "http://127.0.0.1:8080/v1", false)
 		}
-		if choice.RAMGB >= 4 {
-			w.set("CHASE_MODEL_RERANK", choice.ModelID, false)
-			w.set("CHASE_MODEL_RERANK_BASE", "http://127.0.0.1:8080/v1", false)
+		// No CHASE_MODEL_RERANK pointing at the chat GGUF: llama.cpp
+		// /rerank needs a reranking model. Rerank runs through the
+		// decision auxiliary instead (validated permutation).
+	}
+	return nil
+}
+
+// stepAuxiliaries is the Hermes-style auxiliary step for every
+// non-local route. Lucas (2026-12-18): auxiliaries are
+// indispensable and must be offered in setup, not hidden behind
+// a command. OpenRouter's catalog pack already offered them
+// inside its selector; every other route gets the offer here.
+func (w *wizard) stepAuxiliaries() error {
+	if w.auxOffered {
+		return nil
+	}
+	w.auxOffered = true
+	es := w.lang == "es" || w.lang == "pt"
+	cheap := w.values["CHASE_MODEL_CHEAP"]
+	if w.values["CHASE_PROVIDER"] == "google" {
+		cheap = w.values["CHASE_GEMINI_MODEL"]
+	}
+	if cheap == "" {
+		if es {
+			w.println("\n— Modelos auxiliares —\nSin modelo principal no configuro auxiliares de API. Si escoges el modelo local recomendado, Chase te ofrece texto auxiliar, decisiones, memoria por significado y reordenamiento en tu propio equipo, sin descargar nada más.")
+		} else {
+			w.println("\n— Auxiliary models —\nWith no main model I do not configure API auxiliaries. If you pick the recommended local model, Chase offers auxiliary text, decisions, meaning memory and reordering on your own machine, with nothing else to download.")
 		}
+		return nil
+	}
+	if es {
+		w.println("\n— Modelos auxiliares —")
+		w.println("Como en Hermes, Chase puede usar modelos especialistas para el trabajo fino, y lo local sigue primero:")
+		w.println("  · Texto auxiliar y decisiones: redactar, resumir, clasificar y responder sí o no.")
+		w.println("  · Memoria por significado y reordenamiento: solo si tu proveedor publica modelos de embeddings/rerank; no te invento clases que no existan.")
+		w.println("  · Visión, audio e imagen: quedan para escogerlas con /model auxiliares cuando tu proveedor las publique.")
+	} else {
+		w.println("\n— Auxiliary models —")
+		w.println("Hermes-style, Chase can use specialist models for the fine work, and local tools still run first:")
+		w.println("  · Auxiliary text and decisions: draft, summarize, classify and answer yes or no.")
+		w.println("  · Meaning memory and reordering: only if your provider publishes embeddings/rerank models; I will not invent classes that do not exist.")
+		w.println("  · Vision, audio and image: pick them later with /model auxiliares when your provider publishes them.")
+	}
+	// Try the provider's public catalog for specialist classes.
+	pack := map[model.AuxClass]string{}
+	base := w.values["CHASE_API_BASE"]
+	if base != "" && w.values["CHASE_PROVIDER"] != "google" {
+		catalog := w.cfg.Catalog
+		if catalog == nil {
+			catalog = func(base string) ([]model.ModelInfo, error) {
+				ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				defer cancel()
+				return model.ListCatalog(ctx, base, "", nil)
+			}
+		}
+		if models, err := catalog(base); err == nil {
+			for _, class := range []model.AuxClass{model.AuxVision, model.AuxVideo, model.AuxDecision, model.AuxAudioDecision, model.AuxEmbeddings, model.AuxRerank, model.AuxTranscription, model.AuxSpeech, model.AuxImage} {
+				if recs := model.RecommendAux(class, models, 1); len(recs) > 0 {
+					pack[class] = recs[0].Model.ID
+				}
+			}
+		}
+	}
+	if len(pack) > 0 {
+		for class, id := range pack {
+			fmt.Fprintf(w.out, "  · %s: %s\n", class, id)
+		}
+	} else if es {
+		fmt.Fprintf(w.out, "Tu proveedor no publicó un catálogo especialista que pueda leer, así que te propongo usar tu modelo diario (%s) como texto auxiliar y decisiones. Embeddings y rerank no los configuro a ciegas.\n", cheap)
+	} else {
+		fmt.Fprintf(w.out, "Your provider published no specialist catalog I can read, so I propose your daily model (%s) as auxiliary text and decisions. I will not configure embeddings or rerank blindly.\n", cheap)
+	}
+	q := "¿Dejar configurados esos modelos auxiliares? (Enter = sí)"
+	if !es {
+		q = "Leave those auxiliary models configured? (Enter = yes)"
+	}
+	ok, err := w.yesNo(q, true)
+	if err != nil || !ok {
+		return err
+	}
+	if len(pack) == 0 {
+		pack[model.AuxText] = cheap
+		pack[model.AuxDecision] = cheap
+	}
+	for class, id := range pack {
+		w.set("CHASE_MODEL_"+strings.ToUpper(string(class)), id, false)
+	}
+	if _, hasText := pack[model.AuxText]; !hasText {
+		w.set("CHASE_MODEL_TEXT", cheap, false)
 	}
 	return nil
 }
@@ -848,7 +911,16 @@ func installRecommendedLocal(out io.Writer, lang string) (LocalChoice, error) {
 	if err != nil {
 		return LocalChoice{}, err
 	}
+	probe := localmodel.SpanishProbe(context.Background(), eng.BaseURL, m.ID, nil)
 	eng.Stop()
+	if es {
+		fmt.Fprintf(out, "Prueba en español tras instalar: %s.\n", strings.Join(probe.Details, "; "))
+		if probe.Refusal {
+			fmt.Fprintln(out, "Aviso honesto: el modelo se negó en un tema adulto legal; Chase conserva su frontera legal y probará otra ruta cuando exista, sin censurar por su cuenta.")
+		}
+	} else {
+		fmt.Fprintf(out, "Spanish probe after install: %s.\n", strings.Join(probe.Details, "; "))
+	}
 	if es {
 		fmt.Fprintln(out, "Listo y probado: modelo local y motor quedaron funcionando en tu equipo, sin clave API.")
 	} else {
@@ -1116,6 +1188,7 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 			lines = append(lines, fmt.Sprintf("  · %s: %s%s", class, r.Model.ID, price))
 		}
 		if len(pack) > 0 {
+			w.auxOffered = true
 			if w.lang == "es" || w.lang == "pt" {
 				w.println("Modelos auxiliares sugeridos para este equipo (baratos, estables, precio OpenRouter hoy; lo local sigue primero y sin API Chase sigue trabajando):")
 			} else {
@@ -1142,11 +1215,11 @@ func (w *wizard) chooseOpenRouterModels() (cheap, strong string, err error) {
 
 func (w *wizard) stepTelegram() error {
 	// One fast exit for people who only want to talk to Chase:
-	// "saltar" skips Telegram, WhatsApp and GemBridge together.
+	// "saltar" skips Telegram and GemBridge together.
 	if w.lang == "es" || w.lang == "pt" {
-		w.println("\n— Canales opcionales —\nTelegram, WhatsApp y GemBridge son extras. Si solo quieres hablar con Chase, escribe «saltar» y terminamos ya.")
+		w.println("\n— Canales opcionales —\nTelegram y GemBridge son extras. Si solo quieres hablar con Chase, escribe «saltar» y terminamos ya.")
 	} else {
-		w.println("\n— Optional channels —\nTelegram, WhatsApp and GemBridge are extras. If you only want to talk to Chase, type \"skip\" and we finish now.")
+		w.println("\n— Optional channels —\nTelegram and GemBridge are extras. If you only want to talk to Chase, type \"skip\" and we finish now.")
 	}
 	fmt.Fprintf(w.out, "%s [%s]: ", w.t.telegramQ, strings.ToUpper(w.t.no))
 	answer, err := w.line()
@@ -1182,74 +1255,6 @@ func (w *wizard) stepTelegram() error {
 	w.set("CHASE_TELEGRAM_BOT_TOKEN", token, true)
 	w.set("CHASE_TELEGRAM_OWNER_IDS", owner, false)
 	w.set("CHASE_TELEGRAM_ALLOWED_IDS", allowed, false)
-	return nil
-}
-
-func (w *wizard) stepWhatsApp() error {
-	if w.skipChannels {
-		return nil
-	}
-	w.println(w.t.stepWhatsApp)
-	ok, err := w.yesNo(w.t.whatsappQ, false)
-	if err != nil || !ok {
-		return err
-	}
-	route, err := w.choice(w.t.waCloud, 1, 2)
-	if err != nil {
-		return err
-	}
-	numbers, err := w.ask(w.t.waNumbers, "", false, validPhones)
-	if err != nil {
-		return err
-	}
-	w.set("CHASE_WHATSAPP_ALLOWED_NUMBERS", normalizePhones(numbers), false)
-	if route == 1 {
-		verify, err := w.ask(w.t.waVerify, "", false, nil)
-		if err != nil {
-			return err
-		}
-		secret, err := w.askSecret(w.t.waSecret, false, nil)
-		if err != nil {
-			return err
-		}
-		access, err := w.askSecret(w.t.waAccess, false, nil)
-		if err != nil {
-			return err
-		}
-		phoneID, err := w.ask(w.t.waPhoneID, "", false, nil)
-		if err != nil {
-			return err
-		}
-		w.set("CHASE_WHATSAPP_VERIFY_TOKEN", verify, true)
-		w.set("CHASE_WHATSAPP_APP_SECRET", secret, true)
-		w.set("CHASE_WHATSAPP_ACCESS_TOKEN", access, true)
-		w.set("CHASE_WHATSAPP_PHONE_NUMBER_ID", phoneID, false)
-		return nil
-	}
-	w.println(w.t.waEvolution)
-	evoURL, err := w.ask(w.t.waEvoURL, "http://127.0.0.1:8080", false, validURL)
-	if err != nil {
-		return err
-	}
-	inst, err := w.ask(w.t.waEvoInst, "chase", false, nil)
-	if err != nil {
-		return err
-	}
-	key, err := w.askSecret(w.t.waEvoKey, false, nil)
-	if err != nil {
-		return err
-	}
-	// Evolution payloads carry no signature: without a shared
-	// webhook secret anyone who finds the URL could pose as an
-	// allowed number, so Chase refuses to run that way.
-	webhookSecret, err := w.askSecret(w.t.waEvoSecret, false, nil)
-	if err != nil {
-		return err
-	}
-	w.set("CHASE_WHATSAPP_EVOLUTION_URL", strings.TrimRight(evoURL, "/"), false)
-	w.set("CHASE_WHATSAPP_EVOLUTION_INSTANCE", inst, false)
-	w.set("CHASE_WHATSAPP_EVOLUTION_APIKEY", key, true)
-	w.set("CHASE_WHATSAPP_WEBHOOK_SECRET", webhookSecret, true)
 	return nil
 }
 

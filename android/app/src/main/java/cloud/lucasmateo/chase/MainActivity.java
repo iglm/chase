@@ -5,48 +5,84 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.text.InputType;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Chase on Android, native: chat with the real Go agent embedded
- * in the APK. No commands to learn — "busca quién es…",
- * "recuérdame mañana a las 7…" and pasted links just work, exactly
- * like Telegram. Settings hold the API key / Telegram bot,
- * encrypted with the Android Keystore.
+ * Chase on Android shows the exact same desktop interface as the
+ * Windows install. The embedded Go binary serves internal/desktop
+ * only on 127.0.0.1 with a random token; this activity is just the
+ * phone shell around that one interface, plus the native phone
+ * capabilities the desktop page cannot provide by itself (Keystore
+ * settings, microphone, speech, photo OCR and the foreground
+ * Telegram/cron service). There is no second phone frontend.
  */
 public final class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private ChaseEngine engine;
-    private TextView chat;
-    private ScrollView scroll;
-    private EditText input;
-    private boolean serviceOn = false;
     private NativeVoice voice;
+    private WebView web;
+    private LinearLayout overlay;
+    private TextView overlayStatus;
+    private Button retryButton;
+    private ChaseEngine.DesktopSession desktop;
+    private Uri desktopUri;
+    private int desktopGeneration = 0;
+    private boolean destroyed = false;
+    private boolean pageReady = false;
+    private boolean serviceOn = false;
     private String lastAnswer = "";
     private boolean voiceModeDisclosed = false;
+    private Uri pendingShareUri;
+    private final List<String> pendingMessages = new ArrayList<>();
+    private ValueCallback<Uri[]> fileCallback;
     private static final int REQ_MIC = 2;
     private static final int REQ_IMAGE = 3;
+    private static final int REQ_FILE = 4;
 
     // Provider dropdown, mirrored from internal/model/providers.go.
     // OpenRouter is first/recommended; official cloud APIs and
@@ -90,6 +126,7 @@ public final class MainActivity extends Activity {
             "local-model", "local-model", "local-model", "local-model", "local-model", ""
     };
 
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -99,83 +136,282 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#FFF8E1"));
-        int pad = dp(14);
-        root.setPadding(pad, pad, pad, pad);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0E1411"));
 
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0E1411"));
+        configureWebView();
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.VERTICAL);
+        overlay.setGravity(Gravity.CENTER);
+        overlay.setPadding(dp(28), dp(28), dp(28), dp(28));
+        overlay.setBackgroundColor(Color.parseColor("#0E1411"));
         TextView title = new TextView(this);
-        title.setText("Chase 🐶");
-        title.setTextSize(26);
-        title.setTextColor(Color.parseColor("#4E342E"));
-        root.addView(title);
+        title.setText("Chase Desktop");
+        title.setTextSize(28);
+        title.setTextColor(Color.parseColor("#EEF3EE"));
+        title.setGravity(Gravity.CENTER);
+        overlay.addView(title);
+        overlayStatus = new TextView(this);
+        overlayStatus.setText("Abriendo la misma interfaz de Chase que en Windows, servida solo dentro de este teléfono…");
+        overlayStatus.setTextSize(16);
+        overlayStatus.setTextColor(Color.parseColor("#9FB3A4"));
+        overlayStatus.setGravity(Gravity.CENTER);
+        overlayStatus.setPadding(0, dp(14), 0, dp(18));
+        overlay.addView(overlayStatus);
+        retryButton = new Button(this);
+        retryButton.setText("Reintentar");
+        retryButton.setAllCaps(false);
+        retryButton.setVisibility(View.GONE);
+        retryButton.setOnClickListener(v -> restartDesktop());
+        overlay.addView(retryButton);
+        root.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        TextView sub = new TextView(this);
-        sub.setText("Agente liviano en tu teléfono, sin comandos que aprender y cuidando tokens.");
-        sub.setTextColor(Color.parseColor("#6D4C41"));
-        root.addView(sub);
-
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.addView(button("Configurar", v -> showSettings()));
-        buttons.addView(button("Estado", v -> send("/status")));
-        buttons.addView(button("Telegram/cron", v -> toggleService()));
-        root.addView(buttons);
-
-        // Native voice/OCR + savings: all local, 0 Chase tokens.
-        // Hablar = framework speech recognition (on-device when
-        // the phone offers it); Escuchar = local TTS; Leer foto =
-        // on-device OCR when the engine is bundled (declared
-        // honestly when it is not); Ahorro = the real 14-day
-        // measurement from the ledger.
-        LinearLayout buttons2 = new LinearLayout(this);
-        buttons2.setOrientation(LinearLayout.HORIZONTAL);
-        buttons2.addView(button("🎙 Hablar", v -> startVoice()));
-        buttons2.addView(button("🔊 Escuchar", v -> toggleSpeech()));
-        buttons2.addView(button("📷 Leer foto", v -> pickImage()));
-        buttons2.addView(button("Ahorro 14 días", v -> send("/ahorro14")));
-        buttons2.addView(button("Conectores/MCP", v -> send("conectores")));
-        buttons2.addView(button("🕸 Grafo", v -> showGraph()));
-        root.addView(buttons2);
-
-        scroll = new ScrollView(this);
-        chat = new TextView(this);
-        chat.setTextSize(16);
-        chat.setTextColor(Color.parseColor("#3E2723"));
-        chat.setPadding(0, dp(10), 0, dp(10));
-        scroll.addView(chat);
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        input = new EditText(this);
-        input.setHint("Escríbele natural: busca quién es…, recuérdame mañana…");
-        input.setMinLines(1);
-        input.setMaxLines(4);
-        row.addView(input, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(button("Enviar", v -> {
-            String msg = input.getText().toString().trim();
-            if (!msg.isEmpty()) {
-                input.setText("");
-                send(msg);
-            }
-        }));
-        root.addView(row);
         setContentView(root);
-
-        append("Chase", "¡Hola! Soy Chase 🐶, corriendo nativo en este teléfono. " +
-                "Pídeme natural: «busca quién es…», pégame un enlace, " +
-                "«recuérdame mañana a las 7…» o «encárgale a Gemini que…». " +
-                "También puedes tocar 🎙 Hablar y dictarme, 📷 Leer foto para OCR en el teléfono, " +
-                "o Ahorro 14 días para ver la medición real de tokens. " +
-                "Para empezar sin comandos, copia o dicta: «mi primera carpeta es ~/Libros», " +
-                "«busca abonado en mi carpeta» o «qué hay en mi carpeta» (0 tokens). " +
-                "Si aún no me conectas la API, toca Configurar: sin clave igual respondo lo determinista y tu carpeta.");
         handleShareIntent(getIntent());
+        restartDesktop();
+    }
+
+    private void configureWebView() {
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSafeBrowsingEnabled(true);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new AndroidBridge(), "ChaseAndroid");
+        web.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            if (url != null && (url.startsWith("https://") || url.startsWith("http://"))
+                    && !isDesktopUrl(Uri.parse(url))) {
+                openExternal(Uri.parse(url));
+            } else {
+                Toast.makeText(this,
+                        "Usa Exportar o Descargar dentro de Chase para guardar el archivo.",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (isDesktopUrl(uri)) return false;
+                if (request.isForMainFrame()) openExternal(uri);
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!isDesktopUrl(Uri.parse(url))) return;
+                pageReady = true;
+                overlay.setVisibility(View.GONE);
+                for (String msg : new ArrayList<>(pendingMessages)) sendToDesktop(msg);
+                pendingMessages.clear();
+                if (pendingShareUri != null) {
+                    Uri uri = pendingShareUri;
+                    pendingShareUri = null;
+                    runOcr(uri);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    pageReady = false;
+                    showOverlay("No pude cargar la interfaz local de Chase: "
+                            + error.getDescription() + ". Toca Reintentar.", true);
+                }
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                Intent intent = params.createIntent();
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                try {
+                    startActivityForResult(intent, REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    fileCallback = null;
+                    Toast.makeText(MainActivity.this,
+                            "No pude abrir el selector de archivos.", Toast.LENGTH_LONG).show();
+                    return false;
+                }
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Aceptar", (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton("Sí", (d, w) -> result.confirm())
+                        .setNegativeButton("No", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message,
+                                      String defaultValue, JsPromptResult result) {
+                EditText input = new EditText(MainActivity.this);
+                input.setText(defaultValue == null ? "" : defaultValue);
+                input.setSingleLine(true);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setView(input)
+                        .setPositiveButton("Aceptar",
+                                (d, w) -> result.confirm(input.getText().toString()))
+                        .setNegativeButton("Cancelar", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+        });
+    }
+
+    private boolean isDesktopUrl(Uri uri) {
+        return uri != null && desktopUri != null
+                && "http".equals(uri.getScheme())
+                && "127.0.0.1".equals(uri.getHost())
+                && uri.getPort() == desktopUri.getPort();
+    }
+
+    private void openExternal(Uri uri) {
+        if (uri == null) return;
+        String scheme = uri.getScheme();
+        if (!"https".equals(scheme) && !"http".equals(scheme)
+                && !"mailto".equals(scheme) && !"tel".equals(scheme)) {
+            Toast.makeText(this, "Ese enlace no se puede abrir desde Chase.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception e) {
+            Toast.makeText(this, "No hay una app para abrir ese enlace.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showOverlay(String message, boolean canRetry) {
+        overlayStatus.setText(message);
+        retryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+        overlay.setVisibility(View.VISIBLE);
+    }
+
+    /** Starts or restarts the embedded desktop server off the UI thread. */
+    private void restartDesktop() {
+        final int generation = ++desktopGeneration;
+        pageReady = false;
+        showOverlay("Abriendo la misma interfaz de Chase que en Windows, servida solo dentro de este teléfono…", false);
+        io.execute(() -> {
+            try {
+                ChaseEngine.DesktopSession old = desktop;
+                desktop = null;
+                desktopUri = null;
+                if (old != null) old.stop();
+                ChaseEngine.DesktopSession session = engine.startDesktop();
+                runOnUiThread(() -> {
+                    if (destroyed || generation != desktopGeneration) {
+                        session.stop();
+                        return;
+                    }
+                    desktop = session;
+                    desktopUri = Uri.parse(session.url);
+                    web.loadUrl(session.url);
+                    watchDesktop(session, generation);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (!destroyed && generation == desktopGeneration) {
+                        showOverlay("No pude abrir Chase en este teléfono: "
+                                + e.getMessage() + ". Toca Reintentar.", true);
+                    }
+                });
+            }
+        });
+    }
+
+    private void watchDesktop(ChaseEngine.DesktopSession session, int generation) {
+        Thread watcher = new Thread(() -> {
+            try {
+                int code = session.process.waitFor();
+                runOnUiThread(() -> {
+                    if (!destroyed && generation == desktopGeneration && desktop == session) {
+                        pageReady = false;
+                        showOverlay("La interfaz local de Chase se detuvo (código " + code
+                                + "). Toca Reintentar para abrirla otra vez.", true);
+                    }
+                });
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "chase-desktop-watch");
+        watcher.setDaemon(true);
+        watcher.start();
+    }
+
+    private void jsCall(String function, String... args) {
+        if (web == null || !pageReady) return;
+        StringBuilder js = new StringBuilder("window.").append(function).append('(');
+        for (int i = 0; i < args.length; i++) {
+            if (i > 0) js.append(',');
+            js.append(JSONObject.quote(args[i] == null ? "" : args[i]));
+        }
+        js.append(')');
+        web.evaluateJavascript(js.toString(), null);
+    }
+
+    private void sendToDesktop(String msg) {
+        if (!pageReady) {
+            pendingMessages.add(msg);
+            return;
+        }
+        jsCall("chaseAndroidSend", msg);
+    }
+
+    private void setComposer(String text) {
+        jsCall("chaseAndroidSetComposer", text);
+    }
+
+    private void append(String who, String text) {
+        if (pageReady) {
+            jsCall("chaseAndroidAdd", who + ": " + text);
+        } else {
+            Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void send(String msg) {
+        sendToDesktop(msg);
     }
 
     @Override
@@ -193,11 +429,13 @@ public final class MainActivity extends Activity {
             Uri uri = Build.VERSION.SDK_INT >= 33
                     ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
                     : intent.getParcelableExtra(Intent.EXTRA_STREAM);
-            if (uri != null) runOcr(uri);
+            if (uri == null) return;
+            if (pageReady) runOcr(uri);
+            else pendingShareUri = uri;
         }
     }
 
-    /** Graph section: interconnections of the cerebro, native canvas. */
+    /** Native graph dialog, kept as a phone capability beside the desktop graph. */
     private void showGraph() {
         append("Chase", "🕸 Cargando grafo local (0 tokens)…");
         io.execute(() -> {
@@ -256,11 +494,11 @@ public final class MainActivity extends Activity {
         }
         voice.startListening(localeTag(), new NativeVoice.Listener() {
             @Override public void onPartial(String text) {
-                runOnUiThread(() -> input.setText(text));
+                runOnUiThread(() -> setComposer(text));
             }
             @Override public void onFinal(String text) {
                 runOnUiThread(() -> {
-                    input.setText("");
+                    setComposer("");
                     send(text);
                 });
             }
@@ -271,15 +509,20 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleSpeech() {
+        speakText(lastAnswer);
+    }
+
+    private void speakText(String text) {
         if (voice.isSpeaking()) {
             voice.stopSpeaking();
             return;
         }
-        if (lastAnswer.trim().isEmpty()) {
+        if (text == null || text.trim().isEmpty()) {
             Toast.makeText(this, "Todavía no hay respuesta para leer", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!voice.speak(lastAnswer, localeTag())) {
+        lastAnswer = text;
+        if (!voice.speak(text, localeTag())) {
             Toast.makeText(this, "Este teléfono no tiene motor de voz instalado", Toast.LENGTH_LONG).show();
         }
     }
@@ -307,10 +550,7 @@ public final class MainActivity extends Activity {
         }));
     }
 
-    /**
-     * OCR text is confirmed by the owner before anything acts on
-     * it. Default actions are free; asking the model is explicit.
-     */
+    /** OCR text is confirmed by the owner before anything acts on it. */
     private void showOcrPreview(OcrText.Cleaned cleaned, int confidence) {
         EditText preview = new EditText(this);
         preview.setText(cleaned.text);
@@ -319,9 +559,7 @@ public final class MainActivity extends Activity {
         String title = cleaned.truncated
                 ? "Texto leído (recortado a " + OcrText.MAX_OCR_CHARS + " caracteres)"
                 : "Texto leído de la foto";
-        if (confidence >= 0) {
-            title += " · confianza " + confidence + "%";
-        }
+        if (confidence >= 0) title += " · confianza " + confidence + "%";
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage("Revísalo y corrígelo si hace falta. Guardarlo como nota cuesta 0 tokens; "
@@ -340,17 +578,142 @@ public final class MainActivity extends Activity {
                     if (prefill.isEmpty()) {
                         Toast.makeText(this, "No hay texto para preguntar", Toast.LENGTH_SHORT).show();
                     } else {
-                        input.setText(prefill);
+                        setComposer(prefill);
                     }
                 })
-                .setNegativeButton("Copiar", (d, w) -> {
-                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (cm != null) {
-                        cm.setPrimaryClip(ClipData.newPlainText("OCR Chase", preview.getText().toString()));
-                        Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show();
-                    }
-                })
+                .setNegativeButton("Copiar", (d, w) -> copyText(preview.getText().toString()))
                 .show();
+    }
+
+    private void copyText(String text) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("Chase", text == null ? "" : text));
+            Toast.makeText(this, "Copiado", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean toggleService() {
+        Intent svc = new Intent(this, ChaseService.class);
+        if (serviceOn) {
+            stopService(svc);
+            serviceOn = false;
+            Toast.makeText(this, "Chase detenido en segundo plano", Toast.LENGTH_SHORT).show();
+        } else {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc);
+            else startService(svc);
+            serviceOn = true;
+            Toast.makeText(this, "Chase en marcha: Telegram + cron", Toast.LENGTH_SHORT).show();
+        }
+        return serviceOn;
+    }
+
+    private String safeFileName(String name) {
+        String clean = name == null ? "chase.txt" : name.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        return clean.isEmpty() ? "chase.txt" : clean;
+    }
+
+    private void saveDownload(String name, byte[] data, String mimeType) {
+        String fileName = safeFileName(name);
+        io.execute(() -> {
+            try {
+                String where;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Downloads.MIME_TYPE,
+                            mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    Uri uri = getContentResolver().insert(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) throw new IllegalStateException("Android no creó el archivo");
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        if (out == null) throw new IllegalStateException("Android no abrió el archivo");
+                        out.write(data);
+                    }
+                    values.clear();
+                    values.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(uri, values, null, null);
+                    where = "Descargas/" + fileName;
+                } else {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (dir == null) dir = getFilesDir();
+                    //noinspection ResultOfMethodCallIgnored
+                    dir.mkdirs();
+                    File file = new File(dir, fileName);
+                    try (FileOutputStream out = new FileOutputStream(file)) {
+                        out.write(data);
+                    }
+                    where = file.getAbsolutePath();
+                }
+                String saved = where;
+                runOnUiThread(() -> Toast.makeText(this,
+                        "Guardado en " + saved, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        "No pude guardar el archivo: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    /** Bridge used only by the loopback desktop page inside this app. */
+    public final class AndroidBridge {
+        @JavascriptInterface public void openSettings() {
+            runOnUiThread(MainActivity.this::showSettings);
+        }
+
+        @JavascriptInterface public boolean toggleService() {
+            boolean next = !serviceOn;
+            runOnUiThread(MainActivity.this::toggleService);
+            return next;
+        }
+
+        @JavascriptInterface public boolean serviceOn() {
+            return serviceOn;
+        }
+
+        @JavascriptInterface public void startVoice() {
+            runOnUiThread(MainActivity.this::startVoice);
+        }
+
+        @JavascriptInterface public void speak(String text) {
+            runOnUiThread(() -> speakText(text));
+        }
+
+        @JavascriptInterface public void speakLast() {
+            runOnUiThread(MainActivity.this::toggleSpeech);
+        }
+
+        @JavascriptInterface public void pickPhoto() {
+            runOnUiThread(MainActivity.this::pickImage);
+        }
+
+        @JavascriptInterface public void showGraph() {
+            runOnUiThread(MainActivity.this::showGraph);
+        }
+
+        @JavascriptInterface public void copyText(String text) {
+            runOnUiThread(() -> MainActivity.this.copyText(text));
+        }
+
+        @JavascriptInterface public void setLastAnswer(String text) {
+            lastAnswer = text == null ? "" : text;
+        }
+
+        @JavascriptInterface public void saveTextFile(String name, String content) {
+            saveDownload(name, (content == null ? "" : content).getBytes(StandardCharsets.UTF_8),
+                    "text/plain");
+        }
+
+        @JavascriptInterface public void saveBase64File(String name, String base64, String mimeType) {
+            try {
+                saveDownload(name, Base64.decode(base64 == null ? "" : base64, Base64.DEFAULT), mimeType);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "No pude guardar el archivo: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }
     }
 
     @Override
@@ -370,64 +733,31 @@ public final class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_IMAGE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             runOcr(data.getData());
+        } else if (requestCode == REQ_FILE && fileCallback != null) {
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    result = new Uri[data.getClipData().getItemCount()];
+                    for (int i = 0; i < result.length; i++) {
+                        result[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            fileCallback.onReceiveValue(result);
+            fileCallback = null;
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
     }
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
-    }
-
-    private Button button(String label, View.OnClickListener click) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(click);
-        return b;
-    }
-
-    private void append(String who, String text) {
-        chat.append(who + ": " + text + "\n\n");
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    private void send(String msg) {
-        if (!msg.startsWith("/")) append("Tú", msg);
-        append("Chase", "…");
-        io.execute(() -> {
-            String answer;
-            try {
-                answer = engine.ask(msg);
-            } catch (Exception e) {
-                answer = "No pude ejecutar Chase: " + e.getMessage();
-            }
-            String a = answer;
-            lastAnswer = a;
-            runOnUiThread(() -> {
-                String current = chat.getText().toString();
-                int i = current.lastIndexOf("Chase: …");
-                if (i >= 0) {
-                    chat.setText(current.substring(0, i));
-                }
-                append("Chase", a);
-            });
-        });
-    }
-
-    private void toggleService() {
-        Intent svc = new Intent(this, ChaseService.class);
-        if (serviceOn) {
-            stopService(svc);
-            serviceOn = false;
-            Toast.makeText(this, "Chase detenido en segundo plano", Toast.LENGTH_SHORT).show();
-        } else {
-            if (Build.VERSION.SDK_INT >= 26) {
-                startForegroundService(svc);
-            } else {
-                startService(svc);
-            }
-            serviceOn = true;
-            Toast.makeText(this, "Chase en marcha: Telegram + cron", Toast.LENGTH_SHORT).show();
-        }
     }
 
     private EditText field(String hint, String value, boolean secret) {
@@ -550,8 +880,8 @@ public final class MainActivity extends Activity {
                         engine.putPlain("searxng_url", searxng.getText().toString());
                         engine.putPlain("gembridge_url", gembridge.getText().toString());
                         engine.putSecretIfPresent("connectors_json", connectorsJson.getText().toString());
-                        Toast.makeText(this, "Guardado cifrado 🐶", Toast.LENGTH_SHORT).show();
-                        send("/status");
+                        Toast.makeText(this, "Guardado cifrado 🐶. Reinicio la interfaz local para aplicar.", Toast.LENGTH_SHORT).show();
+                        restartDesktop();
                     } catch (Exception e) {
                         Toast.makeText(this, "No pude guardar: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     }
@@ -560,9 +890,22 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+
     @Override
     protected void onDestroy() {
+        destroyed = true;
+        desktopGeneration++;
+        if (desktop != null) {
+            ChaseEngine.DesktopSession session = desktop;
+            desktop = null;
+            new Thread(session::stop, "chase-desktop-stop").start();
+        }
         if (voice != null) voice.shutdown();
+        if (web != null) {
+            web.removeJavascriptInterface("ChaseAndroid");
+            web.stopLoading();
+            web.destroy();
+        }
         io.shutdownNow();
         super.onDestroy();
     }

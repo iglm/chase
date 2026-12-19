@@ -1,7 +1,7 @@
 // Chase: token-light personal agent over a cerebro memory.
 //
 // Channels: terminal chat (`chase`), desktop chat (`chase desktop`),
-// one-shot CLI, and optional Telegram/WhatsApp. Telegram is never required.
+// one-shot CLI, and optional Telegram. Telegram is never required.
 // Flow per message: deterministic router (0 tokens) -> memory search
 // (0 tokens) -> packed prompt under a hard budget -> cheap model ->
 // ledger. The model never sees history, skill bodies or tool dumps.
@@ -361,7 +361,7 @@ func main() {
 	setupForce := flag.Bool("setup-force", false, "installer overwrites the env file without asking (backup kept)")
 	strong := flag.Bool("strong", false, "use the strong model tier")
 	dry := flag.Bool("dry", false, "show the packed prompt and token estimate, call nothing")
-	wa := flag.Bool("whatsapp", false, "run the WhatsApp webhook channel (CHASE_WHATSAPP_*)")
+	wa := flag.Bool("whatsapp", false, "") // dormant compatibility only; not offered publicly
 	tg := flag.Bool("telegram", false, "run the Telegram channel (CHASE_TELEGRAM_BOT_TOKEN; access by owner pairing)")
 	tgApprove := flag.String("telegram-approve", "", "approve a Telegram pairing code or user ID, then exit")
 	tgDeny := flag.String("telegram-deny", "", "deny a Telegram pairing code or user ID, then exit")
@@ -374,6 +374,24 @@ func main() {
 	usageJSON := flag.Bool("usage-json", false, "with -usage-days, print the measurement as JSON instead of text")
 	graphJSON := flag.Bool("graph-json", false, "print cerebro knowledge graph as JSON and exit; 0 tokens")
 	usageLang := flag.String("usage-lang", "", "language of the usage report: es or en (default: CHASE_LANG, Spanish unless configured otherwise)")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage of %s:\n", os.Args[0])
+		flag.VisitAll(func(f *flag.Flag) {
+			if f.Name == "whatsapp" {
+				return
+			}
+			fmt.Fprintf(flag.CommandLine.Output(), "  -%s", f.Name)
+			name, usage := flag.UnquoteUsage(f)
+			if name != "" {
+				fmt.Fprintf(flag.CommandLine.Output(), " %s", name)
+			}
+			fmt.Fprintf(flag.CommandLine.Output(), "\n    \t%s", strings.ReplaceAll(usage, "\n", "\n    \t"))
+			if f.DefValue != "" && f.DefValue != "false" && f.DefValue != "0" {
+				fmt.Fprintf(flag.CommandLine.Output(), " (default %q)", f.DefValue)
+			}
+			fmt.Fprintln(flag.CommandLine.Output())
+		})
+	}
 	flag.Parse()
 	if *version {
 		fmt.Println("Chase", buildinfo.Version)
@@ -483,7 +501,7 @@ func main() {
 	}
 	// Modos sin su propio manejo de señal (one-shot, chat, agent
 	// JSONL): SIGINT/SIGTERM también mata los motores locales.
-	// API/desktop/Telegram/WhatsApp/scheduler ya cierran con
+	// API/desktop/Telegram/scheduler ya cierran con
 	// contexto y vuelven por el defer de arriba.
 	if !*tg && !*wa && !*sched && mode != "api" && mode != "desktop" && mode != "escritorio" {
 		sigCh := make(chan os.Signal, 1)
@@ -626,7 +644,7 @@ func main() {
 	}
 	if msg == "" || mode == "chat" {
 		// `chase` alone opens the terminal chat, like Hermes.
-		// No Telegram, no WhatsApp, no bot required.
+		// No Telegram and no bot required.
 		runTerminalChat(a, *strong)
 		return
 	}

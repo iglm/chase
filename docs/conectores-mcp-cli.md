@@ -28,7 +28,7 @@ instalado, sin configurar, en plantilla apagada o no aplica aquí.
 ## Qué trae
 
 - **Conectores**: manos locales/archivos, memoria cerebro, web,
-  documentos/agenda/notas/correo local, Telegram, WhatsApp,
+  documentos/agenda/notas/correo local, Telegram,
   GitHub API, Zenodo, X y Facebook por API oficial, RSS, y voz/OCR
   en Android.
 - **MCP**: GemBridge HTTP, MCP HTTP genérico, MCP stdio genérico

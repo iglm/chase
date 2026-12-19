@@ -33,7 +33,7 @@ sending audio or photos to a model by default.
   same budget and ledger as always.
 - Honest limits: quality and offline language depend on the phone
   and OEM; with no voice service or no Spanish pack, Chase says so
-  plainly and asks you to type. Telegram/WhatsApp voice notes still
+  plainly and asks you to type. Telegram voice notes still
   exist (API STT transcription, billed per minute and declared);
   APK dictation is the free path when the phone is in your hand.
 

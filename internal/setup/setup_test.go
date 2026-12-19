@@ -58,7 +58,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "sub", "chase.env")
 	// Lang ES, API OpenRouter defaults, key, Telegram yes, token, owner,
-	// no extra IDs, WhatsApp Evolution, GemBridge yes, paths,
+	// no extra IDs, GemBridge yes, paths,
 	// test yes, write yes.
 	input := strings.Join([]string{
 		"1", // idioma
@@ -67,18 +67,12 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"",  // modelo fuerte: omitir
 		fakeKey,
 		"",  // Google API respaldo: no
+		"",  // modelos auxiliares: aceptar
 		"s", // telegram
 		fakeToken,
 		"810796748", // dueño
 		"",          // IDs extra
-		"s",         // whatsapp
-		"2",         // evolution
-		"+573001234567",
-		"", // evolution URL
-		"", // instancia
-		"evo-secret-key",
-		"evo-webhook-secret", // secreto webhook Evolution (obligatorio)
-		"s",                  // gembridge
+		"s",         // gembridge
 		"https://gembridge.example.com/mcp",
 		"gem-secret",
 		"",                                // tools
@@ -94,7 +88,7 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 	if res.Lang != "es" || res.Path != path {
 		t.Fatalf("result: %+v", res)
 	}
-	for _, secret := range []string{fakeKey, fakeToken, "evo-secret-key", "evo-webhook-secret", "gem-secret"} {
+	for _, secret := range []string{fakeKey, fakeToken, "gem-secret"} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("secret leaked into wizard output")
 		}
@@ -120,9 +114,6 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 		"CHASE_MODEL_CHEAP='openrouter/auto'",
 		"CHASE_TELEGRAM_BOT_TOKEN='" + fakeToken + "'",
 		"CHASE_TELEGRAM_OWNER_IDS='810796748'",
-		"CHASE_WHATSAPP_ALLOWED_NUMBERS='573001234567'",
-		"CHASE_WHATSAPP_EVOLUTION_INSTANCE='chase'",
-		"CHASE_WHATSAPP_WEBHOOK_SECRET='evo-webhook-secret'",
 		"CHASE_GEMBRIDGE_URL='https://gembridge.example.com/mcp'",
 		"CHASE_SHARED_DIR='/srv/gembridge-fork-ws/encargos'",
 		"CHASE_CEREBRO=",
@@ -135,9 +126,9 @@ func TestWizardSpanishFullFlow(t *testing.T) {
 
 func TestWizardEnglishMinimal(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	// English, no model, no Telegram, no WhatsApp, no GemBridge,
+	// English, no model, no Telegram, no GemBridge,
 	// default paths, write yes. No test step (nothing to test).
-	input := "2\n6\nn\nn\nn\ns\n"
+	input := "2\n6\nn\nn\ns\n"
 	res, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -180,13 +171,13 @@ func TestWizardRetriesInvalidAndRefusesOverwrite(t *testing.T) {
 		"", // fuerte
 		fakeKey,
 		"",            // Google API respaldo: no
+		"",            // auxiliares: aceptar
 		"s",           // telegram
 		"no-es-token", // token inválido
 		fakeToken,
 		"abc",       // dueño inválido
 		"810796748", // dueño
 		"",          // IDs extra
-		"n",         // whatsapp
 		"n",         // gembridge
 		"n",         // no probar
 		"s",         // escribir
@@ -224,7 +215,7 @@ func TestWizardSecretReaderIsUsed(t *testing.T) {
 	}
 	// API OpenRouter defaults (key via secret reader), no channels,
 	// default paths, skip test, write.
-	input := "\n\n\nn\nn\nn\nn\nn\ns\n"
+	input := "\n\n\n\nn\nn\nn\nn\ns\n"
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -260,7 +251,7 @@ func TestValidators(t *testing.T) {
 
 func TestWizardGoogleFallbackKeepsOpenRouterPreset(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
-	input := strings.Join([]string{"", "", "", fakeKey, "s", "clave-google", "", "n", "n", "n", "n", "s", ""}, "\n")
+	input := strings.Join([]string{"", "", "", fakeKey, "s", "clave-google", "", "", "n", "n", "n", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -281,7 +272,7 @@ func TestWizardOpenRouterDropdown(t *testing.T) {
 	// Provider 1 = OpenRouter recommended, ready-made: model selector first
 	// (Enter = auto daily, Enter = skip strong), then only the key,
 	// no Google fallback, no channels, default paths, test, write.
-	input := strings.Join([]string{"1", "", "", fakeKey, "n", "n", "n", "n", "s", "s", ""}, "\n")
+	input := strings.Join([]string{"1", "", "", fakeKey, "n", "", "n", "n", "s", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -307,7 +298,7 @@ func TestWizardOpenRouterDropdown(t *testing.T) {
 func TestWizardOpenRouterModelSelector(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// Daily = option 2 (DeepSeek flash), strong = option 3 (Sonnet).
-	input := strings.Join([]string{"1", "2", "3", fakeKey, "n", "n", "n", "n", "n", "s", ""}, "\n")
+	input := strings.Join([]string{"1", "2", "3", fakeKey, "n", "", "n", "n", "n", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -323,7 +314,7 @@ func TestWizardOpenRouterModelSelector(t *testing.T) {
 func TestWizardOpenRouterCustomModel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// Daily = last option (6) custom ID, strong = skip.
-	input := strings.Join([]string{"1", "6", "qwen/qwen3-coder", "", fakeKey, "n", "n", "n", "n", "n", "s", ""}, "\n")
+	input := strings.Join([]string{"1", "6", "qwen/qwen3-coder", "", fakeKey, "n", "", "n", "n", "n", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -341,7 +332,7 @@ func TestWizardLocalOllamaAsksLoadedModelNoKey(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "chase.env")
 	// Ollama se escoge por nombre en el selector corto; local
 	// setup asks the exact downloaded model, key stays optional.
-	input := "ollama\nllama3.2\n\nn\nn\nn\nn\ns\n"
+	input := "ollama\nllama3.2\n\n\nn\nn\nn\ns\n"
 	_, out, err := runWizard(t, input, Config{OutPath: path, Lang: "es"})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -367,7 +358,7 @@ func TestWizardOpenRouterAuxiliaryPack(t *testing.T) {
 	}}
 	// Provider, daily, strong skip, accept aux pack (Enter),
 	// key, no Google fallback, no channels, no test, write.
-	input := strings.Join([]string{"1", "", "", "", fakeKey, "n", "n", "n", "n", "n", "s", ""}, "\n")
+	input := strings.Join([]string{"1", "", "", "", fakeKey, "n", "n", "n", "n", "s", ""}, "\n")
 	_, out, err := runWizard(t, input, cfg)
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -418,7 +409,6 @@ func TestWizardLocalRecommendedOption(t *testing.T) {
 		"CHASE_MODEL_TEXT='qwen2.5-1.5b-instruct'",
 		"CHASE_MODEL_DECISION='qwen2.5-1.5b-instruct'",
 		"CHASE_MODEL_EMBEDDINGS='qwen2.5-1.5b-instruct'",
-		"CHASE_MODEL_RERANK='qwen2.5-1.5b-instruct'",
 	} {
 		if !strings.Contains(env, want) {
 			t.Fatalf("env missing %q:\n%s", want, env)
@@ -431,7 +421,7 @@ func TestWizardLocalRecommendedOption(t *testing.T) {
 func TestWizardSevenAPIPreconfiguredOption(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "chase.env")
-	input := "1\n3\n" + fakeKey + "\n\n\n\n\ns\ns\n"
+	input := "1\n3\n" + fakeKey + "\n\n\n\n\n\ns\ns\n"
 	_, out, err := runWizard(t, input, Config{OutPath: path})
 	if err != nil {
 		t.Fatalf("wizard: %v\noutput:\n%s", err, out)
@@ -473,7 +463,7 @@ func TestWizardAuditIntuitiveFlow(t *testing.T) {
 		t.Fatalf("cancellation must print once:\n%s", out)
 	}
 	path2 := filepath.Join(dir, "chase2.env")
-	input := "1\ngoogle\n2\n" + fakeKey + "\nsaltar\ns\ns\n"
+	input := "1\ngoogle\n2\n" + fakeKey + "\n\nsaltar\ns\ns\n"
 	_, out, err = runWizard(t, input, Config{OutPath: path2})
 	if err != nil {
 		t.Fatalf("wizard: %v\n%s", err, out)
@@ -491,5 +481,42 @@ func TestWizardAuditIntuitiveFlow(t *testing.T) {
 		if strings.Contains(out, banned) {
 			t.Fatalf("summary/screen must not show %q:\n%s", banned, out)
 		}
+	}
+}
+
+func TestWizardAuxiliariesOfferedOnSevenAPIAndChannelHidden(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	input := "1\n3\n" + fakeKey + "\n\n\n\n\n\ns\ns\n"
+	_, out, err := runWizard(t, input, Config{OutPath: path})
+	if err != nil {
+		t.Fatalf("wizard: %v\n%s", err, out)
+	}
+	if strings.Contains(out, "WhatsApp") {
+		t.Fatalf("WhatsApp must not be shown or offered until ready:\n%s", out)
+	}
+	if !strings.Contains(out, "Modelos auxiliares") || !strings.Contains(out, "Modelos auxiliares: configurados") {
+		t.Fatalf("auxiliary step missing:\n%s", out)
+	}
+	data, _ := os.ReadFile(path)
+	for _, want := range []string{"CHASE_MODEL_TEXT=", "CHASE_MODEL_DECISION="} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("aux env missing %s:\n%s", want, data)
+		}
+	}
+}
+
+func TestWizardLocalAuxiliariesOfferedBeforeDownload(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "chase.env")
+	_, out, err := runWizard(t, "1\n2\n\n", Config{
+		OutPath: path,
+		LocalInstall: func(out io.Writer, lang string) (LocalChoice, error) {
+			return LocalChoice{}, fmt.Errorf("descarga falló")
+		},
+	})
+	if err == nil {
+		t.Fatalf("expected install error, output:\n%s", out)
+	}
+	if !strings.Contains(out, "Modelos auxiliares locales") || !strings.Contains(out, "Memoria por significado") {
+		t.Fatalf("auxiliaries must be offered before download:\n%s", out)
 	}
 }

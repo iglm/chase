@@ -1,10 +1,10 @@
 // Package desktop is Chase's local desktop chat: a tiny embedded
-// web UI served only on 127.0.0.1. No Telegram, no WhatsApp, no
+// web UI served only on 127.0.0.1. No Telegram, no
 // server, no account. The same agent core answers, so tools,
 // memory, budget and citations behave exactly as in terminal.
 //
 // Layout, like a real chat app: a sidebar with search, the main
-// chat ("Chat principal"), channels (terminal/Telegram/WhatsApp
+// chat ("Chat principal"), channels (terminal/Telegram
 // threads, view-only here) and parallel chats ("Chats paralelos").
 // Parallel chats are real: each has its own session thread and its
 // own agent clone, so several can answer at the same time without
@@ -365,7 +365,7 @@ func channelName(id string) string {
 	case strings.HasPrefix(id, "telegram:"):
 		return "Telegram"
 	case strings.HasPrefix(id, "whatsapp:"):
-		return "WhatsApp"
+		return "Canal anterior"
 	case strings.HasPrefix(id, "terminal:"):
 		return "Terminal"
 	default:
@@ -590,7 +590,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		chatID = MainChatID
 	}
 	// Channels are view-only in desktop: answering from here into a
-	// Telegram/WhatsApp thread would impersonate that channel.
+	// another channel thread would impersonate that channel.
 	if chatID != MainChatID && !strings.HasPrefix(chatID, parallelPrefix) {
 		http.Error(w, "los canales son solo visualización en desktop", http.StatusForbidden)
 		return
@@ -637,7 +637,7 @@ func (s *Server) Run(openBrowser bool) error {
 	url := "http://" + ln.Addr().String() + "/?token=" + s.Token
 	fmt.Println(ui.Banner("Desktop en " + url + " — solo en este computador. Ctrl+C para salir."))
 	fmt.Println("   Chat principal, canales y chats paralelos en la barra lateral.")
-	fmt.Println("   Sin Telegram ni WhatsApp: habla aquí o en terminal con: chase")
+	fmt.Println("   Sin Telegram: habla aquí o en terminal con: chase")
 	if openBrowser {
 		OpenBrowser(url)
 	}

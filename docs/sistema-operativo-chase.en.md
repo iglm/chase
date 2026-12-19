@@ -39,7 +39,7 @@ in [android.en.md](android.en.md) and hardening in
 │     model API · GemBridge/Gemini · official APIs             │
 ├──────────────────────────────────────────────────────────────┤
 │ L5  Channels (adapters)                                      │
-│     CLI · APK chat · Telegram · WhatsApp · cron · alerts     │
+│     CLI · APK chat · Telegram · cron · alerts     │
 ├──────────────────────────────────────────────────────────────┤
 │ L4  Owner memory and data                                    │
 │     cerebro Markdown · notes · reminders · ledger            │
@@ -261,7 +261,7 @@ exists.
 | CLI | Owner's local process | The house door: full trust |
 | APK chat | Java UI → same Go binary | No network without a key: deterministic + memory |
 | Telegram | Long polling, own bot, owner-approved pairing | On the phone it depends on the foreground service (see limits) |
-| WhatsApp | Official Cloud API webhook or separate Evolution, allowlist | A webhook needs a reachable endpoint: phone alone is not enough to receive; another agent's number is never touched |
+| Canal anterior dormido | Código interno por compatibilidad; no se ofrece hasta ruta guiada completa probada | No es superficie pública |
 | Cron/reminders | Own validated scheduler, no shell | A job does not schedule another; anti-SSRF; on Android, battery rules |
 | Alerts | Local notification / channel message | Notification permission and attention caps |
 
@@ -357,7 +357,7 @@ per release.
 
 | Threat | Design control |
 |---|---|
-| Stranger writes via Telegram/WhatsApp | Fail-closed allowlist, expiring hashed pairing, 0 tokens |
+| Stranger writes via Telegram | Fail-closed allowlist, expiring hashed pairing, 0 tokens |
 | Injection in web/PDF/forward/cited memory | Nonce-fenced data in the `user` role; disguised orders ignored as instructions |
 | Malicious file or link | Size caps before opening/downloading, anti-SSRF, declared truncation, no shell |
 | Stolen API key or token | Environment/0600 file only; Keystore-encrypted on Android; never in repo, chat, ledger or backups |

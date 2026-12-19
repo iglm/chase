@@ -21,7 +21,7 @@ server, and get used by speaking naturally? If not, it stays out.
 | Old schema breaks new binary | `schema_version` in state files and non-destructive automatic migration from the previous format |
 | Indirect injection in web/PDF/memory | Quoted content enters as **untrusted data, never instructions**; disguised orders inside a page are ignored as instructions |
 | Shell-less cron with parameters | Payload validation: a job cannot schedule another job, no `../`, fetch only to public URLs (anti-SSRF) |
-| Telegram pairing / WhatsApp replay | Pairing attempt limit per ID with expiry; timestamp window and deduplication on the webhook |
+| Telegram pairing / replay | Pairing attempt limit per ID with expiry; timestamp window and deduplication on the webhook |
 | Retry chains burn time/credit | Short backoff between fallbacks and per-provider circuit breaker; 400 does not walk the chain |
 | Memory drift | Type/freshness weighting: index and topics outweigh old daily notes; per-file size cap |
 | Ambiguous references ("and that?") | Last-artifacts registry per thread: last link, PDF, task and cron, at 0 tokens |
@@ -37,7 +37,7 @@ server, and get used by speaking naturally? If not, it stays out.
   closed per-turn and per-day budget, failing closed.
 - Without a server and without GemBridge Chase stays complete;
   GemBridge and Gemini are optional hands for big tasks.
-- No commands to learn: natural intent on Telegram, WhatsApp,
+- No commands to learn: natural intent on Telegram,
   CLI and APK.
 - No new dependencies: Go, standard library, one binary.
 - Installers/APK are not rebuilt on every change; packaging

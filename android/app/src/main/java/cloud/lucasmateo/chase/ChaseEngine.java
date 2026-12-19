@@ -15,7 +15,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.TimeUnit;
 
 import javax.crypto.Cipher;
@@ -26,8 +30,10 @@ import javax.crypto.spec.GCMParameterSpec;
 /**
  * Runs the real Chase Go binary, embedded in the APK as
  * libchase.so (native library dir is the one place modern Android
- * lets an app execute its own binary). No WebView, no Termux, no
- * server required: the phone IS the Chase host.
+ * lets an app execute its own binary). The APK shows the exact same
+ * embedded desktop UI as Windows, served by that binary only on
+ * loopback and displayed in a WebView: no parallel phone frontend,
+ * no Termux and no external server required.
  *
  * Secrets (API key, Telegram token) are encrypted with an
  * Android Keystore AES-GCM key and only decrypted into the child
@@ -166,6 +172,10 @@ public final class ChaseEngine {
     // --- process ----------------------------------------------------
 
     private ProcessBuilder builder(List<String> args) throws Exception {
+        return builder(args, null);
+    }
+
+    private ProcessBuilder builder(List<String> args, Map<String, String> extraEnv) throws Exception {
         ensureCerebro();
         List<String> cmd = new ArrayList<>();
         cmd.add(binaryPath());
@@ -208,6 +218,7 @@ public final class ChaseEngine {
         putEnv(env, "CHASE_TAVILY_API_KEY", getSecret("tavily_key"));
         putEnv(env, "CHASE_GEMBRIDGE_URL", getPlain("gembridge_url"));
         putEnv(env, "CHASE_CONNECTORS_JSON", getSecret("connectors_json"));
+        if (extraEnv != null) env.putAll(extraEnv);
         return pb;
     }
 
@@ -304,5 +315,83 @@ public final class ChaseEngine {
         pb.redirectOutput(ProcessBuilder.Redirect.appendTo(
                 new File(ctx.getFilesDir(), "chase-daemon.log")));
         return pb.start();
+    }
+
+    /** A running embedded desktop server plus its one-time local URL. */
+    public static final class DesktopSession {
+        public final Process process;
+        public final String url;
+
+        private DesktopSession(Process process, String url) {
+            this.process = process;
+            this.url = url;
+        }
+
+        public void stop() {
+            process.destroy();
+            try {
+                if (!process.waitFor(3, TimeUnit.SECONDS)) process.destroyForcibly();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                process.destroyForcibly();
+            }
+        }
+    }
+
+    private static final Pattern DESKTOP_URL = Pattern.compile(
+            "http://127\\.0\\.0\\.1:\\d+/\\?token=[0-9a-fA-F]+");
+
+    /**
+     * Starts the same desktop server used on Windows. Port 0 lets
+     * Android assign a free loopback port; the random token in the
+     * printed URL is consumed only by this app's WebView. Blocking:
+     * call off the UI thread.
+     */
+    public DesktopSession startDesktop() throws Exception {
+        List<String> args = new ArrayList<>();
+        args.add("desktop");
+        Map<String, String> env = new HashMap<>();
+        env.put("CHASE_DESKTOP_NO_OPEN", "1");
+        env.put("CHASE_DESKTOP_PORT", "0");
+        ProcessBuilder pb = builder(args, env);
+        pb.redirectError(ProcessBuilder.Redirect.appendTo(
+                new File(ctx.getFilesDir(), "chase-desktop.log")));
+        Process process = pb.start();
+
+        StringBuilder seen = new StringBuilder();
+        String[] found = new String[1];
+        CountDownLatch ready = new CountDownLatch(1);
+        Thread reader = new Thread(() -> {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(
+                    process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    synchronized (seen) {
+                        if (seen.length() < 20000) seen.append(line).append('\n');
+                    }
+                    Matcher m = DESKTOP_URL.matcher(line);
+                    if (found[0] == null && m.find()) {
+                        found[0] = m.group();
+                        ready.countDown();
+                    }
+                }
+            } catch (Exception ignored) {
+                // Process exit/destroy closes the stream; handled below.
+            } finally {
+                ready.countDown();
+            }
+        }, "chase-desktop-url");
+        reader.setDaemon(true);
+        reader.start();
+
+        if (!ready.await(25, TimeUnit.SECONDS) || found[0] == null) {
+            process.destroyForcibly();
+            String detail;
+            synchronized (seen) { detail = seen.toString().trim(); }
+            throw new IllegalStateException(detail.isEmpty()
+                    ? "el servidor local de Chase no anunció su dirección"
+                    : detail);
+        }
+        return new DesktopSession(process, found[0]);
     }
 }

@@ -13,7 +13,7 @@ another one, Chase does not block or go silent. Like a person:
 
 - **Immediate acknowledgement.** Every request that arrives while a
   mission is running is acknowledged at once, naming the current
-  mission and its queue position. Telegram polling and the WhatsApp
+  mission and its queue position. Telegram polling and the
   webhook never wait for a long mission to finish.
 - **FIFO queue per chat.** Requests resolve in order, one at a
   time, without going crazy: one mission at a time per chat. Inside
@@ -41,7 +41,7 @@ another one, Chase does not block or go silent. Like a person:
 - On Telegram, queued text persists next to the offset
   (`telegram-filita.json`, 0600, atomic write): after a restart
   Chase resumes the queue and announces it, losing none. On
-  WhatsApp, with `CHASE_WHATSAPP_FILITA_PATH` configured.
+ , with `la ruta interna dormida` configured.
 - Voice notes and documents join the same queue but are ephemeral:
   if the process dies before handling them they are not resumed
   (text is).

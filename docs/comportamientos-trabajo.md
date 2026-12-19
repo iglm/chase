@@ -73,7 +73,7 @@ chat normal conserva exactamente su prompt y presupuesto previos.
 ## Qué no cambia
 
 Router determinista, presupuesto duro de tokens, memoria cerebro,
-canales (terminal, desktop, Telegram, WhatsApp, Android, Termux,
+canales (terminal, desktop, Telegram, Android, Termux,
 USB, servidor), herramientas locales y guardarraíles de secretos
 y confirmación quedan como estaban. Chase sí usa IA, pero
 extremadamente eficientemente: esta capa cuesta 0 tokens.

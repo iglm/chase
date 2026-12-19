@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 结束时，在任何系统上：
 
-**安装时引导配置会自动打开**：第 1 步短屏幕包含 OpenRouter、按你的内存推荐的 MODELO LOCAL RECOMENDADO POR CHASE、预配置的 7API、引导式 Custom，以及藏在“查看全部”后面的所有提供商 → **`chase`** 打开聊天 · **`chase desktop`** 打开桌面。Telegram 和 WhatsApp 是可选的，绝不是必需品。安装后，它会用 **`/update`** 自己更新。
+**安装时引导配置会自动打开**：第 1 步短屏幕包含 OpenRouter、按你的内存推荐的 MODELO LOCAL RECOMENDADO POR CHASE、预配置的 7API、引导式 Custom，以及藏在“查看全部”后面的所有提供商 → **`chase`** 打开聊天 · **`chase desktop`** 打开桌面。Telegram 和 是可选的，绝不是必需品。安装后，它会用 **`/update`** 自己更新。
 
 各平台详情：[docs/instalacion.md](docs/instalacion.md)
 
@@ -109,18 +109,18 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 引导式 Custom，以及藏在“查看全部”后面的完整提供商列表；
 “diagnostica mi celular”以 0 tokens 在本地读取你的设备，给出诚实的
 结论和安全的改进计划；对话线索得以保持，不会每轮烧掉数万 tokens；
-APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在 Android 上可直接安装，也可继续使用 Termux 或 Telegram/WhatsApp，而
+APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在 Android 上可直接安装，也可继续使用 Termux 或 Telegram，而
 
 ---
 
 ## 🧪 对抗基准：1,000/1,000
 
-2026-12-17，Chase 对编译后的二进制文件通过了真实对抗测试：**付费模型（7API）1,000/1,000，本地模型 1,000/1,000**（Qwen2.5-1.5B + llama.cpp，无需 Ollama），10 个类别 × 100 个案例，另加**隐藏保留集双引擎 100/100**和 30/30 重任务（500,001 行 CSV、200 页文档、10 万行日志）。Go 负责计算、搜索或聚合时，本地与付费持平；1.5B 的上限在于长篇开放生成。诚实状态：Linux + Telegram 已通过电池测试；ChaseOS 已在虚拟机验证，真实硬件待测。下载：[最新版本](https://github.com/iglm/chase/releases/latest)（0.05 已部署；新系列 0.01–0.06，仅最新版本）。
+2026-12-17，Chase 对编译后的二进制文件通过了真实对抗测试：**付费模型（7API）1,000/1,000，本地模型 1,000/1,000**（Qwen2.5-1.5B + llama.cpp，无需 Ollama），10 个类别 × 100 个案例，另加**隐藏保留集双引擎 100/100**和 30/30 重任务（500,001 行 CSV、200 页文档、10 万行日志）。Go 负责计算、搜索或聚合时，本地与付费持平；1.5B 的上限在于长篇开放生成。诚实状态：Linux + Telegram 已通过电池测试；ChaseOS 已在虚拟机验证，真实硬件待测。下载：[最新版本](https://github.com/iglm/chase/releases/latest)（0.05 已部署；新系列 0.01–0.07，仅最新版本）。
 
 
 
 
-## 🚀 0.01–0.06 新内容（新系列，0.06 已部署）
+## 🚀 0.01–0.07 新内容（新系列，0.06 已部署）
 
 按 Lucas Mateo Tabares Franco 的命令（2026-12-18），以前的版本已被删除，编号重新开始：**0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**，且只保留最新版本发布。各版本说明见 [CHANGELOG.md](CHANGELOG.md) 和 [docs/version-0.06.md](docs/version-0.06.md)。
 
@@ -155,7 +155,7 @@ APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在
 
 **Chase 不依赖服务器、GemBridge 或 Gemini。** 它完整地、独立地工作，常见任务离线，在你的电脑、服务器或手机上。GemBridge 是用于大委托的**可选**外部之手；如果它不在，Chase 照常，委托等待。
 
-> 和 Chase 说话不需要 Telegram 或 WhatsApp：`chase` 打开终端聊天，`chase desktop` 打开本地桌面版。
+> 和 Chase 说话不需要 Telegram 或：`chase` 打开终端聊天，`chase desktop` 打开本地桌面版。
 
 现行版本始终是上方徽章和 [Releases](https://github.com/iglm/chase/releases/latest) 的版本——本 README 不冻结一个明天就过时的数字——；历史和各版本说明在 [CHANGELOG.md](CHANGELOG.md)。安装程序和 APK 按稳定版在 [Releases](https://github.com/iglm/chase/releases) 发布；已安装的 Chase 用 `/update` 更新——SHA-256 校验和已验证、备份上一版本、没有校验和就不安装——让任何客户都不会不知不觉地变旧。
 
@@ -214,7 +214,7 @@ APK 现已发布并用 Chase 的稳定密钥签名（上方直接下载），在
 - **日常使用**：带 snooze 的提醒、笔记、清单和任务、带 `.ics` 导出的本地议程、文档、项目模式、**永不自行发送**的本地邮件、无 shell 的安全自动化和声明的语音笔记。
 - **多样的连接器、MCP 和 CLI**：desktop、Android、Termux 和 Linux 中的单一注册表；说「连接器」，Chase 以 0 tokens 列出该设备上活跃的东西（[docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)）。
 - **安全 Binance Spot**：原生 Go stdlib 客户端，默认 testnet 和只读，提现在代码中被阻止；「saldo binance」、「precio binance BTCUSDT」和测试订单以 0 tokens（[docs/BINANCE.md](docs/BINANCE.md)）。
-- **渠道**：CLI、原生 Android APK——聊天、Keystore 加密配置、手机上的西班牙语语音和 OCR——、带所有者批准配对的 Telegram、失败即关闭的 allowlist WhatsApp 和无 shell 的安全 cron。
+- **渠道**：CLI、原生 Android APK——聊天、Keystore 加密配置、手机上的西班牙语语音和 OCR——、带所有者批准配对的 Telegram、失败即关闭的 allowlist 和无 shell 的安全 cron。
 - **`/goal`、规划器和提示改进器**：已规划的持久目标、带依赖和强制证据的计划引擎，以及 0 tokens 的请求自动翻译。好的规划节省数小时。
 - **经 GemBridge 可选委托 Gemini**：契约 `chase-gembridge-v1`、带原子 lease 和 heartbeat 的委托、带证据和哈希的交付、Chase 中的机械验证。生产者 ≠ 验证者。[docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md)
 
@@ -273,10 +273,10 @@ recuérdame mañana a las 7 buscar el precio del café
 ## 仓库结构
 
 ```
-cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
+cmd/chase/     CLI y servicios (Telegram, scheduler)
 internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
-               delegate, gembridge, telegram, whatsapp, updater…
+               delegate, gembridge, telegram, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so
 docs/          documentación bilingüe ES/EN con imágenes y diagramas
 benchmarks/    arnés y datos crudos reproducibles
@@ -328,7 +328,7 @@ Chase 用其经 SHA-256 验证的自有引擎**自己下载并使用**适合你 
 
 没有自有主题过滤器或说教：任何主题都流向你选择的模型；自有限制仅是操作性的（秘密、破坏性/后果性事项的确认、anti-SSRF、无隐藏 shell），提供者/模型拒绝的东西被声明为它的决定，不加伪装：[docs/sin-filtros-propios.md](docs/sin-filtros-propios.md)。
 
-声明的待办，不伪装：用于真实发送的自有 WhatsApp 号码、所有者真实手机上的语音/OCR 测试、已设计但未构建的 iPhone——需要 Mac/Xcode——、用本地密钥签名的 APK——非 Play Store；Chase 不依赖任何商店——和 14 天真实节省测量以确认年度预测。仓库修剪审计：[docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md)。
+声明的待办，不伪装：用于真实发送的自有 号码、所有者真实手机上的语音/OCR 测试、已设计但未构建的 iPhone——需要 Mac/Xcode——、用本地密钥签名的 APK——非 Play Store；Chase 不依赖任何商店——和 14 天真实节省测量以确认年度预测。仓库修剪审计：[docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md)。
 
 ## 支持 Chase
 

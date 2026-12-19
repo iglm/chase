@@ -2,7 +2,7 @@
 
 Orden del dueño, 2026-12-16: «me gusta que me muestre el reasoning
 para uno ver los pensamientos». Chase muestra sus pensamientos al
-final de cada respuesta, en Telegram, desktop, terminal y WhatsApp,
+final de cada respuesta, en Telegram, desktop, terminal y,
 en un bloque aparte que nunca se mezcla con la respuesta:
 
 ```text

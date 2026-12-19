@@ -2,11 +2,15 @@
 
 [Español](android.md) · [English](android.en.md)
 
-Chase also lives on the phone as a **native Android app** — no
-Termux, no server, no commands to learn. The real Chase Go binary
-is embedded in the APK (`libchase.so`, arm64-v8a: real phones) and the
-Java UI runs it on the phone itself: cerebro memory, token ledger,
-assignments and cron all live in the app's private storage.
+Chase also lives on the phone as an **Android app** — no Termux,
+no server, no commands to learn. The real Chase Go binary is
+embedded in the APK (`libchase.so`, arm64-v8a: real phones) and the
+app shows **the same Windows desktop interface adapted to a phone
+screen**: same design, same sections and visible capabilities, with
+a phone-only section inside the same sidebar for settings, status,
+Telegram/cron, speak, listen, read photo, 14-day savings, and the
+native graph. There is no parallel interface. Cerebro memory, token
+ledger, assignments and cron all live in the app's private storage.
 
 ## Install
 
@@ -18,7 +22,7 @@ SHA-256 next to the APK.
 
 ## Use
 
-1. Open Chase and tap **Configurar** (Settings): OpenRouter key (recommended) or official/local, your own
+1. Open Chase; you will see the same desktop interface adapted to the phone. In the sidebar phone section, tap **Configurar** (Settings): OpenRouter key (recommended) or official/local, your own
    Telegram bot token (BotFather) and your numeric owner ID. Keys
    are stored **encrypted with the Android Keystore** and only enter
    the Chase process; without a model key it answers deterministically

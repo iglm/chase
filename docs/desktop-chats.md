@@ -3,7 +3,7 @@
 [English](desktop-chats.en.md)
 
 `chase desktop` abre el chat de escritorio local (solo `127.0.0.1`,
-sin Telegram, sin WhatsApp, sin servidor) con barra lateral como
+sin Telegram y sin servidor) con barra lateral como
 una app de chat de verdad:
 
 - **Buscar**: filtra chats por título y por texto de los mensajes,
@@ -11,7 +11,7 @@ una app de chat de verdad:
   0 tokens.
 - **Chat principal**: tu conversación de siempre en desktop. El
   historial que ya tenías queda como chat principal, no se pierde.
-- **Canales**: los hilos de Terminal, Telegram y WhatsApp se ven en
+- **Canales**: los hilos de Terminal y Telegram se ven en
   la barra, **solo visualización**. Desde desktop no se responde
   dentro de un canal, para no suplantar ese canal; para hablar,
   usa ese canal o un chat paralelo.
@@ -43,6 +43,8 @@ Desktop es una app completa, no una caja de chat pelada:
 - **Atajos**: `Ctrl+K` buscar, `Alt+N` chat nuevo, `Alt+G` grafo.
   En pantallas pequeñas la barra lateral se vuelve cajón con ☰.
 
+La APK Android muestra esta misma interfaz adaptada a pantalla de celular, sin frontend paralelo.
+
 Todo va incrustado en el binario (sin CDN ni fuentes externas):
 funciona sin internet, solo en `127.0.0.1`, con token de sesión.
 
@@ -61,7 +63,7 @@ indicador girando marca los que siguen respondiendo.
   + resumen determinista, con vencimiento de 48 horas sin uso y
   máximo 50 sesiones entre todos los canales. Es contexto corto
   para trabajar, no un archivo histórico completo.
-- Los canales se ven solo si ese proceso (Telegram/WhatsApp/
+- Los canales se ven solo si ese proceso (Telegram/
   terminal) comparte el mismo archivo de sesiones de esta máquina.
 
 ## Desktop funcional de verdad

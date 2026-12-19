@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 終了時、どのシステムでも：
 
-**インストール時にガイド付き設定が自動で開きます**：ステップ 1 の短い画面には OpenRouter、あなたの RAM に応じた MODELO LOCAL RECOMENDADO POR CHASE、事前設定済みの 7API、ガイド付き Custom、「すべて見る」の後ろのすべてのプロバイダが含まれます → **`chase`** でチャット、**`chase desktop`** でデスクトップが開きます。Telegram と WhatsApp は任意で、必須ではありません。インストール後は **`/update`** で自動更新します。
+**インストール時にガイド付き設定が自動で開きます**：ステップ 1 の短い画面には OpenRouter、あなたの RAM に応じた MODELO LOCAL RECOMENDADO POR CHASE、事前設定済みの 7API、ガイド付き Custom、「すべて見る」の後ろのすべてのプロバイダが含まれます → **`chase`** でチャット、**`chase desktop`** でデスクトップが開きます。Telegram と は任意で、必須ではありません。インストール後は **`/update`** で自動更新します。
 
 プラットフォーム別詳細：[docs/instalacion.md](docs/instalacion.md)
 
@@ -112,19 +112,19 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 「すべて見る」の後ろにある完全なプロバイダ一覧を含む短い画面です。
 「diagnostica mi celular」は 0 トークンでデバイスをローカルに読み、
 正直な判定と安全な改善計画を示します。会話の糸は、1 ターンで数万
-APK は公開され Chase の安定キーで署名されています（上に直接ダウンロード）。Android では直接インストールするか、Termux か Telegram/WhatsApp を使い続けられます。
+APK は公開され Chase の安定キーで署名されています（上に直接ダウンロード）。Android では直接インストールするか、Termux か Telegram を使い続けられます。
 Termux は所有者の実機 OPPO Reno 7a にすでに正常にインストールされました。
 
 ---
 
 ## 🧪 敵対的ベンチマーク：1,000/1,000
 
-2026-12-17、Chase はコンパイル済みバイナリに対する実敵対テストに合格しました：**有料モデル（7API）1,000/1,000、ローカルモデル 1,000/1,000**（Qwen2.5-1.5B + llama.cpp、Ollama 不要）、10 カテゴリ × 100 ケース、さらに**隠しホールドアウト両エンジン 100/100**と重タスク 30/30（500,001 行 CSV、200 ページ文書、10 万行ログ）。Go が計算・検索・集計する領域ではローカルは有料と互角で、1.5B の上限は長文の自由生成です。正直な状態：Linux + Telegram はバッテリーテスト済み、ChaseOS は VM 検証済み、実機は未検証。ダウンロード：[最新リリース](https://github.com/iglm/chase/releases/latest)（0.05 展開済み。新シリーズ 0.01–0.06、最新リリースのみ）。
+2026-12-17、Chase はコンパイル済みバイナリに対する実敵対テストに合格しました：**有料モデル（7API）1,000/1,000、ローカルモデル 1,000/1,000**（Qwen2.5-1.5B + llama.cpp、Ollama 不要）、10 カテゴリ × 100 ケース、さらに**隠しホールドアウト両エンジン 100/100**と重タスク 30/30（500,001 行 CSV、200 ページ文書、10 万行ログ）。Go が計算・検索・集計する領域ではローカルは有料と互角で、1.5B の上限は長文の自由生成です。正直な状態：Linux + Telegram はバッテリーテスト済み、ChaseOS は VM 検証済み、実機は未検証。ダウンロード：[最新リリース](https://github.com/iglm/chase/releases/latest)（0.05 展開済み。新シリーズ 0.01–0.07、最新リリースのみ）。
 
 
 
 
-## 🚀 0.01–0.06 の新機能（新シリーズ、0.06 展開済み）
+## 🚀 0.01–0.07 の新機能（新シリーズ、0.06 展開済み）
 
 Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリースは削除され、番号は最初から振り直されました：**0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**、公開されるのは最新リリースのみです。バージョン別ノートは [CHANGELOG.md](CHANGELOG.md) と [docs/version-0.06.md](docs/version-0.06.md) にあります。
 
@@ -159,7 +159,7 @@ Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリー�
 
 **ChaseはサーバにもGemBridgeにもGeminiにも依存しない。** 完全に単独で働き、頻繁なことはオフラインで、あなたのPC、サーバ、電話で動く。GemBridgeは大きな委託のための**任意の**外部の手である；なければChaseは同じく続き、委託は待つ。
 
-> Chaseと話すのにTelegramもWhatsAppも要らない：`chase`がターミナルチャットを開き、`chase desktop`がローカルデスクトップ版を開く。
+> Chaseと話すのにTelegramは要らない：`chase`がターミナルチャットを開き、`chase desktop`がローカルデスクトップ版を開く。
 
 現行バージョンは常に上のバッジと[Releases](https://github.com/iglm/chase/releases/latest)のものである——このREADMEは明日古くなる数字を凍結しない——；履歴とバージョン別ノートは[CHANGELOG.md](CHANGELOG.md)。インストーラとAPKは安定版ごとに[Releases](https://github.com/iglm/chase/releases)で公開される；インストール済みのChaseは`/update`で更新する——SHA-256チェックサム検証済み、前バージョンのバックアップ、チェックサムがなければインストールしない——どの顧客も知らずに古くならないように。
 
@@ -218,7 +218,7 @@ Lucas Mateo Tabares Franco の命令（2026-12-18）により以前のリリー�
 - **日常使用**：snooze付きリマインダー、ノート、リストとタスク、`.ics`エクスポート付きローカル予定表、文書、プロジェクトモード、**決して単独で送らない**ローカルメール、shellなしの安全自動化、宣言されたボイスノート。
 - **多様なコネクタ、MCP、CLI**：desktop、Android、Termux、Linuxでの単一レジストリ；「コネクタ」と言えばChaseが0 tokensでその機器でアクティブなものを列挙する（[docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)）。
 - **安全なBinance Spot**：ネイティブGo stdlibクライアント、デフォルトtestnetと読み取り専用、出金はコードでブロック；「saldo binance」、「precio binance BTCUSDT」、テスト注文は0 tokens（[docs/BINANCE.md](docs/BINANCE.md)）。
-- **チャネル**：CLI、ネイティブAndroid APK——チャット、Keystore暗号化設定、電話上のスペイン語音声とOCR——、所有者承認ペアリング付きTelegram、閉じて失敗するallowlistのWhatsApp、shellなしの安全cron。
+- **チャネル**：CLI、ネイティブAndroid APK——チャット、Keystore暗号化設定、電話上のスペイン語音声とOCR——、所有者承認ペアリング付きTelegram、shellなしの安全cron。
 - **`/goal`、プランナー、プロンプト改善器**：計画された永続目標、依存関係と必須証拠付き計画エンジン、0 tokensの依頼自動翻訳。良い計画は時間を節約する。
 - **GemBridge経由でGeminiへの任意委任**：契約`chase-gembridge-v1`、原子leaseとheartbeat付き委託、証拠とハッシュ付き納品、Chaseでの機械的検証。生産者≠検証者。[docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md)
 
@@ -277,10 +277,10 @@ recuérdame mañana a las 7 buscar el precio del café
 ## リポジトリ構造
 
 ```
-cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
+cmd/chase/     CLI y servicios (Telegram, scheduler)
 internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
-               delegate, gembridge, telegram, whatsapp, updater…
+               delegate, gembridge, telegram, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so
 docs/          documentación bilingüe ES/EN con imágenes y diagramas
 benchmarks/    arnés y datos crudos reproducibles
@@ -332,7 +332,7 @@ ChaseはSHA-256で検証された自前エンジンで、あなたのRAMに合�
 
 自前のテーマフィルターも説教もない：どんなテーマもあなたが選ぶモデルへ流れる；自前の限界は運用的なものだけ（秘密、破壊的/重大なことへの確認、anti-SSRF、隠れたshellなし）で、プロバイダ/モデルが拒むものはその決定として宣言され、偽装されない：[docs/sin-filtros-propios.md](docs/sin-filtros-propios.md)。
 
-宣言された保留、偽装なし：実送信のための自前WhatsApp番号、所有者の実電話での音声/OCRテスト、設計されたが構築されていないiPhone——Mac/Xcodeを要求する——、ローカル鍵で署名されたAPK——Play Storeではない；Chaseはどの店にも依存しない——、年間予測を確認する14日間の実節約測定。リポジトリ剪定監査：[docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md)。
+宣言された保留、偽装なし：所有者の実電話での音声/OCRテスト、設計されたが構築されていないiPhone——Mac/Xcodeを要求する——、ローカル鍵で署名されたAPK——Play Storeではない；Chaseはどの店にも依存しない——、年間予測を確認する14日間の実節約測定。リポジトリ剪定監査：[docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md)。
 
 ## Chaseを支援
 

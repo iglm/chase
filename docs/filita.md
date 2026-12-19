@@ -13,7 +13,7 @@ otra, Chase no se bloquea ni se queda en silencio. Como una persona:
 
 - **Acuse inmediato.** Cada petición que llega con una misión en
   curso se acusa al momento, con la misión actual y su puesto en la
-  filita. El polling de Telegram y el webhook de WhatsApp nunca
+  filita. El polling de Telegram y el webhook de nunca
   esperan a que termine una misión larga.
 - **Filita FIFO por chat.** Las peticiones se resuelven en orden,
   una por una, sin activarse como loco: una misión a la vez por
@@ -40,7 +40,7 @@ otra, Chase no se bloquea ni se queda en silencio. Como una persona:
 - En Telegram, lo encolado en texto persiste junto al offset
   (`telegram-filita.json`, permisos 0600, escritura atómica): si
   Chase reinicia, retoma la filita y lo anuncia, sin perder ninguna.
-  En WhatsApp, con `CHASE_WHATSAPP_FILITA_PATH` configurada.
+  En, con `la ruta interna dormida` configurada.
 - Notas de voz y documentos entran a la misma filita, pero son
   efímeros: si el proceso muere antes de atenderlos, no se retoman
   (el texto sí).

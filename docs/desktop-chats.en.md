@@ -3,13 +3,13 @@
 [Español](desktop-chats.md)
 
 `chase desktop` opens the local desktop chat (loopback only, no
-Telegram, no WhatsApp, no server) with a real chat-app sidebar:
+Telegram, no server) with a real chat-app sidebar:
 
 - **Search**: filters chats by title and message text,
   accent-insensitive. Deterministic, 0 tokens.
 - **Main chat**: your usual desktop conversation. Existing desktop
   history stays as the main chat; nothing is lost.
-- **Channels**: Terminal, Telegram and WhatsApp threads appear in
+- **Channels**: Terminal and Telegram threads appear in
   the sidebar, **view-only**. Desktop never replies inside a
   channel, so it cannot impersonate that channel; talk in that
   channel or in a parallel chat.
@@ -39,6 +39,8 @@ Desktop is a complete app, not a bare chat box:
 - **Shortcuts**: `Ctrl+K` search, `Alt+N` new chat, `Alt+G` graph.
   On small screens the sidebar becomes a drawer behind the menu.
 
+The Android APK shows this same interface adapted to a phone screen, with no parallel frontend.
+
 Everything is embedded in the binary (no CDN, no external fonts):
 it works offline, loopback only, with a session token.
 
@@ -55,7 +57,7 @@ you were elsewhere, and a spinner marks chats still answering.
 - Each chat's stored thread is the usual short one: last turns plus
   a deterministic summary, expiring after 48 hours unused, max 50
   sessions across all channels. Working context, not a full archive.
-- Channels show up only when that process (Telegram/WhatsApp/
+- Channels show up only when that process (Telegram/
   terminal) shares this machine's session file.
 
 ## A truly functional desktop

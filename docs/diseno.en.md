@@ -54,7 +54,7 @@ catalog per turn.
 
 ## Missing (v0.2+)
 
-WhatsApp/Telegram channels, approved tools, extractive session
+Telegram channels, approved tools, extractive session
 compaction, prefix caching where the provider supports it, and a
 tokens-per-question-type benchmark.
 

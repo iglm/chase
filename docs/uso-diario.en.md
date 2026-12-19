@@ -25,7 +25,7 @@ binary (standard library only, no new dependencies).
    the market list", "what's on the market list", "I bought the
    coffee", "clear the bought ones". Flat tasks: "create task…", "my
    tasks", "I did…" (project/status/due/last progress, no Gantt).
-3. **Cheap voice notes.** Telegram and WhatsApp: size/duration checked
+3. **Cheap voice notes.** Telegram: size/duration checked
    before downloading (max 5 MiB / 3 min), one OpenAI-compatible STT
    call (your configured provider key by default; `CHASE_STT_*` to change), an
    "Understood: …" echo, then the transcript runs the 0-token natural

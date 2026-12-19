@@ -12,8 +12,8 @@
    * no hay internet, la página lo dice y estos datos quedan como foto
    * fechada, nunca como promesa. */
   var RESPALDO = {
-    version: "v0.41.0",
-    fecha: "2026-12-17",
+    version: "v0.07",
+    fecha: "2026-12-18",
     tamanos: {
       "chase-windows-amd64.zip": 6092259,
       "chase-macos-arm64.tar.gz": 5675007,
@@ -29,16 +29,17 @@
       "chase-linux-ppc64le.tar.gz": 5435675,
       "chase-linux-s390x.tar.gz": 5842565,
       "chase-termux-android-arm64.tar.gz": 5483216,
+      "Chase.apk": 11171344,
       "chase-usb-portable.zip": 29071182,
       "chaseusb.apkovl.tar.gz": 6036088,
       "SHA256SUMS.txt": 1630
     }
   };
 
-  /* Catálogo: clave -> archivo de la release. Android NO tiene APK
-   * publicado (bloqueo de keystore): la vía real hoy es Termux, y la
-   * página lo dice sin prometer APK. iOS no tiene binario: se ofrece
-   * hablarle por Telegram/WhatsApp o la API, sin botón falso. */
+  /* Catálogo: clave -> archivo de la release. Android tiene APK
+   * publicado y firmado con la llave estable; Termux queda como
+   * alternativa. iOS no tiene binario: se ofrece hablarle por
+   * Telegram o la API, sin botón falso. */
   var CATALOGO = {
     windows: "chase-windows-amd64.zip",
     macosArm: "chase-macos-arm64.tar.gz",
@@ -54,6 +55,7 @@
     linuxPpc: "chase-linux-ppc64le.tar.gz",
     linuxS390: "chase-linux-s390x.tar.gz",
     termux: "chase-termux-android-arm64.tar.gz",
+    apk: "Chase.apk",
     usb: "chase-usb-portable.zip",
     usbOs: "chaseusb.apkovl.tar.gz",
     sha: "SHA256SUMS.txt"
@@ -68,7 +70,7 @@
     var plat = (e.plataforma || "").toLowerCase();
     var arch = (e.arquitectura || "").toLowerCase();
     if (/android/.test(ua) || plat === "android")
-      return { sistema: "android", principal: "termux", alternativas: [] };
+      return { sistema: "android", principal: "apk", alternativas: ["termux"] };
     if (/iphone|ipad|ipod/.test(ua) || plat === "ios")
       return { sistema: "ios", principal: null, alternativas: [] };
     if (/windows/.test(ua) || plat === "windows")

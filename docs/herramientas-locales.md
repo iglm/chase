@@ -111,7 +111,7 @@ intenta resolver con herramientas locales **antes** de que exista
 prompt alguno.
 
 ```
-mensaje (CLI / Telegram / WhatsApp / APK)
+mensaje (CLI / Telegram / / APK)
   │
   1. Seguridad y acceso ─── allowlist que falla cerrado; extraños
   │                          cuestan 0 tokens
@@ -199,7 +199,7 @@ Sin cita, el dato no se presenta como hecho.
 - **Escritura con dueño y aprobación:** leer es libre para el
   dueño; escribir fuera del espacio de Chase, enviar a terceros o
   gastar dinero exige confirmación expresa por pieza. Allowlist
-  que falla cerrado en Telegram y WhatsApp.
+  que falla cerrado en Telegram.
 - **Estado atómico:** escrituras con temporal + rename y lock
   entre procesos (`internal/statefile`), permisos 600, esquema
   versionado con migración no destructiva.

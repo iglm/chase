@@ -71,7 +71,7 @@ func TestDesktopPrincipalParalelosBuscarYCanales(t *testing.T) {
 	if len(list.Principal) != 1 || list.Principal[0].Title != "Chat principal" {
 		t.Fatalf("principal=%+v", list.Principal)
 	}
-	if len(list.Canales) != 1 || !list.Canales[0].ReadOnly || list.Canales[0].Channel != "WhatsApp" {
+	if len(list.Canales) != 1 || !list.Canales[0].ReadOnly || list.Canales[0].Channel != "Canal anterior" {
 		t.Fatalf("canales=%+v", list.Canales)
 	}
 	if len(list.Paralelos) != 1 || !strings.Contains(list.Paralelos[0].Title, "cargas") {
@@ -84,7 +84,7 @@ func TestDesktopPrincipalParalelosBuscarYCanales(t *testing.T) {
 		t.Fatalf("buscar no halló el paralelo: %s", rec.Body.String())
 	}
 	rec = call(t, s, "GET", "/api/chats?q=whatsapp", "")
-	if !strings.Contains(rec.Body.String(), "WhatsApp") {
+	if !strings.Contains(rec.Body.String(), "Canal anterior") {
 		t.Fatalf("buscar no halló el canal: %s", rec.Body.String())
 	}
 

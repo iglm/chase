@@ -143,10 +143,9 @@ what it is good at:
 
 ### What Android does not allow, said upfront
 
-- **Receiving WhatsApp does not live on the phone alone:** the
-  official webhook needs an internet-reachable endpoint. That is
-  the companion's job; the APK is a door for chatting and for
-  Telegram.
+- **Webhook receiving does not live on the phone alone:** it
+  needs an internet-reachable endpoint. That is the companion's
+  job; the APK is a door for chatting and for Telegram.
 - **No automating other apps** via accessibility, no SMS, no
   overlays, no all-files access: that is not Chase, and Play also
   restricts or forbids it for autonomous agents. Shared content
@@ -227,9 +226,9 @@ accompanied:
   and no Keystore-grade secret storage. As a **door** to a
   companion, though, it is excellent.
 - The **companion** is Chase running on the owner's powered-on
-  machine (PC, Raspberry Pi, VPS): 24/7 Telegram/WhatsApp/cron,
+  machine (PC, Raspberry Pi, VPS): 24/7 Telegram/cron,
   the reachable webhook and the full memory live there. The phone
-  opens the PWA (or Telegram/WhatsApp) and talks to it; web push
+  opens the PWA (or Telegram) and talks to it; web push
   notifications arrive on Android and, on iPhone, from iOS 16.4
   with the PWA added to the home screen.
 - Security is non-negotiable: the companion is not exposed to the
@@ -247,7 +246,7 @@ accompanied:
 | F-Droid (official or own repo) | Those already living in free software | Same as the APK | F-Droid client | F-Droid as channel, not owner |
 | Play (when a listing exists) | Those who only install from Play | Same, with service declaration | Play | Optional shop window |
 | Termux | Those wanting freedom and a terminal | With wake-lock, manufacturer permitting | New binary | Termux/F-Droid to install Termux |
-| PWA + companion | Permanent presence and WhatsApp | Yes, on the companion | On the companion | Owner's powered-on machine |
+| PWA + companion | Permanent presence and | Yes, on the companion | On the companion | Owner's powered-on machine |
 
 
 ## Future iPhone: the same Go, a SwiftUI shell, iOS limits upfront
@@ -300,7 +299,7 @@ resident.
 The lesson is the same as with Play, only harder: on iPhone the
 store rules far more, so the design **does not put its eggs in the
 App Store basket**. If Apple says no, Chase on iPhone still exists
-as a PWA/Telegram/WhatsApp door to the companion, and the native
+as a PWA/Telegram door to the companion, and the native
 app is an improvement, not a condition of existence. Ad Hoc and
 Enterprise are not public channels and are not faked as such.
 
@@ -317,7 +316,7 @@ and how Chase would use it:
 | Deferrable work (sync, summary) | **BGTaskScheduler** (`BGAppRefreshTask`/`BGProcessingTask`) | Opportunistic: iOS decides if and when, by usage and battery; no guaranteed time |
 | Long downloads/uploads | Background `URLSession` | Only system-managed network transfer, not free computation |
 | Alerting from the companion | **Push (APNs)**, including silent push to wake briefly | Silent push is throttled and may not arrive; it is not a guaranteed command channel |
-| 24/7 presence (Telegram, WhatsApp, exact cron) | **Powered-on companion** + iPhone as door | On the iPhone alone it is not promised; same truth as Android, stricter |
+| 24/7 presence (Telegram, exact cron) | **Powered-on companion** + iPhone as door | On the iPhone alone it is not promised; same truth as Android, stricter |
 | Glancing (next reminder, status) | Widgets and Live Activities | Timelines with a system budget; they are not live processes |
 
 Honest parity on iPhone: full chat with the same core, local
@@ -401,7 +400,7 @@ This is a design decision, not an oversight:
    repository. Play, when a complete listing exists, as an extra
    shop window.
 3. **PWA/companion:** an installable, authenticated web door to the
-   owner's powered-on Chase, for 24/7 presence, WhatsApp and any
+   owner's powered-on Chase, for 24/7 presence and any
    phone —iPhone included— without waiting on stores.
 4. **iPhone when there is a Mac, an account and review time:**
    prototype `gomobile bind` → XCFramework + a thin SwiftUI shell,

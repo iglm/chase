@@ -30,6 +30,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/iglm/chase/internal/httpx"
 )
 
 // EngineVersion is pinned: an update is a deliberate Chase change
@@ -142,51 +144,101 @@ func downloadVerified(url, dst string, size int64, sha string, progress func(don
 			return nil
 		}
 	}
-	client := &http.Client{Timeout: 0}
-	resp, err := client.Get(url)
+	part := dst + ".part"
+	var lastErr error
+	for attempt := 1; attempt <= 4; attempt++ {
+		err := downloadVerifiedAttempt(url, part, size, sha, progress)
+		if err == nil {
+			return os.Rename(part, dst)
+		}
+		lastErr = err
+		if attempt < 4 {
+			time.Sleep(downloadRetryDelay(attempt))
+		}
+	}
+	return fmt.Errorf("descarga del motor: %w. Revisa tu conexión y vuelve a intentarlo; Chase reanudará lo que ya haya bajado", lastErr)
+}
+
+func downloadVerifiedAttempt(url, part string, size int64, sha string, progress func(done, total int64)) error {
+	var offset int64
+	if st, err := os.Stat(part); err == nil {
+		offset = st.Size()
+		if offset > size {
+			_ = os.Remove(part)
+			offset = 0
+		}
+	}
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return fmt.Errorf("descarga del motor: %w", err)
+		return err
+	}
+	if offset > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+	}
+	// Android-safe DNS, same as the model download: Termux must
+	// not die on [::1]:53 when fetching Chase's own engine.
+	resp, err := httpx.Client(0).Do(req)
+	if err != nil {
+		return err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("descarga del motor: HTTP %d", resp.StatusCode)
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset == size {
+		// Already complete: verify below without network body.
+	} else {
+		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+			return fmt.Errorf("HTTP %d", resp.StatusCode)
+		}
+		if offset > 0 && resp.StatusCode == http.StatusOK {
+			offset = 0
+		}
+		flags := os.O_CREATE | os.O_WRONLY
+		if offset > 0 {
+			flags |= os.O_APPEND
+		} else {
+			flags |= os.O_TRUNC
+		}
+		f, err := os.OpenFile(part, flags, 0o644)
+		if err != nil {
+			return err
+		}
+		done := offset
+		buf := make([]byte, 1<<20)
+		for {
+			n, rerr := resp.Body.Read(buf)
+			if n > 0 {
+				if _, werr := f.Write(buf[:n]); werr != nil {
+					f.Close()
+					return werr
+				}
+				done += int64(n)
+				if progress != nil {
+					progress(done, size)
+				}
+			}
+			if rerr == io.EOF {
+				break
+			}
+			if rerr != nil {
+				f.Close()
+				return rerr
+			}
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		if done != size {
+			return fmt.Errorf("descarga incompleta: %d de %d bytes", done, size)
+		}
 	}
-	part := dst + ".part"
-	f, err := os.Create(part)
+	sum, err := fileSHA256(part)
 	if err != nil {
 		return err
 	}
-	h := sha256.New()
-	var done int64
-	buf := make([]byte, 1<<20)
-	for {
-		n, rerr := resp.Body.Read(buf)
-		if n > 0 {
-			if _, werr := f.Write(buf[:n]); werr != nil {
-				f.Close()
-				return werr
-			}
-			h.Write(buf[:n])
-			done += int64(n)
-			if progress != nil {
-				progress(done, size)
-			}
-		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			f.Close()
-			return rerr
-		}
+	if sum != sha {
+		_ = os.Remove(part)
+		return fmt.Errorf("el motor descargado no coincide con el esperado; no se usa, reintenta")
 	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if done != size || hex.EncodeToString(h.Sum(nil)) != sha {
-		return fmt.Errorf("el motor descargado no coincide con el esperado (%d bytes); no se usa, reintenta", done)
-	}
-	return os.Rename(part, dst)
+	return nil
 }
 
 func fileSHA256(path string) (string, error) {

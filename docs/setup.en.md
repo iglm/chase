@@ -24,30 +24,32 @@ go build -o chase ./cmd/chase
 ./chase setup -setup-out /etc/chase/chase.env
 ```
 
-## The 5 steps
+## The 4 steps
 
-1. **Model (API).** Provider dropdown: OpenRouter (recommended),
-   OpenRouter, local 9Router, OmniRouter.app, Google, OpenAI, Groq,
-   Together, DeepSeek, Mistral, xAI, local OmniRoute, LiteLLM,
-   Ollama Cloud/local, LM Studio, another OpenAI-compatible API, or
-   no model (deterministic + memory, 0 tokens). Choosing fills in
-   editable base URL and starting model; the key is **hidden**.
-   Table: [proveedores.en.md](proveedores.en.md).
+1. **Model.** Short screen: recommended OpenRouter, the
+   **local model recommended by Chase** for your RAM, preconfigured
+   7API, guided Custom, every provider behind "see all", or no model
+   for now. If you choose the local model, before the large download
+   Chase offers **auxiliary models** in plain language: auxiliary
+   text, decisions, and meaning-based memory with the same local
+   engine and no extra download, plus reranking only when RAM
+   allows. API routes also offer auxiliaries: real specialists from
+   the provider catalog when they exist, or the daily model as
+   auxiliary text and decisions, without inventing embeddings or
+   reranking blindly. Local downloads on Termux/Android fall back to
+   public DNS if the system resolver points to a nonexistent local
+   server, retry, resume what already downloaded, and verify size
+   and SHA-256. Table: [proveedores.en.md](proveedores.en.md).
 2. **Telegram.** Explains creating your own bot with @BotFather
    (`/newbot`, username ending in `bot`, never reuse the token of
    Hermes or any other running bot), asks for the hidden token, the
    owner ID (approves users with `/approve`, like Hermes) and
    optional extra approved IDs. If you do not know your ID, leave it
    empty and Chase will tell you when you send `/start`.
-3. **WhatsApp.** Official Meta Cloud API with a dedicated number
-   (verify token, app secret, hidden access token, phone number ID)
-   or Evolution with a separate instance and number (URL, instance,
-   hidden API key). Allowed numbers with country code; the
-   allowlist fails closed.
-4. **GemBridge (optional).** MCP URL, optional hidden token and
+3. **GemBridge (optional).** MCP URL, optional hidden token and
    optional tool list. Without GemBridge, Chase is 100% local; with
    it, Chase gains hands on the server without depending on it.
-5. **Memory and ledger.** Cerebro folder and token ledger file
+4. **Memory and ledger.** Cerebro folder and token ledger file
    (`CHASE_CEREBRO` / `CHASE_LEDGER`, honored by the binary as
    defaults).
 
@@ -81,7 +83,6 @@ into errors, or into logs.
 set -a; . ./chase.env; set +a
 ./chase "what time is it?"  # deterministic, 0 tokens
 ./chase -telegram           # if you connected Telegram
-./chase -whatsapp           # if you connected WhatsApp
 ```
 
 On a server: `./chase setup -setup-out /etc/chase/chase.env`, then

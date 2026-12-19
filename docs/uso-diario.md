@@ -25,7 +25,7 @@ sin servidor ni GemBridge, presupuesto duro y binario único en Go
    mercado», «qué hay en mercado», «ya compré el café», «limpia los
    comprados». Tareas planas: «crea tarea…», «mis tareas», «ya hice…»
    (proyecto/estado/fecha/último avance, sin Gantt ni subtareas).
-3. **Notas de voz económicas.** Telegram y WhatsApp: validación de
+3. **Notas de voz económicas.** Telegram: validación de
    tamaño/duración antes de descargar (máx. 5 MiB / 3 min), una sola
    transcripción STT compatible con OpenAI (por defecto tu misma clave
    tu proveedor configurado; `CHASE_STT_*` para cambiar), eco «Entendí: …» y el texto va

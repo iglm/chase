@@ -131,6 +131,6 @@ cancel cron CRON-XXXXXX
 - Timezone `CHASE_TZ` (default America/Bogota).
 
 On a server: `deploy/chase-scheduler.service`, in parallel with
-Telegram/WhatsApp, without touching Hermes or Raquel.
+Telegram, without touching Hermes or Raquel.
 
 **Default search, no provider to configure:** with no SearXNG/Brave/Tavily, Chase still searches via DuckDuckGo Lite and Wikipedia (no key, no account), everywhere including the APK. Opt out: `CHASE_WEB_DEFAULT_SEARCH=off`.

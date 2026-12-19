@@ -142,10 +142,9 @@ oficiales, cada uno para lo que sirve:
 
 ### Lo que Android no deja, dicho de frente
 
-- **WhatsApp recibiendo no vive solo en el teléfono:** el webhook
-  oficial exige un endpoint alcanzable desde internet. Eso es
-  trabajo del companion; el APK es puerta para chatear y para
-  Telegram.
+- **Recibir por webhook no vive solo en el teléfono:** exige un
+  endpoint alcanzable desde internet. Eso es trabajo del companion;
+  el APK es puerta para chatear y para Telegram.
 - **Nada de automatizar otras apps** con accesibilidad, ni SMS, ni
   superposición, ni acceso a todos los archivos: eso no es Chase,
   y Play además lo restringe o lo prohíbe para agentes autónomos.
@@ -228,9 +227,9 @@ directo a más acompañado:
   archivos, ni guardar secretos como un Keystore. Como **puerta**
   hacia un companion, en cambio, es excelente.
 - El **companion** es Chase corriendo en un equipo encendido del
-  dueño (PC, Raspberry Pi, VPS): ahí viven Telegram/WhatsApp/cron
+  dueño (PC, Raspberry Pi, VPS): ahí viven Telegram/cron
   24/7, el webhook alcanzable y la memoria completa. El teléfono
-  abre la PWA (o Telegram/WhatsApp) y habla con él; las
+  abre la PWA (o Telegram) y habla con él; las
   notificaciones push web llegan en Android y, en iPhone, desde iOS
   16.4 con la PWA añadida a la pantalla de inicio.
 - Seguridad sin negociación: el companion no se expone a internet
@@ -247,7 +246,7 @@ directo a más acompañado:
 | F-Droid (oficial o repo propio) | Quien ya vive en software libre | Igual que el APK | Cliente F-Droid | F-Droid como canal, no como dueño |
 | Play (cuando exista ficha) | Quien solo instala de Play | Igual, con declaración de servicio | Play | Vitrina opcional |
 | Termux | Quien quiere libertad y terminal | Con wake-lock, según fabricante | Binario nuevo | Termux/F-Droid para instalar Termux |
-| PWA + companion | Presencia permanente y WhatsApp | Sí, en el companion | En el companion | Equipo encendido del dueño |
+| PWA + companion | Presencia permanente y | Sí, en el companion | En el companion | Equipo encendido del dueño |
 
 
 ## iPhone futuro: el mismo Go, cáscara SwiftUI, límites de iOS de frente
@@ -300,7 +299,7 @@ no residente.
 La lección es la misma que con Play, más dura: en iPhone la tienda
 manda mucho más, así que el diseño **no pone los huevos en la App
 Store**. Si Apple dice que no, Chase en iPhone sigue existiendo como
-puerta PWA/Telegram/WhatsApp hacia el companion, y la app nativa es
+puerta PWA/Telegram hacia el companion, y la app nativa es
 mejora, no condición de existencia. Ad Hoc y Enterprise no son
 canales públicos y no se fingen como tales.
 
@@ -317,7 +316,7 @@ bendice el sistema, y cómo lo usaría Chase:
 | Trabajo diferible (sincronizar, resumen) | **BGTaskScheduler** (`BGAppRefreshTask`/`BGProcessingTask`) | Oportunista: iOS decide si y cuándo, según uso y batería; no hay hora garantizada |
 | Descargas/subidas largas | `URLSession` en segundo plano | Solo transferencia de red gestionada por el sistema, no cómputo libre |
 | Avisar desde el companion | **Push (APNs)**, incluido push silencioso para despertar un momento | El push silencioso se limita y puede no llegar; no es un canal de comandos garantizado |
-| Presencia 24/7 (Telegram, WhatsApp, cron exacto) | **Companion encendido** + iPhone como puerta | En el iPhone solo, no se promete; es la misma verdad que en Android, más estricta |
+| Presencia 24/7 (Telegram, cron exacto) | **Companion encendido** + iPhone como puerta | En el iPhone solo, no se promete; es la misma verdad que en Android, más estricta |
 | Mirar de reojo (próximo recordatorio, estado) | Widgets y Live Activities | Líneas de tiempo con presupuesto del sistema; no son procesos vivos |
 
 Paridad honesta en iPhone: chat completo con el mismo núcleo,
@@ -401,7 +400,7 @@ Esta es una decisión de diseño, no un descuido:
    clara; evaluar F-Droid oficial y/o repositorio propio. Play,
    cuando exista ficha completa, como vitrina adicional.
 3. **PWA/companion:** puerta web instalable y autenticada hacia el
-   Chase encendido del dueño, para presencia 24/7, WhatsApp y
+   Chase encendido del dueño, para presencia 24/7 y
    cualquier teléfono —incluido iPhone— sin esperar tiendas.
 4. **iPhone cuando haya Mac, cuenta y tiempo de revisión:**
    prototipo `gomobile bind` → XCFramework + cáscara SwiftUI fina,

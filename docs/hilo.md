@@ -9,8 +9,8 @@ que es lo que hace quemar tokens a los agentes pesados.
 
 ## Cómo funciona
 
-- **Por chat**: Telegram usa `telegram:<chat>`, WhatsApp
-  `whatsapp:<número>`. Un chat nunca ve el hilo de otro.
+- **Por chat**: Telegram usa `telegram:<chat>`
+  `canal-anterior:<número>`. Un chat nunca ve el hilo de otro.
 - **Últimos 6 turnos** verbatim, cada uno recortado a 500
   caracteres.
 - **Compactación determinista**: los turnos viejos se pliegan en un

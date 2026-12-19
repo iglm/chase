@@ -55,7 +55,7 @@ piden aprobación acotada. Nada de catálogo gigante por turno.
 
 ## Qué falta (v0.2+)
 
-Canales WhatsApp/Telegram, herramientas con aprobación, compactación
+Canales Telegram, herramientas con aprobación, compactación
 extractiva de sesión, caché de prefijo cuando el proveedor la
 soporte y benchmark de tokens por tipo de pregunta.
 

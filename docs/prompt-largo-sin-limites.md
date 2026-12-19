@@ -16,6 +16,6 @@ Pedido de Lucas (2026-12-15): si le pasa a Chase un prompt larguísimo, debe com
 - Contexto del proveedor por llamada: lo resuelve el troceado.
 - Saldo y rate-limit de tu API: si el proveedor falla a mitad, Chase entrega las partes ya ejecutadas + pasada extractiva completa y lo declara; no inventa el resto.
 - Memoria del equipo donde corre Chase.
-- Canales externos (Telegram/WhatsApp) tienen sus propios topes de mensaje de la plataforma; para prompts gigantes usa desktop o terminal.
+- Canales externos (Telegram) tienen sus propios topes de mensaje de la plataforma; para prompts gigantes usa desktop o terminal.
 
 English: [prompt-largo-sin-limites.en.md](prompt-largo-sin-limites.en.md)

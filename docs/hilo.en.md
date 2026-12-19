@@ -9,8 +9,8 @@ which is what makes heavy agents burn tokens.
 
 ## How it works
 
-- **Per chat**: Telegram uses `telegram:<chat>`, WhatsApp
-  `whatsapp:<number>`. One chat never sees another's thread.
+- **Per chat**: Telegram uses `telegram:<chat>`
+  `former-channel:<number>`. One chat never sees another's thread.
 - **Last 6 turns** verbatim, each capped at 500 characters.
 - **Deterministic compaction**: older turns fold into an extractive
   summary (one line per exchange, 1200-char cap) computed by

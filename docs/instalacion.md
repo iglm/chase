@@ -6,7 +6,7 @@ Chase es **un solo binario en Go, sin Python y sin dependencias**: no
 necesitas instalar Python, Node ni compilar nada. Descargas el binario de
 tu sistema desde [Releases](https://github.com/iglm/chase/releases),
 lo ejecutas y `chase setup` te guía paso a paso (API, Telegram,
-WhatsApp, dueño, GemBridge opcional), como Hermes.
+dueño, GemBridge opcional), como Hermes. Antes de descargar el modelo local ofrece los modelos auxiliares según tu RAM.
 
 ## Descarga directa por sistema
 
@@ -52,7 +52,7 @@ chase
 El instalador agrega Chase al PATH de tu usuario y crea el acceso
 directo **Chase** en el Escritorio: `chase` abre el chat en terminal
 (como Hermes) y `chase desktop` el chat de escritorio. Hablar con
-Chase no requiere Telegram ni WhatsApp. Si PowerShell ya estaba
+Chase no requiere Telegram. Si PowerShell ya estaba
 abierto, ciérralo y abre uno nuevo para que tome el PATH.
 
 O manual: descarga `chase-windows-amd64.zip`, descomprime y ejecuta
@@ -90,7 +90,7 @@ go build -o chase ./cmd/chase && ./chase setup
 
 `chase setup` pide, en orden: proveedor/modelo (OpenRouter recomendado u otro oficial/local
 compatible con OpenAI, o sin modelo), bot de Telegram propio
-(BotFather), WhatsApp opcional, ID del dueño y GemBridge opcional.
+(BotFather), ID del dueño y GemBridge opcional.
 Sin clave de API, Chase igual responde lo determinista y busca en su
 memoria con 0 tokens. Chase es capaz y económico solo, sin servidor;
 GemBridge solo desbloquea recursos extra para quien lo tenga.

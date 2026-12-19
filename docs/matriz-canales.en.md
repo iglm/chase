@@ -15,7 +15,7 @@ running against three surfaces in CI:
 | Agent CLI | `TestParidadCLI` (`cmd/chase`) | JSON Lines from `chase agent`, session per line |
 | Simulated channel | `TestParidadCanalSimulado` (`internal/canal`) | In process, with allowlist, dedup, fenced forwards and chunking |
 
-Real Telegram and WhatsApp do not run in CI (accounts and network
+Real Telegram does not run in CI (accounts and network
 involved): their channel semantics —allowlist before spending
 tokens, dedup/replay, forwards as untrusted data, session per
 sender, chunking— are what the simulated channel reproduces and
@@ -29,9 +29,8 @@ account; this matrix does not fake it.
 | Terminal (`chase`) | Interactive text or prompt via stdin/args | `terminal:local` | Whoever owns the terminal | — | Text + route/tokens on stderr | `salir` exits; a stdin prompt enters whole, never cut by line |
 | Agent CLI (`chase agent`) | JSON Lines on stdin (or a plain line) | `cli:<session>` per line | Whoever launches the process | — | One JSON line per turn (`reply/route/input/output/session` or `error`) | A bad line never kills the loop; stdout is JSON only |
 | API (`chase api`) | `POST /v1/chat/completions`, `GET /v1/models` | `api:<user/session/X-Chase-Session>` | Bearer `CHASE_AGENT_API_TOKEN`; without a token, loopback only | — | OpenAI shape (`choices/usage`) + `chase_route/chase_session`; SSE when `stream` | Strict model ids (`chase`, `chase-strong`); streaming is transport, the answer is verified whole before sending |
-| Desktop (`chase desktop`) | Loopback web UI with token | Main chat + parallel chats | UI token, loopback only | Photo in chat | JSON `text/route/input/output` | Channels (Telegram/WhatsApp/API) are view-only in desktop: nobody impersonates another channel |
+| Desktop (`chase desktop`) | Loopback web UI with token | Main chat + parallel chats | UI token, loopback only | Photo in chat | JSON `text/route/input/output` | Channels (Telegram/API) are view-only in desktop: nobody impersonates another channel |
 | Telegram | Bot (polling) | `telegram:<chat>`; groups get a separate scope | Allowlist + pairing; owner commands are owner-only | Voice, audio, document, photo with caption | Messages chunked to Telegram's limit, via filita | Groups off by default behind four locks; `/api` never in groups or to non-owners; forwards fenced as data |
-| WhatsApp | Webhook (Cloud API or Evolution) | `whatsapp:<number>` | Number allowlist + webhook signature (fails closed without a secret) | Voice note | Chunked messages, via filita | Anti-replay window and dedup before spending tokens; forwards fenced as data |
 | Simulated (`internal/canal`) | In process (`Recibir`) | `simulado:<sender>` | In-memory allowlist (empty = nobody) | — | Chunks at the configured limit (4096 by default) | For parity and guard tests only; not a user channel |
 
 ## Common contract (what the battery guarantees)

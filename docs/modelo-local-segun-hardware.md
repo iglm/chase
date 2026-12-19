@@ -15,7 +15,7 @@ chase modelo-local
 
 Orden de Lucas (2026-12-16): desde Telegram Chase debe hacerlo
 igual que en terminal, sin mandar a instalar nada. En cualquier
-canal (Telegram, desktop, terminal, WhatsApp) basta escribir en
+canal (Telegram, desktop, terminal) basta escribir en
 lenguaje natural:
 
 - «¿cuál modelo local me sirve?» — Chase mira la RAM del equipo

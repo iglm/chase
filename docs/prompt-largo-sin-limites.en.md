@@ -16,6 +16,6 @@ Lucas's request (2026-12-15): a huge prompt must be eaten whole and executed; th
 - Provider context per call: handled by chunking.
 - Your API balance and rate limits: if the provider fails mid-way, Chase delivers the parts already executed plus a full extractive pass and says so; it never invents the rest.
 - Memory of the device running Chase.
-- External channels (Telegram/WhatsApp) have their own platform message caps; use desktop or terminal for giant prompts.
+- External channels (Telegram) have their own platform message caps; use desktop or terminal for giant prompts.
 
 Español: [prompt-largo-sin-limites.md](prompt-largo-sin-limites.md)

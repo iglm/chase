@@ -59,7 +59,7 @@ adaptación sigue siempre el mismo filtro:
    embebidos ni registrados, claves solo por entorno/Keystore, estado
    atómico 0600 y fallo cerrado ante rutas o permisos dudosos.
 5. **Opcional de verdad.** Servidor, GemBridge, Gemini, Telegram y
-   WhatsApp son manos o canales opcionales. Quitarlos no amputa a
+   son manos o canales opcionales. Quitarlos no amputa a
    Chase.
 6. **Evidencia antes de anunciar.** Una tecnología se marca
    «integrada» solo con paquete, prueba o dependencia señalable en el

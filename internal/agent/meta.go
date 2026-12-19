@@ -200,6 +200,11 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 		return det("🐶 Chase " + buildinfo.Version + ".")
 	}
 
+	// --- modo reunión local, sin bot ni nube ---
+	if rep, ok := a.meetingAnswer(trim, low); ok {
+		return rep, true
+	}
+
 	// --- modelo local sin fricción, igual que en terminal ---
 	if rep, ok := a.localModelAnswer(trim, low); ok {
 		return rep, true

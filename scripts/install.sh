@@ -85,7 +85,7 @@ EOF
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" 2>/dev/null || true
   echo "Acceso directo creado: busca «Chase» en tu menú de aplicaciones (abre Chase Desktop)."
 fi
-echo "Siguiente paso: chase setup   (instalador guiado: API, Telegram, WhatsApp)"
+echo "Siguiente paso: chase setup   (instalador guiado: modelo, auxiliares, Telegram opcional)"
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *)

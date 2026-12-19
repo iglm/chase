@@ -61,7 +61,7 @@ Adaptation always passes the same filter:
    0600 state and fail-closed behavior on doubtful paths or
    permissions.
 5. **Truly optional.** Server, GemBridge, Gemini, Telegram and
-   WhatsApp are optional hands or channels. Removing them does not
+   are optional hands or channels. Removing them does not
    amputate Chase.
 6. **Evidence before announcing.** A technology is marked
    “integrated” only with a package, test or dependency that can be

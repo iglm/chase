@@ -94,7 +94,7 @@ When it finishes, on any system:
 
 **`chase setup`** → pick a provider (OpenRouter ready, just paste
 the key) → **`chase`** opens the chat · **`chase desktop`** the
-desktop one. Telegram and WhatsApp are optional, never required.
+desktop one. Telegram is optional, never required. Before the large local-model download, guided setup offers auxiliary models based on your RAM.
 Once installed, it updates itself with **`/update`**.
 
 Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md) · On Linux the installer creates the **Chase** launcher in your applications menu and warns if `~/.local/bin` is missing from your PATH; uninstall: `sh ~/.local/share/chase/uninstall.sh` (keeps your configuration and cerebro).
@@ -107,12 +107,12 @@ Per-platform detail: [docs/instalacion.en.md](docs/instalacion.en.md) · On Linu
 
 ## 🧪 Adversarial benchmark: 1,000/1,000
 
-On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.06 deployed; new 0.01–0.06 series, latest release only).
+On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model (7API) and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, no Ollama), 10 categories × 100 cases, plus a **hidden holdout 100/100 on both engines** and 30/30 heavy tasks (500,001-row CSV, 200-page document, 100k-line logs). Where Go computes, searches or aggregates, local matches paid; the 1.5B ceiling is long open-ended generation. Honest status: Linux + Telegram battery-tested; ChaseOS validated in a VM, real hardware pending. Download: [latest release](https://github.com/iglm/chase/releases/latest) (0.07 deployed; new 0.01–0.07 series, latest release only).
 
 
 
 
-## 🚀 What's new in 0.01–0.06 (new series, 0.06 deployed)
+## 🚀 What's new in 0.01–0.07 (new series, 0.07 deployed)
 
 By order of Lucas Mateo Tabares Franco (2026-12-18) the previous releases were deleted and numbering started over: **the Android APK is now published and signed with Chase's stable key (direct download above; if you came from an old APK, uninstall it first because the signature changed), the ISO/ChaseOS is validated in a virtual machine and **untested on real hardware**, and the Termux package already installed successfully on the owner's real OPPO Reno 7a, though it is not tested on every model of every brand: your phone's audit rules over what the guide assumes. Full picture in [docs/ESTADO.en.md](docs/ESTADO.en.md).
 ## 🔓 No censorship of its own: Chase does not limit legal adult content
@@ -160,7 +160,7 @@ The current version is always the badge above and
 [Releases](https://github.com/iglm/chase/releases/latest) — this
 README does not freeze a number that goes stale tomorrow; history
 and per-version notes in [CHANGELOG.en.md](CHANGELOG.en.md)
-> Talking to Chase needs no Telegram or WhatsApp: `chase` opens the terminal chat and `chase desktop` the local desktop chat.
+> Talking to Chase needs no Telegram: `chase` opens the terminal chat and `chase desktop` the local desktop chat.
 
 Installers and the APK
 are published per stable release on
@@ -177,7 +177,7 @@ client stays old without knowing.
 | Deterministic hands at 0 tokens, model only for language and judgment | Its own language model or an API reseller |
 | Markdown brain memory the owner can read and edit | A black box keeping your data on someone else's server |
 | Autonomy with brakes: consequential actions ask first | An autopilot that pays, publishes or deletes alone |
-| Complete without GemBridge, Telegram or WhatsApp | Dependent on a server, GemBridge or Gemini |
+| Complete without GemBridge or Telegram | Dependent on a server, GemBridge or Gemini |
 | MIT open source, installable on humble hardware | A plugin store or an installer with telemetry |
 
 ## Philosophy (non-negotiable)
@@ -283,8 +283,10 @@ client stays old without knowing.
 | Real phone and device diagnosis, 0 tokens (0.06) | Available | [docs/version-0.06.en.md](docs/version-0.06.en.md) |
 | Live conversation thread with token cap (0.06) | Available | [docs/hilo.en.md](docs/hilo.en.md) |
 | Legal adult content with no censorship of its own (0.06) | Available | [docs/sin-filtros-propios.en.md](docs/sin-filtros-propios.en.md) |
+| Local model that downloads in Termux, visible auxiliaries, APK with desktop interface (0.07) | Available | [docs/version-0.07.en.md](docs/version-0.07.en.md) |
+| Local-model budget and local meeting mode with acta (0.07) | Available | [docs/cosecha-modelo-local-reunion.en.md](docs/cosecha-modelo-local-reunion.en.md) |
 | Short Step 1 selector and guided setup that opens by itself (0.05) | Available | [docs/setup.en.md](docs/setup.en.md) |
-| Release history | Up to date (0.06) | [CHANGELOG.en.md](CHANGELOG.en.md) |
+| Release history | Up to date (0.07) | [CHANGELOG.en.md](CHANGELOG.en.md) |
 
 ## What is in the backpack
 
@@ -321,12 +323,12 @@ client stays old without knowing.
   automations and declared voice notes.
 - **Diverse connectors, MCP and CLI**: one registry on desktop, Android, Termux and Linux; say “conectores” and Chase lists what is active on that device at 0 tokens ([docs/conectores-mcp-cli.en.md](docs/conectores-mcp-cli.en.md)).
 - **Safe Binance Spot**: native Go stdlib client, testnet and read-only by default, withdrawals blocked in code; “saldo binance”, “precio binance BTCUSDT” and test orders at 0 tokens ([docs/BINANCE.en.md](docs/BINANCE.en.md)).
-- **Channels**: terminal CLI, local desktop, Telegram with
-  owner-approved pairing, WhatsApp with a fail-closed allowlist
-  and safe shell-free cron. The native Android APK code exists in
-  the repo —chat, Keystore-encrypted settings, Spanish voice and
-  OCR— and the APK is **published and signed with the stable Chase key** (direct download above; uninstall any old APK first, the signature changed)
-  Telegram/WhatsApp.
+- **Channels**: terminal CLI, local desktop, Android APK with
+  the same desktop interface adapted to a phone, Telegram with
+  owner-approved pairing, and safe shell-free cron. The APK is
+  **published and signed with the stable Chase key** (direct
+  download above; uninstall any old APK first, the signature
+  changed).
 - **`/goal`, planner and prompt improver**: persistent planned
   goal, plan engine with dependencies and mandatory evidence,
   and a 0-token request translator. Good planning saves hours.
@@ -422,10 +424,10 @@ recuérdame mañana a las 7 buscar el precio del café
 ## Repository layout
 
 ```
-cmd/chase/     CLI and services (Telegram, WhatsApp, scheduler)
+cmd/chase/     CLI and services (Telegram, scheduler)
 internal/      110 packages: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
-               delegate, gembridge, telegram, whatsapp, updater…
+               delegate, gembridge, telegram, updater…
 android/       native APK code (published, signed with the stable key); same Go binary as libchase.so
 docs/          bilingual ES/EN docs with images and diagrams
 benchmarks/    reproducible harness and raw data
@@ -574,8 +576,7 @@ shell):
 Declared pending items: **the Android APK is published and signed with the stable key** (direct download above; uninstall any old APK first)
 in a virtual machine); Termux already installed successfully on
 the owner's real OPPO Reno 7a and the diagnosis test on that same
-device is still pending, dedicated WhatsApp number for real
-sending, voice/OCR test on the owner's real phone, iPhone
+device is still pending, voice/OCR test on the owner's real phone, iPhone
 designed but not built —needs Mac/Xcode—, locally signed APK
 —no Play Store; Chase depends on no store— and the real
 14-day savings measurement to confirm the yearly projection.

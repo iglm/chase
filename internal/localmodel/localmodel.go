@@ -8,8 +8,12 @@
 package localmodel
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/httpx"
 )
 
 // Model is one tested local model. Sizes and RAM figures come from
@@ -28,9 +34,16 @@ type Model struct {
 	File      string // GGUF file name
 	URL       string // official Qwen GGUF on Hugging Face (Apache-2.0)
 	SizeBytes int64
+	SHA256    string  // official Hugging Face LFS digest
 	MinRAMGB  float64 // total machine RAM recommended
 	PeakRAMMB int     // measured llama-server peak RSS
 	Score     string  // bench result, e.g. "4/5"
+	ParamsB   float64 // billions of parameters
+	Quant     string  // GGUF quantization, e.g. Q4_K_M
+	License   string  // commercial-use license, verified
+	Verified  string  // catalog verification date (YYYY-MM-DD)
+	Freedom   string  // plain-language freedom note
+	Smarts    string  // plain-language intelligence note
 	VerdictES string
 	VerdictEN string
 }
@@ -45,7 +58,7 @@ var Catalog = []Model{
 		ID: "qwen2.5-0.5b-instruct", Name: "Qwen2.5 0.5B (el mínimo)",
 		File:      "qwen2.5-0.5b-instruct-q4_k_m.gguf",
 		URL:       "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
-		SizeBytes: 491400032, MinRAMGB: 2, PeakRAMMB: 646, Score: "4/5",
+		SizeBytes: 491400032, SHA256: "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", MinRAMGB: 2, PeakRAMMB: 646, Score: "4/5", ParamsB: 0.5, Quant: "Q4_K_M", License: "Apache-2.0", Verified: "2026-12-18", Freedom: "licencia comercial clara, sin filtros propios de Chase", Smarts: "rápido; razona peor en tareas largas",
 		VerdictES: "rápido y liviano; ideal para PCs viejos de 2 GB",
 		VerdictEN: "fast and light; ideal for old 2 GB PCs",
 	},
@@ -53,7 +66,7 @@ var Catalog = []Model{
 		ID: "qwen2.5-1.5b-instruct", Name: "Qwen2.5 1.5B (el equilibrio)",
 		File:      "qwen2.5-1.5b-instruct-q4_k_m.gguf",
 		URL:       "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-		SizeBytes: 1117320736, MinRAMGB: 4, PeakRAMMB: 1888, Score: "4/5",
+		SizeBytes: 1117320736, SHA256: "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", MinRAMGB: 4, PeakRAMMB: 1888, Score: "4/5", ParamsB: 1.5, Quant: "Q4_K_M", License: "Apache-2.0", Verified: "2026-12-18", Freedom: "licencia comercial clara, sin filtros propios de Chase", Smarts: "mejor español y juicio que el 0.5B; sigue siendo pequeño",
 		VerdictES: "el equilibrio recomendado para la mayoría",
 		VerdictEN: "the recommended balance for most people",
 	},
@@ -61,11 +74,15 @@ var Catalog = []Model{
 
 // Hardware is what the advisor detected. Zero means "unknown".
 type Hardware struct {
-	RAMGB      float64
-	DiskFreeGB float64
-	CPUs       int
-	OS         string
-	Arch       string
+	RAMGB         float64
+	FreeRAMGB     float64 // available now; 0 = unknown
+	DiskFreeGB    float64
+	CPUs          int
+	OS            string
+	Arch          string
+	GPUName       string  // detected graphics, "" = none/unknown
+	GPUVRAMGB     float64 // dedicated VRAM; 0 = unknown/shared
+	UnifiedMemory bool    // Apple Silicon style shared memory
 }
 
 // Detect reads the machine's real RAM (Linux/Android from
@@ -82,6 +99,19 @@ func Detect() Hardware {
 	if h.RAMGB == 0 {
 		h.RAMGB = platformRAMGB()
 	}
+	h.FreeRAMGB = platformFreeRAMGB()
+	if v := os.Getenv("CHASE_GPU_VRAM_GB"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
+			h.GPUVRAMGB = f
+			if h.GPUName == "" {
+				h.GPUName = "GPU declarada por CHASE_GPU_VRAM_GB"
+			}
+		}
+	}
+	if h.GPUName == "" {
+		h.GPUName, h.GPUVRAMGB = detectGPU()
+	}
+	h.UnifiedMemory = h.OS == "darwin" && h.Arch == "arm64"
 	return h
 }
 
@@ -110,50 +140,149 @@ func (m Model) EnvLines(modelPath string) []string {
 	return []string{
 		"CHASE_PROVIDER=llamacpp",
 		"CHASE_MODEL_CHEAP=" + m.ID,
-		"CHASE_MODEL_CONTEXT_TOKENS=2048",
+		fmt.Sprintf("CHASE_MODEL_CONTEXT_TOKENS=%d", ContextTokensFor(Detect(), m)),
 		"CHASE_LOCAL_MODEL_FILE=" + modelPath,
 	}
 }
 
-// Download fetches the GGUF into dir with a .part file, verifies
-// the exact byte size from the bench catalog, then renames. A
-// complete file already present is reused (no re-download).
+// downloadClient is injectable in tests. Production uses the
+// Android-safe resolver: Termux has no /etc/resolv.conf, and the
+// pure-Go default otherwise dials [::1]:53 and gets connection
+// refused before downloading a single byte (Lucas's Oppo capture,
+// 2026-12-18). httpx falls back to public DNS only in that case.
+var downloadClient = func() *http.Client { return httpx.Client(0) }
+
+var downloadRetryDelay = func(attempt int) time.Duration {
+	return time.Duration(attempt) * 2 * time.Second
+}
+
+func humanDownloadError(err error) error {
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return fmt.Errorf("no pude resolver la dirección de descarga (%s). Revisa que el celular tenga internet y vuelve a escoger el modelo local; Chase reanudará lo que ya haya bajado. Detalle: %w", dnsErr.Name, err)
+	}
+	return fmt.Errorf("no pude descargar el modelo local. Revisa tu conexión y vuelve a escogerlo; Chase reanudará lo que ya haya bajado. Detalle: %w", err)
+}
+
+func verifyModelFile(path string, m Model) error {
+	st, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if st.Size() != m.SizeBytes {
+		return fmt.Errorf("tamaño %d, esperado %d", st.Size(), m.SizeBytes)
+	}
+	if m.SHA256 == "" {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, m.SHA256) {
+		return fmt.Errorf("huella SHA-256 %s, esperada %s", got, m.SHA256)
+	}
+	return nil
+}
+
+// Download fetches the GGUF into dir with a resumable .part file,
+// verifies exact size and the official SHA-256 when catalogued,
+// then renames. A complete verified file already present is
+// reused. Network failures retry with Range resume; a partial
+// file is kept safely for the next attempt and never renamed
+// into place until it verifies.
 func Download(m Model, dir string, progress func(done, total int64)) (string, error) {
+	if err := ValidateDownloadSource(m); err != nil {
+		return "", err
+	}
 	dir = absPath(dir) // M-289: persisted model path must be absolute
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	dst := filepath.Join(dir, m.File)
-	if st, err := os.Stat(dst); err == nil && st.Size() >= m.SizeBytes*9/10 {
+	if err := verifyModelFile(dst, m); err == nil {
 		return dst, nil
 	}
-	client := &http.Client{Timeout: 0} // big file on slow links; no fake deadline
+	part := dst + ".part"
+	var lastErr error
+	for attempt := 1; attempt <= 4; attempt++ {
+		done, err := downloadAttempt(m, part, progress)
+		if err == nil {
+			if verr := verifyModelFile(part, m); verr != nil {
+				// A complete-but-corrupt partial cannot be repaired
+				// by appending; remove only our .part, never dst.
+				if done >= m.SizeBytes {
+					_ = os.Remove(part)
+				}
+				return "", fmt.Errorf("el modelo descargado no verificó (%v); no se usa. Vuelve a escogerlo para descargarlo limpio", verr)
+			}
+			if err := os.Rename(part, dst); err != nil {
+				return "", err
+			}
+			return dst, nil
+		}
+		lastErr = err
+		if attempt < 4 {
+			time.Sleep(downloadRetryDelay(attempt))
+		}
+	}
+	return "", humanDownloadError(lastErr)
+}
+
+func downloadAttempt(m Model, part string, progress func(done, total int64)) (int64, error) {
+	var offset int64
+	if st, err := os.Stat(part); err == nil {
+		offset = st.Size()
+		if offset > m.SizeBytes {
+			_ = os.Remove(part)
+			offset = 0
+		}
+	}
 	req, err := http.NewRequest(http.MethodGet, m.URL, nil)
 	if err != nil {
-		return "", err
+		return offset, err
 	}
 	req.Header.Set("User-Agent", "chase-localmodel")
-	resp, err := client.Do(req)
+	if offset > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+	}
+	resp, err := downloadClient().Do(req)
 	if err != nil {
-		return "", fmt.Errorf("descarga: %w", err)
+		return offset, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("descarga: HTTP %d", resp.StatusCode)
+	if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset == m.SizeBytes {
+		return offset, nil
 	}
-	part := dst + ".part"
-	f, err := os.Create(part)
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return offset, fmt.Errorf("HTTP %d al descargar", resp.StatusCode)
+	}
+	if offset > 0 && resp.StatusCode == http.StatusOK {
+		offset = 0 // server ignored Range: restart cleanly
+	}
+	flags := os.O_CREATE | os.O_WRONLY
+	if offset > 0 {
+		flags |= os.O_APPEND
+	} else {
+		flags |= os.O_TRUNC
+	}
+	f, err := os.OpenFile(part, flags, 0o644)
 	if err != nil {
-		return "", err
+		return offset, err
 	}
-	var done int64
+	done := offset
 	buf := make([]byte, 1<<20)
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
 			if _, werr := f.Write(buf[:n]); werr != nil {
 				f.Close()
-				return "", werr
+				return done, werr
 			}
 			done += int64(n)
 			if progress != nil {
@@ -165,25 +294,16 @@ func Download(m Model, dir string, progress func(done, total int64)) (string, er
 		}
 		if rerr != nil {
 			f.Close()
-			return "", rerr
+			return done, rerr
 		}
 	}
 	if err := f.Close(); err != nil {
-		return "", err
+		return done, err
 	}
-	// Verify against the server-announced length when present;
-	// the catalog size is the bench-measured approximation.
-	expected := m.SizeBytes
-	if resp.ContentLength > 0 {
-		expected = resp.ContentLength
+	if done != m.SizeBytes {
+		return done, fmt.Errorf("descarga incompleta: %d de %d bytes", done, m.SizeBytes)
 	}
-	if done != expected {
-		return "", fmt.Errorf("descarga incompleta: %d de %d bytes (queda %s para reintentar)", done, expected, part)
-	}
-	if err := os.Rename(part, dst); err != nil {
-		return "", err
-	}
-	return dst, nil
+	return done, nil
 }
 
 // Describe renders the simple, non-technical recommendation.
@@ -202,12 +322,11 @@ func Describe(h Hardware, lang string) string {
 		}
 		return fmt.Sprintf("Tu equipo tiene %.1f GB de RAM: muy poco para un modelo local honesto. Usa una clave API (chase setup) o el modo determinista.", h.RAMGB)
 	}
+	b := BudgetFor(h, m)
 	if en {
-		return fmt.Sprintf("Your machine: %.1f GB RAM, %d CPUs. Recommended local model: %s — %s. Download %.0f MB once, then it works offline, no API key, no cost per use. Bench: %s in Spanish.",
-			h.RAMGB, h.CPUs, m.Name, m.VerdictEN, float64(m.SizeBytes)/1e6, m.Score)
+		return fmt.Sprintf("Your machine: %.1f GB RAM, %d CPUs%s. Recommended local model: %s — %s. Download %.0f MB once, then it works offline, no API key, no cost per use. Bench: %s in Spanish. Why this one: file %.0f MB + measured peak %d MB + context %d tokens; memory budget says %s (usable %.1f GB). License %s, verified %s, SHA-256 checked before use. Options: %s",
+			h.RAMGB, h.CPUs, gpuSuffix(h, true), m.Name, m.VerdictEN, float64(m.SizeBytes)/1e6, m.Score, float64(m.SizeBytes)/1e6, m.PeakRAMMB, b.ContextTokens, b.ClassEN(), b.UsableGB, m.License, m.Verified, OptionsText(h, true))
 	}
-	return fmt.Sprintf("Tu equipo: %.1f GB de RAM, %d núcleos. Modelo local recomendado: %s — %s. Descarga de %.0f MB una sola vez y luego trabaja sin internet, sin clave API y sin costo por uso. Prueba real en español: %s.",
-		h.RAMGB, h.CPUs, m.Name, m.VerdictES, float64(m.SizeBytes)/1e6, m.Score)
+	return fmt.Sprintf("Tu equipo: %.1f GB de RAM, %d núcleos%s. Modelo local recomendado: %s — %s. Descarga de %.0f MB una sola vez y luego trabaja sin internet, sin clave API y sin costo por uso. Prueba real en español: %s. Por qué este: archivo de %.0f MB + pico medido de %d MB + contexto de %d tokens; el presupuesto de memoria dice %s (usable %.1f GB). Licencia %s, verificado el %s, huella SHA-256 comprobada antes de usarlo. Opciones: %s%s",
+		h.RAMGB, h.CPUs, gpuSuffix(h, false), m.Name, m.VerdictES, float64(m.SizeBytes)/1e6, m.Score, float64(m.SizeBytes)/1e6, m.PeakRAMMB, b.ContextTokens, b.ClassES(), b.UsableGB, m.License, m.Verified, OptionsText(h, false), AndroidGuide(h))
 }
-
-var _ = time.Now

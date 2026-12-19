@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 끝나면, 어떤 시스템에서든:
 
-**설치하면 안내 설정이 자동으로 열립니다**: 1단계 짧은 화면에는 OpenRouter, 당신의 RAM에 따른 MODELO LOCAL RECOMENDADO POR CHASE, 미리 구성된 7API, 안내형 Custom, "모두 보기" 뒤의 모든 제공자가 들어 있습니다 → **`chase`**는 채팅을, **`chase desktop`**은 데스크톱을 엽니다. Telegram과 WhatsApp은 선택 사항이며 절대 필수가 아닙니다. 설치 후에는 **`/update`**로 스스로 업데이트합니다.
+**설치하면 안내 설정이 자동으로 열립니다**: 1단계 짧은 화면에는 OpenRouter, 당신의 RAM에 따른 MODELO LOCAL RECOMENDADO POR CHASE, 미리 구성된 7API, 안내형 Custom, "모두 보기" 뒤의 모든 제공자가 들어 있습니다 → **`chase`**는 채팅을, **`chase desktop`**은 데스크톱을 엽니다. Telegram과은 선택 사항이며 절대 필수가 아닙니다. 설치 후에는 **`/update`**로 스스로 업데이트합니다.
 
 플랫폼별 상세: [docs/instalacion.md](docs/instalacion.md)
 
@@ -111,19 +111,19 @@ OpenRouter, 당신의 RAM에 따라 Chase가 추천하는 로컬 모델, 미리 
 7API, 안내형 Custom, 그리고 "모두 보기" 뒤에 있는 전체 제공자 목록을 담은
 짧은 화면입니다. "diagnostica mi celular"는 0 토큰으로 기기를 로컬에서
 읽고 정직한 판정과 안전한 개선 계획을 줍니다. 대화의 실은 턴마다 수만
-APK가 이제 공개되어 Chase의 안정 키로 서명되었고(위 직접 다운로드), Android에서는 직접 설치하거나 Termux나 Telegram/WhatsApp을 계속 사용할 수 있으며,
+APK가 이제 공개되어 Chase의 안정 키로 서명되었고(위 직접 다운로드), Android에서는 직접 설치하거나 Termux나 Telegram을 계속 사용할 수 있으며,
 소유자의 실제 OPPO Reno 7a에 이미 성공적으로 설치되었습니다.
 
 ---
 
 ## 🧪 적대적 벤치마크: 1,000/1,000
 
-2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.06 배포됨. 새 시리즈 0.01–0.06, 최신 릴리스만).
+2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.06 배포됨. 새 시리즈 0.01–0.07, 최신 릴리스만).
 
 
 
 
-## 🚀 0.01–0.06 새 기능 (새 시리즈, 0.06 배포됨)
+## 🚀 0.01–0.07 새 기능 (새 시리즈, 0.06 배포됨)
 
 Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭제되고 번호가 다시 시작되었습니다: **Android APK가 이제 공개되어 Chase의 안정 키로 서명되었습니다(위 직접 다운로드. 서명이 바뀌었으니 오래된 APK는 먼저 제거), ISO/ChaseOS는 가상 머신에서 검증되었으며 **실제 하드웨어에서는 테스트되지 않았고**, Termux 패키지는 소유자의 실제 OPPO Reno 7a에 이미 성공적으로 설치되었지만 모든 브랜드의 모든 모델에서 테스트된 것은 아닙니다. 당신의 전화 감사가 가이드의 가정보다 우선합니다. 전체 그림은 [docs/ESTADO.md](docs/ESTADO.md)。
 ---
@@ -144,7 +144,7 @@ Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭�
 
 **Chase는 서버에도 GemBridge에도 Gemini에도 의존하지 않는다.** 완전히 홀로 일하고, 잦은 일은 오프라인으로, 당신의 PC, 서버, 전화에서 돈다. GemBridge는 큰 위탁을 위한 **선택적** 외부 손이다; 없으면 Chase는 똑같이 계속되고 위탁은 기다린다.
 
-> Chase와 말하는 데 Telegram도 WhatsApp도 필요 없다: `chase`가 터미널 채팅을 열고 `chase desktop`가 로컬 데스크톱을 연다.
+> Chase와 말하는 데 Telegram도도 필요 없다: `chase`가 터미널 채팅을 열고 `chase desktop`가 로컬 데스크톱을 연다.
 
 현행 버전은 항상 위 배지와 [Releases](https://github.com/iglm/chase/releases/latest)의 것이다 —이 README는 내일 낡을 숫자를 얼리지 않는다—; 이력과 버전별 노트는 [CHANGELOG.md](CHANGELOG.md)에 있다. 설치 프로그램과 APK는 안정 버전마다 [Releases](https://github.com/iglm/chase/releases)에 공개된다; 이미 설치된 Chase는 `/update`로 업데이트한다 —SHA-256 체크섬 검증, 이전 버전 백업, 체크섬이 없으면 설치하지 않음— 어떤 고객도 모르는 새 낡지 않도록.
 
@@ -203,7 +203,7 @@ Lucas Mateo Tabares Franco의 명령(2026-12-18)으로 이전 릴리스는 삭�
 - **매일 사용**: snooze 있는 알림, 노트, 목록과 할 일, `.ics` 내보내기 있는 로컬 일정표, 문서, 프로젝트 모드, **결코 홀로 보내지 않는** 로컬 메일, shell 없는 안전 자동화, 선언된 음성 노트.
 - **다양한 커넥터, MCP, CLI**: desktop, Android, Termux, Linux에서 단일 등록부; «커넥터»라고 말하면 Chase가 0 tokens로 그 장비에서 활성인 것을 나열한다 ([docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)).
 - **안전한 Binance Spot**: 네이티브 Go stdlib 클라이언트, 기본 testnet과 읽기 전용, 출금은 코드에서 막힘; «saldo binance», «precio binance BTCUSDT», 시험 주문은 0 tokens ([docs/BINANCE.md](docs/BINANCE.md)).
-- **채널**: CLI, 네이티브 Android APK —채팅, Keystore 암호화 설정, 전화 속 스페인어 음성과 OCR—, 소유자 승인 페어링 있는 Telegram, 닫혀 실패하는 allowlist WhatsApp, shell 없는 안전 cron.
+- **채널**: CLI, 네이티브 Android APK —채팅, Keystore 암호화 설정, 전화 속 스페인어 음성과 OCR—, 소유자 승인 페어링 있는 Telegram, 닫혀 실패하는 allowlist shell 없는 안전 cron.
 - **`/goal`, 계획자, 프롬프트 개선자**: 계획된 지속 목표, 의존성과 의무 증거 있는 계획 엔진, 0 tokens 부탁 자동번역. 좋은 계획은 시간을 아낀다.
 - **GemBridge 통한 Gemini 선택 위임**: 계약 `chase-gembridge-v1`, 원자 lease와 heartbeat 있는 위탁, 증거와 해시 있는 납품, Chase에서 기계 검증. 생산자 ≠ 검증자. [docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md)
 
@@ -262,10 +262,10 @@ recuérdame mañana a las 7 buscar el precio del café
 ## 저장소 구조
 
 ```
-cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
+cmd/chase/     CLI y servicios (Telegram, scheduler)
 internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
-               delegate, gembridge, telegram, whatsapp, updater…
+               delegate, gembridge, telegram, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so
 docs/          documentación bilingüe ES/EN con imágenes y diagramas
 benchmarks/    arnés y datos crudos reproducibles
@@ -317,7 +317,7 @@ Chase는 SHA-256으로 검증된 자체 엔진으로 당신의 RAM에 맞는 로
 
 자체 주제 필터도 설교도 없다: 어떤 주제든 당신이 고른 모델로 흐른다; 자체 한계는 운영적인 것뿐 (비밀, 파괴적/중대한 것에 대한 확인, anti-SSRF, 숨은 shell 없음)이고 제공자/모델이 거부하는 것은 그 결정으로 선언되며 위장되지 않는다: [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
 
-선언된 보류, 위장 없음: 실제 전송을 위한 자체 WhatsApp 번호, 소유자 실제 전화에서 음성/OCR 시험, 설계됐지만 구축되지 않은 iPhone —Mac/Xcode를 요구함—, 로컬 키로 서명된 APK —Play Store가 아님; Chase는 어떤 가게에도 의존하지 않음—, 연간 전망을 확인할 14일 실제 절약 측정. 저장소 가지치기 감사: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
+선언된 보류, 위장 없음: 실제 전송을 위한 자체 번호, 소유자 실제 전화에서 음성/OCR 시험, 설계됐지만 구축되지 않은 iPhone —Mac/Xcode를 요구함—, 로컬 키로 서명된 APK —Play Store가 아님; Chase는 어떤 가게에도 의존하지 않음—, 연간 전망을 확인할 14일 실제 절약 측정. 저장소 가지치기 감사: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
 
 ## Chase 후원
 

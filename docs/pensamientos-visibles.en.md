@@ -2,7 +2,7 @@
 
 Owner order, 2026-12-16: "I like it to show me the reasoning so
 one can see the thoughts." Chase shows its thoughts at the end of
-every reply — Telegram, desktop, terminal and WhatsApp — in a
+every reply — Telegram, desktop, terminal and — in a
 separate block that never mixes into the answer itself:
 
 ```text

@@ -3,7 +3,7 @@
 [Español](manos-locales.md)
 
 Chase lives where you install it — computer or phone — with safe
-local hands, independent of Telegram, WhatsApp, any server or
+local hands, independent of Telegram, any server or
 GemBridge. Deterministic work costs 0 tokens.
 
 ## Permissions (three tiers)

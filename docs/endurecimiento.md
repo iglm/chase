@@ -20,7 +20,7 @@ sin servidor y se usa hablando natural? Si no, no entra.
 | Esquema viejo rompe binario nuevo | `schema_version` en archivos de estado y migración automática no destructiva desde el formato anterior |
 | Inyección indirecta en web/PDF/memoria | El contenido citado entra como **datos no confiables, nunca instrucciones**; órdenes disfrazadas dentro de una página se ignoran como instrucción |
 | Cron sin shell pero con parámetros | Validación de payload: un trabajo no programa otro, sin `../`, fetch solo a URLs públicas (anti-SSRF) |
-| Pairing Telegram / replay WhatsApp | Límite de intentos de pairing por ID con expiración; ventana de timestamp y deduplicación en webhook |
+| Pairing Telegram / replay | Límite de intentos de pairing por ID con expiración; ventana de timestamp y deduplicación en webhook |
 | Reintentos en cadena queman tiempo/saldo | Backoff corto entre respaldos y circuit breaker por proveedor; 400 no recorre la cadena |
 | Deriva de memoria | Ponderación por tipo/frescura: índice y temas pesan más que diarios viejos; tope de tamaño por archivo |
 | Referencias ambiguas («y eso?») | Registro de últimos artefactos del hilo: último enlace, PDF, tarea y cron, a 0 tokens |
@@ -37,7 +37,7 @@ sin servidor y se usa hablando natural? Si no, no entra.
 - Sin servidor y sin GemBridge Chase sigue completo; GemBridge y
   Gemini son manos opcionales para tareas grandes.
 - Sin comandos que aprender: intención natural en Telegram,
-  WhatsApp, CLI y APK.
+ , CLI y APK.
 - Sin dependencias nuevas: Go, biblioteca estándar, un binario.
 - Instaladores/APK no se recompilan en cada cambio; se empaqueta
   por versiones estables.

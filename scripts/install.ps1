@@ -1,6 +1,6 @@
 # Chase installer for Windows (PowerShell). No Python needed.
 # After this: `chase setup` once, then just `chase` (terminal chat)
-# or `chase desktop`. Telegram/WhatsApp are optional, never required.
+# or `chase desktop`. Telegram is optional, never required.
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 if (-not [Environment]::Is64BitOperatingSystem) { throw "Chase para Windows necesita Windows de 64 bits." }
@@ -49,7 +49,7 @@ foreach ($Dir in @([Environment]::GetFolderPath("Desktop"),
   $Lnk.TargetPath = Join-Path $Dest "chase.exe"
   $Lnk.Arguments = "desktop"
   $Lnk.WorkingDirectory = $Dest
-  $Lnk.Description = "Chase - chat local, sin Telegram ni WhatsApp"
+  $Lnk.Description = "Chase - chat local, sin Telegram"
   $Lnk.Save()
 }
 Write-Host "Chase instalado en $Dest\chase.exe (acceso directo Chase en el Escritorio)"

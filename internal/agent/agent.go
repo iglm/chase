@@ -869,6 +869,16 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := plataformaAnswer(msg); ok {
 		return rep, nil
 	}
+	// Capacidad propia y tareas programadas antes de la web:
+	// «consulta pueedes hacer cronjobs» nunca va al buscador.
+	if rep, ok := a.capabilityScheduleAnswer(msg); ok {
+		return rep, nil
+	}
+	// Modo reunión local antes de la web: «busca en reuniones»
+	// es memoria local, nunca búsqueda en internet.
+	if rep, ok := a.meetingAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
+		return rep, nil
+	}
 	// La ruta local también lleva hilo: «busca lo mismo» se
 	// expande contra el tema anterior antes de buscar.
 	if rep, ok := a.busquedaVivaAnswer(sess.Expand(msg)); ok {

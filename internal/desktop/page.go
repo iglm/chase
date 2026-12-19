@@ -318,6 +318,48 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{
 animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 @media(max-width:820px){#btnFilita,#btnMemoria,#btnArchivos,#btnPresupuesto,#btnNotas,#btnGrafo{display:none}
 .centro-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
+
+/* ---------- APK Android: misma interfaz desktop, adaptada al celular ---------- */
+.mobile-sections{display:none}
+.android-native{display:none}
+body.android .android-native{display:block}
+@media(max-width:820px){
+ header{padding:calc(8px + env(safe-area-inset-top)) 10px 8px;flex-wrap:wrap}
+ header .brand{min-width:0;flex:1 1 auto}
+ header .brand b{font-size:18px;white-space:nowrap}
+ #salud{order:5;max-width:100%}
+ #btnPaleta{display:none}
+ aside{width:min(88vw,320px);flex-basis:min(88vw,320px);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+ #inspector{width:min(92vw,340px);flex-basis:min(92vw,340px)}
+ .mobile-sections{display:block}
+ main{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+ #titulo{font-size:20px}
+ #estado{font-size:13px}
+ #estadoVivo{gap:6px}
+ .ev{flex:1 1 46%;min-width:0}
+ #accionesRapidas{grid-template-columns:1fr 1fr}
+ .grid{grid-template-columns:1fr 1fr}
+ .primer-grid{grid-template-columns:1fr}
+ .centro-grid,.conn-grid{grid-template-columns:1fr}
+ .centro-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+ .tools input,.tools select{min-width:0!important;flex:1 1 160px}
+ dialog{width:94vw;max-height:88dvh;overflow-y:auto;padding:18px}
+ #composer{padding:8px}
+ .crow{gap:6px}
+ .crow .cbtn{padding:8px 9px}
+ #enviar{flex:1 1 120px;padding:11px 16px}
+ #cuenta{width:100%;order:5}
+ table.datos{display:block;overflow-x:auto}
+ .msg{max-width:98%;padding:12px 13px}
+}
+@media(max-width:430px){
+ .grid{grid-template-columns:1fr}
+ #accionesRapidas{grid-template-columns:1fr 1fr}
+ .qa{padding:11px}
+ .qa kbd{display:none}
+ #btnNuevo{padding:8px 10px}
+ #salud{display:none}
+}
 </style></head><body>
 <a class="skip" href="#contenido">Saltar a la conversación</a>
 <a class="skip" href="#side">Saltar a la lista de chats</a>
@@ -386,6 +428,33 @@ animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-be
 <button data-q="estado de campo">🌱 Trabajo de campo</button>
 <button data-q="estado trading">📈 Trading</button>
 </div></div>
+
+<div class="mobile-sections"><h2>Secciones</h2><div class="side-actions">
+<button data-target="btnGrafo">🕸 Grafo</button>
+<button data-target="btnTools">🧰 Herramientas</button>
+<button data-target="btnFilita">🧭 Filita</button>
+<button data-target="btnMemoria">🧠 Memoria</button>
+<button data-target="btnArchivos">🗂 Archivos</button>
+<button data-target="btnPresupuesto">🎟 Presupuesto</button>
+<button data-target="btnConn">🔌 Conectores</button>
+<button data-target="btnStatus">📊 Estado</button>
+<button data-target="btnNotas">📓 Notas</button>
+<button data-target="btnPaleta">⌘ Comandos</button>
+<button data-target="btnExportar">⬇ Exportar</button>
+<button data-target="btnPanel">📌 Panel</button>
+<button data-target="btnAjustes">⚙️ Ajustes</button>
+<button data-target="btnAyuda">❓ Ayuda</button>
+</div></div>
+<div class="android-native"><h2>En este teléfono</h2><div class="side-actions">
+<button id="androidConfigurar">⚙️ Configurar</button>
+<button id="androidEstado">📊 Estado</button>
+<button id="androidServicio">Telegram/cron</button>
+<button id="androidHablar">🎙 Hablar</button>
+<button id="androidEscuchar">🔊 Escuchar</button>
+<button id="androidFoto">📷 Leer foto</button>
+<button id="androidAhorro">Ahorro 14 días</button>
+<button id="androidGrafo">🕸 Grafo nativo</button>
+</div><p class="sub">La interfaz es la misma de Windows; estos botones usan la voz, la foto y los ajustes propios del teléfono.</p></div>
 <div id="tokens">Sesión desktop: <b id="tokTotal">0</b> tokens de modelo.<br>Lo local y determinístico no gasta nada.</div>
 </aside>
 <main id="contenido" tabindex="-1">
@@ -632,7 +701,7 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <button class="bigbtn" id="inspConectores">🔌 Conectores</button>
 <button class="bigbtn" id="inspNotas">📓 Abrir mis notas</button>
 <button class="bigbtn" id="inspGrafo">🕸 Ver grafo</button>
-<p class="sub">El panel lee el estado real de este Chase en tu computador. Nunca muestra claves.</p>
+<p class="sub">El panel lee el estado real de este Chase en tu equipo. Nunca muestra claves.</p>
 </aside>
 </div></div>
 <div id="scrim" aria-hidden="true"></div>
@@ -645,11 +714,11 @@ solo entra cuando hace falta redactar o razonar, y cada respuesta dice su ruta y
 <p><b>Botones de arriba:</b> nuevo chat paralelo, grafo de tu conocimiento, herramientas, conectores,
 estado y saldo, tema claro/oscuro y tamaño de letra.</p>
 <p><b>Chats paralelos:</b> varios temas al tiempo sin cruzarse; el punto verde avisa respuestas nuevas y
-puedes renombrar ✏️ o borrar 🗑 cada chat paralelo. Los canales (Telegram, WhatsApp, terminal) aquí
+puedes renombrar ✏️ o borrar 🗑 cada chat paralelo. Los canales (Telegram y terminal) aquí
 son solo visualización.</p>
 <p><b>Atajos:</b> <kbd>Enter</kbd> envía · <kbd>Shift</kbd>+<kbd>Enter</kbd> baja de línea ·
 <kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel · <kbd>Alt</kbd>+<kbd>D</kbd> dosis · <kbd>Alt</kbd>+<kbd>C</kbd> cuentas · <kbd>Alt</kbd>+<kbd>Q</kbd> preguntar · <kbd>Alt</kbd>+<kbd>B</kbd> buscar · <kbd>Alt</kbd>+<kbd>S</kbd> lista de chats · <kbd>Alt</kbd>+<kbd>T</kbd> tema · <kbd>Alt</kbd>+<kbd>F</kbd> filita · <kbd>Alt</kbd>+<kbd>H</kbd> herramientas · <kbd>Alt</kbd>+<kbd>M</kbd> memoria · <kbd>Alt</kbd>+<kbd>A</kbd> archivos · <kbd>Alt</kbd>+<kbd>U</kbd> presupuesto · ←/→ entre pestañas del centro · <kbd>Ctrl</kbd>+<kbd>/</kbd> esta ayuda · <kbd>Esc</kbd> cierra paneles. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra o pega un archivo de texto para adjuntarlo. La tira superior muestra proveedor, modelo, presupuesto del día, tokens y la ruta de la última respuesta.</p>
-<p><b>Privacidad:</b> esta pantalla solo escucha en tu propio computador (127.0.0.1) y pide un token
+<p><b>Privacidad:</b> esta pantalla solo escucha en tu propio equipo (127.0.0.1) y pide un token
 secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Entendido, a trabajar</button></form>
 </dialog>
@@ -682,13 +751,27 @@ secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</
 const TOKEN='__TOKEN__';
 let active='desktop:local',chats={},pending={},unread={},localMsgs={},fuerte=false,tokSesion=0,view='chat';
 let pins=new Set();try{pins=new Set(JSON.parse(localStorage.getItem('chase-pins')||'[]'))}catch(e){}
-let adjuntos=[],ultimoUser={},abortActual=null,prefs={enter:true,cards:true,compacto:false,contraste:false,movimiento:false,tema:''};
+let adjuntos=[],ultimoUser={},ultimaRespuesta='',abortActual=null,prefs={enter:true,cards:true,compacto:false,contraste:false,movimiento:false,tema:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('chase-prefs')||'{}'))}catch(e){}
 function guardarPrefs(){try{localStorage.setItem('chase-prefs',JSON.stringify(prefs))}catch(e){}}
 const $=id=>document.getElementById(id);
+const ANDROID=window.ChaseAndroid||null;
 const log=$('log'),m=$('m');
 async function api(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Chase-Token':TOKEN,'Content-Type':'application/json'},opt.headers||{});
 const r=await fetch(path,opt);if(!r.ok)throw new Error(await r.text());return r.json()}
+
+async function guardarDescarga(name,blob){
+ if(ANDROID&&ANDROID.saveBase64File){
+  const bytes=new Uint8Array(await blob.arrayBuffer());let bin='';
+  for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));
+  ANDROID.saveBase64File(name,btoa(bin),blob.type||'application/octet-stream');return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function copiarTexto(t){
+ if(ANDROID&&ANDROID.copyText){ANDROID.copyText(t);return}
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Copiado.'),
+  ()=>toast('El navegador no dejó copiar.'));
+ else toast('Este navegador no dejó copiar.')}
 function esc(t){const d=document.createElement('div');d.textContent=t||'';
 return d.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 document.querySelectorAll('.skip').forEach(a=>a.addEventListener('click',()=>{
@@ -816,7 +899,8 @@ function syncComposer(){const ro=!!(chats[active]&&chats[active].readonly);
  m.placeholder=ro?'Este canal es solo visualización en desktop. Crea un chat paralelo para hablar aquí.'
  :'Escríbele a Chase… (Enter envía · Shift+Enter baja de línea)'}
 /* ---------- messages ---------- */
-function add(t,cls,meta){const d=document.createElement('div');d.className='msg '+cls;
+function add(t,cls,meta){if(cls==='chase'&&t&&!t.startsWith('Chase está trabajando')){ultimaRespuesta=t;if(ANDROID&&ANDROID.setLastAnswer)ANDROID.setLastAnswer(t)}
+ const d=document.createElement('div');d.className='msg '+cls;
  const body=document.createElement('div');body.innerHTML=cls==='chase'?md(t):esc(t);d.appendChild(body);
  const bar=document.createElement('div');bar.className='meta';
  if(meta){const rm=String(meta).match(/^ruta (\S+)\s*·?\s*(.*)$/);
@@ -825,12 +909,12 @@ function add(t,cls,meta){const d=document.createElement('div');d.className='msg 
    if(rm[2]){const s=document.createElement('span');s.textContent='🎟 '+rm[2];bar.appendChild(s)}}
   else{const s=document.createElement('span');s.textContent=meta;bar.appendChild(s)}}
  const cp=document.createElement('button');cp.className='copybtn';cp.textContent='📋 Copiar';
- cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>toast('Copiado.'),
-  ()=>toast('El navegador no dejó copiar.'))};
+ cp.onclick=()=>copiarTexto(t);
  bar.appendChild(cp);
- if(cls==='chase'&&window.speechSynthesis){const sp=document.createElement('button');
+ if(cls==='chase'&&(ANDROID||window.speechSynthesis)){const sp=document.createElement('button');
   sp.className='copybtn';sp.textContent='🔊 Escuchar';
-  sp.onclick=()=>{speechSynthesis.cancel();
+  sp.onclick=()=>{if(ANDROID&&ANDROID.speak){ANDROID.speak(t);return}
+   speechSynthesis.cancel();
    const u=new SpeechSynthesisUtterance(t.replace(/[#*>|]/g,' '));u.lang='es-CO';speechSynthesis.speak(u)};
   bar.appendChild(sp)}
  if(cls==='me'){const ed=document.createElement('button');ed.className='copybtn';
@@ -886,6 +970,11 @@ async function send(q){q=(q||'').trim();
   else{wait.remove();unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:t,cls:'chase'})}}
  clearInterval(reloj);pending[id]--;if(pending[id]<=0)delete pending[id];
  loadList();cargarStatus();m.focus()}
+
+window.chaseAndroidSend=q=>send(q);
+window.chaseAndroidSetComposer=t=>{m.value=t||'';cuenta();m.focus()};
+window.chaseAndroidAdd=t=>{show('chat');add(t,'chase')};
+window.chaseAndroidToast=t=>toast(t);
 /* ---------- quick action cards: real prompts ---------- */
 const CARDS=[
  ['🧰','Herramientas locales','Todo lo que hace a 0 tokens','@centro:herramientas'],
@@ -945,7 +1034,9 @@ $('btnFuerte').onclick=()=>{fuerte=!fuerte;$('btnFuerte').classList.toggle('on',
  $('btnFuerte').setAttribute('aria-pressed',fuerte?'true':'false');
  toast(fuerte?'Modelo fuerte activado para tus mensajes.':'Modelo diario otra vez.')};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR){$('btnMic').disabled=true;$('btnMic').title='Este navegador no ofrece dictado por voz.';$('btnMic').style.opacity=.5}
+if(ANDROID&&ANDROID.startVoice){$('btnMic').disabled=false;$('btnMic').title='Dictar con la voz de este teléfono';
+ $('btnMic').onclick=()=>ANDROID.startVoice()}
+else if(!SR){$('btnMic').disabled=true;$('btnMic').title='Este navegador no ofrece dictado por voz.';$('btnMic').style.opacity=.5}
 else{let rec=null;
  $('btnMic').onclick=()=>{if(rec){rec.stop();return}
   rec=new SR();rec.lang='es-CO';rec.interimResults=false;
@@ -1392,9 +1483,8 @@ async function descargarArchivo(path,name){try{
  const r=await fetch('/api/archivos/descargar?path='+encodeURIComponent(path),
   {headers:{'X-Chase-Token':TOKEN}});
  if(!r.ok)throw new Error(await r.text());
- const blob=await r.blob();const a=document.createElement('a');
- a.href=URL.createObjectURL(blob);a.download=name;a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Archivo descargado: '+name)}
+ const blob=await r.blob();await guardarDescarga(name,blob);
+ toast(ANDROID?'Archivo guardado en Descargas: '+name:'Archivo descargado: '+name)}
  catch(e){toast('No pude descargar: '+e)}}
 async function cargarArchivos(){const q=$('arcBuscar').value.trim(),ext=$('arcExt').value;
  try{const j=await api('/api/archivos'+(q||ext?'?':'')+(q?'q='+encodeURIComponent(q):'')+
@@ -1553,11 +1643,9 @@ $('inspGrafo').onclick=()=>abrirGrafo();
 async function exportarChat(id,title){try{
  const r=await fetch('/api/export?id='+encodeURIComponent(id),{headers:{'X-Chase-Token':TOKEN}});
  if(!r.ok)throw new Error(await r.text());
- const blob=await r.blob();const a=document.createElement('a');
- a.href=URL.createObjectURL(blob);
- a.download='chase-'+(title||'chat').replace(/[^\wáéíóúñ -]/gi,'')+'.md';
- a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- toast('Chat descargado en Markdown.')}catch(e){toast('No pude exportar: '+e)}}
+ const blob=await r.blob();
+ await guardarDescarga('chase-'+(title||'chat').replace(/[^\wáéíóúñ -]/gi,'')+'.md',blob);
+ toast(ANDROID?'Chat guardado en Descargas en Markdown.':'Chat descargado en Markdown.')}catch(e){toast('No pude exportar: '+e)}}
 $('btnExportar').onclick=()=>exportarChat(active,chats[active]?chats[active].title:'chat');
 /* ---------- notas del cerebro ---------- */
 let notaActual=null;
@@ -1762,6 +1850,25 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargarSta
 window.addEventListener('online',()=>{salud();cargarStatus();toast('Conexión de vuelta.')});
 window.addEventListener('offline',()=>toast('Sin conexión: lo local de Chase sigue trabajando.'));
 
+
+document.querySelectorAll('[data-target]').forEach(b=>b.onclick=()=>{
+ const target=$(b.dataset.target);cerrarSideMovil();if(target)target.click()});
+if(ANDROID){
+ document.body.classList.add('android');
+ const brandSmall=document.querySelector('header .brand small');
+ if(brandSmall)brandSmall.textContent='Local en tu teléfono · lo frecuente cuesta 0 tokens';
+ const servicio=$('androidServicio');
+ const pintarServicio=on=>{servicio.textContent=on?'⏹ Telegram/cron':'Telegram/cron'};
+ pintarServicio(!!(ANDROID.serviceOn&&ANDROID.serviceOn()));
+ $('androidConfigurar').onclick=()=>ANDROID.openSettings();
+ $('androidEstado').onclick=()=>{cerrarSideMovil();send('/status')};
+ $('androidServicio').onclick=()=>pintarServicio(!!ANDROID.toggleService());
+ $('androidHablar').onclick=()=>ANDROID.startVoice();
+ $('androidEscuchar').onclick=()=>ANDROID.speak(ultimaRespuesta||'');
+ $('androidFoto').onclick=()=>ANDROID.pickPhoto();
+ $('androidAhorro').onclick=()=>{cerrarSideMovil();send('/ahorro14')};
+ $('androidGrafo').onclick=()=>ANDROID.showGraph();
+}
 loadList().then(()=>openChat(active));cuenta();
 setInterval(()=>{if(!document.hidden&&!$('buscar').value)loadList()},15000);
 </script>

@@ -2,12 +2,17 @@
 
 [Español](android.md) · [English](android.en.md)
 
-Chase también vive en el teléfono como **app Android nativa**, sin
+Chase también vive en el teléfono como **app Android**, sin
 Termux, sin servidor y sin comandos que aprender. El binario Go
-real de Chase va embebido en el APK (`libchase.so`, arm64-v8a: los teléfonos reales)
-y la interfaz Java lo ejecuta en el propio teléfono: la memoria
-cerebro, el ledger de tokens, los encargos y el cron viven en el
-almacenamiento privado de la app.
+real de Chase va embebido en el APK (`libchase.so`, arm64-v8a: los
+teléfonos reales) y la app muestra **la misma interfaz desktop de
+Windows adaptada a pantalla de celular**: mismo diseño, mismas
+secciones y capacidades visibles, con una sección «En este
+teléfono» dentro de la misma barra lateral para configurar, estado,
+Telegram/cron, hablar, escuchar, leer foto, ahorro de 14 días y
+grafo nativo. No hay una interfaz paralela. La memoria cerebro, el
+ledger de tokens, los encargos y el cron viven en el almacenamiento
+privado de la app.
 
 ## Instalar
 
@@ -19,7 +24,7 @@ publicado junto al APK.
 
 ## Usar
 
-1. Abre Chase y toca **Configurar**: clave OpenRouter (recomendado) u oficial/local, token de tu bot
+1. Abre Chase; verás la misma interfaz desktop adaptada al celular. En la barra lateral, sección **En este teléfono**, toca **Configurar**: clave OpenRouter (recomendado) u oficial/local, token de tu bot
    propio de Telegram (BotFather) y tu ID numérico de dueño. Las
    claves se guardan **cifradas con el Keystore de Android** y solo
    entran al proceso de Chase; sin clave de modelo responde determinista
@@ -82,4 +87,4 @@ clave/cuenta, sin rotar ni evadir cuotas.
 
 ## Voz, OCR y ahorro en el teléfono
 
-Botones **🎙 Hablar** (dictado del sistema, en el dispositivo cuando el teléfono lo ofrece), **🔊 Escuchar** (lectura local), **📷 Leer foto** (OCR Tesseract en el teléfono cuando su payload viene empaquetado en la versión estable; sin motor se declara y la foto no sale del teléfono) y **Ahorro 14 días** (medición real del ledger). Diseño, límites honestos y por qué no ML Kit en este build: [voz-ocr-android.md](voz-ocr-android.md) · [medicion-ahorro.md](medicion-ahorro.md).
+En la misma interfaz, sección **En este teléfono**: **🎙 Hablar** (dictado del sistema, en el dispositivo cuando el teléfono lo ofrece), **🔊 Escuchar** (lectura local), **📷 Leer foto** (OCR Tesseract en el teléfono cuando su payload viene empaquetado en la versión estable; sin motor se declara y la foto no sale del teléfono) y **Ahorro 14 días** (medición real del ledger). Diseño, límites honestos y por qué no ML Kit en este build: [voz-ocr-android.md](voz-ocr-android.md) · [medicion-ahorro.md](medicion-ahorro.md).

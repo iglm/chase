@@ -33,7 +33,7 @@ audio o fotos a un modelo por defecto.
 - Límites honestos: calidad e idioma offline dependen del teléfono
   y del fabricante; sin servicio de voz o sin paquete de español,
   Chase lo dice en lenguaje claro y pide escribirlo. La nota de voz
-  de Telegram/WhatsApp sigue existiendo (transcripción STT por API,
+  de Telegram sigue existiendo (transcripción STT por API,
   cobrada por minuto y declarada); el dictado del APK es la vía
   gratis cuando tienes el teléfono en la mano.
 

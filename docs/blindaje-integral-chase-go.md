@@ -47,7 +47,7 @@ lista permitida y umbral autoajustado.
 ## Límites honestos
 
 Los paquetes quedan probados como biblioteca; el cableado completo
-en el flujo de mensajes (ráfaga en Telegram/WhatsApp, deshacer sobre
+en el flujo de mensajes (ráfaga en Telegram, deshacer sobre
 planes/notas, GC programado, puente híbrido en vivo) entra en la
 siguiente tanda para no pisar la misión del motor de planes que
 corre en paralelo sobre `internal/agent`. Prueba en teléfono real

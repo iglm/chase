@@ -84,7 +84,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 Ao terminar, em qualquer sistema:
 
-**A configuração guiada abre-se sozinha ao instalar**: ecrã curto do Passo 1 com OpenRouter, MODELO LOCAL RECOMENDADO POR CHASE segundo a tua RAM, 7API pré-configurado, Custom guiado e todos os fornecedores atrás de «ver todos» → **`chase`** abre o chat · **`chase desktop`** o ambiente de trabalho. Telegram e WhatsApp são opcionais, nunca requisito. Já instalado, atualiza-se sozinho com **`/update`**.
+**A configuração guiada abre-se sozinha ao instalar**: ecrã curto do Passo 1 com OpenRouter, MODELO LOCAL RECOMENDADO POR CHASE segundo a tua RAM, 7API pré-configurado, Custom guiado e todos os fornecedores atrás de «ver todos» → **`chase`** abre o chat · **`chase desktop`** o ambiente de trabalho. Telegram e são opcionais, nunca requisito. Já instalado, atualiza-se sozinho com **`/update`**.
 
 Detalhe por plataforma: [docs/instalacion.md](docs/instalacion.md)
 
@@ -108,25 +108,25 @@ for ilegal são sempre recusados, e o destrutivo ou consequente pede a
 confirmação do dono. Esta política não deve ser revertida sem a palavra
 expressa do dono: [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
 
-Estado atual 0.06: a configuração guiada abre-se sozinha ao instalar,
+Estado atual 0.07: a configuração guiada abre-se sozinha ao instalar,
 o Passo 1 é um ecrã curto com OpenRouter, o modelo local recomendado
 pelo Chase segundo a tua RAM, 7API pré-configurado, Custom guiado e a
 lista completa de fornecedores atrás de «ver todos»; «diagnostica mi
 celular» lê o teu aparelho localmente com 0 tokens e dá um veredicto
 honesto com plano seguro; o fio da conversa mantém-se sem queimar
-dezenas de milhares de tokens por turno; o APK já está publicado e assinado com a chave estável do Chase (download direto acima), no Android podes instalá-lo direto ou seguir com Termux ou Telegram/WhatsApp, e o Termux já se instalou com sucesso no OPPO Reno 7a
+dezenas de milhares de tokens por turno; o APK já está publicado e assinado com a chave estável do Chase (download direto acima), no Android podes instalá-lo direto ou seguir com Termux ou Telegram, e o Termux já se instalou com sucesso no OPPO Reno 7a
 real do dono.
 
 ---
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.06 implantado; série nova 0.01–0.06, só a última release).
+Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.06 implantado; série nova 0.01–0.07, só a última release).
 
 
 
 
-## 🚀 Novidades 0.01–0.06 (série nova, 0.06 implantado)
+## 🚀 Novidades 0.01–0.07 (série nova, 0.06 implantado)
 
 Por ordem de Lucas Mateo Tabares Franco (2026-12-18) as releases anteriores foram apagadas e a numeração recomeçou: **o APK Android já está publicado e assinado com a chave estável do Chase (download direto acima; desinstala primeiro um APK antigo, porque a assinatura mudou), a ISO/ChaseOS está validada em máquina virtual e **sem provar em hardware real**, e o pacote Termux já se instalou com sucesso no OPPO Reno 7a real do dono, embora não esteja provado em cada modelo de cada marca: a auditoria do teu telefone manda sobre o que o guia supõe. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
 ---
@@ -147,7 +147,7 @@ Um agente pesado mete o histórico completo em cada turno, carrega todas as skil
 
 **O Chase não depende de servidor, de GemBridge nem de Gemini.** Funciona completo e sozinho, offline no frequente, no teu PC, no teu servidor ou no teu telefone. O GemBridge é uma mão externa **opcional** para encomendas grandes; se não estiver, o Chase continua igual e a encomenda espera.
 
-> Falar com o Chase não requer Telegram nem WhatsApp: `chase` abre o chat no terminal e `chase desktop` o de escritório local.
+> Falar com o Chase não requer Telegram nem: `chase` abre o chat no terminal e `chase desktop` o de escritório local.
 
 A versão vigente é sempre a do badge acima e de [Releases](https://github.com/iglm/chase/releases/latest) —este README não congela um número que amanhã fica velho—; histórico e notas por versão em [CHANGELOG.md](CHANGELOG.md). Instaladores e APK publicam-se por versão estável em [Releases](https://github.com/iglm/chase/releases); um Chase já instalado atualiza-se com `/update` —checksum SHA-256 verificado, backup da versão anterior e, sem checksum, não instala— para que nenhum cliente fique velho sem saber.
 
@@ -206,7 +206,7 @@ A versão vigente é sempre a do badge acima e de [Releases](https://github.com/
 - **Uso diário**: lembretes com snooze, notas, listas e tarefas, agenda local com exportação `.ics`, documentos, modo projeto, correio local que **nunca envia sozinho**, automatizações seguras sem shell e notas de voz declaradas.
 - **Conectores, MCP e CLI diversos**: registro único em desktop, Android, Termux e Linux; diz «conectores» e o Chase lista o que há ativo nesse equipamento a 0 tokens ([docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)).
 - **Binance Spot seguro**: cliente nativo Go stdlib, testnet e só leitura por defeito, levantamentos bloqueados em código; «saldo binance», «precio binance BTCUSDT» e ordem de prova a 0 tokens ([docs/BINANCE.md](docs/BINANCE.md)).
-- **Canais**: CLI, APK Android nativo —chat, configuração cifrada com Keystore, voz e OCR em espanhol no telefone—, Telegram com pairing aprovado pelo dono, WhatsApp com allowlist que falha fechado e cron seguro sem shell.
+- **Canais**: CLI, APK Android nativo —chat, configuração cifrada com Keystore, voz e OCR em espanhol no telefone—, Telegram com pairing aprovado pelo dono com allowlist que falha fechado e cron seguro sem shell.
 - **`/goal`, planificador e melhorador de prompts**: meta persistente planificada, motor de planos com dependências e evidência obrigatória, e autotradutor de pedidos a 0 tokens. Uma boa planificação poupa horas.
 - **Delegação opcional a Gemini via GemBridge**: contrato `chase-gembridge-v1`, encomenda com lease atómico e heartbeat, entrega com evidência e hashes, verificação mecânica no Chase. Produtor ≠ verificador. [docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md)
 
@@ -265,10 +265,10 @@ recuérdame mañana a las 7 buscar el precio del café
 ## Estrutura do repo
 
 ```
-cmd/chase/     CLI y servicios (Telegram, WhatsApp, scheduler)
+cmd/chase/     CLI y servicios (Telegram, scheduler)
 internal/      110 paquetes: router, tools, memory, plan, goal,
                budget, model, library, pdfread, datatable,
-               delegate, gembridge, telegram, whatsapp, updater…
+               delegate, gembridge, telegram, updater…
 android/       APK nativo; el mismo binario Go va como libchase.so
 docs/          documentación bilingüe ES/EN con imágenes y diagramas
 benchmarks/    arnés y datos crudos reproducibles
@@ -320,7 +320,7 @@ Foto completa e verificável: [docs/ESTADO.md](docs/ESTADO.md) · arquitetura: [
 
 Sem filtros próprios de temas nem sermões: qualquer tema flui ao modelo que escolheres; os únicos limites próprios são operacionais (segredos, confirmação para o destrutivo/consequente, anti-SSRF, nada de shell encoberto) e o que o fornecedor/modelo recusar declara-se como decisão sua, sem disfarce: [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
 
-Pendentes declarados, não disfarçados: número próprio de WhatsApp para envio real, prova de voz/OCR em telefone real do dono, iPhone desenhado mas não construído —exige Mac/Xcode—, APK assinado com chave local —não Play Store; o Chase não depende de nenhuma loja— e medição real de poupança de 14 dias para confirmar a projeção anual. Auditoria de poda do repo: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
+Pendentes declarados, não disfarçados: número próprio de para envio real, prova de voz/OCR em telefone real do dono, iPhone desenhado mas não construído —exige Mac/Xcode—, APK assinado com chave local —não Play Store; o Chase não depende de nenhuma loja— e medição real de poupança de 14 dias para confirmar a projeção anual. Auditoria de poda do repo: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
 
 ## Apoia o Chase
 

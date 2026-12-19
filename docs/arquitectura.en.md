@@ -19,7 +19,7 @@ memory search and commands never reach the model.
 ## Flow of every message
 
 ```
-message (CLI / Telegram / WhatsApp)
+message (CLI / Telegram)
   │
   1. Deterministic router ─ greeting, identity, model, /status,
   │                          time, date, budget, help,
@@ -50,7 +50,7 @@ message (CLI / Telegram / WhatsApp)
 | On-demand skills | One-line index (~15 tokens); the body loads only on trigger match and if it fits | No giant catalog every turn |
 | Optional GemBridge (`internal/gembridge`) | MCP on the owner's server, explicit (`gembridge:`), read-only by default, 5 s timeout, circuit breaker, truncated output, declared local fallback | Powerful hands without depending on the server or loading tools |
 | Telegram (`internal/telegram`) | Long polling, private chats, fail-closed allowlist, owner-approved pairing (`/approve <code>`, like Hermes), codes stored as hashes, 0600 state | Strangers cost 0 tokens; nobody depends on Muse to grant access |
-| WhatsApp (`internal/whatsapp`) | Official Cloud API or separate Evolution webhook, fail-closed allowlist, groups/status/own messages ignored, deduplication, localhost by default | The big door, without touching another agent's number |
+| Canal anterior dormido (`internal/whatsapp`) | Código interno por compatibilidad; no se ofrece ni se configura hasta existir ruta guiada completa probada con mensaje real | No es superficie pública |
 | Assignments (`internal/delegate`) | Big tasks to the shared GemBridge workspace: Chase leaves the assignment, Gemini claims under an atomic lease and executes, Chase verifies with evidence | 0 Chase tokens; producer ≠ verifier |
 | Installer (`internal/setup`) | `chase setup`: bilingual Hermes-style guided wizard | Install without knowing which variable goes where |
 
@@ -89,8 +89,6 @@ Spanish or English. Full detail in [setup.en.md](setup.en.md).
    typing (no-echo terminal on Linux).
 2. **Telegram:** how to create your own bot with BotFather, hidden
    token, owner ID and extra approved IDs.
-3. **WhatsApp:** official Cloud API or separate Evolution, allowed
-   numbers and hidden credentials.
 4. **Optional GemBridge:** URL, hidden token and tools.
 5. **Memory and ledger:** cerebro folder and ledger file.
 
@@ -120,7 +118,6 @@ to the screen, into errors, or into logs.
 go build -o chase ./cmd/chase
 ./chase setup -setup-out /etc/chase/chase.env   # guided, 0600
 ./chase -telegram -cerebro /opt/chase/cerebro -ledger /var/lib/chase/ledger.jsonl
-./chase -whatsapp -cerebro /opt/chase/cerebro -ledger /var/lib/chase/ledger.jsonl
 ```
 
 Example systemd units in `deploy/`. Chase runs in parallel with
@@ -133,4 +130,4 @@ main channel.
 - No conversation history by design (that is what burns tokens);
   continuity lives in the cerebro memory.
 - Pending: write tools with scoped approval, session compaction,
-  its own WhatsApp number in production.
+  a complete guided route for the former channel.
