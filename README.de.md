@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — direktes APK
 
-**Android: aktuelles APK nicht veröffentlicht (Keystore-Blockade); Termux oder WhatsApp/Telegram nutzen**
+**Android: [⬇️ Chase.apk herunterladen](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** — APK mit dem stabilen Chase-Schlüssel signiert; auf dem Telefon öffnen und Browser-Installationen erlauben, falls Android fragt.
 · Alle Plattformen und Versionen:
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Dein Gerät | Herunterladen | Was du tust |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Entpacken und `chase.exe setup` ausführen; dann `chase.exe` |
-| 🤖 Android (Telefon) | APK noch nicht veröffentlicht — Termux | Termux oder Telegram/WhatsApp nutzen |
+| 🤖 Android (Telefon) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Herunterladen, Datei öffnen und installieren; ein altes Chase-APK zuerst deinstallieren |
 | 💾 Portabler USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Auf dem USB entpacken, Telegram/Desktop-Starter öffnen; Anleitung: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB-Mini-Betriebssystem | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Startet einen x86_64-PC vom USB mit minimalem Alpine und Chase auf der Konsole; Anleitung: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/Server | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Entpacken (oder `sudo apt install ./chase-linux-amd64.deb`) und `chase setup` |
@@ -116,8 +116,7 @@ vorkonfiguriertem 7API, geführtem Custom und der vollständigen
 Anbieterliste hinter „alle sehen“; „diagnostica mi celular“ liest dein
 Gerät lokal mit 0 Tokens und gibt ein ehrliches Urteil mit sicherem
 Plan; der Gesprächsfaden bleibt erhalten, ohne Zehntausende Tokens pro
-Runde zu verbrennen; das APK ist wegen der Keystore-Blockade noch nicht
-veröffentlicht, auf Android nutzt du Termux oder Telegram/WhatsApp, und
+das APK ist jetzt mit dem stabilen Chase-Schlüssel signiert veröffentlicht (Direktdownload oben), auf Android kannst du es direkt installieren oder weiter Termux oder Telegram/WhatsApp nutzen, und
 Termux wurde bereits erfolgreich auf dem echten OPPO Reno 7a des
 Besitzers installiert.
 
@@ -132,21 +131,7 @@ Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen das kompilier
 
 ## 🚀 Neu in 0.01–0.06 (neue Serie, 0.06 ausgerollt)
 
-Auf Anordnung von Lucas Mateo Tabares Franco (2026-12-18) wurden die früheren Releases gelöscht und die Nummerierung begann neu: **0.01 → 0.02 → 0.03 → 0.04 → 0.05 → 0.06**, und nur die letzte Release bleibt veröffentlicht. Notizen je Version in [CHANGELOG.md](CHANGELOG.md) und [docs/version-0.06.md](docs/version-0.06.md).
-
-- **0.02 · PyBot-Regeln, Schatten-Schiedsrichter**: ein deterministischer Schiedsrichter mit 0 Tokens beobachtet jede Runde, protokolliert sie und hinterlässt eine wahrhaftige Fußzeile, entführt oder blockiert das Gespräch aber nie; Sicherheit und Anti-Injection gewinnen immer, Wissen reist als Daten mit Quelle, Gültigkeit und Hash und scheitert geschlossen, wenn es abgelaufen oder quellenlos ist, und ein Kurator stutzt den Überschuss ([PyBot-Regeln](docs/reglas-pybot.md)).
-- **0.03 · Kondensat flüssiger Konversation, Modell zuerst**: das Modell conversiert, Werkzeuge sind die Hände und Regeln beschleunigen, ohne Türsteher zu sein; Gedächtnis in vier Schichten (Verlauf, Zustand, strukturierte Zusammenfassung und Langzeit), 12 breite Hände, Folgefragen erben typisierten Zustand mit Herkunft, validierte idempotente Werkzeugaufrufe mit Timeout, und nie Stille: Fehler werden erklärt ([flüssige Konversation](docs/conversacion-fluida.md)).
-- **0.04 · Desktop-Kontrollzentrum**: `chase desktop` ist ein von Hermes inspiriertes Kontrollzentrum ohne kopierten Code, mit **102 verdrahteten Knöpfen** für Filita, Werkzeuge, Gedächtnis, Dateien und Budget, Sitzungen zum Duplizieren, Löschen und Exportieren, Systemthema, Tastenkürzeln und Barrierefreiheit sowie Anti-Symlink- und Anti-Geheimnis-Dateieingrenzung ([Desktop](docs/desktop-chats.md)).
-- **0.05 · Installer repariert, einfacher Schritt 1**: Termux erhält eine echte Android-Binärdatei (PIE, kein „e_type 2“ mehr), der Installer öffnet die geführte Einrichtung selbst und Schritt 1 ist ein kurzer Bildschirm im Hermes-Stil mit unseren Optionen: MODELO LOCAL RECOMENDADO POR CHASE nach echtem Arbeitsspeicher mit lokalen Hilfsmodellen, vorkonfiguriertes 7API (nur Schlüssel einfügen) und geführtes Custom.
-- **0.06 · Echte Handy-Diagnose**: Chase liest das Gerät, auf dem er läuft (Modell, Android, RAM, Speicher, Akku falls lesbar, große Ordner), mit 0 Tokens und ohne Modell, sagt, ob es noch taugt, was es bremst, und gibt einen sicheren Verbesserungsplan; nichts wird ohne deine Bestätigung gelöscht. Außerdem bleibt der Gesprächsfaden erhalten und legale Inhalte für Erwachsene werden nicht zensiert.
-- **Parallele Subagenten-Filita, die nie blockiert**: bittest du um etwas anderes, während er arbeitet, bestätigt er sofort mit deinem Platz in der Schlange, Schnelles löst sich mit 0 Tokens ohne die Mission zu stoppen, verschiedene Chats laufen parallel und innerhalb einer Mission parallelisiert der Schwarm unabhängige Teile ([Filita](docs/filita.md) · [Schwarm](docs/swarm-subagentes.md)).
-- **Experte für Termux und alle Plattformen**: zuerst Nur-Lese-Audit (`chase plataforma`, Alias `chase termux`), reversible bestätigte Änderungen, ohne Root und ohne proot, und Anleitung je Plattform für PC, Server, USB und Telefon ([Termux-Experte](docs/termux-experto.md) · [alle Plattformen](docs/plataformas-experto.md)).
-- **Websuche zuerst**: bei einer aktuellen Frage sucht Chase im Web, bevor er antwortet, mit zweiter Engine und Umformulierung, falls die erste scheitert, zitiert die benutzten Quellen und ein Tor blockiert erfundene Zitate; ohne lebende Quelle sagt er es, statt zu füllen.
-- **Fallback über lebenden Katalog**: die Ersatzkette baut sich aus den Modellen, die im lebenden Katalog deiner API wirklich verfügbar sind, per Sonden verifiziert (stark → günstig → lokal → Regeln); über die API sieht man nur ein Modell, `chase`, das intern skaliert.
-- **Wasm-Plasmide**: kleine portable Fähigkeiten in einer WebAssembly-Box (wazero, reines Go) mit Manifest, SHA-256 und erlaubten Fähigkeiten; ohne Netz, ohne Dateien, ohne Geheimnisse, mit Speicher- und Zeitdeckeln, 0 Tokens ([Wasm-Plasmide](docs/plasmidos-wasm.md)).
-- **Selbstverbesserung im Hermes-Stil, mit Bremsen**: Chase kann eigene Verbesserungen vorschlagen und vorbereiten, aber nichts Folgenreiches wird ohne Bestätigung des Besitzers angewendet, der Produzent genehmigt sich nie selbst und jede Verbesserung wird mit Evidenz geprüft, bevor sie versiegelt wird.
-
-**Ehrlicher Stand der Serie**: kein APK veröffentlicht (Keystore-Blockade; auf Android Termux oder Telegram/WhatsApp nutzen), die ISO/ChaseOS ist in einer virtuellen Maschine validiert und **auf echter Hardware ungetestet**, und das Termux-Paket wurde bereits erfolgreich auf dem echten OPPO Reno 7a des Besitzers installiert, wenn auch nicht auf jedem Modell jeder Marke getestet: das Audit deines Telefons gilt über dem, was die Anleitung annimmt. Vollbild in [docs/ESTADO.md](docs/ESTADO.md).
+Auf Anordnung von Lucas Mateo Tabares Franco (2026-12-18) wurden die früheren Releases gelöscht und die Nummerierung begann neu: **das Android-APK ist jetzt veröffentlicht und mit dem stabilen Chase-Schlüssel signiert (Direktdownload oben; ein altes APK zuerst deinstallieren, weil sich die Signatur geändert hat), die ISO/ChaseOS ist in einer virtuellen Maschine validiert und **auf echter Hardware ungetestet**, und das Termux-Paket wurde bereits erfolgreich auf dem echten OPPO Reno 7a des Besitzers installiert, wenn auch nicht auf jedem Modell jeder Marke getestet: das Audit deines Telefons gilt über dem, was die Anleitung annimmt. Vollbild in [docs/ESTADO.md](docs/ESTADO.md).
 ---
 
 ## Die Idee in einem Satz
