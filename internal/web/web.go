@@ -38,6 +38,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/lectura-web-universal/lector"
@@ -65,6 +66,7 @@ type Page struct {
 	Warning     string
 	Feeds       []string
 	OEmbed      string
+	FromCache   bool // servida de la caché cortés, sin golpear el sitio
 }
 
 // Client holds provider configuration. Zero value = fetch only;
@@ -84,6 +86,13 @@ type Client struct {
 	WikiURL         string        // override Wikipedia API endpoint (tests)
 	HTTP            *http.Client  // search providers only; reading is lector's
 	HedgeDelay      time.Duration // espera antes de escalar al siguiente motor gratis; 0=400ms, <0=apagado
+	CacheTTL        time.Duration // caché de páginas leídas; 0=10min, <0=apagada
+	HostPause       time.Duration // pausa mínima entre inicios al mismo dominio; 0=350ms, <0=sin pausa
+	OfficialBase    string        // override de host de APIs oficiales (pruebas)
+
+	mu    sync.Mutex
+	cache map[string]pageCacheEntry
+	gates map[string]*hostGate
 }
 
 // FromEnv builds the client from CHASE_WEB_* / provider variables.
@@ -200,25 +209,41 @@ func (c *Client) SearchWithAttempts(ctx context.Context, query string) ([]Result
 }
 
 func (c *Client) getJSON(ctx context.Context, rawurl string, headers map[string]string, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Chase/0.5 (+https://github.com/iglm/chase)")
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := c.httpClient().Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	// Retroceso cortés: ante 429/503 se honra Retry-After (tope
+	// 3 s) y se reintenta una sola vez. Si el sitio pide más
+	// calma, se respeta y se devuelve el error sin insistir.
+	for attempt := 0; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Accept", "application/json")
+		req.Header.Set("User-Agent", userAgent())
+		req.Header.Set("Accept-Language", acceptLanguage)
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := c.httpClient().Do(req)
+		if err != nil {
+			return err
+		}
+		if resp.StatusCode == http.StatusOK {
+			defer resp.Body.Close()
+			return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
+		}
+		wait, ok := retryAfter(resp)
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		resp.Body.Close()
+		if attempt == 0 && ok &&
+			(resp.StatusCode == http.StatusTooManyRequests ||
+				resp.StatusCode == http.StatusServiceUnavailable) {
+			if err := sleepCtx(ctx, wait); err != nil {
+				return err
+			}
+			continue
+		}
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
 
 func (c *Client) searchSearXNG(ctx context.Context, q string) ([]Result, error) {
@@ -326,8 +351,8 @@ func (c *Client) searchDuckDuckGo(ctx context.Context, q string) ([]Result, erro
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Chase/0.6; +https://github.com/iglm/chase)")
-	req.Header.Set("Accept-Language", "es,en;q=0.8")
+	req.Header.Set("User-Agent", userAgentCompatible())
+	req.Header.Set("Accept-Language", acceptLanguage)
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, err
@@ -395,8 +420,8 @@ func (c *Client) searchBing(ctx context.Context, q string) ([]Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; Chase/0.6; +https://github.com/iglm/chase)")
-	req.Header.Set("Accept-Language", "es-CO,es;q=0.9,en;q=0.8")
+	req.Header.Set("User-Agent", userAgentCompatible())
+	req.Header.Set("Accept-Language", acceptLanguage)
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, err
@@ -561,7 +586,41 @@ func trimSnippet(s string) string {
 // readable text. Anti-SSRF, canonicalization, size/time caps and
 // login-wall honesty live in that library, shared with the CLI.
 // No cookies, no JavaScript, no login: a wall stays a wall.
+//
+// Fetch envuelve la lectura con la auditoría de lectura legítima
+// (legit.go): caché cortés, una petición en vuelo por dominio
+// con pausa entre inicios, un reintento ante límite o corte
+// transitorio, ruta oficial si la página bloquea y error honesto
+// que ofrece abrir el enlace cuando no hay ruta legítima.
 func (c *Client) Fetch(ctx context.Context, rawurl string) (Page, error) {
+	if p, ok := c.cacheGet(rawurl); ok {
+		return p, nil
+	}
+	release, err := c.acquireHost(ctx, rawurl)
+	if err != nil {
+		return Page{}, err
+	}
+	page, err := c.fetchOnce(ctx, rawurl)
+	if err != nil && transientFetchError(err) && ctx.Err() == nil {
+		if serr := sleepCtx(ctx, 800*time.Millisecond); serr == nil {
+			page, err = c.fetchOnce(ctx, rawurl)
+		}
+	}
+	release()
+	if err != nil {
+		if api := officialRoute(rawurl); api != "" {
+			if p, oerr := c.fetchOfficial(ctx, rawurl, api); oerr == nil {
+				c.cachePut(rawurl, p)
+				return p, nil
+			}
+		}
+		return Page{}, blockedError(rawurl, err)
+	}
+	c.cachePut(rawurl, page)
+	return page, nil
+}
+
+func (c *Client) fetchOnce(ctx context.Context, rawurl string) (Page, error) {
 	timeout := c.Timeout
 	if timeout <= 0 {
 		timeout = 12 * time.Second
