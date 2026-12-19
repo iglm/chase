@@ -316,7 +316,7 @@ func (a *Agent) researchAnswer(ctx context.Context, q string, strong bool) Reply
 	}
 	if a.Client == nil || !a.Client.Available() {
 		return Reply{Text: formatResults(results, provider) +
-			"\n\nSin modelo configurado no sintetizo: te dejo las fuentes citadas.", Route: "web"}
+			"\n\nOjo: esto es búsqueda porque pediste buscar o el dato es actual; sin modelo configurado no puedo conversar ni sintetizar como agente, solo traerte fuentes. Con `chase setup` me conectas un modelo (OpenRouter recomendado, 7API, Custom o modelo local) y respondo conversando, razonando y buscando solo cuando toque.", Route: "web"}
 	}
 	var sources strings.Builder
 	// Cuadrilla: las 3 fuentes se leen en paralelo (cortesía por

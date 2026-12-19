@@ -11,9 +11,13 @@ package agent
 //
 // Explicit prefixes (web:, lee:, programa:…) keep working as a
 // legacy shortcut, never as a requirement. Deterministic regex
-// intent only: classifying costs 0 tokens, and ordinary questions
-// without an action verb or current-info signal still go to
-// memory/model exactly as before (no surprise egress).
+// intent only: classifying costs 0 tokens. Ordinary factual
+// questions («qué es la roya», «quién fue Bolívar») are
+// conversation for memory/model, NOT web: search happens only
+// on an explicit search request or external current info
+// (Lucas, 2026-12-19: «esa no era la intención»). Token saving
+// means local deterministic answers where possible and the
+// model to converse and reason, never a searcher by default.
 
 import (
 	"context"
@@ -42,8 +46,6 @@ var (
 	// busca/búscame/consulta/investiga/googlea/averigua + topic.
 	// Excludes "busca:" (memory), "busca en memoria", "busca en X".
 	naturalSearchRe = regexp.MustCompile(`(?i)^(?:por favor\s+|porfa\s+|en\s+(?:internet|la\s*web|google)\s+)?(busca|buscar|buscame|búscame|consulta|consultar|investiga|investigar|googlea|averigua|averiguar|search|find|look up)\s+(.+)$`)
-	// quién es/fue + Proper Name (2+ capitalised words).
-	whoIsRe = regexp.MustCompile(`(?i)^(?:¿?\s*)(?:dime|sabes|cuentame|cuéntame)?\s*(?:quién|quien|who)\s+(?:es|fue|era|is|was)\s+([\p{L}][\p{L}'-]+(?:\s+(?:de|del|la|los|las)?\s*[\p{L}][\p{L}'-]+)+)\s*\??$`)
 	// Current-info signals that belong on the web, not in memory.
 	currentInfoRe  = regexp.MustCompile(`(?i)^(precio|clima|noticias|que paso|qué pasó|ultimas noticias|últimas noticias|dolar|dólar|trm)\b|\b(precio actual|precio de hoy|cuanto vale|cuánto vale|valor del|valor de la|cotizacion|cotización|a cuanto esta|a cuánto está|cuanto pagan|cuanto cuesta|cuánto cuesta|a como esta|a cómo está|clima hoy|noticias de hoy|que paso hoy|qué pasó hoy)\b|\b(precio|dolar|dólar|trm|clima)\b.{0,30}\b(hoy|actual|ahora)\b`)
 	readLinkRe     = regexp.MustCompile(`(?i)\b(lee|leer|abre|abrir|mira|mirar|revisa|revisar|resume|resumeme|resúmeme|que dice|qué dice|fetch|read|open)\b`)
@@ -79,6 +81,17 @@ func marketWebIntent(msg string) (string, bool) {
 
 func naturalWebIntent(msg string) (string, bool, bool) {
 	trimmed := strings.TrimSpace(msg)
+	// Doctrina de enrutamiento (Lucas, 2026-12-19): la web solo
+	// entra si la persona pide buscar o si el dato es externo y
+	// actual. Capacidad propia, tarea programada, diagnóstico,
+	// archivos, hilo y herramienta local jamás van al buscador,
+	// aunque la frase empiece por qué/quién/cuándo. Antes esta
+	// ruta saltaba el clasificador y toda pregunta factual caía
+	// en SearXNG: el agente se había vuelto un buscador.
+	switch ClassifyIntent(trimmed) {
+	case IntentCapability, IntentSchedule, IntentDeviceAction, IntentThread, IntentLocalTool:
+		return "", false, false
+	}
 	if q, ok := marketWebIntent(trimmed); ok {
 		return q, true, true
 	}
@@ -89,13 +102,6 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 	}
 	if m := prefixLoSearchRe.FindStringSubmatch(trimmed); m != nil {
 		return strings.TrimSpace(m[4]), true, true
-	}
-	if m := whoIsRe.FindStringSubmatch(trimmed); m != nil {
-		name := strings.TrimSpace(m[1])
-		first := normLow(strings.Fields(name)[0])
-		if first != "mi" && first != "tu" && first != "ese" && first != "esa" && first != "el" && first != "la" {
-			return name, true, true
-		}
 	}
 	if m := naturalSearchRe.FindStringSubmatch(trimmed); m != nil {
 		verb, topic := normLow(m[1]), strings.TrimSpace(m[2])
@@ -117,30 +123,7 @@ func naturalWebIntent(msg string) (string, bool, bool) {
 	if currentInfoRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 12 {
 		return trimmed, false, true
 	}
-	// Tool-first, Perplexity-style: a factual question goes to web
-	// research with cited sources by default, instead of the bare
-	// model answering from memory with no attribution. Opinion,
-	// creative, personal and arithmetic stay conversational.
-	if factualQuestion(trimmed) {
-		return trimmed, true, true
-	}
 	return "", false, false
-}
-
-var (
-	factualRe        = regexp.MustCompile(`^(que|quien|cuando|donde|cual|cuanto|cuanta|cuantos|cuantas|por que|es cierto que|explicame que es|que significa|what|who|when|where|which|how many|how much)\b`)
-	factualExcludeRe = regexp.MustCompile(`\b(que tengo|que hago|mi finca|mi agenda|mi perro|mi mercado|mis recordatorios|cuantos dias hay entre|cuantas plantas|que dosis|opinas|opinion|piensas|deberia|escribe|poema|cuento|que sabes de|mi nombre|mis tareas|mis notas|como hago|como puedo|que tareas|que hora|que fecha|que dia|what time|what model|que modelo|quien eres|who are you|que eres|cuanto es [0-9]|cuanto es .*\b(mas|menos|por|entre)\b)`)
-)
-
-func factualQuestion(msg string) bool {
-	low := strings.Trim(normLow(msg), "¿?¡! ")
-	if factualExcludeRe.MatchString(low) || strings.Contains(low, "memoria") {
-		return false
-	}
-	if !factualRe.MatchString(low) {
-		return false
-	}
-	return len(strings.Fields(low)) >= 3
 }
 
 // naturalSearchAnswer runs web search/research with a memory

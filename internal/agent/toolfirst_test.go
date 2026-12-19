@@ -1,10 +1,12 @@
 package agent
 
 // Tool-first routing, covered end to end without any network:
-// local tools answer first at 0 tokens, factual questions go to
-// web research (here explicitly switched off, so the honest
-// memory fallback proves the route), and the synthesis gate only
-// lets citations that point at real sources reach the user.
+// local tools answer first at 0 tokens; web research only on an
+// explicit search request or external current info (Lucas,
+// 2026-12-19: ordinary factual questions are conversation for
+// memory/model, never a searcher by default); and the synthesis
+// gate only lets citations that point at real sources reach the
+// user.
 
 import (
 	"strings"
@@ -15,99 +17,16 @@ import (
 	"github.com/iglm/chase/internal/web"
 )
 
-// factualQuestion is the deterministic classifier behind the
-// Perplexity-style default: factual who/what/when/where/how-many
-// questions are researched with citations instead of answered
-// bare from the model, while opinion, creative, personal,
-// how-to and arithmetic messages stay conversational (arithmetic
-// belongs to the local calculator, see tools.Try below).
-func TestToolFirstFactualQuestion(t *testing.T) {
-	// Ojo con «qué»/«por qué»: en Go, \b es frontera ASCII y la
-	// vocal acentuada final no cuenta como carácter de palabra,
-	// así que una regex con \b tras el interrogativo los deja
-	// fuera. Estos casos son el guardián de esa regresión.
-	factual := []string{
-		"¿Qué es la roya del café?",
-		"que es la roya del cafe", // sin tildes ni signos, como escribe Lucas
-		"¿Quién escribió Cien años de soledad?",
-		"cuándo se fundó Sevilla, Valle del Cauca",
-		"dónde queda el Nevado del Ruiz",
-		"cuál es la capital del Valle del Cauca",
-		"cuánto pesa una carga de café",
-		"cuánta agua necesita el café",
-		"cuántos kilos son 2 cargas",
-		"por qué se amarillan las hojas del café",
-		"por que llueve tanto en Sevilla",
-		"es cierto que la roya ataca el café",
-		"qué significa pergamino seco",
-		"explícame qué es la broca",
-		"explicame que es la broca",
-		"QUÉ ES LA ROYA DEL CAFÉ",
-		"qué es eso", // frontera: 3 palabras ya es pregunta con sustancia
-		"What is coffee leaf rust?",
-		"Who wrote One Hundred Years of Solitude?",
-		"When was Sevilla founded?",
-		"Where is the Nevado del Ruiz?",
-		"Which country produces the most coffee?",
-		"How many hectares does the farm have?",
-		"How much does a coffee bag weigh?",
-	}
-	for _, msg := range factual {
-		if !factualQuestion(msg) {
-			t.Errorf("factualQuestion(%q) = false, esperaba true", msg)
-		}
-	}
-
-	notFactual := []string{
-		"",
-		"¿qué?",      // sin sustancia tras el interrogativo
-		"¿quién es?", // 2 palabras: no alcanza el mínimo
-		"hola parce, qué haces",
-		"explícame la fotosíntesis del café", // abierto, no "qué es"
-		"dime la capital del Valle del Cauca",
-		// Opinión y decisión: conversacional, no investigación.
-		"¿qué opinas de la cosecha de este año?",
-		"cuál es tu opinión sobre el precio del café",
-		"qué piensas del nuevo libro",
-		"qué debería sembrar este año",
-		// Creativo.
-		"qué poema me escribes sobre el café",
-		"qué cuento inventamos para Martín",
-		// Personal / memoria propia: no sale a la web.
-		"qué sabes de mí",
-		// Identidad de Chase: determinista del router, jamás web.
-		"what model are you?",
-		"¿qué modelo eres?",
-		"who are you?",
-		"cuál es mi nombre completo",
-		"qué tareas tengo hoy",
-		"cuáles son mis notas de ayer",
-		"qué sabes de Lucas Mateo Tabares",
-		"qué tienes en tu memoria sobre café",
-		"qué dice tu memoria del presupuesto",
-		// Cómo hacer: consejo abierto, no dato factual.
-		"cómo hago para podar el café",
-		"qué puedo hacer, cómo puedo podar el café",
-		// Aritmética: la reclama la calculadora local, no la web.
-		"cuánto es 15 más 5",
-		"cuanto es 2+2",
-	}
-	for _, msg := range notFactual {
-		if factualQuestion(msg) {
-			t.Errorf("factualQuestion(%q) = true, esperaba false", msg)
-		}
-	}
-}
-
-// A factual question must surface from naturalWebIntent as
-// research (synthesise with citations), query intact; excluded
-// messages must not be hijacked into web at all.
+// Una pregunta factual común NO va a la web: es conversación
+// para memoria/modelo. Solo el pedido explícito de buscar o el
+// dato externo actual entra a investigación web (Lucas,
+// 2026-12-19). La batería completa vive en
+// enrutamiento_web_test.go.
 func TestToolFirstFactualRoutesToResearch(t *testing.T) {
-	query, research, ok := naturalWebIntent("  ¿Cuál es la capital del Valle del Cauca?  ")
-	if !ok || !research || query != "¿Cuál es la capital del Valle del Cauca?" {
-		t.Fatalf("factual -> (%q, research=%v, ok=%v), esperaba la pregunta intacta con research", query, research, ok)
-	}
 	for _, msg := range []string{
+		"  ¿Cuál es la capital del Valle del Cauca?  ",
+		"¿qué es la roya del café?",
+		"quién fue Simón Bolívar",
 		"¿qué opinas de la cosecha de este año?",
 		"what model are you?",
 		"cuánto es 15 más 5",
@@ -118,6 +37,10 @@ func TestToolFirstFactualRoutesToResearch(t *testing.T) {
 		if q, _, ok := naturalWebIntent(msg); ok {
 			t.Errorf("naturalWebIntent(%q) secuestró a web con query %q", msg, q)
 		}
+	}
+	query, research, ok := naturalWebIntent("investiga cuál es la capital del Valle del Cauca")
+	if !ok || !research || query == "" {
+		t.Fatalf("pedido explícito -> (%q, research=%v, ok=%v), esperaba investigación web", query, research, ok)
 	}
 }
 
@@ -229,7 +152,7 @@ func TestToolFirstToolsTry(t *testing.T) {
 		}
 	}
 	for _, msg := range []string{
-		"¿qué es la roya del café?", // factual: sigue hacia web research
+		"¿qué es la roya del café?", // factual: conversación, no herramienta ni web
 		"¿qué opinas de la cosecha de este año?",
 		"explícame la fotosíntesis del café",
 		"hola parce, qué haces",
@@ -255,14 +178,11 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 
 	toolCases := map[string]string{
 		"cuánto es (15+5)*3":            "= 60",
-		"cuántos kg son 2 cargas":       "250 kg", // factualQuestion=true, pero la herramienta manda
+		"cuántos kg son 2 cargas":       "250 kg", // la herramienta local manda
 		"10 arrobas a kg":               "125 kg",
 		"15% de 200":                    "es 30",
 		"densidad de siembra 1,5 x 1 m": "6.667 plantas/ha",
 		"herramientas":                  "calculadora",
-	}
-	if !factualQuestion("cuántos kg son 2 cargas") {
-		t.Fatal("precondición: la conversión debe parecer factual para probar precedencia")
 	}
 	for msg, want := range toolCases {
 		rep, err := a.Answer(msg, false)
@@ -275,17 +195,29 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 		}
 	}
 
-	// Factual sin herramienta que lo resuelva: ruta web research;
-	// con la búsqueda apagada por el dueño, hueco honesto sin
-	// fingir que buscó y sin desvío a archivos locales (frente 8).
+	// Factual común: conversación, jamás buscador por defecto
+	// (Lucas, 2026-12-19). Sin modelo, lo dice y ofrece
+	// configurarlo en vez de disfrazar búsqueda como respuesta.
 	rep, err := a.Answer("¿cuál es la capital del Valle del Cauca?", false)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if rep.Route == "web" || rep.Input+rep.Output != 0 ||
+		!strings.Contains(rep.Text, "no tengo modelo configurado") {
+		t.Fatalf("factual común sin modelo: %+v", rep)
+	}
+
+	// Pedido explícito de buscar con la búsqueda apagada por el
+	// dueño: hueco honesto sin fingir que buscó y sin desvío a
+	// archivos locales como si fueran el dato actual.
+	rep, err = a.Answer("busca en internet cuál es la capital del Valle del Cauca", false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if rep.Route != "web" || rep.Input+rep.Output != 0 ||
-		!strings.Contains(rep.Text, "búsqueda web está apagada") ||
+		!strings.Contains(rep.Text, "sin motores (búsqueda apagada)") ||
 		strings.Contains(rep.Text, "Esto sí lo tengo en la memoria") {
-		t.Fatalf("factual con web apagada: %+v", rep)
+		t.Fatalf("explícita con web apagada: %+v", rep)
 	}
 
 	// Opinión: ni herramienta ni web; sin modelo, respuesta

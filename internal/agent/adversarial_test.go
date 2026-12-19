@@ -10,8 +10,7 @@ func TestAdversarialIntentVariants(t *testing.T) {
 	webCases := []string{
 		"lucas mateo tabares buscalo enlaweb",
 		"precio del cafe buskalo porfa",
-		"dime quien es lucas mateo tabares",
-		"quien es lucas mateo tabares",
+		"busca quien es lucas mateo tabares",
 		"en internet busca lucas mateo tabares",
 		"por favor busca precio del cafe",
 		"cuanto vale el dolar hoy",
@@ -20,6 +19,17 @@ func TestAdversarialIntentVariants(t *testing.T) {
 	for _, c := range webCases {
 		if _, _, ok := naturalWebIntent(c); !ok {
 			t.Errorf("debio ir a web: %q", c)
+		}
+	}
+	// Sin pedido de buscar, «quién es…» es conversación para
+	// memoria/modelo, no buscador por defecto (Lucas,
+	// 2026-12-19).
+	for _, c := range []string{
+		"dime quien es lucas mateo tabares",
+		"quien es lucas mateo tabares",
+	} {
+		if _, _, ok := naturalWebIntent(c); ok {
+			t.Errorf("no debio ir a web sin pedir buscar: %q", c)
 		}
 	}
 }
