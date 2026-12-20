@@ -273,6 +273,12 @@ var specOverrides = map[string]specOverride{
 	"estimacion-pert": {
 		negative: []string{"qué opinas de la estimación del viaje"},
 	},
+	"ciencia-datos": {
+		safe:          true,
+		slots:         []Slot{req("datos", "lista", "grupos o pares fecha=valor completos tras «ciencia-datos:»"), opt("prueba", "texto", "t, anova, chi-cuadrado, regresión, serie, caja o lote")},
+		preconditions: []string{"solo reclama el prefijo explícito con datos completos; charla sobre estadística es conversación", "listas y archivos acotados en el cableado; resumen nunca volcado"},
+		negative:      []string{"qué opinas de la estadística en la agronomía", "la prueba t de la cosecha pasada me dejó pensando", "y eso de la estacionalidad, ¿cómo lo ves?"},
+	},
 }
 
 // Registry devuelve el registro único: una Spec por herramienta

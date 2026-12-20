@@ -123,12 +123,12 @@ installé avec succès sur le vrai OPPO Reno 7a du propriétaire.
 
 ## 🧪 Benchmark adversarial : 1 000/1 000
 
-Le 2026-12-17, Chase a réussi une batterie adversariale réelle contre le binaire compilé : **1 000/1 000 cas en modèle payant (7API) et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100 cas, plus **holdout caché 100/100 sur les deux moteurs** et 30/30 tâches lourdes (CSV de 500 001 lignes, document de 200 pages, logs de 100k lignes). Là où Go calcule, cherche ou agrège, le local égale le payant ; le plafond du 1.5B est la génération ouverte longue. État honnête : Linux + Telegram testés en batterie ; ChaseOS validé en VM, matériel réel en attente. Téléchargement : [dernière release](https://github.com/iglm/chase/releases/latest) (0.25 déployé ; nouvelle série 0.01–0.26, dernière release seulement).
+Le 2026-12-17, Chase a réussi une batterie adversariale réelle contre le binaire compilé : **1 000/1 000 cas en modèle payant (7API) et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100 cas, plus **holdout caché 100/100 sur les deux moteurs** et 30/30 tâches lourdes (CSV de 500 001 lignes, document de 200 pages, logs de 100k lignes). Là où Go calcule, cherche ou agrège, le local égale le payant ; le plafond du 1.5B est la génération ouverte longue. État honnête : Linux + Telegram testés en batterie ; ChaseOS validé en VM, matériel réel en attente. Téléchargement : [dernière release](https://github.com/iglm/chase/releases/latest) (0.25 déployé ; nouvelle série 0.01–0.28, dernière release seulement).
 
 
 
 
-## 🚀 Nouveautés 0.01–0.26 (nouvelle série, 0.25 déployé)
+## 🚀 Nouveautés 0.01–0.28 (nouvelle série, 0.25 déployé)
 
 **0.25 :** récolte complète de jcode et OpenCode en Go avec tests (élagage de recherche des lignes déjà vues, préfixe stable avec alerte de perte de cache, plafond de contexte par session, modes Plan/Build, permissions allow/ask/deny, garde anti-boucle et AGENTS.md par référence) et bloc de pensées avec trace, route et tokens **désactivé par défaut** : il ne s'affiche que si le propriétaire le demande. Détails dans [docs/version-0.25.md](docs/version-0.25.md).
 
@@ -355,5 +355,7 @@ PayPal s'activera quand il existera un lien public `paypal.me` confirmé ; par c
 
 </div>
 
+
+**0.28 :** science des données locale à 0 token : test t, ANOVA, khi-deux, intervalles de confiance et régression multiple avec valeurs p ; séries temporelles avec rééchantillonnage, saisonnalité et prévision avec intervalle ; géographie de parcelle et cartes IDW des sols ; boîtes de Tukey, barres groupées et PNG joints. Le modèle décide et synthétise ; Go exécute. Détails dans [docs/version-0.28.md](docs/version-0.28.md).
 
 **0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).

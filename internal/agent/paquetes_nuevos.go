@@ -15,8 +15,8 @@ import (
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/colombia"
 	"github.com/iglm/chase/internal/decimalx"
-	"github.com/iglm/chase/internal/fieldgeo"
 	"github.com/iglm/chase/internal/filetx"
+	"github.com/iglm/chase/internal/geo"
 	"github.com/iglm/chase/internal/ingest"
 	"github.com/iglm/chase/internal/localhands"
 	"github.com/iglm/chase/internal/policy"
@@ -60,7 +60,7 @@ func (a *Agent) paquetesNuevosAnswer(msg string, sess *session.Session) (Reply, 
 	if rep, ok := colombiaAnswer(msg, low); ok {
 		return rep, true
 	}
-	// fieldgeo + ingest: archivo geo o adjunto explícito.
+	// geo + ingest: archivo geo o adjunto explícito.
 	if rep, ok := a.geoIngestAnswer(msg, low); ok {
 		return rep, true
 	}
@@ -241,18 +241,41 @@ func (a *Agent) geoIngestAnswer(msg, low string) (Reply, bool) {
 			return Reply{}, false
 		}
 		defer f.Close()
+		// geo (0.28) con la puerta anti-XXE y la histéresis que
+		// traía fieldgeo, ya retirado; office queda streaming.
 		if ext == ".gpx" {
-			r, err := fieldgeo.ParseGPX(f, 3)
+			doc, err := geo.ReadGPX(f)
 			if err != nil {
-				return Reply{Text: "No pude medir el GPX: " + err.Error(), Route: "fieldgeo"}, true
+				return Reply{Text: "No pude medir el GPX: " + err.Error(), Route: "geo"}, true
 			}
-			return Reply{Text: fmt.Sprintf("GPX medido en Go: %d puntos, %.1f m de distancia, %.1f m de desnivel positivo.", r.Points, r.DistanceM, r.ElevationUpM), Route: "fieldgeo"}, true
+			puntos, distancia, desnivel := 0, 0.0, 0.0
+			for _, tr := range doc.Tracks {
+				puntos += len(tr.Points)
+				d, _ := geo.TrackDistanceM(tr)
+				distancia += d
+				desnivel += geo.TrackElevationGainM(tr, 3)
+			}
+			if puntos == 0 {
+				return Reply{Text: "No pude medir el GPX: sin puntos de track", Route: "geo"}, true
+			}
+			return Reply{Text: fmt.Sprintf("GPX medido en Go: %d puntos, %.1f m de distancia, %.1f m de desnivel positivo.", puntos, distancia, desnivel), Route: "geo"}, true
 		}
-		r, err := fieldgeo.ParseKML(f)
+		doc, err := geo.ReadKML(f)
 		if err != nil {
-			return Reply{Text: "No pude medir el KML: " + err.Error(), Route: "fieldgeo"}, true
+			return Reply{Text: "No pude medir el KML: " + err.Error(), Route: "geo"}, true
 		}
-		return Reply{Text: fmt.Sprintf("KML medido en Go: %.1f m² = %.4f ha.", r.AreaM2, r.AreaM2/10000), Route: "fieldgeo"}, true
+		if len(doc.Polygons) == 0 {
+			return Reply{Text: "No pude medir el KML: sin polígonos", Route: "geo"}, true
+		}
+		areaHa := 0.0
+		for _, poly := range doc.Polygons {
+			sum, err := geo.Summarize(poly)
+			if err != nil {
+				return Reply{Text: "No pude medir el KML: " + err.Error(), Route: "geo"}, true
+			}
+			areaHa += sum.AreaSphericalHa
+		}
+		return Reply{Text: fmt.Sprintf("KML medido en Go: %.1f m² = %.4f ha.", areaHa*10000, areaHa), Route: "geo"}, true
 	}
 	if strings.Contains(low, "adjunto") || strings.Contains(low, "cuarentena") || strings.Contains(low, "ingiere") {
 		data, err := os.ReadFile(path)

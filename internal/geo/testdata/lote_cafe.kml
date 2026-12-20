@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Finca sintética — lote de café</name>
+    <Placemark>
+      <name>Casa</name>
+      <Point><coordinates>-75.929550,4.270450,1610</coordinates></Point>
+    </Placemark>
+    <Folder>
+      <name>Lotes</name>
+      <Placemark>
+        <name>Lote café 1</name>
+        <Polygon><outerBoundaryIs><LinearRing><coordinates>
+          -75.930000,4.270000,1600 -75.929100,4.270000,1608
+          -75.929100,4.270900,1618 -75.930000,4.270900,1612
+          -75.930000,4.270000,1600
+        </coordinates></LinearRing></outerBoundaryIs></Polygon>
+      </Placemark>
+      <Placemark>
+        <name>Camino interno</name>
+        <LineString><coordinates>
+          -75.930000,4.270000,1600 -75.929550,4.270450,1610 -75.929100,4.270900,1618
+        </coordinates></LineString>
+      </Placemark>
+    </Folder>
+  </Document>
+</kml>

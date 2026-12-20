@@ -118,12 +118,14 @@ APK가 이제 공개되어 Chase의 안정 키로 서명되었고(위 직접 다
 
 ## 🧪 적대적 벤치마크: 1,000/1,000
 
-2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.25 배포됨. 새 시리즈 0.01–0.26, 최신 릴리스만).
+2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 배터리를 통과했습니다: **유료 모델(7API) 1,000/1,000, 로컬 모델 1,000/1,000**(Qwen2.5-1.5B + llama.cpp, Ollama 없음), 10개 카테고리 × 100개 케이스, **숨은 홀드아웃 양 엔진 100/100**, 무거운 작업 30/30(500,001행 CSV, 200페이지 문서, 10만 행 로그). Go가 계산·검색·집계하는 곳에서는 로컬이 유료와 동등하고, 1.5B의 한계는 긴 개방형 생성입니다. 정직한 상태: Linux + Telegram 배터리 테스트 완료, ChaseOS VM 검증 완료, 실제 하드웨어 대기 중. 다운로드: [최신 릴리스](https://github.com/iglm/chase/releases/latest)(0.25 배포됨. 새 시리즈 0.01–0.28, 최신 릴리스만).
 
 
 
 
-## 🚀 0.01–0.26 새 기능 (새 시리즈, 0.25 배포됨)
+## 🚀 0.01–0.28 새 기능 (새 시리즈, 0.25 배포됨)
+
+**0.28:** 0토큰 로컬 데이터 과학: t-검정, ANOVA, 카이제곱, 신뢰구간, p값 포함 다중회귀; 리샘플링·계절성·구간 포함 예측 시계열; 농지 지오와 토양 IDW 지도; Tukey 상자그림, 그룹 막대, PNG 첨부. 모델이 결정하고 종합하며 Go가 실행합니다. 자세한 내용은 [docs/version-0.28.md](docs/version-0.28.md).
 
 **0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
 

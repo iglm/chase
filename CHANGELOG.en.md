@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.28] — Local data science: inference, series, geo and charts
+
+Wave 1 of data science integrated in Go at 0 tokens, with the model deciding and synthesizing and Go executing: new inferential statistics (`internal/estadistica`: Student/Welch/paired t-tests, ANOVA, chi-square, confidence intervals, multiple regression with p-values and t/F/chi-square distributions), time series (`internal/series`: daily/weekly/monthly resampling, seasonality and forecast intervals), hardened farm geo (`internal/geo`: anti-XXE gate with a 32 MiB cap, KML holes, GPX segments without jumps, elevation hysteresis and CheckPath migrated from fieldgeo, which is retired; soil IDW with SVG map and CSV), charts (`internal/graficos`: Tukey box plots, grouped bars and PNG with dimension caps; chartsvg's pie migrated and chartsvg is retired) and table missing-value handling ported into `internal/datatable` (tabla does not enter as a second engine: the rest already lived in datatable). Five discoverable model tools (`analizar_tabla`, `prueba_estadistica`, `serie_tiempo`, `geo_finca`, `graficar_datos`) with bounded summaries and PNG/SVG/CSV attachments, a narrow deterministic fallback behind the intent gate, and a `ciencia-datos` catalog entry (117 entries, 236 callable names). Note: [docs/version-0.28.md](docs/version-0.28.md)
+
 ## [0.27] — Deterministic «download it» before the model
 
 The owner's formal local-model install order («descárgalo» after the `/api` offer, direct download and progress query) runs in the runtime before the model, so a model that does not invoke the tool cannot deny a real Chase capability. Regression test for the 2026-12-20 live failure and a fix for a weekday-dependent agenda test. Note: [docs/version-0.27.md](docs/version-0.27.md)

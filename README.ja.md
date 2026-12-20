@@ -119,12 +119,14 @@ Termux は所有者の実機 OPPO Reno 7a にすでに正常にインストー�
 
 ## 🧪 敵対的ベンチマーク：1,000/1,000
 
-2026-12-17、Chase はコンパイル済みバイナリに対する実敵対テストに合格しました：**有料モデル（7API）1,000/1,000、ローカルモデル 1,000/1,000**（Qwen2.5-1.5B + llama.cpp、Ollama 不要）、10 カテゴリ × 100 ケース、さらに**隠しホールドアウト両エンジン 100/100**と重タスク 30/30（500,001 行 CSV、200 ページ文書、10 万行ログ）。Go が計算・検索・集計する領域ではローカルは有料と互角で、1.5B の上限は長文の自由生成です。正直な状態：Linux + Telegram はバッテリーテスト済み、ChaseOS は VM 検証済み、実機は未検証。ダウンロード：[最新リリース](https://github.com/iglm/chase/releases/latest)（0.20 展開済み。新シリーズ 0.01–0.26、最新リリースのみ）。
+2026-12-17、Chase はコンパイル済みバイナリに対する実敵対テストに合格しました：**有料モデル（7API）1,000/1,000、ローカルモデル 1,000/1,000**（Qwen2.5-1.5B + llama.cpp、Ollama 不要）、10 カテゴリ × 100 ケース、さらに**隠しホールドアウト両エンジン 100/100**と重タスク 30/30（500,001 行 CSV、200 ページ文書、10 万行ログ）。Go が計算・検索・集計する領域ではローカルは有料と互角で、1.5B の上限は長文の自由生成です。正直な状態：Linux + Telegram はバッテリーテスト済み、ChaseOS は VM 検証済み、実機は未検証。ダウンロード：[最新リリース](https://github.com/iglm/chase/releases/latest)（0.20 展開済み。新シリーズ 0.01–0.28、最新リリースのみ）。
 
 
 
 
-## 🚀 0.01–0.26 の新機能（新シリーズ、0.25 展開済み）
+## 🚀 0.01–0.28 の新機能（新シリーズ、0.25 展開済み）
+
+**0.28:** 0トークンのローカルデータサイエンス：t検定、ANOVA、カイ二乗、信頼区間、p値付き重回帰。リサンプリング、季節性、区間付き予測の時系列。圃場ジオと土壌IDWマップ。Tukey箱ひげ図、グループ化棒グラフ、PNG添付。モデルが判断・統合し、Goが実行します。詳細は [docs/version-0.28.md](docs/version-0.28.md)。
 
 **0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
 

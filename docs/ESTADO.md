@@ -15,9 +15,9 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.27** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.27.md](version-0.27.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.27"`); esta página debe
+- **Versión del código 0.28** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.28.md](version-0.28.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.28"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
 - **Un solo binario en Go, biblioteca estándar más una única
   dependencia propia versionada** (`github.com/iglm/lectura-web-universal`
@@ -69,6 +69,7 @@ fuentes ya citadas por la herramienta. Todo lo de esta tabla cuesta
 | Grafo y memoria semántica | Grafo de interconexiones del cerebro («grafo», «vecinos de…») y búsqueda semántica local con turbovec-companion y respaldo BM25, 0 tokens | `internal/graph`, `internal/semsearch` |
 | Binance y trading seguros | Binance Spot solo lectura + `binance_order_test` (nunca ejecuta dinero real, retiros nunca); motor de trading/TA con riesgo y puente MT4/MT5 seguro | `internal/binance`, `internal/trading` |
 | Expediente local | «expediente/cronología/plazos/evidencias/contradicciones … en /ruta» sobre carpeta autorizada, fuente archivo:línea, sin escapar por enlaces, 0 tokens | `internal/casework`, `internal/agent` |
+| Ciencia de datos local | Prueba t/ANOVA/chi-cuadrado/IC/regresión múltiple con p, series con remuestreo/estacionalidad/pronóstico con intervalo, lote geo e IDW de suelos, caja/barras agrupadas/PNG adjuntos; herramientas del modelo `analizar_tabla`, `prueba_estadistica`, `serie_tiempo`, `geo_finca`, `graficar_datos`, 0 tokens | `internal/estadistica`, `internal/series`, `internal/geo`, `internal/graficos`, `internal/datatable` |
 | Cola, investigación, continuidad, evidencia | Cola S/M/L invocable («cola de misiones», «agrega misión S…»), «verifica doi…» sin citar de memoria, «estado de continuidad» sin volcar contenido, «hash de /ruta» SHA-256 | `internal/missionqueue`, `internal/research`, `internal/recovery`, `internal/opsverify` |
 
 ## Citas: cómo responde Chase cuando el dato viene de fuera

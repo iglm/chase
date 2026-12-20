@@ -52,6 +52,7 @@ var herramientasEscritura = map[string]bool{
 	"guardar_skill": true, "olvidar_chase": true,
 	"manos_locales": true, "delegar_encargo": true,
 	"comandante_chase": true, "enjambre_chase": true, "crear_excel": true,
+	"analizar_tabla": true, "geo_finca": true, "graficar_datos": true,
 }
 
 // --- Matriz de permisos allow/ask/deny (OpenCode) ------------------

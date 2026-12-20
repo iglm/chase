@@ -121,12 +121,14 @@ real do dono.
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.25 implantado; série nova 0.01–0.26, só a última release).
+Em 2026-12-17 o Chase passou numa bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago (7API) e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100 casos, mais **holdout oculto 100/100 nos dois motores** e 30/30 tarefas pesadas (CSV de 500.001 linhas, documento de 200 páginas, logs de 100k linhas). Onde o Go calcula, busca ou agrega, o local iguala o pago; o teto do 1.5B é a geração aberta extensa. Estado honesto: Linux + Telegram testados em bateria; ChaseOS validado em VM, hardware real pendente. Download: [última release](https://github.com/iglm/chase/releases/latest) (0.25 implantado; série nova 0.01–0.28, só a última release).
 
 
 
 
-## 🚀 Novidades 0.01–0.26 (série nova, 0.25 implantado)
+## 🚀 Novidades 0.01–0.28 (série nova, 0.25 implantado)
+
+**0.28:** ciência de dados local a 0 tokens: teste t, ANOVA, qui-quadrado, intervalos de confiança e regressão múltipla com p; séries temporais com reamostragem, sazonalidade e previsão com intervalo; geo de lote e mapas IDW de solos; caixa de Tukey, barras agrupadas e PNG anexos. O modelo decide e sintetiza; o Go executa. Detalhes em [docs/version-0.28.md](docs/version-0.28.md).
 
 **0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
 

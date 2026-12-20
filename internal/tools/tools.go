@@ -69,6 +69,9 @@ func Catalog() []Tool {
 		Tool{Name: "chase-trading-analitico-paper", Aliases: []string{"correlación", "franja de trading", "calendario económico", "línea base ar"},
 			Description: "Trading analítico paper, 0 tokens: correlación Pearson/Spearman, franjas operar/precaución/no operar desde el calendario que el usuario carga (sin scraping ni eventos inventados) y línea base AR(p) honesta con intervalo y error walk-forward (no es ARIMA completo). Solo análisis/paper/registro: cero dinero real, cero promesas de ganancia.",
 			Examples:    []string{"correlación: 1 2 3 4 5 | 2 4 6 8 10", "franja de trading XAUUSD", "línea base ar: 100 101 102 … (21+ precios)"}},
+		Tool{Name: "ciencia-datos", Aliases: []string{"ciencia de datos", "estadistica inferencial", "prueba t", "anova", "chi-cuadrado", "serie de tiempo", "mapa idw", "diagrama de caja"},
+			Description: "Ciencia de datos local, 0 tokens: prueba t (Welch/Student/pareada), ANOVA, chi-cuadrado, intervalos de confianza y regresión múltiple con p; series de tiempo con remuestreo, estacionalidad y pronóstico con intervalo; lote geo (área/perímetro/centroide) y mapa IDW de suelos; caja de Tukey y barras agrupadas/PNG. Despacho explícito «ciencia-datos: …» o herramientas del modelo analizar_tabla/prueba_estadistica/serie_tiempo/geo_finca/graficar_datos con adjuntos.",
+			Examples:    []string{"ciencia-datos: prueba t: A: 10 12 11 13; B: 14 15 13 16", "ciencia-datos: anova: A: 10 12 11; B: 14 15 13; C: 9 10 11", "ciencia-datos: chi-cuadrado: 10 20; 30 40", "ciencia-datos: serie: 2026-01-01=10 2026-02-01=12 2026-03-01=11 pronostica 2 mensual"}},
 	)
 	return out
 }
@@ -77,8 +80,8 @@ func Catalog() []Tool {
 // catalogs — never a hard-coded figure. Catalog() holds Entries
 // entries; one of them (catalogo-maestro-120) dispatches the
 // Master sub-tools by name, so the callable named tools are
-// Named = Entries - 1 + Master - Overlaps (today 235 named over
-// 116 entries). Help and status quote this, and
+// Named = Entries - 1 + Master - Overlaps (today 236 named over
+// 117 entries). Help and status quote this, and
 // readme_count_test.go pins README to the same numbers.
 type Counts struct {
 	Entries  int // len(Catalog())
@@ -296,6 +299,9 @@ func TryIn(text, allowedRoot string) (string, bool) {
 	// claims when every input it needs is present.
 	// Explicit keyword tools next: their payloads may contain
 	// numbers, operators or JSON that must not reach the calculator.
+	if out, ok := tryCienciaDatos(payload, folded); ok {
+		return out, true
+	}
 	if out, ok := TryAuxiliaryLocal(payload, allowedRoot); ok {
 		return out, true
 	}

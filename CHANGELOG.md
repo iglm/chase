@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.28] — Ciencia de datos local: inferencia, series, geo y gráficos
+
+Oleada 1 de ciencia de datos integrada en Go a 0 tokens, con el modelo decidiendo y sintetizando y Go ejecutando: estadística inferencial nueva (`internal/estadistica`: prueba t de Student/Welch/pareada, ANOVA, chi-cuadrado, intervalos de confianza, regresión múltiple con p y distribuciones t/F/chi-cuadrado), series de tiempo (`internal/series`: remuestreo diario/semanal/mensual, estacionalidad y pronóstico con intervalo), geo de finca endurecido (`internal/geo`: puerta anti-XXE con tope de 32 MiB, huecos KML, segmentos GPX sin salto, histéresis de desnivel y CheckPath migrados de fieldgeo, que se retira; IDW de suelos con mapa SVG y CSV), gráficos (`internal/graficos`: caja de Tukey, barras agrupadas y PNG con topes de dimensiones; la torta de chartsvg migró y chartsvg se retira) y faltantes de tabla portados a `internal/datatable` (tabla no entra como segundo motor: el resto ya vivía en datatable). Cinco herramientas descubribles del modelo (`analizar_tabla`, `prueba_estadistica`, `serie_tiempo`, `geo_finca`, `graficar_datos`) con resumen acotado y adjuntos PNG/SVG/CSV, respaldo determinista estrecho detrás de la compuerta de intención y entrada `ciencia-datos` en el catálogo (117 entradas, 236 nombres invocables). Nota: [docs/version-0.28.md](docs/version-0.28.md)
+
 ## [0.27] — «Descárgalo» determinista antes del modelo
 
 Orden formal del dueño para instalar el modelo local («descárgalo» tras la oferta de `/api`, descarga directa y consulta de progreso) ejecuta en el runtime antes que el modelo, para que un modelo que no invoca la herramienta no niegue una capacidad real de Chase. Prueba de regresión del fallo en vivo del 2026-12-20 y corrección de una prueba de agenda dependiente del día de la semana (el domingo, «mañana» ya es la semana siguiente). Nota: [docs/version-0.27.md](docs/version-0.27.md)

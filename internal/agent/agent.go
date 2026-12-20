@@ -1175,6 +1175,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if !a.templateAllowed(msg) {
 			return Reply{}, false
 		}
+		return a.cienciaDatosAnswer(msg)
+	}(); ok {
+		return rep, nil
+	}
+	if rep, ok := func() (Reply, bool) {
+		if !a.templateAllowed(msg) {
+			return Reply{}, false
+		}
 		return a.chartAnswer(msg)
 	}(); ok {
 		return rep, nil

@@ -40,7 +40,7 @@ func TestChartAnswerKindsAndHelp(t *testing.T) {
 		}
 	}
 	rep, ok := a.chartAnswer("¿sabes hacer gráficos estadísticos?")
-	if !ok || !strings.Contains(rep.Text, "histograma") || !strings.Contains(rep.Text, "boxplot") {
+	if !ok || !strings.Contains(rep.Text, "histograma") || !strings.Contains(rep.Text, "Caja y bigotes") {
 		t.Fatalf("capability answer:\n%s", rep.Text)
 	}
 	if _, ok := a.chartAnswer("el gráfico del clima de mañana"); ok {

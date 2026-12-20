@@ -1,8 +1,10 @@
 package agent
 
 // Gráficos estadísticos locales (0 tokens): la biblioteca
-// internal/chartsvg (barras, líneas, histograma, torta, dispersión
-// con regresión) cableada al chat en lenguaje natural. El SVG se
+// internal/graficos (barras agrupadas, líneas, histograma, torta,
+// dispersión con regresión, caja y PNG; chartsvg se retiró en la
+// 0.28 y su torta migró a graficos.TortaSVG) cableada al chat en
+// lenguaje natural. El SVG se
 // guarda en <cerebro>/graficos/ y la respuesta trae el resumen
 // estadístico y una vista ASCII, para que sirva también en
 // terminal/Telegram sin abrir el archivo. Nada sale del equipo.
@@ -18,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/iglm/chase/internal/chartsvg"
+	"github.com/iglm/chase/internal/graficos"
 )
 
 var (
@@ -35,13 +37,19 @@ const chartHelp = "📊 Sí: gráficos estadísticos locales a 0 tokens (Go, sin
 	"- Histograma: «histograma: 1, 2, 2, 3, 4, 5, 6, 9» (opcional bins=5)\n" +
 	"- Torta: «grafica de torta: Café=60, Plátano=40» (con porcentajes)\n" +
 	"- Dispersión: «grafica de dispersión: (1,2) (2,4) (3,6)» (con línea de tendencia y correlación)\n" +
+	"- Caja y bigotes: «gráfico de caja: A: 10 12 11; B: 14 15 13»\n" +
+	"- PNG: «gráfico png de barras: Café=120, Plátano=80» (adjunto)\n" +
 	"- Desde archivo: «grafica de barras desde /ruta/datos.csv» (primera columna etiqueta, segunda valor)\n" +
-	"Números colombianos bienvenidos: 1.234,5. Lo que no sé hacer todavía: caja y bigotes (boxplot) ni mapas de calor."
+	"Números colombianos bienvenidos: 1.234,5. Mapas de calor de suelos: «mapa idw» con muestras lat,lon,valor."
 
 func (a *Agent) chartAnswer(msg string) (Reply, bool) {
 	low := normLow(msg)
 	kind := ""
 	switch {
+	case strings.Contains(low, "caja") || strings.Contains(low, "boxplot"):
+		// La caja con grupos la despacha cienciaDatosAnswer; aquí
+		// solo se declara para no caer en barras por defecto.
+		return Reply{}, false
 	case strings.Contains(low, "histograma"):
 		kind = "histograma"
 	case strings.Contains(low, "dispersion") || strings.Contains(low, "scatter"):
@@ -75,7 +83,7 @@ func (a *Agent) chartAnswer(msg string) (Reply, bool) {
 	// Datos: CSV local, parejas etiqueta=valor, puntos (x,y) o números sueltos.
 	var labels []string
 	var values []float64
-	var points []chartsvg.Point
+	var points []graficos.Punto
 	if m := chartCSVRe.FindStringSubmatch(msg); m != nil && kind != "dispersion" && kind != "histograma" {
 		l, v, err := chartFromCSV(m[1])
 		if err != nil {
@@ -87,7 +95,7 @@ func (a *Agent) chartAnswer(msg string) (Reply, bool) {
 			x, ok1 := chartNum(m[1])
 			y, ok2 := chartNum(m[2])
 			if ok1 && ok2 {
-				points = append(points, chartsvg.Point{X: x, Y: y})
+				points = append(points, graficos.Punto{X: x, Y: y})
 			}
 		}
 	} else if pairs := chartPairRe.FindAllStringSubmatch(msg, -1); len(pairs) > 0 && kind != "histograma" {
@@ -113,34 +121,45 @@ func (a *Agent) chartAnswer(msg string) (Reply, bool) {
 	}
 
 	title := "Gráfico de " + kind
-	opts := chartsvg.Options{Title: title, Background: "#ffffff"}
-	var svg string
+	opts := graficos.Opciones{Titulo: title, Ancho: 800, Alto: 500}
+	var svgBytes []byte
 	var err error
 	var extra strings.Builder
+	serieXY := func(nombre string, pts []graficos.Punto) []graficos.SerieXY {
+		return []graficos.SerieXY{{Nombre: nombre, Puntos: pts}}
+	}
 	switch kind {
 	case "barras":
-		svg, err = chartsvg.Bar(labels, values, opts)
+		svgBytes, err = graficos.BarrasSVG(labels, []graficos.Serie{{Nombre: "valor", Valores: values}}, opts)
 	case "lineas":
-		svg, err = chartsvg.Line(labels, values, opts)
+		pts := make([]graficos.Punto, len(values))
+		for i, v := range values {
+			pts[i] = graficos.Punto{X: float64(i + 1), Y: v}
+		}
+		svgBytes, err = graficos.LineasSVG(serieXY("valor", pts), opts)
 	case "torta":
-		svg, err = chartsvg.Pie(labels, values, opts)
+		svgBytes, err = graficos.TortaSVG(labels, values, opts)
 	case "histograma":
 		bins := 0
 		if m := chartBinsRe.FindStringSubmatch(msg); m != nil {
 			bins, _ = strconv.Atoi(m[1])
 		}
-		svg, err = chartsvg.Histogram(values, bins, opts)
+		svgBytes, err = graficos.HistogramaSVG(values, bins, opts)
 		if err == nil {
-			if buckets, berr := chartsvg.HistogramBins(values, bins); berr == nil {
-				for _, b := range buckets {
-					fmt.Fprintf(&extra, "- %s–%s: %d\n", chartFmt(b.Lo), chartFmt(b.Hi), b.Count)
+			if bordes, conteos, berr := graficos.BinsHistograma(values, bins); berr == nil {
+				for i, c := range conteos {
+					fmt.Fprintf(&extra, "- %s–%s: %d\n", chartFmt(bordes[i]), chartFmt(bordes[i+1]), c)
 				}
 			}
 		}
 	case "dispersion":
-		svg, err = chartsvg.Scatter(points, opts, true)
+		svgBytes, err = graficos.DispersionSVG(serieXY("puntos", points), true, opts)
 		if err == nil {
-			if slope, intercept, r, ok := chartsvg.LinearRegression(points); ok {
+			if slope, intercept, r2, rerr := graficos.RegresionLineal(points); rerr == nil {
+				r := math.Sqrt(math.Max(r2, 0))
+				if slope < 0 {
+					r = -r
+				}
 				fmt.Fprintf(&extra, "Tendencia (mínimos cuadrados, 0 tokens): y = %s·x + %s · correlación r = %s. Correlación no es causalidad: dos cosas pueden subir juntas sin que una cause la otra.\n",
 					chartFmt(slope), chartFmt(intercept), chartFmt(r))
 			}
@@ -149,9 +168,7 @@ func (a *Agent) chartAnswer(msg string) (Reply, bool) {
 			}
 		}
 	}
-	if err != nil {
-		return det("📊 No pude hacer el gráfico de "+kind+": "+shortErr(err)+"\n"+chartHelp, "chart")
-	}
+	svg := string(svgBytes)
 	path, serr := a.saveChartSVG(kind, svg)
 
 	var b strings.Builder
@@ -285,8 +302,8 @@ func chartFromCSV(path string) ([]string, []float64, error) {
 		}
 		labels = append(labels, strings.Trim(parts[0], " \t\"'"))
 		values = append(values, v)
-		if len(values) > chartsvg.MaxBars {
-			return nil, nil, fmt.Errorf("más de %d filas", chartsvg.MaxBars)
+		if len(values) > graficos.MaxBarras {
+			return nil, nil, fmt.Errorf("más de %d filas", graficos.MaxBarras)
 		}
 	}
 	if len(values) == 0 {
