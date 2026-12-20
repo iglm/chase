@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.27] — Deterministic «download it» before the model
+
+The owner's formal local-model install order («descárgalo» after the `/api` offer, direct download and progress query) runs in the runtime before the model, so a model that does not invoke the tool cannot deny a real Chase capability. Regression test for the 2026-12-20 live failure and a fix for a weekday-dependent agenda test. Note: [docs/version-0.27.md](docs/version-0.27.md)
+
 ## [0.26] — Real Excel, /api selector, conversation that does not stall
 
 From the real Telegram conversation: `crear_excel` tool with a true `.xlsx` (sheets, live formulas, attached in Telegram, no disguised CSV), no own censorship in file format, bounded provider-400 fallback and per-attempt deadline budget, heartbeats only on long missions, plain «no» closes without re-asking, voice-note retry, `/api` as a numbered provider selector with a RAM-based recommended local option and local auxiliaries (platform connection moved to `/conectar`), and local auxiliaries persisted when installing the local model from chat. Note: [docs/version-0.26.md](docs/version-0.26.md)

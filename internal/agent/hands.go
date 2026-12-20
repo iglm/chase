@@ -412,6 +412,13 @@ func (a *Agent) projectStore() *project.Store {
 func (a *Agent) agendaStore() *agenda.Store {
 	if a.Agenda == nil {
 		a.Agenda = agenda.FromEnv(a.LedgerPath)
+		// El reloj de la agenda lleva la zona del dueño, igual que
+		// parseWhen: si no, en un servidor UTC el domingo en la
+		// tarde en Bogotá ya es lunes en UTC y «agenda semana»
+		// busca en la semana equivocada (CI en rojo 2026-12-20).
+		if loc, err := time.LoadLocation(envOrTZ()); err == nil {
+			a.Agenda.Now = func() time.Time { return time.Now().In(loc) }
+		}
 	}
 	return a.Agenda
 }

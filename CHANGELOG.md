@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.27] — «Descárgalo» determinista antes del modelo
+
+Orden formal del dueño para instalar el modelo local («descárgalo» tras la oferta de `/api`, descarga directa y consulta de progreso) ejecuta en el runtime antes que el modelo, para que un modelo que no invoca la herramienta no niegue una capacidad real de Chase. Prueba de regresión del fallo en vivo del 2026-12-20 y corrección de una prueba de agenda dependiente del día de la semana (el domingo, «mañana» ya es la semana siguiente). Nota: [docs/version-0.27.md](docs/version-0.27.md)
+
 ## [0.26] — Excel real, /api selector y conversación que no se traba
 
 De la conversación real en Telegram: herramienta `crear_excel` con `.xlsx` verdadero (hojas, fórmulas vivas, adjunto en Telegram, sin CSV disfrazado), sin censura propia también en formato (el rechazo «No voy a generar ese Excel» activa respaldo sin censura), fallback ante error 400 acotado a tres endpoints y presupuesto por intento dentro del plazo, latidos solo en misión larga, «no» seco que cierra sin repreguntar, nota de voz con reintento automático, `/api` como selector numerado de proveedor con opción local recomendada según RAM y auxiliares locales (la conexión de plataformas se movió a `/conectar`), y auxiliares locales persistidos al instalar el modelo local desde el chat. Nota: [docs/version-0.26.md](docs/version-0.26.md)

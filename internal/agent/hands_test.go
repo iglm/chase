@@ -27,7 +27,7 @@ func TestHandsNaturalZeroTokens(t *testing.T) {
 		{"en qué va el proyecto", "libro"},
 		{"crea una carta alcaldía: pido visita técnica", "Documento creado"},
 		{"qué documentos tengo", "alcaldia"},
-		{"crea evento visita finca mañana a las 7", "Evento creado"},
+		{"crea evento visita finca hoy a las 23", "Evento creado"},
 		{"agenda semana", "visita finca"},
 		{"crea borrador asunto: visita cuerpo: confirmo mañana", "No se envió nada"},
 		{"borradores", "visita"},
