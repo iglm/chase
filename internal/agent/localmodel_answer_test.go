@@ -1,6 +1,9 @@
 package agent
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,5 +135,49 @@ func TestDescargaloTrasReinicioYsinRecomendacion(t *testing.T) {
 	}
 	if !IsLocalModelInstallCommand("descárgalo") {
 		t.Fatal("la frase exacta es orden de instalación (puerta dueño)")
+	}
+}
+
+// Regresión fallo en vivo 2026-12-20: /api -> 1 dejó la oferta
+// pendiente y «descárgalo» cayó en modelo-primero; el modelo no
+// invocó modelo_local y respondió que no tenía terminal ni podía
+// descargar. La confirmación exacta es orden formal del dueño:
+// debe instalar sin llamar al modelo, y la consulta de progreso
+// debe leer el estado real sin pasar por él.
+func TestDescargaloNoDependeDeQueElModeloInvoqueHerramienta(t *testing.T) {
+	a := fakeLocalModel(t, 15)
+	dir := t.TempDir()
+	a.LedgerPath = filepath.Join(dir, "ledger.jsonl")
+	a.Cerebro = dir
+	t.Setenv("CHASE_LOCAL_MODEL_DIR", dir)
+
+	calls, installs := 0, 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"No puedo ejecutar descargas reales desde aquí: no tengo acceso a tu terminal."}}],"usage":{"prompt_tokens":10,"completion_tokens":10}}`)
+	}))
+	defer srv.Close()
+	a.Client.BaseURL = srv.URL
+	a.Client.APIKey = "test"
+	a.Client.Cheap = "modelo-que-no-invoca-herramientas"
+	localModelInstall = func(m localmodel.Model) (string, string, func(), error) {
+		installs++
+		return "/tmp/modelos/" + m.File, srv.URL, func() {}, nil
+	}
+
+	a.pendingLocalModel = true
+	a.saveLocalModelOffer("qwen2.5-1.5b-instruct")
+	rep, err := a.Answer("descárgalo", false)
+	if err != nil || calls != 0 || installs != 1 ||
+		!strings.Contains(rep.Text, "Listo y probado") ||
+		strings.Contains(rep.Text, "no tengo acceso a tu terminal") ||
+		a.Client.Cheap != "qwen2.5-1.5b-instruct" {
+		t.Fatalf("descárgalo debe ejecutar sin modelo: err=%v calls=%d installs=%d rep=%+v client=%+v", err, calls, installs, rep, a.Client)
+	}
+
+	writeDownloadState(dir, "descargando modelo Qwen2.5 1.5B", 50<<20, 100<<20, "")
+	rep, err = a.Answer("¿cómo va la descarga?", false)
+	if err != nil || calls != 0 || !strings.Contains(rep.Text, "50%") {
+		t.Fatalf("progreso debe leerse del estado real sin modelo: err=%v calls=%d rep=%+v", err, calls, rep)
 	}
 }

@@ -49,6 +49,19 @@ func IsLocalModelInstallCommand(msg string) bool {
 	return localModelIntentRe.MatchString(low) && localModelDoRe.MatchString(low) && !strings.Contains(low, "quiero saber")
 }
 
+// esOrdenFormalModeloLocal reconoce solo sintaxis cerrada del
+// dueño: la orden de instalación ya definida para la puerta de
+// Telegram, o la consulta exacta de progreso. No clasifica
+// lenguaje natural ni convierte un «sí» suelto en descarga; eso
+// sigue yendo primero al modelo.
+func esOrdenFormalModeloLocal(msg string) bool {
+	if IsLocalModelInstallCommand(msg) {
+		return true
+	}
+	low := strings.Trim(normLow(msg), "¿?¡!., ")
+	return regexp.MustCompile(`^(como va la descarga|estado de la descarga|ya descargo|ya descargaste|cuanto falta)$`).MatchString(low)
+}
+
 // Injectable for tests: no test downloads a model.
 var (
 	localModelDetect  = localmodel.Detect

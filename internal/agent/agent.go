@@ -829,6 +829,20 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			}
 		}
 	}
+	// Orden formal de modelo local («descárgalo» tras la oferta de
+	// /api, descarga directa o consulta de progreso): sintaxis del
+	// dueño, igual que /api. Debe ejecutar antes que modelo-primero;
+	// si no, un modelo que no invoca la herramienta modelo_local
+	// puede negar una capacidad que el runtime sí tiene (fallo en
+	// vivo 2026-12-20). Telegram ya limita la orden al dueño con
+	// IsLocalModelInstallCommand antes de llegar aquí.
+	if esOrdenFormalModeloLocal(msg) {
+		low := strings.Trim(normLow(msg), "¿?¡!., ")
+		if rep, ok := a.localModelAnswer(strings.TrimSpace(msg), low); ok {
+			rep.Origin = origenSistema
+			return rep, nil
+		}
+	}
 	if a.Client == nil || !a.Client.Available() {
 		if rep, ok := a.commanderAnswer(msg, sess); ok {
 			return rep, nil
