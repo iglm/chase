@@ -98,3 +98,41 @@ func TestCienciaDatosToolloopModeloFalso(t *testing.T) {
 		t.Fatalf("hint sin cláusula de ciencia de datos: %s", hint)
 	}
 }
+
+// Regresión 0.29 (fallo vivo 2026-12-20): sin modelo, la rama
+// degradada de answerInner cortaba antes de la cascada y la
+// frase exacta degradaba a 0 tokens pese a que el respaldo
+// determinista reclama verbo explícito + datos completos. La
+// prueba va por la puerta completa (Answer), no solo por
+// cienciaDatosAnswer, que ya pasaba en unitario.
+func TestCienciaDatosSinModeloNoDegrada(t *testing.T) {
+	a := &Agent{Cerebro: t.TempDir()} // sin Client: sin modelo
+	rep, err := a.Answer("haz una prueba t: A: 10 12 11 13; B: 14 15 13 16", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Route != "ciencia-datos" || !strings.Contains(rep.Text, "p bilateral") ||
+		strings.Contains(rep.Text, "Modo degradado") {
+		t.Fatalf("sin modelo no reclamó: ruta=%q texto=%s", rep.Route, rep.Text)
+	}
+	if rep.Input+rep.Output != 0 {
+		t.Fatalf("gastó tokens: %d+%d", rep.Input, rep.Output)
+	}
+	// Negativos: charla, opinión y verbo sin datos completos no
+	// se secuestran; sin modelo degradan declarado, como antes.
+	for _, msg := range []string{
+		"qué opinas de la estadística en la agronomía",
+		"háblame de la prueba t y del ANOVA",
+		"hazme una prueba t con mis datos",
+		"prueba t",
+		"y eso del chi-cuadrado, ¿cómo lo ves?",
+	} {
+		rep, err := a.Answer(msg, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.Route == "ciencia-datos" {
+			t.Fatalf("secuestró %q -> %s", msg, rep.Text)
+		}
+	}
+}

@@ -879,6 +879,18 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return a.answerModelFirst(msg, strong, sess)
 	}
 	if (a.Client == nil || !a.Client.Available()) && !fastPathExacto(msg) && !a.confirmedOnce {
+		// Sin modelo, el respaldo determinista de ciencia de
+		// datos sí reclama verbo explícito con datos completos
+		// (0.29, fallo vivo 2026-12-20: «haz una prueba t: A: …;
+		// B: …» degradaba sin llegar a cienciaDatosAnswer, que
+		// vive abajo en la cascada). Es sintaxis cerrada con
+		// datos, no interpretación de charla: opinión, charla y
+		// seguimiento no reclaman (cienciaDatosIntencion) y
+		// siguen al degradado declarado. Con modelo disponible
+		// esta rama no corre: modelo-primero intacto.
+		if rep, ok := a.cienciaDatosAnswer(msg); ok {
+			return rep, nil
+		}
 		// Sin API, un modelo local offline sí es modelo; si no
 		// hay, modo degradado declarado. La cascada semántica
 		// local no sustituye al modelo en lenguaje natural.
@@ -1172,7 +1184,11 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		return rep, nil
 	}
 	if rep, ok := func() (Reply, bool) {
-		if !a.templateAllowed(msg) {
+		// Degradado con modelo presente (reserva agotada o
+		// fallo local): el respaldo cerrado reclama igual que
+		// sin modelo; con modelo sano, templateAllowed manda y
+		// la charla abierta sigue siendo del modelo.
+		if !a.templateAllowed(msg) && !a.reservaBloqueada && !a.modeloFalloLocal {
 			return Reply{}, false
 		}
 		return a.cienciaDatosAnswer(msg)

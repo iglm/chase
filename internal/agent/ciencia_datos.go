@@ -6,7 +6,10 @@ package agent
 // estas herramientas (toolloop) y sintetiza; el respaldo
 // determinista (cienciaDatosAnswer) solo reclama verbo explícito
 // con datos completos, detrás de templateAllowed, nunca en el
-// fast-path ni antes de modelo-primero. La observación es resumen
+// fast-path ni antes de modelo-primero con modelo sano; sin
+// modelo o en degradado (reserva/fallo local) reclama antes del
+// degradado declarado (0.29), porque es sintaxis cerrada con
+// datos, no charla interpretada. La observación es resumen
 // acotado (pruneObs, máx. 6000 runas), nunca volcado; los archivos
 // PNG/SVG/CSV salen como adjuntos en a.pendingFiles, como
 // crear_excel. Entradas acotadas en el cableado: listas, filas,

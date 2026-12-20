@@ -106,12 +106,14 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
-El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.26 desplegado; serie nueva 0.01–0.28, solo la última release).
+El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago (7API) y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100 casos, más **holdout oculto 100/100 en ambos motores** y 30/30 tareas pesadas (CSV de 500.001 filas, documento de 200 páginas, logs de 100k líneas). Donde Go calcula, busca o agrega, el local iguala al pago; el techo del 1.5B está en generación abierta extensa. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real. Descarga: [última release](https://github.com/iglm/chase/releases/latest) (0.26 desplegado; serie nueva 0.01–0.29, solo la última release).
 
 
 
 
-## 🚀 Novedades 0.01–0.28 (serie nueva, 0.26 desplegado)
+## 🚀 Novedades 0.01–0.29 (serie nueva, 0.26 desplegado)
+
+**0.29:** el respaldo determinista de ciencia de datos reclama también sin modelo o en degradado: «haz una prueba t: A: 10 12 11 13; B: 14 15 13 16» responde en Go a 0 tokens en vez de degradar; con modelo sano manda modelo-primero y la charla u opinión no se secuestra. Detalle en [docs/version-0.29.md](docs/version-0.29.md).
 
 **0.28:** ciencia de datos local a 0 tokens: prueba t, ANOVA, chi-cuadrado, intervalos de confianza y regresión múltiple con p; series de tiempo con remuestreo, estacionalidad y pronóstico con intervalo; lote geo e IDW de suelos; caja de Tukey, barras agrupadas y PNG adjuntos. El modelo decide y sintetiza; Go ejecuta. Detalle en [docs/version-0.28.md](docs/version-0.28.md).
 
