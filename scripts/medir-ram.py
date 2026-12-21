@@ -16,9 +16,12 @@ PSS sale de /proc/<pid>/smaps_rollup (Linux). Uso:
   python3 scripts/medir-ram.py --bin /tmp/chase --gate   # compuerta CI
 
 La compuerta (--gate) exige que tras la tabla el PSS post vuelva
-cerca del reposo: post <= max(96 MiB, pico/3). Es la regresión de
-la línea base 0.30 (pico 341 MiB, post idéntico indefinidamente).
-Solo biblioteca estándar.
+cerca del reposo: post <= max(96 MiB, pico/3), en CADA réplica,
+no solo en la mediana: una réplica pegada al pico es la
+regresión aunque las demás vuelvan (así falló el CI en
+3b331d7 con una sola réplica y así se escondía con mediana).
+Es la regresión de la línea base 0.30 (pico 341 MiB, post
+idéntico indefinidamente). Solo biblioteca estándar.
 """
 import argparse, json, os, re, shutil, signal, socket, statistics
 import subprocess, sys, tempfile, threading, time, urllib.request
@@ -207,12 +210,16 @@ def main():
         with open(args.json, "w") as f:
             json.dump({"tabla": tabla, "daemon": daemon, "medianas": med}, f, indent=2)
     if args.gate:
-        limite = max(96 * 1024, (med["pico_kib"] or 0) // 3)
-        if not med["post_6s_kib"] or med["post_6s_kib"] > limite:
-            print(f"COMPUERTA RAM: post 6s {med['post_6s_kib']} KiB > límite {limite} KiB "
-                  f"(pico {med['pico_kib']} KiB): el heap no volvió cerca del reposo", file=sys.stderr)
-            return 1
-        print(f"COMPUERTA RAM OK: post 6s {med['post_6s_kib']} KiB <= {limite} KiB (pico {med['pico_kib']} KiB)")
+        # Cada réplica por su cuenta: la mediana no maquilla una
+        # réplica pegada al pico.
+        for i, r in enumerate(tabla):
+            limite = max(96 * 1024, (r["pico_kib"] or 0) // 3)
+            if not r["post_6s_kib"] or r["post_6s_kib"] > limite:
+                print(f"COMPUERTA RAM: réplica {i} post 6s {r['post_6s_kib']} KiB > límite {limite} KiB "
+                      f"(pico {r['pico_kib']} KiB): el heap no volvió cerca del reposo", file=sys.stderr)
+                return 1
+        print(f"COMPUERTA RAM OK: {len(tabla)}/{len(tabla)} réplicas volvieron "
+              f"(post 6s mediano {med['post_6s_kib']} KiB, pico mediano {med['pico_kib']} KiB)")
     return 0
 
 if __name__ == "__main__":

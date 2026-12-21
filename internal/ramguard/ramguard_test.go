@@ -88,6 +88,29 @@ func TestCapRunesCabezaColaDeclarado(t *testing.T) {
 	}
 }
 
+func TestShouldReleaseBrazoAllocMedido(t *testing.T) {
+	const mib = 1 << 20
+	cases := []struct {
+		idle, alloc, threshold uint64
+		want                   bool
+		why                    string
+	}{
+		{2 * mib, 7 * mib, HeavyPeakThreshold, false, "reposo medido: alloc ~7 MiB"},
+		{4 * mib, 8 * mib, HeavyPeakThreshold, false, "turno barato medido: alloc ~8 MiB"},
+		{40 * mib, 124 * mib, HeavyPeakThreshold, true, "tabla 100k medida: alloc 124 MiB, idle bajo el umbral (CI 3b331d7)"},
+		{60 * mib, 30 * mib, HeavyPeakThreshold, true, "idle sobre el umbral tras GC"},
+		{10 * mib, 70 * mib, HeavyPeakThreshold, false, "turno mediano: sin GC forzado"},
+		{2 * mib, 60 * mib, IdleThreshold, true, "hibernación: alloc sobre 16+32 MiB"},
+		{2 * mib, 20 * mib, IdleThreshold, false, "hibernación tranquila"},
+	}
+	for _, c := range cases {
+		if got := shouldRelease(c.idle, c.alloc, c.threshold); got != c.want {
+			t.Fatalf("shouldRelease(idle=%dMiB alloc=%dMiB thr=%dMiB)=%v, quiero %v (%s)",
+				c.idle/mib, c.alloc/mib, c.threshold/mib, got, c.want, c.why)
+		}
+	}
+}
+
 func TestReleaseRateLimited(t *testing.T) {
 	lastRelease.Store(0)
 	if !ReleaseNow(false) {

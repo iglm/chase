@@ -235,21 +235,31 @@ func ReleaseNow(force bool) bool {
 	return true
 }
 
+// shouldRelease decides from one heap snapshot whether a
+// finished peak is worth returning: idle spans above threshold,
+// or HeapAlloc (live + uncollected dead) more than 32 MiB above
+// it. The alloc arm matters and its height is measured, not
+// guessed: resting alloc is ~7 MiB and a cheap turn ~8 MiB,
+// while the 100k×8 table leaves alloc ~124 MiB with idle under
+// the 48 MiB heavy threshold (the dead table still sits in
+// in-use spans when no GC ran since the peak). The old arm
+// (2*threshold+64 MiB = 160 MiB) sat above that 124 MiB, so the
+// release never fired and PSS stayed at the ~194 MiB peak in
+// roughly half the replicas — the CI ram gate on 3b331d7.
+// threshold+32 MiB keeps cheap and medium turns free of a
+// forced GC while catching every measured table peak.
+func shouldRelease(idle, alloc, threshold uint64) bool {
+	return idle > threshold || alloc > threshold+(32<<20)
+}
+
 // ReleaseIfHeapIdleAbove returns memory to the OS when the heap
-// shows a finished peak: either idle spans above threshold, or
-// HeapAlloc (live + uncollected dead) far above it. The alloc
-// arm matters: measured on the 200k table, HeapIdle alone was
-// intermittent — when no GC had run since the peak, the dead
-// table still sat in in-use spans, idle stayed under the
-// threshold and the PSS never returned (2 of 3 replicas stuck
-// at the peak). Cheap turns never pay for it: their alloc sits
-// far below the arm. A heavy peak forces the release (the
-// rate-limit must not swallow it because a lighter release ran
-// a second earlier); lighter calls schedule one delayed retry
-// instead of being dropped.
+// shows a finished peak (see shouldRelease). A heavy peak
+// forces the release (the rate-limit must not swallow it
+// because a lighter release ran a second earlier); lighter
+// calls schedule one delayed retry instead of being dropped.
 func ReleaseIfHeapIdleAbove(threshold uint64) bool {
 	idle, alloc := heapStats()
-	if idle <= threshold && alloc <= 2*threshold+(64<<20) {
+	if !shouldRelease(idle, alloc, threshold) {
 		return false
 	}
 	if threshold >= HeavyPeakThreshold {
