@@ -15,11 +15,11 @@ El diseño de las herramientas locales (librería embebida en Go, router tool-fi
 
 ## Conteos, desde el catálogo vivo
 
-- **247 herramientas nombradas invocables** en total.
-- **128 entradas** en `Catalog()` (una de ellas, `catalogo-maestro-120`, es el despachador del maestro).
+- **252 herramientas nombradas invocables** en total.
+- **133 entradas** en `Catalog()` (una de ellas, `catalogo-maestro-120`, es el despachador del maestro).
 - **120 herramientas** en el catálogo maestro `MasterCatalog120()`, despachadas por nombre explícito.
-- **0 solapes**: nombres del maestro que ya existen como entrada de `Catalog()` (se cuentan una sola vez en el total: 128 − 1 + 120 − 0 = 247).
-- **1 de 128 entradas** declaran red en el registro único; el resto corre offline.
+- **0 solapes**: nombres del maestro que ya existen como entrada de `Catalog()` (se cuentan una sola vez en el total: 133 − 1 + 120 − 0 = 252).
+- **1 de 133 entradas** declaran red en el registro único; el resto corre offline.
 
 ## Cómo se pide una herramienta, en palabras ordinarias
 
@@ -37,7 +37,7 @@ No hay comandos que aprender para lo frecuente: se escribe la petición como se 
 
 ## Índice de entradas del catálogo
 
-### Núcleo: cálculo, texto y campo en lenguaje natural (19)
+### Núcleo: cálculo, texto y campo en lenguaje natural (24)
 
 | Herramienta | Alias | Red |
 |---|---|---|
@@ -59,6 +59,11 @@ No hay comandos que aprender para lo frecuente: se escribe la petición como se 
 | [`base64`](#herramienta-base64) | b64 | no |
 | [`url`](#herramienta-url) | url encode, url decode, codificar url | no |
 | [`encadenamiento-multi-paso`](#herramienta-encadenamiento-multi-paso) | multi-step chaining, calculo encadenado, vpn, regresion, credito cuotas | no |
+| [`oleada-nucleo`](#herramienta-oleada-nucleo) | nucleo, rag | no |
+| [`oleada-ciencia`](#herramienta-oleada-ciencia) | ciencia | no |
+| [`oleada-campovivo`](#herramienta-oleada-campovivo) | campovivo | no |
+| [`oleada-datosgis`](#herramienta-oleada-datosgis) | datosgis | no |
+| [`oleada-autonomia`](#herramienta-oleada-autonomia) | autonomia | no |
 | [`gestion`](#herramienta-gestion) | contabilidad, cuentas por cobrar, cuentas por pagar, balance del mes, caficultores, ficha de contacto | no |
 
 ### Universales: estadística, finanzas, formato y diagnóstico (15)
@@ -763,6 +768,131 @@ Despacho solo por nombre explícito «nombre: datos». El resumen que declara ca
 - **Salida:** respuesta de texto en el chat con el resultado descrito arriba, o el error declarado en lenguaje llano si los datos no cuadran; sin esquema tipado declarado en el catálogo.
 - **Precondiciones declaradas:** solo reclama si TODOS los datos están presentes; incompleto no se encadena a medias
 - **Límites:** 0 tokens · sin red (offline) · entrada ≤8.000 runas · riesgo medio · no idempotente declarada
+
+<a id="herramienta-oleada-nucleo"></a>
+
+#### `oleada-nucleo`
+
+- **Alias:** nucleo, rag
+- **Qué hace:** Núcleo confiable y memoria (oleada 5): RAG general multiusuario con colecciones aisladas por usuario, cita fuente/DOI/página/fragmento y abstención sin evidencia; almacén BM25 en disco con índice perezoso y presupuesto RAM (arranque ≤1 MiB, primera consulta ≤16 MiB, ≤256 KiB por sesión extra, caché ≤8 MiB); vectores/coseno, BPE, numérico (resolver Ax=b, eigen, SVD), DAG reversible, permisos con auditoría encadenada, firma de plásmidos Wasm, sincronía offline, respaldo con restauración probada, memoria con procedencia, proyectos, multiagente con árbitro, evaluación y MCP gobernado. Despacho explícito «nucleo: …» o herramienta del modelo, 0 tokens.
+- **Cómo se invoca:** En palabras ordinarias, como en los ejemplos: el router local la reclama solo si la intención es clara y los datos están completos; una mención conversacional («qué opinas de…») no la secuestra y pasa al modelo.
+- **Pídela así (ejemplos vivos del catálogo):**
+
+  ```
+  nucleo: rag: El café se siembra en almácigo ;; La roya ataca la hoja ?? ¿dónde se siembra el café?
+  ```
+
+  ```
+  nucleo: coseno: 1 2 3 | 4 5 6
+  ```
+
+  ```
+  nucleo: presupuesto
+  ```
+
+- **Entradas (slots declarados):** `entrada` (texto, requerido): entrada completa de la herramienta según su ejemplo
+- **Salida:** respuesta de texto en el chat con el resultado descrito arriba, o el error declarado en lenguaje llano si los datos no cuadran; sin esquema tipado declarado en el catálogo.
+- **Límites:** 0 tokens · sin red (offline) · entrada ≤8.000 runas · riesgo medio · no idempotente declarada (defaults conservadores: sin ficha explícita de slots/riesgo)
+
+<a id="herramienta-oleada-ciencia"></a>
+
+#### `oleada-ciencia`
+
+- **Alias:** ciencia
+- **Qué hace:** Estadística y ciencia general todo dominio (oleada 6): diseño experimental con croquis, comparaciones Tukey/LSD/Duncan con letras, potencia y tamaño de muestra, AMMI/GGE, modelo mixto REML, GLM Poisson/binomial negativa, GAM, Kaplan-Meier/Cox/AFT, área bajo curva de progreso, kriging y variograma, Moran/LISA, ETS automático, PELT/CUSUM, diversidad y ordenación (PCA/PCoA/NMDS), metaanálisis DL/REML con I², ridge/lasso/Huber/cuantílica, boosting por histogramas, explicabilidad, gráficos SVG por capas, ODE/SDE/DDE, MCMC con R-hat/ESS, evolución diferencial/NSGA-II y Louvain. MILP fuera declarado (plásmido firmado). Despacho «ciencia: …» o herramienta del modelo, 0 tokens.
+- **Cómo se invoca:** En palabras ordinarias, como en los ejemplos: el router local la reclama solo si la intención es clara y los datos están completos; una mención conversacional («qué opinas de…») no la secuestra y pasa al modelo.
+- **Pídela así (ejemplos vivos del catálogo):**
+
+  ```
+  ciencia: diversidad: 10 5 3 1
+  ```
+
+  ```
+  ciencia: diseno bloques: A B C bloques 4
+  ```
+
+  ```
+  ciencia: tamano muestra delta 0.5 sigma 1
+  ```
+
+- **Entradas (slots declarados):** `entrada` (texto, requerido): entrada completa de la herramienta según su ejemplo
+- **Salida:** respuesta de texto en el chat con el resultado descrito arriba, o el error declarado en lenguaje llano si los datos no cuadran; sin esquema tipado declarado en el catálogo.
+- **Límites:** 0 tokens · sin red (offline) · entrada ≤8.000 runas · riesgo medio · no idempotente declarada (defaults conservadores: sin ficha explícita de slots/riesgo)
+
+<a id="herramienta-oleada-campovivo"></a>
+
+#### `oleada-campovivo`
+
+- **Alias:** campovivo
+- **Qué hace:** Campo vivo y percepción general (oleada 7): gemelo digital de lotes/unidades con margen y costo/kg, SIG offline (GeoJSON, área, punto-en-polígono, teselas XYZ/quadkey, PMTiles), visitas con acuerdos vencidos y ruta vecino-más-cercano, mercado solo con datos dados con fecha y fuente (ingreso neto, bolsa+ diferencial+TRM a COP/kg, equilibrio; no inventa precios), trazabilidad lote→venta con hash encadenado y QR, visión clásica (severidad %, cobertura, Otsu), gobernados correo/calendario/contactos con aprobación, Termux:API allowlist, MQTT 3.1.1 nativo, etiquetas QR propio/ESC-POS/IPP y tablero HTML sin recursos externos. Condicionales Whisper/Piper/Tesseract/ONNX/spaCy/Opus/CDP/WhatsApp/Modbus solo puerta firmada. Despacho «campovivo: …» o herramienta del modelo, 0 tokens.
+- **Cómo se invoca:** En palabras ordinarias, como en los ejemplos: el router local la reclama solo si la intención es clara y los datos están completos; una mención conversacional («qué opinas de…») no la secuestra y pasa al modelo.
+- **Pídela así (ejemplos vivos del catálogo):**
+
+  ```
+  campovivo: mercado neto kg 100 precio 10000 transporte 200 comision 2
+  ```
+
+  ```
+  campovivo: qr: CHASE1|lote-1
+  ```
+
+  ```
+  campovivo: quadkey lon -75.5 lat 4.8 zoom 12
+  ```
+
+- **Entradas (slots declarados):** `entrada` (texto, requerido): entrada completa de la herramienta según su ejemplo
+- **Salida:** respuesta de texto en el chat con el resultado descrito arriba, o el error declarado en lenguaje llano si los datos no cuadran; sin esquema tipado declarado en el catálogo.
+- **Límites:** 0 tokens · sin red (offline) · entrada ≤8.000 runas · riesgo medio · no idempotente declarada (defaults conservadores: sin ficha explícita de slots/riesgo)
+
+<a id="herramienta-oleada-datosgis"></a>
+
+#### `oleada-datosgis`
+
+- **Alias:** datosgis
+- **Qué hace:** Datos, GIS y editorial general todo dominio (oleada 8): Parquet lectura/escritura y Arrow IPC, GeoTIFF/COG acotado con NDVI zonal, pendiente/aspecto, flujo D8 y TWI, SQL espacial propio (ST_Intersects/Within/DWithin, WKT/WKB/GeoPackage), tablas PDF a CSV por geometría, plásmidos firmados Typst/Graphviz/qpdf, pipeline editorial verificable con revisión en frío de otro actor y depósito con DOI, bibliografía que se abstiene sin fuente y declara contradicciones, finanzas operativas por centro libre con flujo y saldo proyectado en centavos, plugins Wasm firmados revocables, espacios multiusuario con auditoría y especificaciones Vega-Lite/Mermaid. Condicionales DuckDB/GDAL/FFmpeg/LibreOffice/Pandoc solo puerta. Despacho «datosgis: …» o herramienta del modelo, 0 tokens.
+- **Cómo se invoca:** En palabras ordinarias, como en los ejemplos: el router local la reclama solo si la intención es clara y los datos están completos; una mención conversacional («qué opinas de…») no la secuestra y pasa al modelo.
+- **Pídela así (ejemplos vivos del catálogo):**
+
+  ```
+  datosgis: area POLYGON((0 0, 100 0, 100 50, 0 50, 0 0))
+  ```
+
+  ```
+  datosgis: finanzas: tienda:ventas 1000000; tienda:arriendo -400000
+  ```
+
+  ```
+  datosgis: condicionales
+  ```
+
+- **Entradas (slots declarados):** `entrada` (texto, requerido): entrada completa de la herramienta según su ejemplo
+- **Salida:** respuesta de texto en el chat con el resultado descrito arriba, o el error declarado en lenguaje llano si los datos no cuadran; sin esquema tipado declarado en el catálogo.
+- **Límites:** 0 tokens · sin red (offline) · entrada ≤8.000 runas · riesgo medio · no idempotente declarada (defaults conservadores: sin ficha explícita de slots/riesgo)
+
+<a id="herramienta-oleada-autonomia"></a>
+
+#### `oleada-autonomia`
+
+- **Alias:** autonomia
+- **Qué hace:** Autonomía con compuertas todo dominio (oleada 9): auto-mejora gobernada de skills con cuarentena, compuerta de regresión y aprobación humana (nadie se aprueba solo), GLMM Poisson/binomial cero-inflado con intercepto aleatorio, ARIMA/SARIMA acotado con selección AICc y pronóstico con intervalos, overlay GIS de áreas exactas intersección/unión/diferencia, simulación de escenarios con Monte Carlo P10/P50/P90 y procedencia de parámetros obligatoria, puerta ONNX (hash firmado, lista blanca de ops, sin datos externos) y contratos dron/sandbox/modelo local/riego solo interlocks, simulación y parada manual: la actuación real es imposible por construcción. Despacho «autonomia: …» o herramienta del modelo, 0 tokens.
+- **Cómo se invoca:** En palabras ordinarias, como en los ejemplos: el router local la reclama solo si la intención es clara y los datos están completos; una mención conversacional («qué opinas de…») no la secuestra y pasa al modelo.
+- **Pídela así (ejemplos vivos del catálogo):**
+
+  ```
+  autonomia: arima: 10 11 12 11 13 14 13 15 16 15 17 18
+  ```
+
+  ```
+  autonomia: overlay interseccion: 0,0 10,0 10,10 0,10 | 5,5 15,5 15,15 5,15
+  ```
+
+  ```
+  autonomia: contratos
+  ```
+
+- **Entradas (slots declarados):** `entrada` (texto, requerido): entrada completa de la herramienta según su ejemplo
+- **Salida:** respuesta de texto en el chat con el resultado descrito arriba, o el error declarado en lenguaje llano si los datos no cuadran; sin esquema tipado declarado en el catálogo.
+- **Límites:** 0 tokens · sin red (offline) · entrada ≤8.000 runas · riesgo medio · no idempotente declarada (defaults conservadores: sin ficha explícita de slots/riesgo)
 
 <a id="herramienta-gestion"></a>
 
