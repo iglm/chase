@@ -489,6 +489,7 @@ input,select,textarea{min-width:0!important}
 <button id="androidFoto">📷 Leer foto</button>
 <button id="androidAhorro">Ahorro 14 días</button>
 <button id="androidGrafo">🕸 Grafo nativo</button>
+<button id="androidTermux">📱 Termux</button>
 </div><p class="sub">La interfaz es la misma de Windows; estos botones usan la voz, la foto y los ajustes propios del teléfono.</p></div>
 <div id="tokens">Sesión desktop: <b id="tokTotal">0</b> tokens de modelo.<br>Lo local y determinístico no gasta nada.</div>
 </aside>
@@ -1908,6 +1909,7 @@ if(ANDROID){
  $('androidFoto').onclick=()=>ANDROID.pickPhoto();
  $('androidAhorro').onclick=()=>{cerrarSideMovil();send('/ahorro14')};
  $('androidGrafo').onclick=()=>ANDROID.showGraph();
+ $('androidTermux').onclick=()=>ANDROID.showTermux&&ANDROID.showTermux();
 }
 loadList().then(()=>openChat(active));cuenta();
 setInterval(()=>{if(!document.hidden&&!$('buscar').value)loadList()},15000);

@@ -12,10 +12,16 @@
          listening, no wake word. OCR needs no camera permission:
          photos arrive via the system picker or share sheet. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Puente APK<->Termux: intent oficial RUN_COMMAND. El dueño
+         lo concede solo a Chase en Ajustes > Permisos adicionales;
+         sin conceder, el puente degrada y la app sigue igual. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <!-- Package visibility (Android 11+): find the phone's speech
          recognition and TTS services. -->
     <queries>
+        <package android:name="com.termux" />
+        <package android:name="com.termux.api" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

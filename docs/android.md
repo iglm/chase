@@ -88,3 +88,7 @@ clave/cuenta, sin rotar ni evadir cuotas.
 ## Voz, OCR y ahorro en el teléfono
 
 En la misma interfaz, sección **En este teléfono**: **🎙 Hablar** (dictado del sistema, en el dispositivo cuando el teléfono lo ofrece), **🔊 Escuchar** (lectura local), **📷 Leer foto** (OCR Tesseract en el teléfono cuando su payload viene empaquetado en la versión estable; sin motor se declara y la foto no sale del teléfono) y **Ahorro 14 días** (medición real del ledger). Diseño, límites honestos y por qué no ML Kit en este build: [voz-ocr-android.md](voz-ocr-android.md) · [medicion-ahorro.md](medicion-ahorro.md).
+
+## Cableada a Termux
+
+La APK también usa Termux:API por el puente oficial RUN_COMMAND (panel 📱 Termux con semáforos, frenos y modo pánico): [apk-termux.md](apk-termux.md).

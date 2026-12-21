@@ -191,6 +191,18 @@ public final class ChaseEngine {
         env.put("TMPDIR", ctx.getCacheDir().getAbsolutePath());
         env.put("CHASE_TZ", java.util.TimeZone.getDefault().getID());
         env.put("CHASE_SHARED_DIR", sharedDir().getAbsolutePath());
+        // Puente APK<->Termux (aditivo): el Go embebido usa las
+        // capacidades Termux:API por la capa Java; si el puente no
+        // arranca, Chase sigue igual y degrada declarando.
+        env.put("CHASE_ANDROID_APK", "1");
+        try {
+            TermuxBridge bridge = TermuxBridge.get(ctx);
+            env.put("CHASE_TERMUX_BRIDGE_URL", bridge.start());
+            env.put("CHASE_TERMUX_BRIDGE_TOKEN", bridge.token());
+            if (bridge.modoCampo()) env.put("CHASE_MODO_CAMPO", "1");
+        } catch (Exception ignored) {
+            // Sin puente en esta sesión; la app no se cae por eso.
+        }
         String apiBase = plainOr("api_base", "https://openrouter.ai/api/v1");
         // Existing legacy configs keep resolving silently; new
         // setups suggest OpenRouter/official/local platforms.

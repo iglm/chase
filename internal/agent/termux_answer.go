@@ -74,6 +74,9 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		return det("Acceso creado 🐶 en " + p + ". Añade el widget de Termux:Widget a tu pantalla y tócalo cuando quieras mi estado.")
 	}
 	if low == "termux guia" || low == "como activo termux" || low == "activa termux" {
+		if termuxapi.EnAPK() {
+			return det(termuxapi.GuiaActivacionAPK())
+		}
 		return det(termuxapi.GuiaActivacion())
 	}
 
@@ -82,7 +85,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !a.esDuenoDelTurno() {
 			return det("Eso lo hace solo el dueño 🐶.")
 		}
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("sms-enviar") {
+		if !termuxapi.BinarioDisponible("sms-enviar") {
 			return det(termuxapi.Degradado("sms-enviar"))
 		}
 		if _, err := cliente.EjecutarConfirmado(ctx, true, "sms-enviar", "-n", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
@@ -94,7 +97,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !a.esDuenoDelTurno() {
 			return det("Eso lo hace solo el dueño 🐶.")
 		}
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("llamada") {
+		if !termuxapi.BinarioDisponible("llamada") {
 			return det(termuxapi.Degradado("llamada"))
 		}
 		if _, err := cliente.EjecutarConfirmado(ctx, true, "llamada", strings.TrimSpace(m[1])); err != nil {
@@ -151,7 +154,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		return det("Cola offline: aún sin registros en este equipo.")
 	}
 	if m := reHablar.FindStringSubmatch(orig); m != nil {
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("hablar") {
+		if !termuxapi.BinarioDisponible("hablar") {
 			return det(termuxapi.Degradado("hablar"))
 		}
 		if err := cliente.Hablar(ctx, strings.TrimSpace(m[2])); err != nil {
@@ -160,7 +163,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		return det("Dicho en voz alta 🐶.")
 	}
 	if m := reNotificar.FindStringSubmatch(orig); m != nil {
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("notificacion") {
+		if !termuxapi.BinarioDisponible("notificacion") {
 			return det(termuxapi.Degradado("notificacion"))
 		}
 		if err := cliente.Notificar(ctx, "Chase", strings.TrimSpace(m[2])); err != nil {
@@ -169,7 +172,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		return det("Notificación puesta 🐶.")
 	}
 	if m := reCopiar.FindStringSubmatch(orig); m != nil {
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("portapapeles-escribir") {
+		if !termuxapi.BinarioDisponible("portapapeles-escribir") {
 			return det(termuxapi.Degradado("portapapeles-escribir"))
 		}
 		if err := cliente.PortapapelesEscribir(ctx, strings.TrimSpace(m[2])); err != nil {
@@ -182,7 +185,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if seg < 1 || seg > 3600 {
 			return det("Grabo de 1 a 3600 segundos; dime «graba audio de 30 segundos».")
 		}
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("grabar-audio") {
+		if !termuxapi.BinarioDisponible("grabar-audio") {
 			return det(termuxapi.Degradado("grabar-audio"))
 		}
 		dir := termuxapi.CarpetaCampo(a.dirEstado())
@@ -198,7 +201,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		return det(fmt.Sprintf("Audio de %d s guardado en %s 🐶.%s", seg, ruta, extra))
 	}
 	if m := reSensor.FindStringSubmatch(orig); m != nil {
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("sensor-leer") {
+		if !termuxapi.BinarioDisponible("sensor-leer") {
 			return det(termuxapi.Degradado("sensor-leer"))
 		}
 		out, err := cliente.JSONGenerico(ctx, "sensor-leer", "-s", strings.TrimSpace(m[1]), "-n", "1")
@@ -212,7 +215,10 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if horas < 1 || horas > 168 {
 			return det("Programo trabajo cada 1 a 168 horas (Android exige mínimo 15 minutos por trabajo).")
 		}
-		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("trabajo-programado") {
+		if termuxapi.EnAPK() && !termuxapi.EnTermux() {
+			return det("El trabajo persistente de Termux lo programa Chase dentro de Termux; desde la APK ya tienes Telegram/cron en «En este teléfono», que corre solo desde el teléfono 🐶.")
+		}
+		if !termuxapi.BinarioDisponible("trabajo-programado") {
 			return det(termuxapi.Degradado("trabajo-programado"))
 		}
 		script := filepath.Join(a.dirEstado(), "termux-trabajo.sh")
@@ -230,7 +236,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 	if nombre == "" {
 		return Reply{}, false
 	}
-	if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible(nombre) {
+	if !termuxapi.BinarioDisponible(nombre) {
 		return det(termuxapi.Degradado(nombre))
 	}
 	switch nombre {
@@ -310,6 +316,16 @@ func (a *Agent) termuxEstadoTexto() string {
 	var b strings.Builder
 	if e.EnTermux {
 		fmt.Fprintf(&b, "Termux:API en este teléfono 🐶: %d de %d capacidades con binario presente.\n", e.Disponibles, e.Declarados)
+	} else if e.Via == "apk-puente" {
+		semaforo := func(ok bool) string {
+			if ok {
+				return "🟢"
+			}
+			return "🔴"
+		}
+		fmt.Fprintf(&b, "Chase.apk cableada a Termux 🐶: %d de %d capacidades por el puente. Tablero: %s Termux · %s Termux:API · %s permiso RUN_COMMAND.\n",
+			e.Disponibles, e.Declarados, semaforo(e.Puente.TermuxInstalado),
+			semaforo(e.Puente.TermuxAPIInstalado), semaforo(e.Puente.PermisoRunCommand))
 	} else {
 		fmt.Fprintf(&b, "Aquí no estoy en Termux (sistema %s): el catálogo Termux:API tiene %d capacidades listas para cuando corra en tu teléfono.\n", e.Sistema, e.Declarados)
 	}

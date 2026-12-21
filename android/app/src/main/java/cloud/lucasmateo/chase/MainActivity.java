@@ -693,6 +693,10 @@ public final class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::showGraph);
         }
 
+        @JavascriptInterface public void showTermux() {
+            runOnUiThread(MainActivity.this::showTermuxPanel);
+        }
+
         @JavascriptInterface public void copyText(String text) {
             runOnUiThread(() -> MainActivity.this.copyText(text));
         }
@@ -890,6 +894,95 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+
+    /** Panel nativo ligero Termux: doctor con semáforos, frenos,
+     *  auditoría, modo campo y pánico. Aditivo: no reemplaza la
+     *  interfaz desktop ni ninguna capacidad existente. */
+    private void showTermuxPanel() {
+        TermuxBridge bridge = TermuxBridge.get(this);
+        java.util.function.Function<Boolean, String> sem = ok -> ok ? "🟢" : "🔴";
+        String texto = "Tablero doctor 🐶\n"
+                + sem.apply(bridge.termuxInstalled()) + " Termux instalado\n"
+                + sem.apply(bridge.termuxApiInstalled()) + " Termux:API instalada\n"
+                + sem.apply(bridge.permissionGranted()) + " Permiso RUN_COMMAND para Chase\n"
+                + sem.apply(bridge.firmasCompatibles()) + " Firmas Termux/Termux:API compatibles (misma fuente)\n"
+                + (bridge.panico() ? "🔴 Modo pánico ACTIVO: puente apagado\n"
+                                   : "🟢 Puente encendido (allow-external-apps=true en Termux)\n")
+                + (bridge.modoCampo() ? "🌱 Modo campo activo\n" : "")
+                + "\nFrenos: SMS y llamada nunca salen directos; Chase muestra el texto o número exacto y solo tu confirmación ejecuta. Reintentos no duplican.\n"
+                + "Privacidad: el puente solo acepta binarios termux-* declarados, con token de sesión por loopback; la auditoría guarda binario, decisión y duración, nunca textos ni secretos.\n\n"
+                + "Auditoría reciente:\n" + bridge.auditTail(6);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(12), dp(20), dp(12));
+        TextView tv = new TextView(this);
+        tv.setText(texto);
+        form.addView(tv);
+        String[][] acciones = {
+                {"Pedir permiso RUN_COMMAND", "permiso"},
+                {"Abrir Termux", "abrir"},
+                {"Termux estado (en el chat)", "estado"},
+                {"Batería del celular", "bateria"},
+                {bridge.modoCampo() ? "Apagar modo campo" : "Encender modo campo", "campo"},
+                {"Rotar token de emparejamiento", "rotar"},
+                {"Compartir auditoría (evidencia)", "auditoria"},
+                {bridge.panico() ? "Salir del modo pánico" : "Modo pánico: apagar puente", "panico"},
+        };
+        AlertDialog[] holder = new AlertDialog[1];
+        for (String[] a : acciones) {
+            Button b = new Button(this);
+            b.setText(a[0]);
+            b.setAllCaps(false);
+            b.setOnClickListener(v -> {
+                switch (a[1]) {
+                    case "permiso":
+                        requestPermissions(new String[]{TermuxBridge.PERMISSION}, 7);
+                        break;
+                    case "abrir":
+                        Intent launch = getPackageManager().getLaunchIntentForPackage("com.termux");
+                        if (launch != null) startActivity(launch);
+                        else Toast.makeText(this, "Termux no está instalado (F-Droid)", Toast.LENGTH_LONG).show();
+                        break;
+                    case "estado":
+                        holder[0].dismiss(); send("termux estado"); break;
+                    case "bateria":
+                        holder[0].dismiss(); send("bateria del celular"); break;
+                    case "campo":
+                        bridge.setModoCampo(!bridge.modoCampo());
+                        Toast.makeText(this, bridge.modoCampo()
+                                ? "Modo campo encendido 🌱 (aplica al reiniciar la interfaz)"
+                                : "Modo campo apagado", Toast.LENGTH_LONG).show();
+                        holder[0].dismiss(); showTermuxPanel(); break;
+                    case "rotar":
+                        bridge.rotarToken();
+                        Toast.makeText(this, "Token rotado; reinicio la interfaz para re-emparejar", Toast.LENGTH_LONG).show();
+                        holder[0].dismiss(); restartDesktop(); break;
+                    case "auditoria": {
+                        Intent share = new Intent(Intent.ACTION_SEND);
+                        share.setType("text/plain");
+                        share.putExtra(Intent.EXTRA_SUBJECT, "Chase: auditoría puente Termux");
+                        share.putExtra(Intent.EXTRA_TEXT, bridge.auditTail(100));
+                        startActivity(Intent.createChooser(share, "Compartir evidencia"));
+                        break;
+                    }
+                    case "panico":
+                        bridge.setPanico(!bridge.panico());
+                        Toast.makeText(this, bridge.panico()
+                                ? "Modo pánico: puente apagado ya"
+                                : "Puente encendido de nuevo", Toast.LENGTH_LONG).show();
+                        holder[0].dismiss(); showTermuxPanel(); break;
+                }
+            });
+            form.addView(b);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(form);
+        holder[0] = new AlertDialog.Builder(this)
+                .setTitle("📱 Termux en este teléfono")
+                .setView(sv)
+                .setNegativeButton("Cerrar", null)
+                .show();
+    }
 
     @Override
     protected void onDestroy() {

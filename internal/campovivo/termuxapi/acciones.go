@@ -17,13 +17,26 @@ import (
 	"github.com/iglm/chase/internal/offlinesync"
 )
 
-// ClienteReal es el cliente de producción.
-func ClienteReal() Cliente { return Cliente{Runner: RunnerExec{}} }
+// ClienteReal es el cliente de producción: dentro de Termux
+// ejecuta el binario; en la APK va por el puente Java (intent
+// RUN_COMMAND oficial de Termux).
+func ClienteReal() Cliente {
+	if PuenteAPKURL() != "" && !EnTermux() {
+		return Cliente{Runner: RunnerPuenteAPK{}}
+	}
+	return Cliente{Runner: RunnerExec{}}
+}
 
 func (c Cliente) Foto(ctx context.Context, camara int, ruta string) error {
 	_, err := c.Ejecutar(ctx, "foto", "-c", fmt.Sprint(camara), ruta)
 	if err != nil {
 		return err
+	}
+	// Vía puente APK la foto queda en almacenamiento compartido,
+	// que la APK no siempre puede leer por scoped storage: el
+	// código 0 de Termux es la confirmación y la ruta se declara.
+	if PuenteAPKURL() != "" && !EnTermux() {
+		return nil
 	}
 	if st, err := os.Stat(ruta); err != nil || st.Size() == 0 {
 		return fmt.Errorf("termuxapi: la foto no quedó en %s (¿Termux en primer plano y permiso Cámara?)", ruta)
@@ -85,7 +98,12 @@ func (c Cliente) JSONGenerico(ctx context.Context, nombre string, args ...string
 }
 
 // CarpetaCampo es donde viven foto/audio recogidos en el teléfono.
+// Vía APK debe ser compartida: Termux no puede escribir en el
+// sandbox privado de Chase.apk.
 func CarpetaCampo(estadoDir string) string {
+	if EnAPK() && !EnTermux() {
+		return "/storage/emulated/0/Download/Chase-campo"
+	}
 	return filepath.Join(estadoDir, "termux-campo")
 }
 

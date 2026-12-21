@@ -7,10 +7,12 @@ package termuxapi
 // cómo activarlo; nunca se finge la capacidad.
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // EnTermux: ¿este proceso corre dentro de Termux en Android?
@@ -22,19 +24,35 @@ func EnTermux() bool {
 	return strings.Contains(p, "com.termux")
 }
 
-// BinarioDisponible: ¿el binario declarado está en el PATH?
+// BinarioDisponible: ¿el binario declarado se puede ejecutar por
+// la vía vigente? Dentro de Termux, que esté en el PATH. Desde la
+// APK, que el puente reporte Termux + Termux:API + permiso; el
+// binario exacto lo confirma Termux al ejecutar y el error se
+// declara si falta el paquete.
 func BinarioDisponible(nombre string) bool {
 	c, ok := Allowlist[nombre]
 	if !ok {
 		return false
 	}
-	_, err := exec.LookPath(c.Binario)
-	return err == nil
+	if EnTermux() {
+		_, err := exec.LookPath(c.Binario)
+		return err == nil
+	}
+	if PuenteAPKURL() != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		return PuenteListo(ctx)
+	}
+	return false
 }
 
 // Estado resume qué hay y qué falta, para /termux y /status.
 type Estado struct {
 	EnTermux       bool
+	EnAPK          bool
+	Via            string
+	Puente         EstadoPuente
+	PuenteOK       bool
 	Sistema        string
 	Declarados     int
 	Disponibles    int
@@ -44,8 +62,13 @@ type Estado struct {
 }
 
 func EstadoActual() Estado {
-	e := Estado{EnTermux: EnTermux(), Sistema: runtime.GOOS,
+	e := Estado{EnTermux: EnTermux(), EnAPK: EnAPK(), Via: Via(), Sistema: runtime.GOOS,
 		Declarados: len(Allowlist), Permisos: Permisos()}
+	if PuenteAPKURL() != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		e.Puente, e.PuenteOK = EstadoDelPuente(ctx)
+		cancel()
+	}
 	for _, n := range Declarados() {
 		if BinarioDisponible(n) {
 			e.Disponibles++
@@ -53,8 +76,12 @@ func EstadoActual() Estado {
 			e.Faltantes = append(e.Faltantes, n)
 		}
 	}
-	if !e.EnTermux || e.Disponibles == 0 {
-		e.GuiaActivacion = GuiaActivacion()
+	if e.Disponibles == 0 {
+		if e.EnAPK {
+			e.GuiaActivacion = GuiaActivacionAPK()
+		} else {
+			e.GuiaActivacion = GuiaActivacion()
+		}
 	}
 	return e
 }
@@ -78,8 +105,26 @@ func Degradado(nombre string) string {
 	if !ok {
 		return "Esa capacidad del teléfono no está declarada en mi catálogo Termux:API."
 	}
-	if !EnTermux() {
-		return "Eso lo hago desde tu teléfono con Chase en Termux; aquí estoy corriendo fuera de Android y no tengo cámara, GPS ni SMS de tu equipo. " +
+	if EnAPK() && !Disponible() {
+		return "Estoy en Chase.apk pero el puente con Termux no está activo en esta sesión.\n" + GuiaActivacionAPK()
+	}
+	if EnAPK() && !BinarioDisponible(nombre) {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		e, ok := EstadoDelPuente(ctx)
+		cancel()
+		falta := "revisar el tablero Termux de la app"
+		switch {
+		case ok && !e.TermuxInstalado:
+			falta = "instalar Termux desde F-Droid"
+		case ok && !e.TermuxAPIInstalado:
+			falta = "instalar Termux:API desde F-Droid y «pkg install termux-api»"
+		case ok && !e.PermisoRunCommand:
+			falta = "conceder a Chase el permiso «Ejecutar comandos en el entorno de Termux»"
+		}
+		return "El puente APK↔Termux aún no está listo: falta " + falta + ".\n" + GuiaActivacionAPK()
+	}
+	if !EnTermux() && !Disponible() {
+		return "Eso lo hago desde tu teléfono con Chase en Termux o desde Chase.apk cableada a Termux; aquí estoy corriendo fuera de Android y no tengo cámara, GPS ni SMS de tu equipo. " +
 			"En el teléfono pídemelo igual en palabras ordinarias y lo ejecuto ahí.\n" + GuiaActivacion()
 	}
 	if !BinarioDisponible(nombre) {
@@ -90,7 +135,7 @@ func Degradado(nombre string) string {
 		msg += " Revisa el permiso «" + c.Permiso + "» en Ajustes > Apps > Termux:API > Permisos."
 	}
 	if c.PrimerPlano {
-		msg += " Cámara y micrófono exigen Termux visible en pantalla."
+		msg += " Cámara y micrófono exigen Termux visible en pantalla (desde la APK, abre Termux y vuelve)."
 	}
 	return msg
 }

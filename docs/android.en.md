@@ -85,3 +85,7 @@ quota evasion.
 ## Voice, OCR and savings on the phone
 
 Buttons **🎙 Hablar** (system dictation, on-device when the phone offers it), **🔊 Escuchar** (local speech), **📷 Leer foto** (on-device Tesseract OCR when its payload is bundled at the stable release; without the engine it is declared and the photo never leaves the phone) and **Ahorro 14 días** (real ledger measurement). Design, honest limits and why not ML Kit in this build: [voz-ocr-android.en.md](voz-ocr-android.en.md) · [medicion-ahorro.en.md](medicion-ahorro.en.md).
+
+## Wired to Termux
+
+The APK also uses Termux:API through the official RUN_COMMAND bridge (📱 Termux panel with traffic lights, brakes and panic mode): [apk-termux.en.md](apk-termux.en.md).
