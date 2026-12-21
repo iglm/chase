@@ -74,3 +74,8 @@ compactación, política de energía y proveedores genéricos del
 catálogo vivo completo —sin nombres fijos— con degradación
 honesta de lo que el hardware no dé. Nada se destruye: cambios
 aditivos y reversibles sobre la app y el proyecto.
+
+Housekeeping: prune seguro de aprobaciones terminales, rotación
+de auditoría y limpieza acotada aprobada. Atajos de widget:
+«crea acceso de estado» deja scriptlet de un toque; nota, GPS y
+modo campo híbrido se disparan en palabras ordinarias.
