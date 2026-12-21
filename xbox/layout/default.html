@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Chase Xbox</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="images/Square44x44Logo.png" alt=""> Chase <span>Xbox</span></div>
+  <div id="status" class="status">Sin conectar</div>
+</header>
+
+<main>
+  <section id="chat" aria-label="Conversacion">
+    <div id="messages"></div>
+  </section>
+
+  <aside>
+    <h2>Atajos</h2>
+    <button class="quick" data-prompt="/status">Estado de Chase</button>
+    <button class="quick" data-prompt="¿Qué herramientas tienes?">Herramientas</button>
+    <button class="quick" data-prompt="balance de este mes">Balance del mes</button>
+    <button class="quick" data-prompt="¿Qué debo hacer hoy?">¿Qué hago hoy?</button>
+    <h2>Ajustes</h2>
+    <label>Servidor Chase
+      <input id="server" type="url" value="https://chase.lucasmateo.cloud/v1">
+    </label>
+    <label>Token de acceso
+      <input id="token" type="password" placeholder="Pega tu token de /api">
+    </label>
+    <button id="save">Guardar y probar conexión</button>
+    <p class="hint">El token se guarda solo en esta consola, en el espacio de la app en Modo Desarrollador. Nunca sale de aquí salvo hacia tu servidor.</p>
+  </aside>
+</main>
+
+<footer>
+  <input id="input" type="text" placeholder="Escribe o dicta tu mensaje… (A para abrir el teclado)">
+  <button id="send">Enviar</button>
+</footer>
+<p class="controls">Control: cruceta o stick para moverte · <b>A</b> elegir · <b>B</b> volver · <b>Y</b> ir a escribir</p>
+
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #101418; color: #eef2f5;
+  font-family: "Segoe UI", system-ui, sans-serif; font-size: 22px; }
+body { display: flex; flex-direction: column; padding: 48px 64px 24px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+.brand { font-size: 40px; font-weight: 700; display: flex; gap: 14px; align-items: center; }
+.brand img { width: 52px; height: 52px; border-radius: 10px; }
+.brand span { color: #7fd08a; }
+.status { font-size: 20px; color: #ffb454; }
+.status.ok { color: #7fd08a; }
+main { flex: 1; display: flex; gap: 32px; min-height: 0; margin-top: 20px; }
+#chat { flex: 1; overflow-y: auto; background: #171d24; border-radius: 16px; padding: 24px; }
+#messages { display: flex; flex-direction: column; gap: 16px; }
+.msg { max-width: 82%; padding: 16px 20px; border-radius: 14px; line-height: 1.45;
+  white-space: pre-wrap; word-wrap: break-word; }
+.msg.user { align-self: flex-end; background: #1f4d2e; }
+.msg.chase { align-self: flex-start; background: #232c36; }
+.msg.system { align-self: center; background: transparent; color: #9fb0bf; font-size: 19px; }
+aside { width: 380px; display: flex; flex-direction: column; gap: 12px; }
+aside h2 { font-size: 24px; margin: 10px 0 2px; color: #9fb0bf; }
+button { font: inherit; text-align: left; background: #232c36; color: #eef2f5;
+  border: 3px solid transparent; border-radius: 12px; padding: 16px 20px; cursor: pointer; }
+button:focus, input:focus { outline: none; border-color: #7fd08a; background: #2b3644; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 19px; color: #9fb0bf; }
+input { font: inherit; background: #171d24; color: #eef2f5; border: 3px solid #2b3644;
+  border-radius: 12px; padding: 14px 16px; width: 100%; }
+.hint { font-size: 17px; color: #7d8fa0; line-height: 1.4; }
+footer { display: flex; gap: 16px; margin-top: 20px; }
+footer input { flex: 1; font-size: 24px; }
+#send { background: #1f4d2e; font-weight: 700; text-align: center; min-width: 180px; }
+.controls { color: #7d8fa0; font-size: 18px; margin: 12px 0 0; }
