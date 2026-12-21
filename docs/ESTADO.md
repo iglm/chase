@@ -15,10 +15,21 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.38** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.38.md](version-0.38.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.38"`); esta página debe
+- **Versión del código 0.39** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.39.md](version-0.39.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.39"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
+- **Campo híbrido y puerta visual (0.39)**: modo campo híbrido offline en
+  todas las superficies (local primero, caída al campo con contexto, cola
+  idempotente con sincronización al reconectar), Termux al máximo y APK
+  cableada a Termux, termuxbridge con aprobaciones atómicas de un solo uso,
+  25 skills embebidas con catálogo `/skills`, arnés recursivo gobernado de
+  Harness2 en cuarentena, panel webui local con onboarding de tres pasos,
+  vistas de chat/diff/aprobaciones/mantenimiento, lanzadores de un clic y
+  `START_HERE.md`; Chase Xbox en Modo Desarrollador y `/api` reparado como
+  bloque de conexión. Router genérico sobre el catálogo vivo completo de
+  proveedores, sin limitarse a dos nombres. De Gemini solo entró lo que no
+  destruye Chase: todo aditivo y contrastado.
 - **Adopción RAM de jcode (0.38), reconciliada sobre la 0.37 sin perder frentes**:
   daemon único multi-canal (`chase daemon`, `deploy/chase-daemon.service`; **no
   activado en producción** en esta versión, los modos de siempre siguen), cerebro
@@ -28,7 +39,7 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
   local perezosos y benchmark PSS con compuerta en CI. Medido contra la base 0.30:
   PSS post tabla 200k×8 351.092 → 36.516 KiB (−89,6 %); daemon −29,5 % frente a
   dos procesos; reposo con 200 skills −23,9 %; el pico no baja, por diseño.
-  Instaladores e ISO en espera de la palabra del dueño, sin tocar.
+  Instaladores e ISO redesplegados en la 0.39 por autorización del dueño.
 - **Un solo binario en Go, biblioteca estándar más una única
   dependencia propia versionada** (`github.com/iglm/lectura-web-universal`
   en `go.mod`), sin Python. En Android el mismo binario va embebido en el APK

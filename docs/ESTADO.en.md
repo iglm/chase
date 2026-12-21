@@ -15,10 +15,21 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.38** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.38.en.md](version-0.38.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.38"`); this page must match that value, and
+- **Code version 0.39** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.39.en.md](version-0.39.en.md). The version lives in `internal/buildinfo`
+  (`Version = "0.39"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
+- **Hybrid field mode and visual door (0.39)**: offline hybrid field mode
+  on every surface (local first, fall to the field keeping context,
+  idempotent queue syncing on reconnect), Termux at maximum and the APK
+  wired to Termux, termuxbridge with atomic single-use approvals, 25
+  embedded skills with a `/skills` catalog, the governed Harness2 recursive
+  harness in quarantine, a local webui panel with three-step onboarding,
+  chat/diff/approvals/maintenance views, one-click launchers and
+  `START_HERE.md`; Chase Xbox in Developer Mode and `/api` repaired as the
+  connection block. Generic router over the whole live provider catalog,
+  never limited to two names. From Gemini only what does not destroy Chase
+  entered: everything additive and contrasted.
 - **jcode RAM adoption (0.38), reconciled onto 0.37 losing no front**: single
   multi-channel daemon (`chase daemon`, `deploy/chase-daemon.service`; **not
   activated in production** in this version, the classic modes stay), atomic
@@ -28,7 +39,7 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
   engine, and a PSS benchmark gated in CI. Measured against the 0.30 baseline:
   post-table PSS for 200k×8 351,092 → 36,516 KiB (−89.6%); daemon −29.5% vs two
   processes; idle with 200 skills −23.9%; the peak does not drop, by design.
-  Installers and ISO await the owner's word, untouched.
+  Installers and ISO redeployed in 0.39 by the owner's authorization.
 - **A single Go binary, standard library plus one versioned
   dependency of the author's own** (`github.com/iglm/lectura-web-universal`
   in `go.mod`), no Python. On Android the same binary is embedded in the APK as

@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.39 — campo híbrido offline y puerta visual única
+
+Chase trabaja sin señal y escala cuando vuelve la cobertura: modo campo híbrido local primero en todas las superficies, Termux al máximo con la APK cableada sin destruir la app, aprobaciones atómicas de un solo uso, 25 skills embebidas, arnés recursivo gobernado en cuarentena y panel local con onboarding de tres pasos y vistas sin JSON crudo. Router genérico sobre todo el catálogo vivo de proveedores. Detalle: [docs/version-0.39.md](docs/version-0.39.md) · empieza en [START_HERE.md](START_HERE.md).
+
 ## 🚀 Novedades 0.38 — daemon único y RAM que vuelve
 
 La adopción RAM de jcode, reconciliada sobre la 0.37 sin perder ningún frente: `chase daemon` corre telegram, scheduler, WhatsApp y API/desktop en **un solo proceso** con un agente y un cerebro compartidos (los modos de siempre siguen igual; el daemon no se activa en producción en esta versión). Límite blando de memoria generoso también en servidor, heap devuelto al sistema tras tablas pesadas e inactividad, hibernación idle de cachés, skills y motor local bajo demanda, y techos de entrada declarados. Medido: PSS post tabla 200k×8 de 351.092 a 36.516 KiB (−89,6 %); el pico no baja, por diseño. Detalle: [docs/version-0.38.md](docs/version-0.38.md). Instaladores e ISO en espera de la palabra del dueño.
