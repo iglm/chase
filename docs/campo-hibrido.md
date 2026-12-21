@@ -83,3 +83,11 @@ modo campo híbrido se disparan en palabras ordinarias.
 Scripts stop/status en Termux: `chase status` y `/status` dan
 el estado real; `/restart` reinicia de verdad y avisa al volver;
 parada limpia con lockfile y wake-lock liberado.
+
+## Todas las superficies, no solo Termux
+
+Todo esto aplica a computadoras y a todo el sistema Chase:
+Linux, Windows, macOS, servidor, desktop, APK, Xbox y Termux
+comparten la misma decisión híbrida, cola offline, aprobaciones
+atómicas, telemetría, diff-audit y router genérico sobre el
+catálogo vivo. Termux es una superficie más, no la única.
