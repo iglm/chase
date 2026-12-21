@@ -1,0 +1,211 @@
+// Package termuxapi declara Termux:API como subproceso con allowlist:
+// solo comandos conocidos, argumentos validados, sin shell. El Runner es
+// inyectable para probar sin teléfono; el Runner real usa exec.Command
+// con el binario exacto de la allowlist y timeout.
+package termuxapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// Comando declarado: binario Termux:API y qué argumentos admite.
+type Comando struct {
+	Binario     string
+	Descripcion string
+	// ValidarArgs revisa los argumentos dados; nil = no admite ninguno.
+	ValidarArgs func(args []string) error
+}
+
+func sinArgs(args []string) error {
+	if len(args) > 0 {
+		return errors.New("termuxapi: este comando no admite argumentos")
+	}
+	return nil
+}
+
+var textoSeguro = regexp.MustCompile(`^[^\x00-\x1f]{1,500}$`)
+
+// Allowlist es el conjunto cerrado de comandos declarados. Todo lo que no
+// esté aquí no se ejecuta, aunque el binario exista en el teléfono.
+var Allowlist = map[string]Comando{
+	"ubicacion": {"termux-location", "GPS del teléfono", func(args []string) error {
+		// -p provider, -r request: solo valores conocidos
+		for i := 0; i < len(args); i += 2 {
+			if i+1 >= len(args) {
+				return errors.New("termuxapi: argumento sin valor")
+			}
+			switch args[i] {
+			case "-p":
+				if args[i+1] != "gps" && args[i+1] != "network" && args[i+1] != "passive" {
+					return fmt.Errorf("termuxapi: proveedor %q no declarado", args[i+1])
+				}
+			case "-r":
+				if args[i+1] != "once" && args[i+1] != "last" && args[i+1] != "updates" {
+					return fmt.Errorf("termuxapi: request %q no declarado", args[i+1])
+				}
+			default:
+				return fmt.Errorf("termuxapi: opción %q no declarada", args[i])
+			}
+		}
+		return nil
+	}},
+	"bateria": {"termux-battery-status", "estado de batería", sinArgs},
+	"wifi":    {"termux-wifi-connectioninfo", "wifi actual", sinArgs},
+	"notificacion": {"termux-notification", "notificación local", func(args []string) error {
+		for i := 0; i < len(args); i += 2 {
+			if i+1 >= len(args) {
+				return errors.New("termuxapi: argumento sin valor")
+			}
+			if args[i] != "--title" && args[i] != "--content" {
+				return fmt.Errorf("termuxapi: opción %q no declarada", args[i])
+			}
+			if !textoSeguro.MatchString(args[i+1]) {
+				return errors.New("termuxapi: texto de notificación inválido")
+			}
+		}
+		return nil
+	}},
+	"vibrar": {"termux-vibrate", "vibrar (ms dados)", func(args []string) error {
+		if len(args) == 0 {
+			return nil
+		}
+		if len(args) == 2 && args[0] == "-d" {
+			var ms int
+			if _, err := fmt.Sscanf(args[1], "%d", &ms); err != nil || ms < 1 || ms > 5000 {
+				return errors.New("termuxapi: duración 1..5000 ms")
+			}
+			return nil
+		}
+		return errors.New("termuxapi: solo -d <ms>")
+	}},
+	"portapapeles": {"termux-clipboard-get", "leer portapapeles", sinArgs},
+	"sensores": {"termux-sensor", "listar sensores", func(args []string) error {
+		if len(args) == 1 && args[0] == "-l" {
+			return nil
+		}
+		return errors.New("termuxapi: solo -l (listar); lectura continua no declarada")
+	}},
+}
+
+// Runner ejecuta un binario con argumentos y devuelve stdout.
+type Runner interface {
+	Ejecutar(ctx context.Context, binario string, args []string) ([]byte, error)
+}
+
+// RunnerExec es el runner real: exec sin shell, con timeout del contexto.
+type RunnerExec struct{}
+
+func (RunnerExec) Ejecutar(ctx context.Context, binario string, args []string) ([]byte, error) {
+	// El binario viene de la allowlist, nunca de texto libre del usuario.
+	cmd := exec.CommandContext(ctx, binario, args...)
+	return cmd.Output()
+}
+
+type Cliente struct {
+	Runner  Runner
+	Timeout time.Duration
+}
+
+// Ejecutar valida contra la allowlist y corre el subproceso declarado.
+func (c Cliente) Ejecutar(ctx context.Context, nombre string, args ...string) ([]byte, error) {
+	cmd, ok := Allowlist[nombre]
+	if !ok {
+		return nil, fmt.Errorf("termuxapi: comando %q no está en la allowlist declarada", nombre)
+	}
+	if cmd.ValidarArgs != nil {
+		if err := cmd.ValidarArgs(args); err != nil {
+			return nil, err
+		}
+	}
+	// Defensa extra: ningún argumento con metacaracteres de shell (no hay
+	// shell, pero un argumento así delata un intento de inyección).
+	for _, a := range args {
+		if strings.ContainsAny(a, ";|&$`><\n") && nombre != "notificacion" {
+			return nil, fmt.Errorf("termuxapi: argumento %q rechazado", a)
+		}
+	}
+	if c.Runner == nil {
+		return nil, errors.New("termuxapi: sin runner declarado")
+	}
+	timeout := c.Timeout
+	if timeout <= 0 {
+		timeout = 15 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return c.Runner.Ejecutar(ctx, cmd.Binario, args)
+}
+
+// ---------- Parseo de salidas conocidas ----------
+
+type Ubicacion struct {
+	Latitud   float64 `json:"latitude"`
+	Longitud  float64 `json:"longitude"`
+	Altitud   float64 `json:"altitude"`
+	Precision float64 `json:"accuracy"`
+	Proveedor string  `json:"provider"`
+}
+
+func (c Cliente) Ubicacion(ctx context.Context) (Ubicacion, error) {
+	b, err := c.Ejecutar(ctx, "ubicacion", "-p", "gps", "-r", "once")
+	if err != nil {
+		return Ubicacion{}, err
+	}
+	var u Ubicacion
+	if err := json.Unmarshal(b, &u); err != nil {
+		return Ubicacion{}, fmt.Errorf("termuxapi: salida de ubicación no es JSON esperado: %w", err)
+	}
+	if u.Latitud < -90 || u.Latitud > 90 || u.Longitud < -180 || u.Longitud > 180 {
+		return Ubicacion{}, errors.New("termuxapi: coordenadas fuera de rango, salida sospechosa")
+	}
+	return u, nil
+}
+
+type Bateria struct {
+	Porcentaje  int     `json:"percentage"`
+	Estado      string  `json:"status"`
+	Salud       string  `json:"health"`
+	Enchufada   string  `json:"plugged"`
+	Temperatura float64 `json:"temperature"`
+}
+
+func (c Cliente) Bateria(ctx context.Context) (Bateria, error) {
+	b, err := c.Ejecutar(ctx, "bateria")
+	if err != nil {
+		return Bateria{}, err
+	}
+	var bat Bateria
+	if err := json.Unmarshal(b, &bat); err != nil {
+		return Bateria{}, err
+	}
+	if bat.Porcentaje < 0 || bat.Porcentaje > 100 {
+		return Bateria{}, errors.New("termuxapi: porcentaje de batería fuera de [0,100]")
+	}
+	return bat, nil
+}
+
+func (c Cliente) Notificar(ctx context.Context, titulo, contenido string) error {
+	_, err := c.Ejecutar(ctx, "notificacion", "--title", titulo, "--content", contenido)
+	return err
+}
+
+// Declarados lista los nombres de la allowlist (para mostrar al dueño).
+func Declarados() []string {
+	out := make([]string, 0, len(Allowlist))
+	for k := range Allowlist {
+		out = append(out, k)
+	}
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && out[j] < out[j-1]; j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
+}
