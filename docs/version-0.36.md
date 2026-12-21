@@ -1,7 +1,9 @@
-# Chase 0.36 — Descubrimiento de herramientas sin modelo
+# Chase 0.36 — Excel de precios de raíz y HTTP 400 del modelo local
 
-[Español](version-0.36.md) · [English](version-0.36.en.md)
+Fallo vivo 2026-12-20: «crea un Excel sobre precios de repuestos de la moto vstrong 250 y mandamelo» devolvió la tarea tras mirar catálogos sin precios unitarios, y el Qwen2.5 1.5B local falló HTTP 400 respondiendo el respaldo.
 
-Autor: Lucas Mateo Tabares Franco · Licencia MIT
+Excel de precios: orden cerrada ejecutada por Go antes que el modelo (`internal/agent/excel_precios.go`), typo corregido (vstrong → Suzuki V-Strom 250), reformulaciones por familia, lectura real de páginas sin precio en el fragmento, precios con fuente/enlace/evidencia, .xlsx adjunto por Telegram y WhatsApp (documento real; antes WhatsApp lo descartaba) con hojas Precios/Huecos/Notas. Nunca devuelve la tarea.
 
-Cierre del fortalecimiento de herramientas locales de la 0.33, verificado en vivo contra el binario: «ayuda sha256» y «busca herramienta fertilizante» degradaban sin modelo y la búsqueda viva secuestraba la segunda hacia la web. Ahora el descubrimiento es sintaxis cerrada a 0 tokens antes de la búsqueda viva, y sin modelo las herramientas locales deterministas reclaman su intención clara; la conversación sigue al degradado declarado. Catálogo vivo: 128 entradas, 247 nombres invocables, documentación en [herramientas-catalogo.md](herramientas-catalogo.md). Instaladores e ISO en espera de la palabra del dueño.
+HTTP 400 local: el motor arrancaba con `-c 2048` mientras la ventana declarada por RAM llegaba a 8192. Ahora coinciden (2048-8192), el overflow de llama.cpp se reconoce, no van tools nativas al motor local, el perfil tiny manda sobre turno fuerte y la escalación pagina a la ventana real. `/status` nombra el último fallo del principal.
+
+Instaladores e ISO en espera de la palabra de Lucas; servidor desplegado en 0.36.

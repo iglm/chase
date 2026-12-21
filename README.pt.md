@@ -109,13 +109,9 @@ Detalhe por plataforma: [docs/instalacion.md](docs/instalacion.md) · No Linux o
 
 Em 2026-12-17 o Chase passou uma bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100, holdout oculto 100/100 nos dois motores e 30/30 tarefas pesadas. Onde Go calcula, busca ou agrega, o local iguala o pago. Estado honesto: Linux + Telegram testados por bateria; ChaseOS validado em máquina virtual, pendente hardware real.
 
-## 🚀 Novidades 0.33 — ferramentas locais fortalecidas
+## 🚀 Novidades 0.34 — /status e /restart reais, conjunto completo de comandos
 
-Catálogo vivo documentado ferramenta por ferramenta (128 entradas, 247 nomes) em [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md), gerado do código com verificação. Bateria de 317 casos reparou 3 defeitos. Descoberta a 0 tokens: «herramientas», «ayuda sha256». Detalhe: [docs/version-0.33.md](docs/version-0.33.md).
-
-## 🚀 Novidades 0.31 — /status e /restart reais, conjunto completo de comandos
-
-Registro central único de 23 comandos que gera ajuda, menu do Telegram, lista do WhatsApp e modelos do desktop, todos também em palavras comuns. `/restart` reinicia de verdade e avisa ao voltar no mesmo chat; `/status` mostra saúde provada com último erro real, motor local sondado e RAM; `/doctor` diagnostica com sondas reais. Detalhe: [docs/comandos.en.md](docs/comandos.en.md).
+Registro central único de 23 comandos que gera ajuda, menu do Telegram, lista do WhatsApp e modelos do desktop. `/restart` reinicia de verdade e avisa ao voltar no mesmo chat; `/status` mostra saúde provada; `/doctor` diagnostica com sondas reais. Detalhe: [docs/comandos.en.md](docs/comandos.en.md).
 
 ## 🚀 Novidades 0.30 — ondas 2, 3 e 4: 117 capacidades novas
 
@@ -151,7 +147,7 @@ Eficiência de tokens como modo de vida; hardware humilde primeiro (PC antigo, T
 
 ## Capacidades e contagem honesta
 
-Contagem real e verificável: `Catalog()` traz **128 entradas**; uma despacha o mestre de 120 subferramentas, de modo que há **247 nomes invocáveis** locais a 0 tokens, mais as ferramentas do modelo descobríveis. Guias: [provedores](docs/proveedores.md) · [instalação](docs/instalacion.md) · [Termux especialista](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
+Contagem real e verificável: `Catalog()` traz **133 entradas**; uma despacha o mestre de 120 subferramentas, de modo que há **252 nomes invocáveis** locais a 0 tokens, mais as ferramentas do modelo descobríveis. Guias: [provedores](docs/proveedores.md) · [instalação](docs/instalacion.md) · [Termux especialista](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
 
 ## Conectar o Chase à sua plataforma (API ou CLI)
 
@@ -163,7 +159,7 @@ O Chase detecta sua RAM, recomenda o modelo local adequado e o baixa com a ordem
 
 ## Estado e limites honestos
 
-Chase 0.31 implantado no servidor do dono e publicado em main. Limites declarados: ISO/ChaseOS sem teste em hardware real; Termux testado no OPPO Reno 7a do dono, não em cada marca; OCR completo continua sendo interface sem motor assinado; o teste real do dono em Linux e Telegram é a porta. Instaladores e ISO da 0.30 ficam à espera da palavra do dono. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.30 implantado no servidor do dono e publicado em main. Limites declarados: ISO/ChaseOS sem teste em hardware real; Termux testado no OPPO Reno 7a do dono, não em cada marca; OCR completo continua sendo interface sem motor assinado; o teste real do dono em Linux e Telegram é a porta. Instaladores e ISO da 0.30 ficam à espera da palavra do dono. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecossistema
 

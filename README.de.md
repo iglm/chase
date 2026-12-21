@@ -109,13 +109,9 @@ Detail je Plattform: [docs/instalacion.md](docs/instalacion.md) · Unter Linux e
 
 Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen die kompilierte Binärdatei: **1.000/1.000 Fälle im bezahlten Modell und 1.000/1.000 im lokalen Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100, versteckter Holdout 100/100 in beiden Engines und 30/30 schwere Aufgaben. Wo Go rechnet, sucht oder aggregiert, gleicht das lokale dem bezahlten. Ehrlicher Status: Linux + Telegram per Batterie getestet; ChaseOS in virtueller Maschine validiert, echte Hardware ausstehend.
 
-## 🚀 Neu in 0.33 — lokale Werkzeuge gestärkt
+## 🚀 Neu in 0.34 — echtes /status und /restart, vollständiger Befehlssatz
 
-Lebendiger Katalog, Werkzeug für Werkzeug dokumentiert (128 Einträge, 247 Namen) in [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md), aus dem Code generiert mit Prüfung. Batterie mit 317 Fällen, 3 Fehler behoben. Entdeckung mit 0 Tokens: «herramientas», «ayuda sha256». Details: [docs/version-0.33.md](docs/version-0.33.md).
-
-## 🚀 Neu in 0.31 — echtes /status und /restart, vollständiger Befehlssatz
-
-Ein zentrales Register mit 23 Befehlen erzeugt Hilfe, Telegram-Menü, WhatsApp-Liste und Desktop-Vorlagen, alle auch in normalen Worten. `/restart` startet wirklich neu und meldet sich im selben Chat zurück; `/status` zeigt geprüfte Gesundheit; `/doctor` diagnostiziert mit echten Sonden. Details: [docs/comandos.en.md](docs/comandos.en.md).
+Ein zentrales Register mit 23 Befehlen erzeugt Hilfe, Telegram-Menü, WhatsApp-Liste und Desktop-Vorlagen. `/restart` startet wirklich neu und meldet sich im selben Chat zurück; `/status` zeigt geprüfte Gesundheit; `/doctor` diagnostiziert mit echten Sonden. Details: [docs/comandos.en.md](docs/comandos.en.md).
 
 ## 🚀 Neu in 0.30 — Wellen 2, 3 und 4: 117 neue Fähigkeiten
 
@@ -151,7 +147,7 @@ Token-Effizienz als Lebensform; bescheidene Hardware zuerst (alter PC, Termux, U
 
 ## Fähigkeiten und ehrliche Zählung
 
-Echte, prüfbare Zählung: `Catalog()` bringt **128 Einträge**; einer dispatcht den Meister von 120 Unterwerkzeugen, sodass es **247 aufrufbare Namen** lokal zu 0 Tokens gibt, plus die entdeckbaren Modellwerkzeuge. Anleitungen: [Anbieter](docs/proveedores.md) · [Installation](docs/instalacion.md) · [Termux-Experte](docs/termux-experto.md) · [Plattformen](docs/plataformas-experto.md) · [Status](docs/ESTADO.md).
+Echte, prüfbare Zählung: `Catalog()` bringt **133 Einträge**; einer dispatcht den Meister von 120 Unterwerkzeugen, sodass es **252 aufrufbare Namen** lokal zu 0 Tokens gibt, plus die entdeckbaren Modellwerkzeuge. Anleitungen: [Anbieter](docs/proveedores.md) · [Installation](docs/instalacion.md) · [Termux-Experte](docs/termux-experto.md) · [Plattformen](docs/plataformas-experto.md) · [Status](docs/ESTADO.md).
 
 ## Chase an deine Plattform verbinden (API oder CLI)
 
@@ -163,7 +159,7 @@ Chase erkennt deinen RAM, empfiehlt das geeignete lokale Modell und lädt es auf
 
 ## Ehrlicher Status und Grenzen
 
-Chase 0.31 auf dem Server des Besitzers ausgerollt und auf main veröffentlicht. Erklärte Grenzen: ISO/ChaseOS nicht auf echter Hardware getestet; Termux auf dem OPPO Reno 7a des Besitzers getestet, nicht auf jeder Marke; vollständiges OCR bleibt Schnittstelle ohne signierte Engine; der echte Test des Besitzers auf Linux und Telegram ist das Tor. Installationsprogramme und ISO der 0.30 warten auf das Wort des Besitzers. Vollständiges Bild in [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.30 auf dem Server des Besitzers ausgerollt und auf main veröffentlicht. Erklärte Grenzen: ISO/ChaseOS nicht auf echter Hardware getestet; Termux auf dem OPPO Reno 7a des Besitzers getestet, nicht auf jeder Marke; vollständiges OCR bleibt Schnittstelle ohne signierte Engine; der echte Test des Besitzers auf Linux und Telegram ist das Tor. Installationsprogramme und ISO der 0.30 warten auf das Wort des Besitzers. Vollständiges Bild in [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ökosystem
 

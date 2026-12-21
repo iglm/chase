@@ -21,6 +21,8 @@ import (
 //	/model                    lista numerada (con filtro si son muchos)
 //	/model deepseek           filtra por texto
 //	/model 12                 diario = número 12 de la última lista
+//	12                        igual, pelado tras la lista (Lucas 2026-12-20:
+//	                          /model listó 44 y respondió solo «42»)
 //	/model deepseek/deepseek-v4.1-flash   diario = ID exacto
 //	/model fuerte 3 | /model fuerte <id>  modelo fuerte
 //	/model actual             qué modelo está puesto
@@ -194,6 +196,12 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 		ids[i] = m.ID
 	}
 	a.saveModelList(ids)
+	// Elección pendiente (Lucas, 2026-12-20): tras listar, el
+	// turno siguiente acepta el número pelado («42»), «fuerte
+	// 42» o el ID exacto, sin obligar a repetir /model. Antes
+	// solo la guardaba «cambia de modelo» y /model directo
+	// dejaba el «42» sin reclamar.
+	a.savePendingChoice("modelo", ids)
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "Modelos en tu API 🐶 · %s · %d disponibles", provider, len(models))
@@ -218,7 +226,7 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if len(shown) > n {
 		fmt.Fprintf(&b, "… y %d más. Filtra con /model <palabra> (ej.: /model flash, /model deepseek, /model free).\n", len(shown)-n)
 	}
-	b.WriteString("\nPrecios tal como los lista tu API (por 1M de tokens); si tu API no publica el de un modelo, la línea lo dice, nunca lo invento. /model baratos ordena del más barato al más caro.\nPara cambiar y seguir trabajando: /model <número> (diario) o /model fuerte <número>. También vale el ID exacto. Queda guardado, sin reiniciar. 0 tokens.")
+	b.WriteString("\nPrecios tal como los lista tu API (por 1M de tokens); si tu API no publica el de un modelo, la línea lo dice, nunca lo invento. /model baratos ordena del más barato al más caro.\nPara cambiar y seguir trabajando responde solo el número (ej.: «42») y lo pongo de diario; «fuerte 42» lo pone de fuerte. También vale el ID exacto pelado, o /model <número>. Queda guardado, sin reiniciar. 0 tokens.")
 	return det(b.String())
 }
 
@@ -247,6 +255,7 @@ func (a *Agent) resolveModelSel(sel string) (string, bool) {
 }
 
 func (a *Agent) applyModel(id string, strong bool, provider string) string {
+	a.clearPendingChoice()
 	key, tier := "CHASE_MODEL_CHEAP", "diario"
 	if strong {
 		key, tier = "CHASE_MODEL_STRONG", "fuerte"
@@ -334,6 +343,7 @@ func (a *Agent) auxListWithRecommendations() string {
 }
 
 func (a *Agent) applyAux(class model.AuxClass, id, provider string) string {
+	a.clearPendingChoice()
 	a.Client.SetAux(class, id)
 	env := "CHASE_MODEL_" + strings.ToUpper(string(class))
 	path := envfile.LoadedPath()
@@ -370,6 +380,7 @@ func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) stri
 		ids[i] = r.Model.ID
 	}
 	a.saveModelList(ids)
+	a.savePendingChoice("aux:"+string(class), ids)
 	current := ""
 	for _, slot := range a.Client.AuxModels() {
 		if slot.Class == class && !slot.Auto {
@@ -397,7 +408,7 @@ func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) stri
 	if len(recs) > n {
 		fmt.Fprintf(&b, "… y %d más. Filtra con /model %s <palabra>.\n", len(recs)-n, class)
 	}
-	fmt.Fprintf(&b, "\nPara ponerlo de auxiliar: /model %s <número> (el 1 es mi recomendación). 0 tokens.", class)
+	fmt.Fprintf(&b, "\nPara ponerlo de auxiliar responde solo el número, el ID exacto pelado, o /model %s <número> (el 1 es mi recomendación). 0 tokens.", class)
 	return b.String()
 }
 

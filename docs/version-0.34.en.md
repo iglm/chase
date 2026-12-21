@@ -1,9 +1,7 @@
-# Chase 0.34 — Price Excel at the root and local-model HTTP 400
+# Chase 0.34 — Real /status and /restart, full command set
 
-Live failure 2026-12-20: the V-Strom 250 parts price Excel order returned the task, and the local Qwen2.5 1.5B failed HTTP 400 with the fallback answering.
+One central registry (`internal/comandos`, Hermes pattern) with 23 commands generating help, the Telegram menu (`setMyCommands`), the WhatsApp list and desktop slash templates/cards. All also work in exact plain words, deterministic at 0 tokens before the model, without hijacking open conversation.
 
-Price Excel: closed order executed by Go before the model, typo corrected, family reformulations, real page reading, prices with source/link/evidence, .xlsx attached via Telegram and WhatsApp (real document; WhatsApp used to drop it), Prices/Gaps/Notes sheets. It never returns the task.
+`/restart` truly restarts itself on any mount (exec, same PID on Unix/Termux/systemd/Docker; spawn on Windows), with a marker, thread/queue persistence and an "I'm back" notice in the same chat; owner-only, silent in groups. `/status` shows probed health: last real model failure, local engine probed live, RAM, uptime, measured spend, live sessions, configured channels. `/doctor` runs bounded real probes with proposed fixes. New: `/new /compact /sessions /memory /tools /usage /stop /undo /export /logs /version /whoami /commands`; unified: `/help /model /provider /api /cli /update /goal`.
 
-Local HTTP 400: engine started at `-c 2048` while the RAM-declared window reached 8192. They now match (2048-8192), llama.cpp overflow is recognized, no native tools to the local engine, tiny profile wins over strong turns, escalation pages to the real window. `/status` names the last primary failure.
-
-Installers and ISO await Lucas's word; server deployed on 0.34.
+Installers and ISO await the owner's word; server deployed on 0.34.
