@@ -159,3 +159,11 @@ func NuevoHWProfile(ramGB, discoGB float64) HWProfile {
 	return HWProfile{RAMGB: ramGB, DiscoGB: discoGB,
 		Perfil: PerfilHardware(ramGB), Compacta: ramGB < 6 || discoGB < 8}
 }
+
+// DoctorHardware contrasta con el doctor existente: aquí solo
+// rutas, colas y proveedores genéricos del catálogo vivo.
+func DoctorHardware(ramGB, discoGB float64, catalogoVivo []string, pendientes, aprobaciones int) string {
+	p := NuevoHWProfile(ramGB, discoGB)
+	return fmt.Sprintf("Doctor campo 🐶: %s; disco %.0f GB, compactación=%v; rutas %v; cola offline %d, aprobaciones %d; proveedores del catálogo vivo: %d",
+		p.Perfil, discoGB, p.Compacta, OrdenRouter(catalogoVivo), pendientes, aprobaciones, len(catalogoVivo))
+}
