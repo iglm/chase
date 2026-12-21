@@ -1,0 +1,180 @@
+{
+  "generator": "Chase: catálogo seleccionable de skills, inspirado en google/skills index.json (Apache-2.0). No editar a mano.",
+  "skills": [
+    {
+      "name": "agentes-en-go",
+      "description": "Construye agentes y flujos de IA en Go nativo, probados y sin dependencias pesadas. Use when building AI features, tools or agents in Go. Don't use to add a framework when stdlib suffices.",
+      "category": "Programación",
+      "requires_cloud": "no",
+      "entrypoint": "skills/agentes-en-go/SKILL.md"
+    },
+    {
+      "name": "arquitectura-confiable",
+      "description": "Revisa un sistema o negocio por costo, confiabilidad, seguridad, operación, rendimiento y sostenibilidad. Use when planning or auditing a system, service or business process. Don't use as a substitute for measuring the real system.",
+      "category": "Operación",
+      "requires_cloud": "no",
+      "entrypoint": "skills/arquitectura-confiable/SKILL.md"
+    },
+    {
+      "name": "automejora-hermes",
+      "description": "Automejora con frenos: registro de fallos, propuesta con prueba, cuarentena, curaduría y rollback",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/automejora-hermes/SKILL.md"
+    },
+    {
+      "name": "buscar-skill",
+      "description": "Busca y elige la skill adecuada en un catálogo seleccionable antes de actuar. Use when the user asks what Chase can do, asks to install a skill, or a task matches a catalog entry. Don't use to load every skill at once or to invent a skill that is not in the catalog.",
+      "category": "Catálogo",
+      "requires_cloud": "no",
+      "entrypoint": "skills/buscar-skill/SKILL.md"
+    },
+    {
+      "name": "busqueda-web-verificada",
+      "description": "Busca en la web de verdad, con enlaces reales y huecos declarados, sin inventar",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/busqueda-web-verificada/SKILL.md"
+    },
+    {
+      "name": "campo-y-finca",
+      "description": "Herramientas de campo generales: clima, riego, suelo, nutrición, cosecha y costos",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/campo-y-finca/SKILL.md"
+    },
+    {
+      "name": "comandos-y-estado",
+      "description": "Comandos slash y estado real: /status, /restart, /model, /doctor y el resto del set",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/comandos-y-estado/SKILL.md"
+    },
+    {
+      "name": "contabilidad-negocio",
+      "description": "Lleva ingresos, gastos, cuentas por cobrar y pagar y balance de cualquier negocio o finca",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/contabilidad-negocio/SKILL.md"
+    },
+    {
+      "name": "datos-y-analitica",
+      "description": "Consulta datos grandes con costo estimado, límite y resultado verificable. Use when analyzing sales, visits, inventory or web analytics at scale. Don't use for small tables Chase already handles locally.",
+      "category": "Datos",
+      "requires_cloud": "opcional",
+      "entrypoint": "skills/datos-y-analitica/SKILL.md"
+    },
+    {
+      "name": "desplegar-servicio",
+      "description": "Despliega un servicio web con salud, registros, reversa y costo claros. Use when publishing an app, API or site for real users. Don't use for a local prototype nobody else will open.",
+      "category": "Nube opcional",
+      "requires_cloud": "opcional",
+      "entrypoint": "skills/desplegar-servicio/SKILL.md"
+    },
+    {
+      "name": "documentacion-oficial",
+      "description": "Busca primero en la documentación oficial del producto antes de responder de memoria. Use when a question depends on current API, flags, limits or versions. Don't use for general knowledge that does not change.",
+      "category": "Conocimiento",
+      "requires_cloud": "no",
+      "entrypoint": "skills/documentacion-oficial/SKILL.md"
+    },
+    {
+      "name": "documentos-y-datos",
+      "description": "Lee, resume y transforma documentos y tablas: PDF, Excel, Word, CSV, con evidencia",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/documentos-y-datos/SKILL.md"
+    },
+    {
+      "name": "editorial-y-doi",
+      "description": "Editorial abierta: manuscritos, referencias verificadas, DOI y ficha de depósito",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/editorial-y-doi/SKILL.md"
+    },
+    {
+      "name": "educacion-y-estudio",
+      "description": "Explica, enseña y ayuda a estudiar cualquier tema con ejemplos y verificación",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/educacion-y-estudio/SKILL.md"
+    },
+    {
+      "name": "estadistica-y-ciencia",
+      "description": "Estadística seria y ciencia de datos en Go nativo: regresión, pruebas, series, mapas y gráficos",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/estadistica-y-ciencia/SKILL.md"
+    },
+    {
+      "name": "excel-de-precios",
+      "description": "Busca precios reales con fuente, arma el Excel y lo envía por el canal, sin devolver la tarea",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/excel-de-precios/SKILL.md"
+    },
+    {
+      "name": "hogar-y-vida-diaria",
+      "description": "Hogar y vida diaria: agenda, recordatorios, listas, recetas, viajes y trámites",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/hogar-y-vida-diaria/SKILL.md"
+    },
+    {
+      "name": "identidad-y-permisos",
+      "description": "Diseña accesos con mínimo privilegio: quién puede qué, por cuánto tiempo y con qué auditoría. Use when setting up accounts, roles, sharing or access reviews for any business. Don't use to bypass access controls.",
+      "category": "Seguridad",
+      "requires_cloud": "no",
+      "entrypoint": "skills/identidad-y-permisos/SKILL.md"
+    },
+    {
+      "name": "memoria-y-rag",
+      "description": "Memoria con procedencia y RAG construible por cada usuario desde sus propios documentos",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/memoria-y-rag/SKILL.md"
+    },
+    {
+      "name": "negocio-y-mercado",
+      "description": "Negocio y mercado para cualquier oficio: precios, costos, inventario, clientes y ventas",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/negocio-y-mercado/SKILL.md"
+    },
+    {
+      "name": "notas-y-contactos",
+      "description": "Gestiona notas, recordatorios y fichas de personas, clientes o caficultores con historial y visitas",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/notas-y-contactos/SKILL.md"
+    },
+    {
+      "name": "nube-google-segura",
+      "description": "Opera Google Cloud con guardas: valida sintaxis exacta, dry-run y confirmación antes de gastar o borrar. Use only when the user explicitly asks for Google Cloud or gcloud. Don't use for local tasks or other clouds by default.",
+      "category": "Nube opcional",
+      "requires_cloud": "si",
+      "entrypoint": "skills/nube-google-segura/SKILL.md"
+    },
+    {
+      "name": "programacion",
+      "description": "Ayuda a programar en cualquier lenguaje, con código probado y explicación clara",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/programacion/SKILL.md"
+    },
+    {
+      "name": "salud-informativa",
+      "description": "Información general de salud con fuentes, sin diagnosticar ni reemplazar al médico",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/salud-informativa/SKILL.md"
+    },
+    {
+      "name": "tierra-y-satelite",
+      "description": "Usa imágenes satelitales y datos de tierra con fecha, resolución y fuente declaradas. Use when the user asks about land cover, vegetation, water or change over time. Don't use to diagnose a single plant from a satellite pixel.",
+      "category": "Campo y territorio",
+      "requires_cloud": "opcional",
+      "entrypoint": "skills/tierra-y-satelite/SKILL.md"
+    }
+  ]
+}

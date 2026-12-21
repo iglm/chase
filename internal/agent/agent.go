@@ -25,6 +25,7 @@ import (
 	"github.com/iglm/chase/internal/agenda"
 	"github.com/iglm/chase/internal/audit"
 	"github.com/iglm/chase/internal/automations"
+	"github.com/iglm/chase/internal/automejora"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/daily"
 	"github.com/iglm/chase/internal/delegate"
@@ -200,6 +201,9 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 		// llamada real al modelo, no residente desde el boot.
 		a.Client.EnsureLocal = a.ensureLocalEngines
 	}
+	// Pack de skills de la casa + cosecha google/skills (25): se
+	// instala sin pisar ediciones del dueño y luego se carga.
+	_, _ = automejora.InstallBundled(cerebro, false)
 	a.Skills, a.SkillsReport = skills.LoadWithReport(cerebro)
 	if len(a.Skills) >= 20 {
 		// Lazy skills (0.38): bodies were read transiently to

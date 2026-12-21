@@ -72,6 +72,8 @@ var Registro = []Comando{
 		Descripcion: "Buscar y aplicar actualización con informe de mejoras", DescEN: "Check and apply updates with improvement report", Dueno: true},
 	{Nombre: "goal", Alias: []string{"meta"}, Frases: []string{"cual es mi meta", "en que va mi meta"},
 		Descripcion: "Meta activa: crear, ver y ejecutar al decir «sí»", DescEN: "Active goal: create, view, run on «yes»", Argumento: "[lo que quieres lograr]"},
+	{Nombre: "skills", Alias: []string{"habilidades"}, Frases: []string{"que skills tienes", "lista de skills"},
+		Descripcion: "Catálogo seleccionable de 25 skills: listar y buscar sin cargarlas todas", DescEN: "Selectable catalog of 25 skills: list and search without loading them all", Argumento: "[buscar <texto>]"},
 	{Nombre: "termux", Frases: []string{"termux estado", "que puedes hacer con mi celular"},
 		Descripcion: "Teléfono completo por Termux:API: foto, audio, GPS, sensores, SMS y llamada con freno, linterna, voz, trabajo persistente y cola offline (solo dueño)", DescEN: "Full phone via Termux:API: photo, audio, GPS, sensors, SMS and calls with brake, torch, voice, persistent jobs and offline queue (owner only)", Dueno: true, Argumento: "[estado|guia]"},
 }

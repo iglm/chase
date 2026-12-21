@@ -396,7 +396,8 @@ func splitParagraphs(text string) []string {
 func skipDirName(name string) bool {
 	low := strings.ToLower(name)
 	return strings.HasPrefix(low, ".") || low == "respaldo" || low == "respaldos" ||
-		low == "backup" || low == "backups" || low == "node_modules"
+		low == "backup" || low == "backups" || low == "node_modules" ||
+		low == "skills" || low == "automejora" // pack instalado y registro: no son memoria del dueño
 }
 
 var externalMarkRe = regexp.MustCompile(`(?i)(\[\s*(externo|cuarentena|sin confirmar)\s*\]|` +

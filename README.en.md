@@ -119,7 +119,7 @@ Single coordinated repair: waves 5-9, 0.34 commands, management, local tools wit
 
 ## 🚀 What's new in 0.34 — real /status and /restart, full command set
 
-One central registry of 24 commands generating help, the Telegram menu, the WhatsApp list and desktop templates. `/restart` truly restarts itself and reports back in the same chat; `/status` shows probed health; `/doctor` runs real probes. Detail: [docs/comandos.en.md](docs/comandos.en.md) · [docs/version-0.34.en.md](docs/version-0.34.en.md).
+One central registry of 25 commands generating help, the Telegram menu, the WhatsApp list and desktop templates. `/restart` truly restarts itself and reports back in the same chat; `/status` shows probed health; `/doctor` runs real probes. Detail: [docs/comandos.en.md](docs/comandos.en.md) · [docs/version-0.34.en.md](docs/version-0.34.en.md).
 
 ## 🚀 What's new in 0.31 — waves 5 to 9: core, science, live field, data/GIS and gated autonomy
 

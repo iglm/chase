@@ -119,7 +119,7 @@ Reparación coordinada única: oleadas 5-9, comandos 0.34, gestión, herramienta
 
 ## 🚀 Novedades 0.34 — /status y /restart reales, set completo de comandos
 
-Registro central único de 24 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop. `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.34.md](docs/version-0.34.md).
+Registro central único de 25 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop. `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.34.md](docs/version-0.34.md).
 
 ## 🚀 Novedades 0.31 — oleadas 5 a 9: núcleo, ciencia, campo vivo, datos/GIS y autonomía con compuertas
 

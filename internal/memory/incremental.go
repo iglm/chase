@@ -113,6 +113,9 @@ func ScanIncremental(dir string, prev Manifest) (next Manifest, changed, removed
 			return stampFile(&next, &changed, prev, rel, target, targetInfo)
 		}
 		if d.IsDir() {
+			if skipDirName(d.Name()) {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		if !d.Type().IsRegular() || !isMarkdown(rel) {
