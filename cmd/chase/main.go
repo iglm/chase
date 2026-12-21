@@ -26,6 +26,7 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/campohibrido"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/envfile"
@@ -75,7 +76,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
+	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -285,7 +286,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
+		case "approvals", "aprobaciones", "diff-audit", "usage-summary", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -302,6 +303,92 @@ func main() {
 			plat = platformexpert.Normalize(os.Args[1])
 		}
 		fmt.Print(platformexpert.Doctor(plat, ramGB, arch))
+		return
+	}
+	if mode == "approvals" || mode == "aprobaciones" {
+		// chase approvals list|approve|reject|inspect <id>|prune
+		q, err := campohibrido.OpenQueue(campohibrido.DirPorDefecto(envfile.DefaultCerebro()))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		args := os.Args[1:]
+		cmd := "list"
+		if len(args) > 0 {
+			cmd = args[0]
+		}
+		switch cmd {
+		case "list", "lista":
+			reqs, err := q.Listar()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(campohibrido.TextoLista(reqs))
+		case "approve", "aprueba", "reject", "rechaza", "inspect", "inspecciona":
+			if len(args) < 2 {
+				fmt.Fprintln(os.Stderr, "uso: chase approvals "+cmd+" <id>")
+				os.Exit(2)
+			}
+			var req campohibrido.ApprovalRequest
+			var err error
+			switch cmd {
+			case "approve", "aprueba":
+				req, err = q.Aprobar(args[1], "cli-dueno")
+			case "reject", "rechaza":
+				req, err = q.Rechazar(args[1], "cli-dueno")
+			default:
+				req, err = q.Inspect(args[1])
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Printf("%s %s -> %s [%s] digest=%s\n", req.ID, req.Kind, req.Target, req.Estado, req.Digest[:12])
+		case "prune", "poda":
+			n, err := q.Prune(7 * 24 * time.Hour)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Printf("prune seguro: %d terminal(es) vieja(s) borrada(s); pendientes intactas\n", n)
+		default:
+			fmt.Fprintln(os.Stderr, "uso: chase approvals list|approve|reject|inspect <id>|prune")
+			os.Exit(2)
+		}
+		return
+	}
+	if mode == "diff-audit" {
+		if len(os.Args) < 3 {
+			fmt.Fprintln(os.Stderr, "uso: chase diff-audit <archivoA> <archivoB>")
+			os.Exit(2)
+		}
+		a, err1 := os.ReadFile(os.Args[1])
+		b, err2 := os.ReadFile(os.Args[2])
+		if err1 != nil || err2 != nil {
+			fmt.Fprintln(os.Stderr, err1, err2)
+			os.Exit(1)
+		}
+		fmt.Println(campohibrido.DiffAudit(string(a), string(b)))
+		return
+	}
+	if mode == "usage-summary" {
+		session, provider := "", ""
+		args := os.Args[1:]
+		for i := 0; i+1 < len(args); i++ {
+			if args[i] == "--session" {
+				session = args[i+1]
+			}
+			if args[i] == "--provider" {
+				provider = args[i+1]
+			}
+		}
+		out, err := campohibrido.ResumenUsage(envfile.DefaultCerebro(), session, provider)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(out)
 		return
 	}
 	if mode == "modelo-local" || mode == "local-model" {

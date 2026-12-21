@@ -909,6 +909,7 @@ public final class MainActivity extends Activity {
                 + (bridge.panico() ? "🔴 Modo pánico ACTIVO: puente apagado\n"
                                    : "🟢 Puente encendido (allow-external-apps=true en Termux)\n")
                 + (bridge.modoCampo() ? "🌱 Modo campo activo\n" : "")
+                + "PairGuard: token local de sesión por loopback; BridgeDeck: scriptlets Widget y eventos Tasker con timeout y aborto por grupo.\n"
                 + "\nFrenos: SMS y llamada nunca salen directos; Chase muestra el texto o número exacto y solo tu confirmación ejecuta. Reintentos no duplican.\n"
                 + "Privacidad: el puente solo acepta binarios termux-* declarados, con token de sesión por loopback; la auditoría guarda binario, decisión y duración, nunca textos ni secretos.\n\n"
                 + "Auditoría reciente:\n" + bridge.auditTail(6);
@@ -922,6 +923,12 @@ public final class MainActivity extends Activity {
                 {"Pedir permiso RUN_COMMAND", "permiso"},
                 {"Abrir Termux", "abrir"},
                 {"Termux estado (en el chat)", "estado"},
+                {"🌱 Modo campo híbrido (HomePulse)", "hibrido"},
+                {"Bandeja de frenos (BrakeQueue)", "frenos"},
+                {"Captura de campo (FieldCapture)", "captura"},
+                {"Grafo local (LocalGraph)", "grafo"},
+                {"Planificador (ScheduleView)", "planificador"},
+                {"Auditoría y permisos (AuditAndPerms)", "permisos"},
                 {"Batería del celular", "bateria"},
                 {bridge.modoCampo() ? "Apagar modo campo" : "Encender modo campo", "campo"},
                 {"Rotar token de emparejamiento", "rotar"},
@@ -945,6 +952,18 @@ public final class MainActivity extends Activity {
                         break;
                     case "estado":
                         holder[0].dismiss(); send("termux estado"); break;
+                    case "hibrido":
+                        holder[0].dismiss(); send("modo campo hibrido"); break;
+                    case "frenos":
+                        holder[0].dismiss(); send("aprobaciones"); break;
+                    case "captura":
+                        holder[0].dismiss(); send("termux estado"); break;
+                    case "grafo":
+                        holder[0].dismiss(); send("grafo"); break;
+                    case "planificador":
+                        holder[0].dismiss(); send("estado sincronizacion offline"); break;
+                    case "permisos":
+                        holder[0].dismiss(); send("accesos termux"); break;
                     case "bateria":
                         holder[0].dismiss(); send("bateria del celular"); break;
                     case "campo":

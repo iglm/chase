@@ -88,6 +88,9 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !termuxapi.BinarioDisponible("sms-enviar") {
 			return det(termuxapi.Degradado("sms-enviar"))
 		}
+		if err := a.consumirAprobacion("sms", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
+			return det("No salió el SMS: aprobación no consumible (" + err.Error() + ").")
+		}
 		if _, err := cliente.EjecutarConfirmado(ctx, true, "sms-enviar", "-n", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
 			return det("No salió el SMS: " + err.Error() + "\n" + termuxapi.Degradado("sms-enviar"))
 		}
@@ -99,6 +102,9 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		}
 		if !termuxapi.BinarioDisponible("llamada") {
 			return det(termuxapi.Degradado("llamada"))
+		}
+		if err := a.consumirAprobacion("llamada", strings.TrimSpace(m[1]), ""); err != nil {
+			return det("No salió la llamada: aprobación no consumible (" + err.Error() + ").")
 		}
 		if _, err := cliente.EjecutarConfirmado(ctx, true, "llamada", strings.TrimSpace(m[1])); err != nil {
 			return det("No salió la llamada: " + err.Error())

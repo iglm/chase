@@ -892,6 +892,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// Termux:API al máximo (Lucas, 2026-12-21): verbo claro de
 	// teléfono ejecuta en Go antes del modelo; fuera de Android
 	// degrada con guía. SMS/llamada con freno de confirmación.
+	if rep, ok := a.campoHibridoAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := a.termuxAnswer(msg); ok {
 		return rep, nil
 	}
@@ -1470,7 +1473,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		}
 	}
 	if a.Client == nil || !a.Client.Available() {
-		if fr := fieldAnswerFunc(msg); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
+		if fr := fieldAnswerFunc(promptCampoConContexto(msg, sess, snips)); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
 			return Reply{Text: fr.Text, Route: "modelo-local", Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: fr.Input, Output: fr.Output}, nil
 		}
 		return degradedReply("no tengo modelo configurado; con `chase setup` me conectas la API (OpenRouter recomendado, u otra plataforma oficial/local) y respondo abierto con presupuesto cerrado"), nil
@@ -1552,6 +1555,12 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	if err != nil {
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
+		}
+		// Híbrido (Lucas, 2026-12-21): si la nube falla, cae al
+		// campo local CON contexto de sesión y fragmentos RAG,
+		// en vez de degradar sin hilo.
+		if fr := fieldAnswerFunc(promptCampoConContexto(msg, sess, snips)); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
+			return Reply{Text: fr.Text, Route: "modelo-local", Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace + "; hibrido=caida-campo-con-contexto", Input: fr.Input, Output: fr.Output}, nil
 		}
 		rep := degradedReply("el modelo falló en este turno (" + shortErr(err) + ")")
 		rep.Trace = "modelo llamado y falló; modo degradado sin sustitución"
@@ -1761,4 +1770,18 @@ func (a *Agent) answerHugePromptByChunks(msg string, strong bool, sess *session.
 	return Reply{Text: ans, Route: "cheap", Origin: origenModelo, ModelCalled: true,
 		ContextTrace: "último mensaje literal completo; bloques=" + fmt.Sprint(chunks),
 		Input:        totalIn + in, Output: totalOut + out}, nil
+}
+
+// promptCampoConContexto compone el turno para el modelo local
+// conservando hilo de sesión y fragmentos RAG locales.
+func promptCampoConContexto(msg string, sess *session.Session, snips []memory.Snippet) string {
+	var b strings.Builder
+	if sess != nil && sess.Context() != "" {
+		b.WriteString("Contexto de la sesión:\n" + sess.Context() + "\n\n")
+	}
+	for _, sn := range snips {
+		b.WriteString("Fragmento local (" + sn.Path + "):\n" + sn.Text + "\n\n")
+	}
+	b.WriteString("Pregunta: " + msg)
+	return b.String()
 }
