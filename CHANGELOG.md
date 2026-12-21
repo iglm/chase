@@ -1,5 +1,13 @@
 # Changelog — Chase
 
+## [0.35] — /model acepta el número pelado: «42» cambia el modelo
+
+Reparación del fallo vivo del 2026-12-20: /model listó 44 modelos y Lucas respondió solo «42», pero la elección pendiente solo la guardaba «cambia de modelo», no /model directo, y el número quedó sin reclamar. Ahora toda lista de modelos guarda la elección pendiente de esa sesión y el turno siguiente acepta el número pelado (diario), «fuerte 42» (fuerte) y el ID exacto pelado, aplicando en vivo y guardando en chase.env sin reiniciar; igual en listas auxiliares por clase. Sin lista pendiente un número suelto no se secuestra, otra sesión no reclama la elección y fuera de rango se dice el rango sin cambiar nada. Regresión exacta /model → 42. Nota: [docs/version-0.35.md](docs/version-0.35.md)
+
+
+
+
+
 ## [0.34] — /status y /restart reales y set completo de comandos
 
 Registro central único de comandos (`internal/comandos`, patrón Hermes) que genera ayuda, menú de Telegram (`setMyCommands`), lista de WhatsApp y tarjetas/plantillas slash del desktop: 23 comandos (/help /commands /status /doctor /restart /new /compact /sessions /memory /tools /usage /stop /undo /export /logs /version /whoami /model /provider /api /cli /update /goal), órdenes cerradas también en palabras ordinarias a 0 tokens antes del modelo, sin secuestrar conversación. /restart se reinicia de verdad (exec mismo PID en Unix/Termux/systemd/Docker, spawn en Windows) con marca, persistencia de hilo/filita y aviso «ya volví» al mismo chat; «como reinicio chase» nunca más devuelve un tutorial. /status con salud probada: último fallo real del modelo, motor local sondeado, RAM, uptime, sesiones y canales; /doctor con sondas reales. Comandos de dueño con compuerta en Telegram/WhatsApp y silencio en grupo. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.34.md](docs/version-0.34.md)

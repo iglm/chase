@@ -825,12 +825,13 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 	}
-	if bareChoiceRe.MatchString(strings.Trim(normLow(msg), "¿?¡!., ")) {
-		if _, ok := a.loadPendingChoice(); ok {
-			if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
-				rep.Origin = origenSistema
-				return rep, nil
-			}
+	// Selección pelada tras una lista (/model, /api): «42»,
+	// «fuerte 42» o el ID exacto reclaman antes que el modelo
+	// (Lucas, 2026-12-20). Sin lista pendiente no reclama.
+	if a.esSeleccionPendiente(msg) {
+		if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
+			rep.Origin = origenSistema
+			return rep, nil
 		}
 	}
 	// Orden formal de modelo local («descárgalo» tras la oferta de

@@ -1,5 +1,13 @@
 # Changelog — Chase
 
+## [0.35] — /model accepts the bare number: "42" switches the model
+
+Fix for the live failure on 2026-12-20: /model listed 44 models and Lucas replied just "42", but only "cambia de modelo" saved the pending choice, not /model itself, so the number went unclaimed. Now every model list saves that session's pending choice and the next turn accepts the bare number (daily), "fuerte 42" (strong) and the bare exact ID, applying live and persisting to chase.env without restarting; same for per-class auxiliary lists. With no pending list a loose number is never hijacked, another session cannot claim the choice, and out-of-range replies state the range and change nothing. Exact regression /model → 42. Note: [docs/version-0.35.en.md](docs/version-0.35.en.md)
+
+
+
+
+
 ## [0.34] — Real /status and /restart, full command set
 
 One central command registry (`internal/comandos`, Hermes pattern) generating help, the Telegram menu (`setMyCommands`), the WhatsApp list and desktop slash templates/cards: 23 commands, closed orders also in plain words at 0 tokens before the model, without hijacking conversation. /restart truly restarts itself (exec, same PID on Unix/Termux/systemd/Docker; spawn on Windows) with a marker, thread/queue persistence and an "I'm back" notice in the same chat. /status with probed health; /doctor with real probes. Owner-only commands gated on Telegram/WhatsApp, silent in groups. Installers and ISO await the owner's word. Note: [docs/version-0.34.en.md](docs/version-0.34.en.md)
