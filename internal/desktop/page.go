@@ -731,6 +731,7 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div><h2>Filita</h2><div id="inspFilita"></div></div>
 <p class="sub" id="inspActualizado" role="status"></p>
 <button class="bigbtn" id="inspRefrescar">↻ Actualizar panel</button>
+<button class="bigbtn" id="inspActualizaciones">⬇ Buscar y aplicar actualizaciones</button>
 <button class="bigbtn" id="inspFilitaBtn">🧭 Abrir la filita</button>
 <button class="bigbtn" id="inspHerramientas">🧰 Herramientas</button>
 <button class="bigbtn" id="inspMemoria">🧠 Memoria</button>
@@ -1672,6 +1673,7 @@ function togglePanel(){const el=$('inspector');el.classList.toggle('show');
  if(on)cargarStatus()}
 $('btnPanel').onclick=togglePanel;
 $('inspRefrescar').onclick=()=>{cargarStatus();toast('Panel actualizado con el estado real.')};
+$('inspActualizaciones').onclick=()=>{if(ANDROID&&ANDROID.checkForUpdates){ANDROID.checkForUpdates();toast('Buscando actualizaciones de Chase…')}else{const m=$('m');m.value='/update';m.focus();toast('En este equipo escribe /update y Enter: Chase busca, verifica y aplica la actualización.')}};
 $('inspFilitaBtn').onclick=()=>abrirCentro('filita');
 $('inspHerramientas').onclick=()=>abrirCentro('herramientas');
 $('inspMemoria').onclick=()=>abrirCentro('memoria');

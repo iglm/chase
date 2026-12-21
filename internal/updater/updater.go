@@ -555,10 +555,72 @@ func binaryName() string {
 
 // --- Apply -----------------------------------------------------------
 
+// esRutaSistemaAndroid dice si p es del sistema Android y jamás
+// debe pisarse: el linker (/apex/com.android.runtime/bin/linker64),
+// /system, /apex, /vendor, /product. En Termux el binario PIE se
+// lanza a través del linker, así que os.Executable() devuelve
+// linker64 y no Chase (fallo real de Lucas, 2026-12-21: el respaldo
+// .chase-prev intentó crearse en /apex, solo lectura).
+func esRutaSistemaAndroid(p string) bool {
+	clean := filepath.ToSlash(filepath.Clean(p))
+	base := path.Base(clean)
+	if base == "linker64" || base == "linker32" || base == "linker" {
+		return true
+	}
+	for _, pref := range []string{"/apex/", "/system/", "/vendor/", "/product/", "/odm/"} {
+		if strings.HasPrefix(clean, pref) {
+			return true
+		}
+	}
+	return false
+}
+
+// destinoEscribibleTermux es dónde vive Chase en Termux según el
+// instalador de la casa: $PREFIX/bin/chase. Sin PREFIX (APK u otro
+// Android), ~/.chase/bin/chase. Nunca una ruta del sistema.
+func destinoEscribibleTermux() string {
+	if pref := strings.TrimSpace(os.Getenv("PREFIX")); pref != "" {
+		return filepath.Join(pref, "bin", binaryName())
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".chase", "bin", binaryName())
+	}
+	return filepath.Join(os.TempDir(), binaryName())
+}
+
+// resolverDestino decide el ejecutable a reemplazar a partir del
+// ejecutable resuelto y argv[0]. Separado para probarlo sin Android.
+func resolverDestino(exe, argv0 string) string {
+	if !esRutaSistemaAndroid(exe) {
+		return exe
+	}
+	// El ejecutable real es el linker: recuperar Chase desde
+	// argv[0] si trae una ruta escribible fuera del sistema.
+	if argv0 != "" {
+		cand := argv0
+		if !filepath.IsAbs(cand) {
+			if lp, err := exec.LookPath(cand); err == nil {
+				cand = lp
+			}
+		}
+		if filepath.IsAbs(cand) && !esRutaSistemaAndroid(cand) &&
+			strings.HasPrefix(filepath.Base(cand), "chase") {
+			if resolved, err := filepath.EvalSymlinks(cand); err == nil &&
+				!esRutaSistemaAndroid(resolved) {
+				return resolved
+			}
+			return cand
+		}
+	}
+	return destinoEscribibleTermux()
+}
+
 // targetPath resuelve qué ejecutable se reemplaza: el override
 // CHASE_UPDATE_TARGET (tests) o el ejecutable actual con los
 // symlinks resueltos, para pisar el binario real y no el enlace de
-// ~/.local/bin que crea el instalador.
+// ~/.local/bin que crea el instalador. Si el ejecutable resuelto
+// es el linker de Android, el destino es la ruta escribible de
+// Termux ($PREFIX/bin/chase), jamás /apex.
 func targetPath() (string, error) {
 	if v := strings.TrimSpace(os.Getenv("CHASE_UPDATE_TARGET")); v != "" {
 		return v, nil
@@ -570,7 +632,18 @@ func targetPath() (string, error) {
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
-	return exe, nil
+	argv0 := ""
+	if len(os.Args) > 0 {
+		argv0 = os.Args[0]
+	}
+	return resolverDestino(exe, argv0), nil
+}
+
+// enTermux dice si corremos dentro de Termux (para mensajes que
+// no inventen systemd ni sudo en Android).
+func enTermux() bool {
+	return os.Getenv("TERMUX_VERSION") != "" ||
+		strings.Contains(os.Getenv("PREFIX"), "com.termux")
 }
 
 // parseChecksums lee un SHA256SUMS.txt ("<hex>  <nombre>" o
@@ -1238,6 +1311,13 @@ func Apply(ctx context.Context, rel Release) error {
 		}
 		if isReadOnlyErr(err) {
 			if staged, serr := stageVerifiedBinary(binName, rel.Version); serr == nil {
+				if enTermux() || esRutaSistemaAndroid(target) {
+					// En Android no hay systemd ni sudo: el destino
+					// escribible es $PREFIX/bin/chase y se aplica
+					// copiando ahí, sin tocar /apex ni linker64.
+					dest := destinoEscribibleTermux()
+					return fmt.Errorf("la carpeta de instalación %s está en solo lectura o sin permiso de escritura, así que no pude reemplazar %s desde aquí (nada quedó a medias). La versión %s ya quedó descargada y verificada por SHA-256 en %s. Para aplicarla en Termux: cp %s %s && chmod +x %s, y vuelve a abrir Chase. Error original: %w", dir, target, rel.Tag, staged, staged, dest, dest, err)
+				}
 				return fmt.Errorf("la carpeta de instalación %s está en solo lectura o sin permiso de escritura, así que no pude reemplazar %s desde aquí (nada quedó a medias). La versión %s ya quedó descargada y verificada por SHA-256 en %s. Para aplicarla: en el servidor agrega ReadWritePaths=%s a la unidad systemd de Chase, reinicia el servicio y repite /update, o mueve ese binario sobre %s con sudo y reinicia; en un PC repite el instalador. Error original: %w", dir, target, rel.Tag, staged, dir, target, err)
 			}
 		}

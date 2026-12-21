@@ -89,7 +89,8 @@ func Intent(msg string) bool {
 	equipo := has(q, "celular", "telefono", "movil", "smartphone", "equipo", "computador", "computadora", "pc", "portatil", "laptop", "reno 7", "reno7", "oppo")
 	accion := has(q,
 		"repara", "reparar", "arregla", "arreglar", "diagnostica", "diagnosticar", "diagnostico",
-		"revisa", "revisar", "mejora", "mejorar", "optimiza", "optimizar", "acelera", "acelerar",
+		"revisa", "revisar", "mejora", "mejorar", "mejor", "optimiza", "optimizar", "acelera", "acelerar",
+		"hazte cargo", "encargate", "cuida", "cuidar", "atiende", "manten", "mantener",
 		"lento", "lenta", "lentitud", "se traba", "se congela", "se pega", "va mal", "anda mal",
 		"hazlo mejor", "hacerlo mejor", "sin comprar", "no quiero comprar", "no comprar",
 		"todavia sirve", "aun sirve", "vale la pena cambiar", "necesito cambiar", "debo cambiar")
@@ -449,6 +450,9 @@ func Report(s Snapshot) string {
 		b.WriteString("4. Deja libre al menos el 10% del disco: vacía la papelera, revisa Descargas y desinstala programas que no usas hace meses, respaldando antes tus archivos importantes.\n")
 		b.WriteString("5. Actualiza el sistema y los programas, y revisa si la lentitud empezó tras instalar algo: ese programa es el primer candidato a salir.\n")
 		b.WriteString("\nLo que sí exige técnico: disco con ruidos o errores, batería hinchada en portátil, apagados solos o calor fuerte sin carga de trabajo.\n")
+	}
+	if esCelular {
+		b.WriteString("\n**Me hago cargo del celular**: dime «termux estado» y te confirmo con semáforos qué permisos de Termux:API están vivos y cuáles faltan (foto, GPS, batería, notificaciones); con eso activo el cuidado diario —diagnóstico, cola offline de campo, mantenimiento y aviso de actualizaciones— sin borrar nada sin tu confirmación. En Android no hay systemd ni sudo: todo corre en Termux o en la APK, en rutas escribibles del teléfono.\n")
 	}
 	b.WriteString("\nCuando quieras, dime «diagnostica mi celular» otra vez después de un paso y comparamos los números.")
 	return b.String()

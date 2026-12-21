@@ -16,6 +16,9 @@
          lo concede solo a Chase en Ajustes > Permisos adicionales;
          sin conceder, el puente degrada y la app sigue igual. -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Botón «Buscar y aplicar actualizaciones»: el dueño confirma
+         en el instalador de Android; nada se instala en silencio. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Package visibility (Android 11+): find the phone's speech
          recognition and TTS services. -->
@@ -58,6 +61,12 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name=".ApkFileProvider"
+            android:authorities="cloud.lucasmateo.chase.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <service
             android:name=".ChaseService"

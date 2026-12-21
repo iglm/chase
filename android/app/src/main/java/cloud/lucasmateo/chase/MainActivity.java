@@ -697,6 +697,10 @@ public final class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::showTermuxPanel);
         }
 
+        @JavascriptInterface public void checkForUpdates() {
+            runOnUiThread(() -> ApkUpdater.check(MainActivity.this, io));
+        }
+
         @JavascriptInterface public void copyText(String text) {
             runOnUiThread(() -> MainActivity.this.copyText(text));
         }
