@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Seu equipamento | Baixar | O que você faz |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Descompacte e execute `chase.exe setup`; depois `chase.exe` |
-| 🤖 Android (telefone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Baixe, abra o arquivo e instale; se tinha um APK antigo do Chase, desinstale-o primeiro |
+| 🤖 Android (telefone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Baixe, abra o arquivo e instale por cima do anterior: seus dados e sua configuração são mantidos |
 | 💾 USB portátil | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Descompacte no USB, abra o lançador Telegram/Desktop; guia: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB mini sistema operacional | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Inicie um PC x86_64 a partir do USB com Alpine mínimo e Chase no console; guia: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/servidor | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Descompacte (ou `sudo apt install ./chase-linux-amd64.deb`) e `chase setup` |
@@ -108,6 +108,10 @@ Detalhe por plataforma: [docs/instalacion.md](docs/instalacion.md) · No Linux o
 ## 🧪 Benchmark adversarial: 1.000/1.000
 
 Em 2026-12-17 o Chase passou uma bateria adversarial real contra o binário compilado: **1.000/1.000 casos em modelo pago e 1.000/1.000 em modelo local** (Qwen2.5-1.5B com llama.cpp, sem Ollama), 10 categorias × 100, holdout oculto 100/100 nos dois motores e 30/30 tarefas pesadas. Onde Go calcula, busca ou agrega, o local iguala o pago. Estado honesto: Linux + Telegram testados por bateria; ChaseOS validado em máquina virtual, pendente hardware real.
+
+## 🚀 Novidades 0.40–0.43 — o APK e o Termux, testados em celular real
+
+Testado pelo dono no seu OPPO Reno7 (2026-12-21): o APK encontra o Termux sozinho, importa a configuração que você já tinha no Termux (qualquer provedor do catálogo, criptografada no Keystore, sem sobrescrever sua configuração própria) e funciona com e sem o Termux. Conceder a permissão de comandos do Termux importa e reinicia; o botão «Importar configuração do Termux» declara o que importou ou qual elo faltou, sem mostrar segredos. O `/update` no Termux instala no caminho gravável correto, «melhore meu celular» diagnostica o telefone com zero tokens, e o APK traz um botão para buscar e aplicar atualizações verificando o SHA-256. Detalhes: [docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md).
 
 ## 🚀 Novidades 0.34 — /status e /restart reais, conjunto completo de comandos
 
@@ -159,7 +163,7 @@ O Chase detecta sua RAM, recomenda o modelo local adequado e o baixa com a ordem
 
 ## Estado e limites honestos
 
-Chase 0.30 implantado no servidor do dono e publicado em main. Limites declarados: ISO/ChaseOS sem teste em hardware real; Termux testado no OPPO Reno 7a do dono, não em cada marca; OCR completo continua sendo interface sem motor assinado; o teste real do dono em Linux e Telegram é a porta. Instaladores e ISO da 0.30 ficam à espera da palavra do dono. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.43 publicado com instaladores para todas as plataformas (21 arquivos na release) e implantado no servidor do dono, verificado no destino. O APK e o Termux foram testados no OPPO Reno7 do dono: importou sua configuração do Termux e entrou com modelo. Limites declarados: o ChaseOS continua em 0.39 e sua ISO não foi testada em hardware real; o OCR completo continua sendo uma interface sem motor assinado; o teste do dono no Linux e no Telegram continua sendo a porta de aprovação. Foto completa em [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecossistema
 

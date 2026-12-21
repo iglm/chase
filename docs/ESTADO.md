@@ -19,6 +19,7 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
   y corrida `-dry` en CI. Notas: [version-0.43.md](version-0.43.md). La versión
   vive en `internal/buildinfo` (`Version = "0.43"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
+- **APK↔Termux probado en teléfono real (0.43)**: Lucas instaló el APK 0.43 en su OPPO Reno7 el 2026-12-21 y confirmó que sirvió: importó su configuración Gemini de Termux y entró con modelo. La APK sirve con y sin Termux; conceder RUN_COMMAND importa y reinicia; botón «Importar configuración de Termux» con resultado declarado. Notas: [version-0.43.md](version-0.43.md) · guía [apk-termux.md](apk-termux.md).
 - **Actualización en Termux y cuidado del celular (0.40)**: `/update` en
   Termux instala en la ruta escribible `$PREFIX/bin/chase`, jamás junto a
   `linker64` ni en rutas del sistema, y el mensaje no inventa systemd ni

@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | あなたの機器 | ダウンロード | すること |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解凍して `chase.exe setup` を実行。次に `chase.exe` |
-| 🤖 Android（電話） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | ダウンロードし、ファイルを開いてインストール。古い Chase APK があれば先にアンインストール |
+| 🤖 Android（電話） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | ダウンロードし、ファイルを開いて上書きインストール。データと設定は保持されます |
 | 💾 ポータブル USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB に解凍し、Telegram/Desktop ランチャーを開く。ガイド：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB ミニ OS | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 最小 Alpine とコンソールの Chase で x86_64 PC を USB から起動。ガイド：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/サーバー | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解凍（または `sudo apt install ./chase-linux-amd64.deb`）して `chase setup` |
@@ -108,6 +108,10 @@ Telegram は任意で、決して必須ではありません。大きなロー�
 ## 🧪 敵対的ベンチマーク：1,000/1,000
 
 2026-12-17、Chase はコンパイル済みバイナリに対する実際の敵対的テストに合格しました：**有料モデルで 1,000/1,000 ケース、ローカルモデルで 1,000/1,000 ケース**（llama.cpp 付き Qwen2.5-1.5B、Ollama なし）、10 カテゴリ × 100、両エンジンで隠しホールドアウト 100/100、重いタスク 30/30。Go が計算、検索、集計する場面では、ローカルは有料に並びます。正直な状態：Linux + Telegram はテストで検証済み。ChaseOS は仮想マシンで検証済み、実ハードウェアは未検証。
+
+## 🚀 0.40–0.43 の新機能 — APK と Termux、実機でテスト済み
+
+所有者が OPPO Reno7 でテスト（2026-12-21）：APK は Termux を自動で検出し、Termux に既にあった設定をインポートします（カタログ内の任意のプロバイダー、Keystore に暗号化して保存し、自身の設定を上書きしません）。Termux の有無にかかわらず動作します。Termux のコマンド権限を許可するとインポートして再起動します。「Termux から設定をインポート」ボタンは、何をインポートしたか、またはどのリンクが欠けていたかを表示し、秘密情報は表示しません。Termux の `/update` は正しい書き込み可能なパスにインストールし、「スマホを改善して」はトークンゼロで電話を診断し、APK には SHA-256 を検証しながら更新を確認・適用するボタンが付いています。詳細：[docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md)。
 
 ## 🚀 0.34 の新機能 — 本物の /status と /restart、完全なコマンドセット
 
@@ -159,7 +163,7 @@ Chase は RAM を検出し、適したローカルモデルを推奨し、所有
 
 ## 正直な状態と限界
 
-Chase 0.30 は所有者のサーバーにデプロイされ、main に公開済み。宣言された限界：ISO/ChaseOS は実ハードウェア未検証。Termux は所有者の OPPO Reno 7a で検証済み、全ブランドではない。完全な OCR は署名済みエンジンのないインターフェースのまま。Linux と Telegram での所有者の実テストがゲート。0.30 のインストーラーと ISO は所有者の言葉を待っています。全体像は [docs/ESTADO.md](docs/ESTADO.md) に。
+Chase 0.43 は全プラットフォーム向けインストーラー（release に 21 ファイル）とともに公開され、所有者のサーバーにデプロイされ、デプロイ先で検証済みです。APK と Termux は所有者の OPPO Reno7 でテスト済みです。Termux の設定をインポートし、モデルで起動しました。宣言済みの制限：ChaseOS は 0.39 のままで、その ISO は実ハードウェアでは未テストです。完全な OCR は署名済みエンジンのないインターフェースのままです。所有者による Linux と Telegram でのテストが引き続き関門です。全体像は [docs/ESTADO.md](docs/ESTADO.md)。
 
 ## エコシステム
 

@@ -54,3 +54,7 @@ the import runs right then. The Termux panel's "Importar
 configuración de Termux" button repeats the import whenever you
 want, declaring the result. Without Termux, "Configurar Chase"
 inside, as always.
+
+## Owner's real test
+
+Lucas installed the 0.43 APK on his OPPO Reno7 on 2026-12-21 and confirmed: "it worked". The APK imported his Gemini configuration from Termux and entered with a model. The APK↔Termux chain is thus proven on a real phone, not only in tests.

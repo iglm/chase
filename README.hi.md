@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | आपका उपकरण | डाउनलोड | आप क्या करते हैं |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | अनज़िप करें और `chase.exe setup` चलाएँ; फिर `chase.exe` |
-| 🤖 Android (फ़ोन) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | डाउनलोड करें, फ़ाइल खोलें और इंस्टॉल करें; पुराना Chase APK था तो पहले उसे अनइंस्टॉल करें |
+| 🤖 Android (फ़ोन) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | डाउनलोड करें, फ़ाइल खोलें और पिछली के ऊपर इंस्टॉल करें: आपका डेटा और कॉन्फ़िगरेशन बने रहते हैं |
 | 💾 पोर्टेबल USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB पर अनज़िप करें, Telegram/Desktop लॉन्चर खोलें; मार्गदर्शिका: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB मिनी ऑपरेटिंग सिस्टम | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | न्यूनतम Alpine और कंसोल में Chase के साथ x86_64 PC को USB से बूट करें; मार्गदर्शिका: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/सर्वर | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | अनज़िप करें (या `sudo apt install ./chase-linux-amd64.deb`) और `chase setup` |
@@ -108,6 +108,10 @@ Telegram वैकल्पिक है, कभी शर्त नहीं।
 ## 🧪 प्रतिकूल बेंचमार्क: 1,000/1,000
 
 2026-12-17 को Chase ने संकलित बाइनरी के विरुद्ध असली प्रतिकूल बैटरी पास की: **भुगतान मॉडल में 1,000/1,000 मामले और स्थानीय मॉडल में 1,000/1,000 मामले** (llama.cpp के साथ Qwen2.5-1.5B, Ollama के बिना), 10 श्रेणियाँ × 100, दोनों इंजनों में छिपा holdout 100/100 और 30/30 भारी कार्य। जहाँ Go गणना, खोज या समुच्चय करता है, वहाँ स्थानीय भुगतान के बराबर है। ईमानदार स्थिति: Linux + Telegram बैटरी से परीक्षित; ChaseOS वर्चुअल मशीन में सत्यापित, असली हार्डवेयर बाकी।
+
+## 🚀 0.40–0.43 की नई बातें — APK और Termux, असली फ़ोन पर परखे गए
+
+मालिक ने अपने OPPO Reno7 पर परखा (2026-12-21): APK खुद Termux को पकड़ लेता है, Termux में पहले से मौजूद आपकी कॉन्फ़िगरेशन आयात करता है (कैटलॉग का कोई भी प्रदाता, Keystore में एन्क्रिप्टेड, आपकी अपनी कॉन्फ़िगरेशन को दबाए बिना) और Termux के साथ भी चलता है और उसके बिना भी। Termux कमांड अनुमति देने पर आयात और रीस्टार्ट हो जाता है; «Termux से कॉन्फ़िगरेशन आयात करें» बटन बताता है कि क्या आयात हुआ या कौन-सी कड़ी छूटी, बिना कोई रहस्य दिखाए। Termux में `/update` सही लिखने योग्य पथ पर इंस्टॉल करता है, «मेरा फ़ोन बेहतर करो» शून्य टोकन में फ़ोन का निदान करता है, और APK में SHA-256 सत्यापित करते हुए अपडेट खोजने और लागू करने का बटन है। विवरण: [docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md)।
 
 ## 🚀 0.34 में नया — असली /status और /restart, पूरा कमांड सेट
 
@@ -159,7 +163,7 @@ Chase आपकी RAM पहचानता है, उपयुक्त स�
 
 ## ईमानदार स्थिति और सीमाएँ
 
-Chase 0.30 मालिक के सर्वर पर तैनात और main पर प्रकाशित। घोषित सीमाएँ: ISO/ChaseOS असली हार्डवेयर पर अपरीक्षित; Termux मालिक के OPPO Reno 7a पर परीक्षित, हर ब्रांड पर नहीं; पूरा OCR हस्ताक्षरित इंजन के बिना इंटरफ़ेस बना रहता है; Linux और Telegram पर मालिक का असली परीक्षण द्वार है। 0.30 के इंस्टॉलर और ISO मालिक के शब्द की प्रतीक्षा में हैं। पूरी तस्वीर [docs/ESTADO.md](docs/ESTADO.md) में।
+Chase 0.43 सभी प्लेटफ़ॉर्मों के इंस्टॉलर के साथ प्रकाशित है (release में 21 फ़ाइलें) और मालिक के सर्वर पर तैनात है, गंतव्य पर सत्यापित। APK और Termux मालिक के OPPO Reno7 पर परखे गए हैं: इसने उनकी Termux कॉन्फ़िगरेशन आयात की और मॉडल के साथ प्रवेश किया। घोषित सीमाएँ: ChaseOS अभी 0.39 पर है और उसकी ISO असली हार्डवेयर पर परखी नहीं गई है; पूर्ण OCR अभी भी हस्ताक्षरित इंजन के बिना एक इंटरफ़ेस है; Linux और Telegram पर मालिक की परख अभी भी द्वार है। पूरी तस्वीर [docs/ESTADO.md](docs/ESTADO.md) में है।
 
 ## पारिस्थितिकी
 

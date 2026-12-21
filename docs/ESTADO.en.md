@@ -19,6 +19,7 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
   and a `-dry` run in CI. Notes: [version-0.43.en.md](version-0.43.en.md). The version lives in `internal/buildinfo`
   (`Version = "0.43"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
+- **APK↔Termux proven on a real phone (0.43)**: Lucas installed the 0.43 APK on his OPPO Reno7 on 2026-12-21 and confirmed it worked: it imported his Gemini configuration from Termux and entered with a model. The APK works with and without Termux; granting RUN_COMMAND imports and restarts; "Importar configuración de Termux" button with a declared result. Notes: [version-0.43.en.md](version-0.43.en.md) · guide [apk-termux.en.md](apk-termux.en.md).
 - **Termux update and phone care (0.40)**: `/update` on Termux installs to
   the writable `$PREFIX/bin/chase` path, never next to `linker64` or into
   system paths, and its message invents neither systemd nor sudo; «mejor mi

@@ -9,6 +9,9 @@ flashlight, battery, Wi-Fi, fingerprint and the rest of the
 catalog) in ordinary words, just like inside Termux: "toma una
 foto", "¿dónde estoy?", "termux estado".
 
+
+> **Proven on a real phone (0.43, 2026-12-21):** the owner installed the 0.43 APK on his OPPO Reno7, the APK imported his Gemini configuration from Termux when he granted the permission and entered with a model; confirmed by him: "it worked". The APK works with and without Termux, and the "Importar configuración de Termux" button declares what it imported or which link was missing.
+
 ## How it works (without destroying the app)
 
 Additive, reversible changes on the existing app; nothing was

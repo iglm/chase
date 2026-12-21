@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 당신의 기기 | 다운로드 | 당신이 할 일 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 압축을 풀고 `chase.exe setup` 실행. 그다음 `chase.exe` |
-| 🤖 Android (전화) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | 다운로드하고 파일을 열어 설치. 오래된 Chase APK가 있었다면 먼저 제거 |
+| 🤖 Android (전화) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | 다운로드하고 파일을 열어 덮어 설치하세요. 데이터와 설정은 유지됩니다 |
 | 💾 휴대용 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | USB에 압축을 풀고 Telegram/Desktop 런처 열기. 가이드: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 미니 운영체제 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 최소 Alpine과 콘솔의 Chase로 x86_64 PC를 USB에서 부팅. 가이드: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/서버 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 압축 해제(또는 `sudo apt install ./chase-linux-amd64.deb`) 후 `chase setup` |
@@ -108,6 +108,10 @@ Telegram은 선택 사항이며 결코 필수가 아닙니다. 큰 로컬 모델
 ## 🧪 적대적 벤치마크: 1,000/1,000
 
 2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 테스트를 통과했습니다: **유료 모델 1,000/1,000 케이스, 로컬 모델 1,000/1,000 케이스**(llama.cpp를 갖춘 Qwen2.5-1.5B, Ollama 없이), 10개 카테고리 × 100, 두 엔진 모두 숨겨진 홀드아웃 100/100, 무거운 작업 30/30. Go가 계산, 검색, 집계하는 곳에서는 로컬이 유료와 동등합니다. 정직한 상태: Linux + Telegram은 테스트로 검증됨. ChaseOS는 가상 머신에서 검증됨, 실제 하드웨어는 대기 중.
+
+## 🚀 0.40–0.43 새 소식 — APK와 Termux, 실제 휴대전화에서 테스트 완료
+
+소유자가 OPPO Reno7에서 테스트했습니다(2026-12-21). APK는 Termux를 스스로 찾아내고, Termux에 이미 있던 설정을 가져오며(카탈로그의 어떤 제공업체든 가능, Keystore에 암호화되어 저장, 본인의 설정을 덮어쓰지 않음), Termux가 있어도 없어도 작동합니다. Termux 명령 권한을 부여하면 가져오기와 재시작이 이루어지고, «Termux에서 설정 가져오기» 버튼은 무엇을 가져왔는지 또는 어떤 연결 고리가 빠졌는지를 비밀을 표시하지 않고 알려 줍니다. Termux의 `/update`는 올바른 쓰기 가능 경로에 설치하고, «내 휴대전화 개선해 줘»는 토큰 0개로 휴대전화를 진단하며, APK에는 SHA-256을 검증하면서 업데이트를 찾아 적용하는 버튼이 있습니다. 자세한 내용: [docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md).
 
 ## 🚀 0.34 새 기능 — 실제 /status와 /restart, 전체 명령 세트
 
@@ -159,7 +163,7 @@ Chase는 RAM을 감지하고, 적합한 로컬 모델을 추천하며, 소유자
 
 ## 정직한 상태와 한계
 
-Chase 0.30은 소유자의 서버에 배포되고 main에 게시됨. 선언된 한계: ISO/ChaseOS는 실제 하드웨어에서 미검증. Termux는 소유자의 OPPO Reno 7a에서 검증됨, 모든 브랜드는 아님. 완전한 OCR은 서명 엔진 없는 인터페이스로 남아 있음. Linux와 Telegram에서 소유자의 실제 테스트가 관문. 0.30 설치 프로그램과 ISO는 소유자의 말을 기다립니다. 전체 그림은 [docs/ESTADO.md](docs/ESTADO.md)에.
+Chase 0.43은 모든 플랫폼용 설치 프로그램(release에 파일 21개)과 함께 공개되었고, 소유자의 서버에 배포되어 대상에서 검증되었습니다. APK와 Termux는 소유자의 OPPO Reno7에서 테스트되었습니다. Termux 설정을 가져와 모델로 진입했습니다. 선언된 한계: ChaseOS는 여전히 0.39이며 그 ISO는 실제 하드웨어에서 테스트되지 않았습니다. 완전한 OCR은 여전히 서명된 엔진이 없는 인터페이스입니다. 소유자의 Linux 및 Telegram 테스트가 여전히 관문입니다. 전체 그림은 [docs/ESTADO.md](docs/ESTADO.md)에 있습니다.
 
 ## 생태계
 

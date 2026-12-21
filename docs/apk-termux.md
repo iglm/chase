@@ -9,6 +9,9 @@ batería, Wi-Fi, huella y las demás del catálogo) en palabras
 ordinarias, igual que dentro de Termux: «toma una foto»,
 «¿dónde estoy?», «termux estado».
 
+
+> **Probado en teléfono real (0.43, 2026-12-21):** el dueño instaló el APK 0.43 en su OPPO Reno7, la APK importó su configuración Gemini de Termux al conceder el permiso y entró con modelo; confirmado por él: «sirvió». La APK sirve con y sin Termux, y el botón «Importar configuración de Termux» declara qué importó o qué eslabón faltó.
+
 ## Cómo funciona (sin destruir la app)
 
 Cambios aditivos y reversibles sobre la app existente; nada se

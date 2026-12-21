@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Votre appareil | Télécharger | Ce que vous faites |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Décompressez et exécutez `chase.exe setup` ; puis `chase.exe` |
-| 🤖 Android (téléphone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Téléchargez, ouvrez le fichier et installez ; si vous aviez un vieil APK Chase, désinstallez-le d'abord |
+| 🤖 Android (téléphone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Téléchargez, ouvrez le fichier et installez par-dessus le précédent : vos données et votre configuration sont conservées |
 | 💾 USB portable | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Décompressez sur l'USB, ouvrez le lanceur Telegram/Desktop ; guide : [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB mini système d'exploitation | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Démarrez un PC x86_64 depuis l'USB avec Alpine minimal et Chase en console ; guide : [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/serveur | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Décompressez (ou `sudo apt install ./chase-linux-amd64.deb`) et `chase setup` |
@@ -108,6 +108,10 @@ Détail par plateforme : [docs/instalacion.md](docs/instalacion.md) · Sur Linux
 ## 🧪 Benchmark adversarial : 1 000/1 000
 
 Le 2026-12-17 Chase a passé une vraie batterie adversariale contre le binaire compilé : **1 000/1 000 cas en modèle payant et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100, holdout caché 100/100 sur les deux moteurs et 30/30 tâches lourdes. Là où Go calcule, cherche ou agrège, le local égale le payant. État honnête : Linux + Telegram testés par batterie ; ChaseOS validé en machine virtuelle, matériel réel en attente.
+
+## 🚀 Nouveautés 0.40–0.43 — l'APK et Termux, testés sur un vrai téléphone
+
+Testé par le propriétaire sur son OPPO Reno7 (2026-12-21) : l'APK détecte Termux tout seul, importe la configuration que vous aviez déjà dans Termux (n'importe quel fournisseur du catalogue, chiffrée dans le Keystore, sans écraser votre propre configuration) et fonctionne avec ou sans Termux. Accorder l'autorisation de commandes de Termux déclenche l'import et le redémarrage ; le bouton « Importer la configuration de Termux » indique ce qui a été importé ou quel maillon manquait, sans afficher de secrets. `/update` dans Termux installe dans le bon chemin accessible en écriture, « améliore mon téléphone » diagnostique le téléphone avec zéro token, et l'APK intègre un bouton pour rechercher et appliquer les mises à jour en vérifiant le SHA-256. Détails : [docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md).
 
 ## 🚀 Nouveautés 0.34 — /status et /restart réels, jeu complet de commandes
 
@@ -159,7 +163,7 @@ Chase détecte votre RAM, recommande le modèle local adapté et le télécharge
 
 ## État et limites honnêtes
 
-Chase 0.30 déployé sur le serveur du propriétaire et publié sur main. Limites déclarées : ISO/ChaseOS non testé sur matériel réel ; Termux testé sur l'OPPO Reno 7a du propriétaire, pas sur chaque marque ; l'OCR complet reste une interface sans moteur signé ; le test réel du propriétaire sur Linux et Telegram est la porte. Les installateurs et l'ISO de la 0.30 attendent la parole du propriétaire. Photo complète dans [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.43 publié avec des installateurs pour toutes les plateformes (21 fichiers dans la release) et déployé sur le serveur du propriétaire, vérifié à destination. L'APK et Termux ont été testés sur l'OPPO Reno7 du propriétaire : il a importé sa configuration Termux et démarré avec un modèle. Limites déclarées : ChaseOS reste en 0.39 et son ISO n'a pas été testée sur du matériel réel ; l'OCR complet reste une interface sans moteur signé ; le test du propriétaire sous Linux et Telegram reste le critère de passage. Vue complète dans [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Écosystème
 

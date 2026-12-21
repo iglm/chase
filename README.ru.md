@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Ваше устройство | Скачать | Что вы делаете |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Распакуйте и запустите `chase.exe setup`; затем `chase.exe` |
-| 🤖 Android (телефон) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Скачайте, откройте файл и установите; если был старый APK Chase, сначала удалите его |
+| 🤖 Android (телефон) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Скачайте, откройте файл и установите поверх предыдущего: ваши данные и конфигурация сохраняются |
 | 💾 Портативный USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Распакуйте на USB, откройте лаунчер Telegram/Desktop; руководство: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB мини-операционная система | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Загрузите ПК x86_64 с USB с минимальным Alpine и Chase в консоли; руководство: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux ПК/сервер | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Распакуйте (или `sudo apt install ./chase-linux-amd64.deb`) и `chase setup` |
@@ -108,6 +108,10 @@ Telegram необязателен, никогда не требование. П�
 ## 🧪 Состязательный бенчмарк: 1 000/1 000
 
 2026-12-17 Chase прошёл настоящую состязательную батарею против скомпилированного бинарного файла: **1 000/1 000 случаев на платной модели и 1 000/1 000 на локальной модели** (Qwen2.5-1.5B с llama.cpp, без Ollama), 10 категорий × 100, скрытый holdout 100/100 на обоих движках и 30/30 тяжёлых задач. Где Go считает, ищет или агрегирует, локальная равна платной. Честное состояние: Linux + Telegram проверены батареей; ChaseOS валидирован в виртуальной машине, реальное железо в ожидании.
+
+## 🚀 Новшества 0.40–0.43 — APK и Termux, проверены на реальном телефоне
+
+Проверено владельцем на его OPPO Reno7 (2026-12-21): APK сам находит Termux, импортирует конфигурацию, которая у вас уже была в Termux (любой провайдер из каталога, зашифрована в Keystore, без перезаписи вашей собственной конфигурации), и работает с Termux и без него. Предоставление разрешения на команды Termux выполняет импорт и перезапуск; кнопка «Импортировать конфигурацию из Termux» сообщает, что было импортировано или какого звена не хватило, не показывая секретов. `/update` в Termux устанавливает в правильный доступный для записи путь, «улучши мой телефон» диагностирует телефон с нулём токенов, а в APK есть кнопка поиска и применения обновлений с проверкой SHA-256. Подробности: [docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md).
 
 ## 🚀 Новое в 0.34 — настоящие /status и /restart, полный набор команд
 
@@ -159,7 +163,7 @@ Chase определяет вашу RAM, рекомендует подходящ
 
 ## Честное состояние и пределы
 
-Chase 0.30 развёрнут на сервере владельца и опубликован в main. Заявленные пределы: ISO/ChaseOS не проверен на реальном железе; Termux проверен на OPPO Reno 7a владельца, не на каждом бренде; полный OCR остаётся интерфейсом без подписанного движка; настоящий тест владельца на Linux и Telegram — ворота. Установщики и ISO 0.30 ждут слова владельца. Полная картина в [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.43 опубликован с установщиками для всех платформ (21 файл в release) и развёрнут на сервере владельца, проверено в месте назначения. APK и Termux проверены на OPPO Reno7 владельца: он импортировал его конфигурацию Termux и вошёл с моделью. Заявленные ограничения: ChaseOS остаётся на 0.39, а его ISO не проверена на реальном оборудовании; полный OCR по-прежнему является интерфейсом без подписанного движка; тест владельца в Linux и Telegram по-прежнему остаётся порогом. Полная картина в [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Экосистема
 

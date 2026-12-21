@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | 你的设备 | 下载 | 你要做的事 |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | 解压并运行 `chase.exe setup`；然后运行 `chase.exe` |
-| 🤖 Android（手机） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | 下载、打开文件并安装；如有旧的 Chase APK，先卸载它 |
+| 🤖 Android（手机） | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | 下载、打开文件并覆盖安装：你的数据和配置都会保留 |
 | 💾 便携 USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | 解压到 USB，打开 Telegram/Desktop 启动器；指南：[docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB 迷你操作系统 | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | 从 USB 启动 x86_64 电脑，带极简 Alpine 和控制台中的 Chase；指南：[docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux 电脑/服务器 | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | 解压（或 `sudo apt install ./chase-linux-amd64.deb`）并运行 `chase setup` |
@@ -108,6 +108,10 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 ## 🧪 对抗基准：1,000/1,000
 
 2026-12-17，Chase 针对编译好的二进制文件通过了真实对抗测试：**付费模型 1,000/1,000 例，本地模型 1,000/1,000 例**（Qwen2.5-1.5B 配 llama.cpp，不用 Ollama），10 类 × 100，两个引擎的隐藏留出集均为 100/100，重任务 30/30。在 Go 计算、搜索或聚合的地方，本地模型与付费模型持平。诚实状态：Linux + Telegram 已由测试验证；ChaseOS 已在虚拟机中验证，真实硬件待测。
+
+## 🚀 0.40–0.43 新功能 — APK 与 Termux，已在真机上测试
+
+由机主于其 OPPO Reno7 上测试（2026-12-21）：APK 会自动找到 Termux，导入你已在 Termux 中保存的配置（目录中的任一提供商，加密存储于 Keystore，且不会覆盖你自己的配置），无论有没有 Termux 都能使用。授予 Termux 命令权限后即会导入并重启；“从 Termux 导入配置”按钮会说明导入了什么或缺少哪个环节，且不显示任何密钥。Termux 中的 `/update` 会安装到正确的可写路径，“优化我的手机”可零 token 诊断手机，APK 还带有查找并应用更新的按钮，并会校验 SHA-256。详情：[docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md)。
 
 ## 🚀 0.34 新功能 — 真正的 /status 与 /restart，完整命令集
 
@@ -159,7 +163,7 @@ Chase 检测你的 RAM，推荐合适的本地模型，并在所有者的封闭�
 
 ## 诚实的状态与限制
 
-Chase 0.30 已部署在所有者的服务器上并发布到 main。声明的限制：ISO/ChaseOS 未在真实硬件上测试；Termux 已在所有者的 OPPO Reno 7a 上测试，未测每个品牌；完整 OCR 仍是无签名引擎的接口；所有者在 Linux 和 Telegram 上的真实测试是关卡。0.30 的安装程序和 ISO 等待所有者发话。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
+Chase 0.43 已发布，提供适用于所有平台的安装程序（release 中共 21 个文件），并已部署到机主的服务器上，经目标端验证。APK 与 Termux 已在机主的 OPPO Reno7 上测试：它导入了其 Termux 配置并以模型成功启动。已声明的限制：ChaseOS 仍为 0.39，其 ISO 尚未在真实硬件上测试；完整的 OCR 仍只是没有已签名引擎的界面；机主在 Linux 和 Telegram 上的测试仍是把关环节。完整情况见 [docs/ESTADO.md](docs/ESTADO.md)。
 
 ## 生态系统
 

@@ -69,7 +69,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 | Tu equipo | Descargar | Qué haces |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Descomprime y ejecuta `chase.exe setup`; luego `chase.exe` |
-| 🤖 Android (teléfono) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Descarga, abre el archivo e instala; si tenías una APK vieja de Chase, desinstálala primero |
+| 🤖 Android (teléfono) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Descarga, abre el archivo e instala encima de la anterior: conserva tus datos y tu configuración |
 | 💾 USB portable | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Descomprime en la USB, abre el lanzador Telegram/Desktop; guía: [docs/usb-portable.md](docs/usb-portable.md) |
 | 🐶 USB mini sistema operativo | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Arranca un PC x86_64 desde USB con Alpine mínimo y Chase en consola; guía: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/servidor | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Descomprime (o `sudo apt install ./chase-linux-amd64.deb`) y `chase setup` |
@@ -109,17 +109,33 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.43 — conceder el permiso de Termux importa, probado en teléfono real
+
+Probado por el dueño en su OPPO Reno7 el 2026-12-21 y confirmado por él: **sirvió**. La APK agarra Termux sola e importa la configuración que ya tenías en Termux —cualquier proveedor del catálogo, guardada cifrada en el Keystore y sin pisar tu configuración propia— y sirve con y sin Termux. Conceder el permiso de comandos de Termux (RUN_COMMAND) importa y reinicia el binario en ese momento; cada apertura sin configuración propia y con el permiso ya concedido importa sola declarando el resultado; el botón «Importar configuración de Termux» del panel Termux, de «Configurar Chase» y de la pantalla de arranque dice qué importó o qué eslabón faltó, sin mostrar secretos. Gemini sola manda como proveedor google. Detalle: [docs/version-0.43.md](docs/version-0.43.md) · guía [docs/apk-termux.md](docs/apk-termux.md).
+
+## 🚀 Novedades 0.42 — la APK agarra Termux sola y sirve con y sin Termux
+
+El instalador y Chase en Termux activan el puente (`allow-external-apps=true`) solos, de forma idempotente y reversible; la APK pide el permiso de comandos al abrir si Termux está instalado y no tiene configuración propia; la importación trae todas las claves del catálogo de proveedores con su cadena de fallback, cifradas y sin pisar la configuración propia, y el proveedor importado no se pisa con valores de otro. Sin Termux la interfaz abre igual, lo determinista funciona a cero tokens y la configuración se hace adentro; la pantalla de error tiene scroll con botones siempre visibles. «/uodate» y «update» sin barra se reconocen como `/update`. Detalle: [docs/version-0.42.md](docs/version-0.42.md).
+
+## 🚀 Novedades 0.41 — la APK abre y comparte la configuración de Termux
+
+La APK lanzaba el binario embebido con el modo tras las banderas y «desktop» caía como mensaje de chat: ahora un subcomando conocido tras banderas conocidas se reordena al frente y la interfaz abre. Como la APK y Termux viven en sandboxes distintos, la APK importa la configuración de Termux por un comando fijo del puente oficial y la guarda cifrada en el Keystore; la pantalla de error trae botones para importar o configurar y nunca te atrapa. «Mejor celular» y variantes entran al diagnóstico determinista a cero tokens. Detalle: [docs/version-0.41.md](docs/version-0.41.md).
+
+## 🚀 Novedades 0.40 — actualización en Termux reparada y cuidado del celular
+
+`/update` en Termux resolvía el ejecutable como el linker del sistema e intentaba respaldar en una ruta de solo lectura: ahora instala en la ruta escribible de Termux, jamás en rutas del sistema, y el mensaje no inventa systemd ni sudo. «Mejor mi celular» y «hazte cargo del celular» entran al diagnóstico determinista del teléfono a cero tokens, con activación del cuidado diario. Botón «⬇ Buscar y aplicar actualizaciones» en el panel: en la APK descarga `Chase.apk`, verifica su SHA-256 contra `SHA256SUMS.txt` y lanza el instalador de Android para que tú confirmes; en computador deja `/update` listo. Detalle: [docs/version-0.40.md](docs/version-0.40.md).
+
 ## 🚀 Novedades 0.39 — campo híbrido offline y puerta visual única
 
 Chase trabaja sin señal y escala cuando vuelve la cobertura: modo campo híbrido local primero en todas las superficies, Termux al máximo con la APK cableada sin destruir la app, aprobaciones atómicas de un solo uso, 25 skills embebidas, arnés recursivo gobernado en cuarentena y panel local con onboarding de tres pasos y vistas sin JSON crudo. Router genérico sobre todo el catálogo vivo de proveedores. Detalle: [docs/version-0.39.md](docs/version-0.39.md) · empieza en [START_HERE.md](START_HERE.md).
 
 ## 🚀 Novedades 0.38 — daemon único y RAM que vuelve
 
-La adopción RAM de jcode, reconciliada sobre la 0.37 sin perder ningún frente: `chase daemon` corre telegram, scheduler, WhatsApp y API/desktop en **un solo proceso** con un agente y un cerebro compartidos (los modos de siempre siguen igual; el daemon no se activa en producción en esta versión). Límite blando de memoria generoso también en servidor, heap devuelto al sistema tras tablas pesadas e inactividad, hibernación idle de cachés, skills y motor local bajo demanda, y techos de entrada declarados. Medido: PSS post tabla 200k×8 de 351.092 a 36.516 KiB (−89,6 %); el pico no baja, por diseño. Detalle: [docs/version-0.38.md](docs/version-0.38.md). Instaladores e ISO en espera de la palabra del dueño.
+La adopción RAM de jcode, reconciliada sobre la 0.37 sin perder ningún frente: `chase daemon` corre telegram, scheduler, WhatsApp y API/desktop en **un solo proceso** con un agente y un cerebro compartidos (los modos de siempre siguen igual; el daemon no se activa en producción en esta versión). Límite blando de memoria generoso también en servidor, heap devuelto al sistema tras tablas pesadas e inactividad, hibernación idle de cachés, skills y motor local bajo demanda, y techos de entrada declarados. Medido: PSS post tabla 200k×8 de 351.092 a 36.516 KiB (−89,6 %); el pico no baja, por diseño. Detalle: [docs/version-0.38.md](docs/version-0.38.md).
 
 ## 🚀 Novedades 0.37 — árbol reconciliado, ningún frente perdido
 
-Reparación coordinada única: oleadas 5-9, comandos 0.34, gestión, herramientas locales con descubrimiento sin modelo, /model con número pelado y Excel de precios con HTTP 400 reparado conviven en un solo main, con las reparaciones del CI rojo 0.33 (race de gestión, memoria que secuestraba el enjambre, ayuda sin swarm, batería contra red viva). Detalle: [docs/version-0.37.md](docs/version-0.37.md). Instaladores e ISO en espera de la palabra del dueño.
+Reparación coordinada única: oleadas 5-9, comandos 0.34, gestión, herramientas locales con descubrimiento sin modelo, /model con número pelado y Excel de precios con HTTP 400 reparado conviven en un solo main, con las reparaciones del CI rojo 0.33 (race de gestión, memoria que secuestraba el enjambre, ayuda sin swarm, batería contra red viva). Detalle: [docs/version-0.37.md](docs/version-0.37.md).
 
 ## 🚀 Novedades 0.34 — /status y /restart reales, set completo de comandos
 
@@ -135,7 +151,7 @@ Cierre conjunto declarado de las oleadas 5 a 9, integradas en secuencia y verifi
 - **Oleada 8, datos/GIS/editorial:** Parquet/Arrow, GeoTIFF/NDVI/DEM, SQL espacial propio, tablas PDF, plásmidos Typst/Graphviz/qpdf, pipeline editorial con compuertas, bibliografía con contradicciones, finanzas por centro libre, plugins Wasm revocables, espacios multiusuario, Vega-Lite/Mermaid.
 - **Oleada 9, autonomía con compuertas:** auto-mejora gobernada, GLMM, ARIMA/SARIMA, overlay GIS exacto, escenarios Monte Carlo con procedencia, puerta ONNX y contratos dron/sandbox/modelo local/riego solo simulación e interlocks: la actuación real es imposible por construcción.
 
-Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). Instaladores e ISO de la 0.31 quedan en espera de la palabra del dueño («no lo hagas aun» vigente): no se tocó ningún instalador ni se publicó release de instaladores.
+Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). En su momento los instaladores quedaron en espera; hoy la release vigente es la 0.43 con instaladores para todas las plataformas.
 
 ## 🚀 Novedades 0.30 — oleadas 2, 3 y 4: 117 capacidades nuevas
 
@@ -151,7 +167,7 @@ Cosecha de paquetes Python a Go nativo, sin portar paquetes enteros ni meter un 
 
 Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_campo`, `herramienta_documentos`, `herramienta_texto`, `herramienta_red`, `herramienta_ml`, `herramienta_nuevas`), despacho explícito por familia (`campo: festivos 2026`, `citas: doi …`, `red: subred 192.168.1.0/24`) y catálogo actualizado. Wasm con wazero solo donde sea pertinente con motor maduro firmado; en esta oleada Go nativo fue objetivamente mejor y así se declara. Detalle: [docs/version-0.30.md](docs/version-0.30.md).
 
-**0.29:** el respaldo determinista de ciencia de datos reclama también sin modelo. **0.28:** ciencia de datos local (prueba t, ANOVA, regresión con p, series, geo IDW, gráficos). **0.27:** «descárgalo» determinista antes del modelo. **0.26:** Excel real con fórmulas vivas y `/api` selector. Historia completa en [CHANGELOG.md](CHANGELOG.md).
+**0.29:** el respaldo determinista de ciencia de datos reclama también sin modelo. **0.28:** ciencia de datos local (prueba t, ANOVA, regresión con p, series, geo IDW, gráficos). **0.27:** «descárgalo» determinista antes del modelo. **0.26:** Excel real con fórmulas vivas. Hoy `/api` es el bloque de conexión listo para copiar y el selector de proveedor vive en `/provider`. Historia completa en [CHANGELOG.md](CHANGELOG.md).
 
 ## 🔓 Sin censura propia
 
@@ -183,7 +199,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.31 publicado en main y desplegado en el servidor del dueño, verificado en destino. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.43 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.43)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS sigue en 0.39 y su ISO no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 
