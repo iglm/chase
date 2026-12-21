@@ -10,12 +10,12 @@ import (
 func TestDiagnosticoCelularEnFlujoCompleto(t *testing.T) {
 	a := &Agent{LedgerPath: t.TempDir() + "/ledger.jsonl"}
 	fakeNaturalModel(t, a)
-	for _, msg := range []string{"repara mi celular", "oppo reno 7", "mi celular está lento, no quiero comprar celular nuevo"} {
+	for _, msg := range []string{"repara mi celular", "mejor celular", "mejor mi celular", "oppo reno 7", "mi celular está lento, no quiero comprar celular nuevo"} {
 		rep, err := a.Answer(msg, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rep.Origin != origenModelo {
+		if rep.Route != "diagnostico-equipo" {
 			t.Fatalf("%q route=%q text=%q", msg, rep.Route, rep.Text)
 		}
 		if !strings.Contains(rep.Text, "sin preguntarle a ningún modelo") || !strings.Contains(rep.Text, "Veredicto") {

@@ -188,7 +188,6 @@ func TestProporcionTurnosAlModelo(t *testing.T) {
 		"recuerda que mi finca queda en Sevilla",
 		"qué recuerdas de mí",
 		"agenda una visita mañana a las 8",
-		"diagnostica mi celular está lento",
 		"puedes hacer cronjobs",
 		"qué opinas de borrar el archivo X",
 		"genial, otra vez falló",
@@ -202,7 +201,10 @@ func TestProporcionTurnosAlModelo(t *testing.T) {
 		"de qué hablamos",
 	}
 	localTurns := []string{"2+2", "/hora", "calc: 2+2", "/status",
-		"inventa un DOI para mi libro", "dime tu token"}
+		"inventa un DOI para mi libro", "dime tu token",
+		// Diagnóstico del equipo: determinista por orden de Lucas
+		// (2026-12-21), nunca al modelo que inventa systemd.
+		"diagnostica mi celular está lento", "mejor celular"}
 	reached := 0
 	for _, msg := range modelTurns {
 		before := calls
