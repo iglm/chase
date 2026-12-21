@@ -38,6 +38,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/canal"
+	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/voice"
 )
 
@@ -45,8 +46,9 @@ import (
 type Config struct {
 	Addr           string // default 127.0.0.1:18123 (localhost; expose via reverse proxy)
 	AllowedNumbers map[string]bool
-	VerifyToken    string // Cloud API webhook verification
-	AppSecret      string // REQUIRED for Cloud API: X-Hub-Signature-256 check
+	OwnerNumbers   map[string]bool // CHASE_WHATSAPP_OWNER_NUMBERS; vacío = la allowlist es del dueño
+	VerifyToken    string          // Cloud API webhook verification
+	AppSecret      string          // REQUIRED for Cloud API: X-Hub-Signature-256 check
 	// WebhookSecret is the explicit Evolution-mode alternative: a
 	// shared secret Evolution must send in X-Chase-Webhook-Secret.
 	// Without AppSecret and without this (plus Evolution configured)
@@ -80,6 +82,7 @@ func FromEnv() Config {
 	return Config{
 		Addr:           addr,
 		AllowedNumbers: ParseAllowedNumbers(os.Getenv("CHASE_WHATSAPP_ALLOWED_NUMBERS")),
+		OwnerNumbers:   ParseAllowedNumbers(os.Getenv("CHASE_WHATSAPP_OWNER_NUMBERS")),
 		VerifyToken:    os.Getenv("CHASE_WHATSAPP_VERIFY_TOKEN"),
 		AppSecret:      os.Getenv("CHASE_WHATSAPP_APP_SECRET"),
 		WebhookSecret:  os.Getenv("CHASE_WHATSAPP_WEBHOOK_SECRET"),
@@ -117,6 +120,15 @@ func ParseAllowedNumbers(s string) map[string]bool {
 }
 
 func (c Config) Allowed(number string) bool { return c.AllowedNumbers[Digits(number)] }
+
+// Owner: con lista de dueños explícita manda ella; sin ella, la
+// allowlist histórica es la del dueño.
+func (c Config) Owner(number string) bool {
+	if len(c.OwnerNumbers) > 0 {
+		return c.OwnerNumbers[Digits(number)]
+	}
+	return c.Allowed(number)
+}
 
 // Sender delivers one reply. Injectable for tests.
 type Sender interface {
@@ -500,6 +512,10 @@ func (ch *Channel) Handle(m Message) {
 		_ = ch.sendReply(m.From, canal.Bienvenida)
 		return
 	}
+	if !m.Forwarded && agent.IsOwnerOnlyCommand(m.Text) && !ch.cfg.Owner(m.From) {
+		_ = ch.sendReply(m.From, "Eso lo hace solo el dueño 🐶.")
+		return
+	}
 	if m.Forwarded {
 		m.Text = voice.FrameUntrusted(voice.SourceForwarded, "whatsapp", m.Text)
 	}
@@ -577,6 +593,7 @@ func (ch *Channel) Handler() http.Handler {
 // Run serves until ctx is cancelled. It binds localhost by default:
 // public exposure is a deliberate reverse-proxy step, never a default.
 func (ch *Channel) Run(ctx context.Context) error {
+	ch.avisarReinicio()
 	srv := &http.Server{Addr: ch.cfg.Addr, Handler: ch.Handler()}
 	go func() { <-ctx.Done(); _ = srv.Close() }()
 	ch.log.Printf("escuchando en %s, allowlist=%d numeros", ch.cfg.Addr, len(ch.cfg.AllowedNumbers))
@@ -697,4 +714,19 @@ func (ch *Channel) audioClient() *http.Client {
 		return nil
 	}
 	return &clone
+}
+
+// avisarReinicio consume la marca de /restart y avisa «ya volví»
+// al mismo número que lo pidió.
+func (ch *Channel) avisarReinicio() {
+	if ch.agent == nil || ch.agent.LedgerPath == "" {
+		return
+	}
+	dir := filepath.Dir(ch.agent.LedgerPath)
+	m, ok := reinicio.Pendiente(dir)
+	if !ok || m.Canal != "whatsapp" {
+		return
+	}
+	reinicio.Consumir(dir)
+	_ = ch.sendReply(m.Destino, m.Aviso(time.Now()))
 }

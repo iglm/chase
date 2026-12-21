@@ -119,7 +119,7 @@ func NewFilita(a *Agent, persistPath string, deliver FilitaDeliver) *Filita {
 
 var (
 	filitaStatusRe = regexp.MustCompile(`^(filita|cola|/filita|/cola|que estas haciendo|qué estás haciendo|en que vas|en qué vas|que tienes pendiente|qué tienes pendiente|como va la filita|cómo va la filita|muestrame la filita|muéstrame la filita)[?.! ]*$`)
-	filitaCancelRe = regexp.MustCompile(`^(cancela|borra|limpia|olvida)( la| lo| el)? (filita|cola|pendientes?|en cola)[?.! ]*$`)
+	filitaCancelRe = regexp.MustCompile(`^(cancela|borra|limpia|olvida)( la| lo| el)? (filita|cola|pendientes?|en cola)[?.! ]*$|^(/stop|/para|/detener|deten eso|para la mision|cancela la mision)[?.! ]*$`)
 )
 
 func filitaSummary(msg string) string {

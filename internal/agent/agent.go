@@ -843,6 +843,13 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 	}
+	// Registro central de comandos: sintaxis cerrada (slash o
+	// frase exacta) antes del modelo, /status y /restart reales
+	// incluidos (Lucas, 2026-12-20). No secuestra conversación:
+	// Parse solo reclama formas exactas del registro.
+	if rep, ok := a.comandosAnswer(msg, sess); ok {
+		return rep, nil
+	}
 	if a.Client == nil || !a.Client.Available() {
 		if rep, ok := a.commanderAnswer(msg, sess); ok {
 			return rep, nil
@@ -892,9 +899,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 		if rep, ok := oleadas234Answer(msg); ok {
-			return rep, nil
-		}
-		if rep, ok := oleadas56789Answer(msg); ok {
 			return rep, nil
 		}
 		// Sin API, un modelo local offline sí es modelo; si no
@@ -1200,10 +1204,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if rep, ok := a.cienciaDatosAnswer(msg); ok {
 			return rep, true
 		}
-		if rep, ok := oleadas234Answer(msg); ok {
-			return rep, true
-		}
-		return oleadas56789Answer(msg)
+		return oleadas234Answer(msg)
 	}(); ok {
 		return rep, nil
 	}

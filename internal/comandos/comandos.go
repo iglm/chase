@@ -1,0 +1,226 @@
+// Package comandos es el registro central único de comandos de
+// Chase (patrón Hermes, orden de Lucas 2026-12-20): de aquí salen
+// la ayuda (/help, /commands), el menú de Telegram
+// (setMyCommands), la lista de WhatsApp y las tarjetas/plantillas
+// del desktop, para que ningún canal quede atrás. Cada comando
+// también responde en palabras ordinarias exactas («reiníciate»,
+// «como reinicio chase»): sintaxis cerrada determinista antes del
+// modelo, sin secuestrar la conversación abierta.
+package comandos
+
+import (
+	"sort"
+	"strings"
+)
+
+// Comando es una entrada del registro.
+type Comando struct {
+	Nombre      string   // canónico sin barra: "restart"
+	Alias       []string // sin barra: "reiniciar"
+	Frases      []string // palabras ordinarias exactas, normalizadas
+	Descripcion string   // ES, una línea
+	DescEN      string
+	Dueno       bool   // solo dueño en canales con aprobados
+	Argumento   string // pista de argumento, "" si no lleva
+}
+
+// Registro es la lista completa, en orden de ayuda.
+var Registro = []Comando{
+	{Nombre: "help", Alias: []string{"ayuda", "start"}, Frases: nil,
+		Descripcion: "Ayuda general: qué sé hacer y cómo pedírmelo", DescEN: "General help: what I can do and how to ask"},
+	{Nombre: "commands", Alias: []string{"comandos"}, Frases: []string{"comandos", "lista de comandos", "que comandos tienes"},
+		Descripcion: "Lista completa de comandos (este registro)", DescEN: "Full command list (this registry)"},
+	{Nombre: "status", Alias: []string{"estado"}, Frases: nil,
+		Descripcion: "Estado real probado: versión, modelo, último fallo, RAM, gasto, sesiones", DescEN: "Probed real status: version, model, last failure, RAM, spend, sessions"},
+	{Nombre: "doctor", Frases: []string{"revisate", "hazte un diagnostico"},
+		Descripcion: "Diagnóstico activo con sondas reales y arreglo propuesto", DescEN: "Active diagnostics with real probes and proposed fixes"},
+	{Nombre: "restart", Alias: []string{"reiniciar", "reinicio"}, Frases: []string{"reiniciate", "reinicia chase", "como reinicio chase", "como te reinicio", "reiniciar chase"},
+		Descripcion: "Me reinicio yo mismo y te aviso al volver (solo dueño)", DescEN: "I restart myself and tell you when I am back (owner only)", Dueno: true},
+	{Nombre: "new", Alias: []string{"nuevo", "reset", "clear", "limpiar"}, Frases: []string{"nueva conversacion", "nuevo hilo", "empezar de cero", "olvida el hilo"},
+		Descripcion: "Conversación nueva sin perder la memoria durable", DescEN: "New conversation, durable memory kept"},
+	{Nombre: "compact", Alias: []string{"compactar"}, Frases: []string{"compacta el hilo", "resume el hilo y sigue", "compactar"},
+		Descripcion: "Compacto el hilo en un resumen y seguimos", DescEN: "Compact the thread into a summary and continue"},
+	{Nombre: "sessions", Alias: []string{"sesiones", "resume", "hilo"}, Frases: []string{"lista de sesiones"},
+		Descripcion: "Sesiones vivas: listar y retomar (solo dueño)", DescEN: "Live sessions: list and resume (owner only)", Dueno: true, Argumento: "[id]"},
+	{Nombre: "memory", Alias: []string{"memoria"}, Frases: nil,
+		Descripcion: "Qué recuerdo, buscar en memoria, olvidar con confirmación", DescEN: "What I remember, search memory, forget with confirmation", Argumento: "[buscar <texto>|olvidar <texto>]"},
+	{Nombre: "tools", Alias: []string{"herramientas"}, Frases: nil,
+		Descripcion: "Catálogo real de herramientas invocables a 0 tokens", DescEN: "Real catalog of callable 0-token tools", Argumento: "[filtro]"},
+	{Nombre: "usage", Alias: []string{"uso", "cost", "costo"}, Frases: nil,
+		Descripcion: "Tokens y costo hoy/semana por modelo, medidos", DescEN: "Measured tokens and cost today/week by model"},
+	{Nombre: "stop", Alias: []string{"para", "detener"}, Frases: []string{"deten eso", "para la mision", "cancela la mision"},
+		Descripcion: "Detener la corrida/filita en curso (solo dueño)", DescEN: "Stop the running mission/queue (owner only)", Dueno: true},
+	{Nombre: "undo", Alias: []string{"deshacer"}, Frases: []string{"deshaz eso", "deshacer el ultimo turno"},
+		Descripcion: "Deshacer el último turno/acción reversible registrada", DescEN: "Undo the last recorded reversible turn/action"},
+	{Nombre: "export", Alias: []string{"exportar"}, Frases: []string{"exporta la conversacion", "exportar conversacion"},
+		Descripcion: "Exportar esta conversación a Markdown", DescEN: "Export this conversation to Markdown"},
+	{Nombre: "logs", Alias: []string{"registro", "log"}, Frases: nil,
+		Descripcion: "Últimas líneas de mi registro, redactadas (solo dueño)", DescEN: "Last lines of my log, redacted (owner only)", Dueno: true, Argumento: "[n]"},
+	{Nombre: "version", Alias: []string{"versión"}, Frases: []string{"que version eres", "cual es tu version", "what version are you"},
+		Descripcion: "Versión y canal de actualización", DescEN: "Version and update channel"},
+	{Nombre: "whoami", Alias: []string{"quien-soy", "quien_soy"}, Frases: []string{"quien soy para ti", "que permiso tengo"},
+		Descripcion: "Tu nivel de permiso en este canal", DescEN: "Your permission level on this channel"},
+	{Nombre: "model", Alias: []string{"modelo", "models", "modelos"}, Frases: []string{"que modelo usas", "cambia de modelo"},
+		Descripcion: "Modelo activo, catálogo vivo y cambio de modelo", DescEN: "Active model, live catalog and model switch", Argumento: "[nombre|#]"},
+	{Nombre: "provider", Alias: []string{"proveedor"}, Frases: []string{"cambia de proveedor", "que proveedor usas"},
+		Descripcion: "Proveedor activo y cambio guiado sin exponer claves", DescEN: "Active provider and guided switch, keys never shown", Dueno: true},
+	{Nombre: "api", Frases: []string{"conectate por api", "bloque api"},
+		Descripcion: "Bloque de conexión API listo para copiar (solo dueño)", DescEN: "Copy-ready API connection block (owner only)", Dueno: true},
+	{Nombre: "cli", Frases: []string{"conectate por cli", "bloque cli"},
+		Descripcion: "Bloque de conexión CLI listo para copiar (solo dueño)", DescEN: "Copy-ready CLI connection block (owner only)", Dueno: true},
+	{Nombre: "update", Alias: []string{"actualizar"}, Frases: []string{"actualizate", "actualiza chase", "hay actualizacion"},
+		Descripcion: "Buscar y aplicar actualización con informe de mejoras", DescEN: "Check and apply updates with improvement report", Dueno: true},
+	{Nombre: "goal", Alias: []string{"meta"}, Frases: []string{"cual es mi meta", "en que va mi meta"},
+		Descripcion: "Meta activa: crear, ver y ejecutar al decir «sí»", DescEN: "Active goal: create, view, run on «yes»", Argumento: "[lo que quieres lograr]"},
+}
+
+// Normaliza: minúsculas, sin acentos ni signos de apertura/cierre,
+// espacios colapsados. Es la forma en que se comparan las frases.
+func Normaliza(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	r := strings.NewReplacer(
+		"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
+		"¿", "", "?", "", "¡", "", "!", "", ".", "", ",", "")
+	s = r.Replace(s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+var porNombre = func() map[string]*Comando {
+	m := map[string]*Comando{}
+	for i := range Registro {
+		c := &Registro[i]
+		m[c.Nombre] = c
+		for _, a := range c.Alias {
+			m[Normaliza(a)] = c
+		}
+	}
+	return m
+}()
+
+var porFrase = func() map[string]*Comando {
+	m := map[string]*Comando{}
+	for i := range Registro {
+		for _, f := range Registro[i].Frases {
+			m[Normaliza(f)] = &Registro[i]
+		}
+	}
+	return m
+}()
+
+// Parse reconoce un comando slash («/restart», «/memory buscar café»,
+// con sufijo de bot «/status@MiBot») o una frase ordinaria exacta.
+// Devuelve el comando y su argumento. Una frase abierta que solo
+// contiene la palabra («¿cómo reinicio el router?») NO reclama:
+// es conversación y va al modelo.
+func Parse(msg string) (*Comando, string, bool) {
+	t := strings.TrimSpace(msg)
+	if t == "" {
+		return nil, "", false
+	}
+	if strings.HasPrefix(t, "/") {
+		resto := strings.TrimSpace(t[1:])
+		nombre, arg, _ := strings.Cut(resto, " ")
+		if i := strings.Index(nombre, "@"); i >= 0 {
+			nombre = nombre[:i]
+		}
+		if c, ok := porNombre[Normaliza(nombre)]; ok {
+			return c, strings.TrimSpace(arg), true
+		}
+		return nil, "", false
+	}
+	n := Normaliza(t)
+	if c, ok := porFrase[n]; ok {
+		return c, "", true
+	}
+	// Frase con argumento cerrado: «busca en tu memoria café» no;
+	// solo prefijos declarados con argumento en el registro.
+	for _, pre := range []struct{ frase, nombre string }{
+		{"busca en tu memoria ", "memory"},
+		{"olvida de tu memoria ", "memory"},
+	} {
+		if strings.HasPrefix(n, pre.frase) {
+			// El argumento se toma del texto original tras el
+			// prefijo aproximado: se devuelve normalizado, que
+			// es lo que la búsqueda de memoria tokeniza igual.
+			return porNombre[pre.nombre], strings.TrimSpace(n[len(pre.frase):]), true
+		}
+	}
+	return nil, "", false
+}
+
+// EsSoloDueno dice si el mensaje es un comando reservado al dueño
+// (para la compuerta de canales con aprobados, como /api).
+func EsSoloDueno(msg string) bool {
+	c, _, ok := Parse(msg)
+	return ok && c.Dueno
+}
+
+// Ayuda genera la lista completa desde el registro (ES o EN).
+func Ayuda(lang string) string {
+	en := lang != "" && lang != "es"
+	var b strings.Builder
+	if en {
+		b.WriteString("🐶 Chase commands (all also work in plain words, 0 tokens):\n")
+	} else {
+		b.WriteString("🐶 Comandos de Chase (todos también en palabras ordinarias, 0 tokens):\n")
+	}
+	for _, c := range Registro {
+		desc := c.Descripcion
+		if en {
+			desc = c.DescEN
+		}
+		b.WriteString("• /" + c.Nombre)
+		if c.Argumento != "" {
+			b.WriteString(" " + c.Argumento)
+		}
+		b.WriteString(" — " + desc + "\n")
+	}
+	if en {
+		b.WriteString("Or just ask in plain words: «restart yourself», «how is your health?», «new conversation».")
+	} else {
+		b.WriteString("O pídelo en palabras ordinarias: «reiníciate», «¿cómo estás de salud?», «nueva conversación».")
+	}
+	return b.String()
+}
+
+// MenuTelegram es la lista para setMyCommands (nombre sin barra,
+// descripción corta). Telegram exige nombres [a-z0-9_], 1-32.
+func MenuTelegram() [][2]string {
+	out := make([][2]string, 0, len(Registro))
+	for _, c := range Registro {
+		nombre := strings.ReplaceAll(c.Nombre, "-", "_")
+		desc := c.Descripcion
+		if r := []rune(desc); len(r) > 256 {
+			desc = string(r[:256])
+		}
+		out = append(out, [2]string{nombre, desc})
+	}
+	return out
+}
+
+// ListaWhatsApp es el texto corto de comandos para WhatsApp.
+func ListaWhatsApp() string {
+	var nombres []string
+	for _, c := range Registro {
+		nombres = append(nombres, "/"+c.Nombre)
+	}
+	sort.Strings(nombres)
+	return "Comandos (o en palabras ordinarias): " + strings.Join(nombres, " · ") +
+		". Escribe /commands para la lista con descripción."
+}
+
+// Tarjeta es una acción rápida del desktop generada del registro.
+type Tarjeta struct {
+	Comando     string `json:"comando"`
+	Descripcion string `json:"descripcion"`
+	Dueno       bool   `json:"dueno"`
+}
+
+// TarjetasDesktop genera las tarjetas/plantillas slash del desktop.
+func TarjetasDesktop() []Tarjeta {
+	out := make([]Tarjeta, 0, len(Registro))
+	for _, c := range Registro {
+		out = append(out, Tarjeta{Comando: "/" + c.Nombre, Descripcion: c.Descripcion, Dueno: c.Dueno})
+	}
+	return out
+}

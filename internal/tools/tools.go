@@ -62,11 +62,6 @@ func Catalog() []Tool {
 	out = append(out, AuxiliaryLocalCatalog()...)
 	out = append(out, Expansion60Catalog()...)
 	out = append(out, Oleadas234Catalog()...)
-	out = append(out, Oleada5Catalog()...)
-	out = append(out, Oleada6Catalog()...)
-	out = append(out, Oleada7Catalog()...)
-	out = append(out, Oleada8Catalog()...)
-	out = append(out, Oleada9Catalog()...)
 	out = append(out, Tool{Name: "catalogo-maestro-120", Aliases: []string{"catalogo-120", "herramientas 120"}, Description: "120 herramientas deterministas en Go en 12 familias (contexto, decisión, búsqueda local, código, datos, documentos, tiempo, finanzas, salud referencia, viajes, aprendizaje, seguridad), despacho por nombre explícito «nombre: datos», 0 tokens. Escribe «catalogo-120» para la lista completa.", Examples: []string{"catalogo-120", "matriz-decision-ponderada: pesos=0.6,0.4 | A:9,6 | B:7,10"}})
 	out = append(out,
 		Tool{Name: "chase-negocios", Aliases: []string{"valor ganado", "ruta crítica", "kpi", "pareto", "rfm", "punto de equilibrio", "salud del proyecto"},
@@ -309,21 +304,6 @@ func TryIn(text, allowedRoot string) (string, bool) {
 		return out, true
 	}
 	if out, ok := tryOleadas234(payload, folded); ok {
-		return out, true
-	}
-	if out, ok := tryOleada5(payload, folded); ok {
-		return out, true
-	}
-	if out, ok := tryOleada6(payload, folded); ok {
-		return out, true
-	}
-	if out, ok := tryOleada7(payload, folded); ok {
-		return out, true
-	}
-	if out, ok := tryOleada8(payload, folded); ok {
-		return out, true
-	}
-	if out, ok := tryOleada9(payload, folded); ok {
 		return out, true
 	}
 	if out, ok := TryAuxiliaryLocal(payload, allowedRoot); ok {

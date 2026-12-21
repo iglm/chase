@@ -101,6 +101,11 @@ type Client struct {
 	// provider reported no cost. LastAttempts counts billed tries.
 	LastCostUSD  float64
 	LastAttempts int
+	// LastError/LastErrorAt: último fallo real de un endpoint
+	// (modelo + causa corta, sin clave), para /status probado.
+	// Sobrevive a que el respaldo responda: es historia, no estado.
+	LastError   string
+	LastErrorAt time.Time
 
 	// Injectable for tests (zero = production defaults): Now and
 	// Sleep let tests exercise backoff/breaker without waiting,
@@ -132,6 +137,8 @@ type LastState struct {
 	Reasoning string
 	CostUSD   float64
 	Attempts  int
+	Error     string
+	ErrorAt   time.Time
 }
 
 // LastSnapshot reads the Last* fields under their lock; it is
@@ -142,7 +149,7 @@ func (c *Client) LastSnapshot() LastState {
 	defer c.lastMu.RUnlock()
 	return LastState{Used: c.LastUsed, Fallback: c.LastFallback,
 		Reasoning: c.LastReasoning, CostUSD: c.LastCostUSD,
-		Attempts: c.LastAttempts}
+		Attempts: c.LastAttempts, Error: c.LastError, ErrorAt: c.LastErrorAt}
 }
 
 func (c *Client) resetLast() {
@@ -150,6 +157,12 @@ func (c *Client) resetLast() {
 	defer c.lastMu.Unlock()
 	c.LastReasoning, c.LastFallback = "", ""
 	c.LastCostUSD, c.LastAttempts = 0, 0
+}
+
+func (c *Client) setLastError(msg string) {
+	c.lastMu.Lock()
+	defer c.lastMu.Unlock()
+	c.LastError, c.LastErrorAt = msg, c.now()
 }
 
 func (c *Client) setLastAttempts(n int) {
@@ -869,6 +882,7 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 				return "", spentIn, spentOut, ctx.Err()
 			}
 			errs = append(errs, ep.Model+": "+shortErr(err))
+			c.setLastError(ep.Model + ": " + shortErr(err))
 			if es400(err) {
 				// 400 acotado: puede ser de este modelo (herramientas,
 				// contexto, dialecto) y el siguiente sí responder.

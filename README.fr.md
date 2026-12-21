@@ -109,6 +109,10 @@ Détail par plateforme : [docs/instalacion.md](docs/instalacion.md) · Sur Linux
 
 Le 2026-12-17 Chase a passé une vraie batterie adversariale contre le binaire compilé : **1 000/1 000 cas en modèle payant et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100, holdout caché 100/100 sur les deux moteurs et 30/30 tâches lourdes. Là où Go calcule, cherche ou agrège, le local égale le payant. État honnête : Linux + Telegram testés par batterie ; ChaseOS validé en machine virtuelle, matériel réel en attente.
 
+## 🚀 Nouveautés 0.31 — /status et /restart réels, jeu complet de commandes
+
+Registre central unique de 23 commandes générant l'aide, le menu Telegram, la liste WhatsApp et les modèles du bureau, toutes aussi en mots ordinaires. `/restart` redémarre vraiment et prévient au retour dans le même chat ; `/status` montre une santé prouvée ; `/doctor` diagnostique avec des sondes réelles. Détail : [docs/comandos.en.md](docs/comandos.en.md).
+
 ## 🚀 Nouveautés 0.30 — vagues 2, 3 et 4 : 117 nouvelles capacités
 
 Récolte de paquets Python vers Go natif, sans porter des paquets entiers ni mettre un interpréteur Python : **117 capacités** (102 évaluées + 15 nouvelles du terrain et de l'éditorial) en 12 modules internes, bibliothèque standard uniquement, sans cgo ni nouvelles dépendances, chacune avec parité prouvée contre Python comme oracle.
@@ -143,7 +147,7 @@ Efficacité des tokens comme mode de vie ; matériel humble d'abord (vieux PC, T
 
 ## Capacités et comptage honnête
 
-Comptage réel et vérifiable : `Catalog()` contient **132 entrées** ; une répartit le maître de 120 sous-outils, de sorte qu'il y a **251 noms invocables** locaux à 0 tokens, plus les outils du modèle découvrables. Guides : [fournisseurs](docs/proveedores.md) · [installation](docs/instalacion.md) · [expert Termux](docs/termux-experto.md) · [plateformes](docs/plataformas-experto.md) · [état](docs/ESTADO.md).
+Comptage réel et vérifiable : `Catalog()` contient **127 entrées** ; une répartit le maître de 120 sous-outils, de sorte qu'il y a **246 noms invocables** locaux à 0 tokens, plus les outils du modèle découvrables. Guides : [fournisseurs](docs/proveedores.md) · [installation](docs/instalacion.md) · [expert Termux](docs/termux-experto.md) · [plateformes](docs/plataformas-experto.md) · [état](docs/ESTADO.md).
 
 ## Connecter Chase à votre plateforme (API ou CLI)
 
@@ -155,7 +159,7 @@ Chase détecte votre RAM, recommande le modèle local adapté et le télécharge
 
 ## État et limites honnêtes
 
-Chase 0.30 déployé sur le serveur du propriétaire et publié sur main. Limites déclarées : ISO/ChaseOS non testé sur matériel réel ; Termux testé sur l'OPPO Reno 7a du propriétaire, pas sur chaque marque ; l'OCR complet reste une interface sans moteur signé ; le test réel du propriétaire sur Linux et Telegram est la porte. Les installateurs et l'ISO de la 0.30 attendent la parole du propriétaire. Photo complète dans [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.31 déployé sur le serveur du propriétaire et publié sur main. Limites déclarées : ISO/ChaseOS non testé sur matériel réel ; Termux testé sur l'OPPO Reno 7a du propriétaire, pas sur chaque marque ; l'OCR complet reste une interface sans moteur signé ; le test réel du propriétaire sur Linux et Telegram est la porte. Les installateurs et l'ISO de la 0.30 attendent la parole du propriétaire. Photo complète dans [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Écosystème
 

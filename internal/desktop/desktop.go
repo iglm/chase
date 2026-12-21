@@ -31,6 +31,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/session"
@@ -242,7 +243,13 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	fmt.Fprint(w, strings.ReplaceAll(page, "__TOKEN__", s.Token))
+	html := strings.ReplaceAll(page, "__TOKEN__", s.Token)
+	// Tarjetas/plantillas slash desde el registro central de
+	// comandos: el desktop nunca queda atrás de los canales.
+	if data, err := json.Marshal(comandos.TarjetasDesktop()); err == nil {
+		html = strings.ReplaceAll(html, "__COMANDOS_JSON__", string(data))
+	}
+	fmt.Fprint(w, html)
 }
 
 // graph serves the knowledge graph of the cerebro (notes,

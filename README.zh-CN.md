@@ -109,6 +109,10 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 
 2026-12-17，Chase 针对编译好的二进制文件通过了真实对抗测试：**付费模型 1,000/1,000 例，本地模型 1,000/1,000 例**（Qwen2.5-1.5B 配 llama.cpp，不用 Ollama），10 类 × 100，两个引擎的隐藏留出集均为 100/100，重任务 30/30。在 Go 计算、搜索或聚合的地方，本地模型与付费模型持平。诚实状态：Linux + Telegram 已由测试验证；ChaseOS 已在虚拟机中验证，真实硬件待测。
 
+## 🚀 0.31 新功能 — 真正的 /status 与 /restart，完整命令集
+
+一个包含 23 条命令的中央注册表，生成帮助、Telegram 菜单、WhatsApp 列表和桌面模板，全部也可用日常语言。`/restart` 真正重启并在同一聊天中报告回来；`/status` 显示经探测的健康状态；`/doctor` 用真实探针诊断。详情：[docs/comandos.en.md](docs/comandos.en.md)。
+
 ## 🚀 0.30 新功能——第 2、3、4 波：117 项新能力
 
 将 Python 包收割为原生 Go，不移植整个包，也不嵌入 Python 解释器：**117 项能力**（102 项已评估 + 15 项来自田间和编辑工作的新能力），分布在 12 个内部模块中，仅用标准库，无 cgo、无新依赖，每项都以 Python 为预言机证明了等价性。
@@ -143,7 +147,7 @@ Chase 是单个 Go 二进制文件中的个人智能体：模型负责思考和�
 
 ## 能力与诚实计数
 
-真实可验证的计数：`Catalog()` 有 **132 个条目**；其中一个分发 120 个子工具的主控，因此本地有 **251 个可调用名称**，0 token，外加可发现的模型工具。指南：[服务提供商](docs/proveedores.md) · [安装](docs/instalacion.md) · [Termux 专家](docs/termux-experto.md) · [平台](docs/plataformas-experto.md) · [状态](docs/ESTADO.md)。
+真实可验证的计数：`Catalog()` 有 **127 个条目**；其中一个分发 120 个子工具的主控，因此本地有 **246 个可调用名称**，0 token，外加可发现的模型工具。指南：[服务提供商](docs/proveedores.md) · [安装](docs/instalacion.md) · [Termux 专家](docs/termux-experto.md) · [平台](docs/plataformas-experto.md) · [状态](docs/ESTADO.md)。
 
 ## 把 Chase 连接到你的平台（API 或 CLI）
 
@@ -155,7 +159,7 @@ Chase 检测你的 RAM，推荐合适的本地模型，并在所有者的封闭�
 
 ## 诚实的状态与限制
 
-Chase 0.30 已部署在所有者的服务器上并发布到 main。声明的限制：ISO/ChaseOS 未在真实硬件上测试；Termux 已在所有者的 OPPO Reno 7a 上测试，未测每个品牌；完整 OCR 仍是无签名引擎的接口；所有者在 Linux 和 Telegram 上的真实测试是关卡。0.30 的安装程序和 ISO 等待所有者发话。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
+Chase 0.31 已部署在所有者的服务器上并发布到 main。声明的限制：ISO/ChaseOS 未在真实硬件上测试；Termux 已在所有者的 OPPO Reno 7a 上测试，未测每个品牌；完整 OCR 仍是无签名引擎的接口；所有者在 Linux 和 Telegram 上的真实测试是关卡。0.30 的安装程序和 ISO 等待所有者发话。完整图景见 [docs/ESTADO.md](docs/ESTADO.md)。
 
 ## 生态系统
 

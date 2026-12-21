@@ -1,8 +1,8 @@
 # Changelog — Chase
 
-## [0.31] — Waves 5 to 9: core, science, live field, data/GIS and gated autonomy
+## [0.31] — Real /status and /restart, full command set
 
-Joint declared closure, integrated in sequence 5→9 and verified per wave (vet, tests and race green per wave): 49 new standard-library-only Go packages in the single binary, general tools for every domain (Chase is for the planet; agriculture is one domain among many), Wasm only as a declared signed plasmid. Wave 5: multiuser RAG with user collections, citations and abstention, lazy BM25 store with RAM budget measured on the real binary. Wave 6: general statistics and science, MILP declared out. Wave 7: live field and perception, conditionals gate-only. Wave 8: general data/GIS/editorial, conditional gates. Wave 9: gated autonomy, real actuation impossible by construction. Fully wired: model tools in ordinary words, explicit family dispatch also without a model, catalog updated (132 entries, 251 names). Installers and ISO wait for the owner's word, untouched. Note: [docs/version-0.31.md](docs/version-0.31.md)
+One central command registry (`internal/comandos`, Hermes pattern) generating help, the Telegram menu (`setMyCommands`), the WhatsApp list and desktop slash templates/cards: 23 commands, all also in exact plain words at 0 tokens before the model, without hijacking conversation. /restart truly restarts itself (exec, same PID on Unix/Termux/systemd/Docker; spawn on Windows) with a marker, thread/queue persistence and an "I'm back" notice in the same chat. /status with probed health: last real model failure, local engine probed, RAM, uptime, sessions, channels; /doctor with real probes. Owner-only commands gated on Telegram/WhatsApp, silent in groups. Installers and ISO await the owner's word. Note: [docs/version-0.31.en.md](docs/version-0.31.en.md)
 
 ## [0.30] — Waves 2, 3 and 4: 117 capabilities from Python to native Go
 

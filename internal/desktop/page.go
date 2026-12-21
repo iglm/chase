@@ -1023,7 +1023,10 @@ const CARDS=[
  ['☕','Convertir cargas','Unidades cafeteras','convierte 2 cargas a kilos'],
  ['🕸','Grafo de interconexiones','Notas, enlaces y etiquetas','@grafo'],
  ['🧪','Backtest de ejemplo','Estrategia JSON, sin dinero','backtest ejemplo'],
- ['🐶','¿Qué puedes hacer?','El mapa completo, en natural','qué puedes hacer']];
+ ['🐶','¿Qué puedes hacer?','El mapa completo, en natural','qué puedes hacer'],
+ ['🩺','Doctor','Sondas reales de salud','/doctor'],
+ ['⌘','Comandos','El registro completo','/commands'],
+ ['🔄','Reiniciar Chase','Se reinicia solo y avisa al volver','/restart']];
 CARDS.forEach(c=>{const b=document.createElement('button');b.className='card';
  b.innerHTML='<span class="tag">0 tokens</span><b>'+c[0]+' '+esc(c[1])+'</b><span>'+esc(c[2])+'</span>';
  b.onclick=()=>{if(c[3].startsWith('@centro:'))abrirCentro(c[3].slice(8));
@@ -1744,6 +1747,7 @@ window.addEventListener('drop',e=>{if(!traeArchivos(e))return;e.preventDefault()
 document.addEventListener('paste',e=>{const fs=e.clipboardData&&e.clipboardData.files;
  if(fs&&fs.length){e.preventDefault();show('chat');adjuntarArchivos(fs)}});
 /* ---------- plantillas / menú slash ---------- */
+const COMANDOS_REGISTRO=__COMANDOS_JSON__;
 const PLANTILLAS=[
  ['📋 Resumir','Resume esto en viñetas claras y dime la acción siguiente:\n'],
  ['🌱 Campo','Con mis datos de campo: dime estado, pendientes y próximos pasos.'],
@@ -1752,13 +1756,14 @@ const PLANTILLAS=[
  ['🔎 Investigar','Investiga con fuentes citadas y separa hecho de opinión: '],
  ['🧪 Revisar','Revisa esto buscando errores, vacíos y contradicciones, con evidencia:\n'],
  ['📅 Plan','Hazme un plan por pasos, con riesgos y cómo verificar cada paso, para: '],
- ['☕ Café','En unidades cafeteras colombianas, calcula y explica: ']];
+ ['☕ Café','En unidades cafeteras colombianas, calcula y explica: '],
+ ...COMANDOS_REGISTRO.map(c=>['⌘ '+c.comando+' — '+c.descripcion,c.comando])];
 function mostrarSlash(filtro){const el=$('slash');el.innerHTML='';
  const f=(filtro||'').toLowerCase();
  PLANTILLAS.filter(p=>!f||p[0].toLowerCase().includes(f)).forEach(p=>{
   const b=document.createElement('button');b.setAttribute('role','option');
   b.innerHTML='<b>'+esc(p[0])+'</b><small>'+esc(p[1].trim().slice(0,90))+'…</small>';
-  b.onclick=()=>{m.value=p[1];ocultarSlash();cuenta();m.focus()};el.appendChild(b)});
+  b.onclick=()=>{ocultarSlash();if(p[1].startsWith('/')){send(p[1])}else{m.value=p[1];cuenta();m.focus()}};el.appendChild(b)});
  el.classList.toggle('show',el.children.length>0)}
 function ocultarSlash(){$('slash').classList.remove('show')}
 $('btnPlantillas').onclick=()=>{$('slash').classList.contains('show')?ocultarSlash():mostrarSlash('')};

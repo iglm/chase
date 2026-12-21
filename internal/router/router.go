@@ -279,6 +279,10 @@ func (r *Router) greeting(lang string, now time.Time) string {
 		"Pregúntame lo que necesites, en palabras normales. Prueba /status o /help."
 }
 
+// Help es la ayuda general del router (capacidades en palabras
+// ordinarias); /help la suma al registro central de comandos.
+func (r *Router) Help(lang string) string { return r.help(lang) }
+
 func (r *Router) help(lang string) string {
 	if s, ok := mainText(lang, "help"); ok {
 		return s

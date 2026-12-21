@@ -109,9 +109,9 @@ Detail by platform: [docs/instalacion.md](docs/instalacion.md) · On Linux the i
 
 On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, without Ollama), 10 categories × 100, hidden holdout 100/100 on both engines and 30/30 heavy tasks. Where Go calculates, searches or aggregates, the local model matches the paid one. Honest status: Linux + Telegram tested by battery; ChaseOS validated in a virtual machine, real hardware pending.
 
-## 🚀 What's new in 0.31 — waves 5 to 9: core, science, live field, data/GIS and gated autonomy
+## 🚀 What's new in 0.31 — real /status and /restart, full command set
 
-Joint declared closure of waves 5 to 9, integrated in sequence and verified per wave (vet, tests and race): **49 new Go packages** under `internal/nucleo`, `internal/cienciageneral`, `internal/campovivo`, `internal/datosgis` and `internal/autonomia`, standard library only, no cgo, no new dependencies, all in the single binary. Chase is for the planet: general tools for every domain, agriculture is one use case among many; Wasm only as a declared signed plasmid. Wave 5: multiuser RAG with per-user collections, citations and abstention, lazy BM25 store with measured RAM budget. Wave 6: general statistics and science (MILP declared out, signed plasmid). Wave 7: live field and perception, conditionals behind a signed gate only. Wave 8: data/GIS/editorial for every domain. Wave 9: gated autonomy; real actuation is impossible by construction. Wired as model tools (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`) and explicit family dispatch also without a model; open conversation is never hijacked. Installers and ISO wait for the owner's word and were not touched. Detail: [docs/version-0.31.md](docs/version-0.31.md).
+One central registry of 23 commands generating help, the Telegram menu, the WhatsApp list and desktop templates, all also in plain words. `/restart` truly restarts itself and reports back in the same chat; `/status` shows probed health with the last real failure, local engine probed and RAM; `/doctor` runs real probes. Detail: [docs/comandos.en.md](docs/comandos.en.md) · [docs/version-0.31.en.md](docs/version-0.31.en.md).
 
 ## 🚀 What's new in 0.30 — waves 2, 3 and 4: 117 new capabilities
 
@@ -147,7 +147,7 @@ Token efficiency as a way of life; humble hardware first (old PC, Termux, USB) s
 
 ## Capabilities and honest count
 
-Real, verifiable count: `Catalog()` holds **132 entries**; one dispatches the master of 120 sub-tools, so there are **251 invocable names** locally at 0 tokens, plus the discoverable model tools. Guides: [providers](docs/proveedores.md) · [installation](docs/instalacion.md) · [Termux expert](docs/termux-experto.md) · [platforms](docs/plataformas-experto.md) · [status](docs/ESTADO.md).
+Real, verifiable count: `Catalog()` holds **127 entries**; one dispatches the master of 120 sub-tools, so there are **246 invocable names** locally at 0 tokens, plus the discoverable model tools. Guides: [providers](docs/proveedores.md) · [installation](docs/instalacion.md) · [Termux expert](docs/termux-experto.md) · [platforms](docs/plataformas-experto.md) · [status](docs/ESTADO.md).
 
 ## Connect Chase to your platform (API or CLI)
 
@@ -159,7 +159,7 @@ Chase detects your RAM, recommends the suitable local model and downloads it on 
 
 ## Honest status and limits
 
-Chase 0.30 deployed on the owner's server and published on main. Declared limits: ISO/ChaseOS untested on real hardware; Termux tested on the owner's OPPO Reno 7a, not on every brand; full OCR is still an interface without a signed engine; the owner's real test on Linux and Telegram is the gate. The 0.30 installers and ISO await the owner's word. Full picture in [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.31 deployed on the owner's server and published on main. Declared limits: ISO/ChaseOS untested on real hardware; Termux tested on the owner's OPPO Reno 7a, not on every brand; full OCR is still an interface without a signed engine; the owner's real test on Linux and Telegram is the gate. The 0.30 installers and ISO await the owner's word. Full picture in [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosystem
 

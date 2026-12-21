@@ -26,8 +26,10 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/canal"
+	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/inbox"
+	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/statefile"
 	"github.com/iglm/chase/internal/voice"
 )
@@ -429,6 +431,9 @@ func (b *Bot) handle(u update) {
 		if agent.IsConnectCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
 			return // /api revela el token: jamás en grupo ni a no-dueños
 		}
+		if agent.IsOwnerOnlyCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
+			return // /restart y demás de dueño: jamás en grupo ni a no-dueños
+		}
 		b.filita.Submit(fmt.Sprintf("telegram:%d", u.Message.Chat.ID),
 			voice.MemoryScope(voice.ChatGroup,
 				strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
@@ -472,6 +477,10 @@ func (b *Bot) handle(u update) {
 	}
 	if agent.IsLocalModelInstallCommand(text) && !b.isOwner(st, uid) {
 		b.send(chatID, "Eso lo hace solo el dueño 🐶. Sí puedo decirte qué modelo local le sirve a este equipo: pregúntame «¿cuál modelo local me sirve?».")
+		return
+	}
+	if agent.IsOwnerOnlyCommand(text) && !b.isOwner(st, uid) {
+		b.send(chatID, "Eso lo hace solo el dueño 🐶.")
 		return
 	}
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
@@ -574,6 +583,8 @@ func (b *Bot) Run(ctx context.Context) error {
 	b.log.Printf("bot @%s en marcha, dueños=%d aprobados=%d pendientes=%d",
 		username, len(b.ownerChats(st)), len(b.cfg.AllowedIDs)+len(st.Approved), len(st.Pending))
 	b.replayPending()
+	b.publicarMenuComandos()
+	b.avisarReinicio()
 	offset := b.loadOffset()
 	backoff := time.Second
 	for {
@@ -608,5 +619,31 @@ func (b *Bot) Run(ctx context.Context) error {
 			b.processUpdate(u)
 			offset = u.UpdateID + 1
 		}
+	}
+}
+
+// publicarMenuComandos sube el menú slash desde el registro
+// central (setMyCommands): el menú de Telegram nunca queda atrás.
+func (b *Bot) publicarMenuComandos() {
+	var cmds []map[string]string
+	for _, c := range comandos.MenuTelegram() {
+		cmds = append(cmds, map[string]string{"command": c[0], "description": c[1]})
+	}
+	if _, err := b.api("setMyCommands", map[string]any{"commands": cmds}); err != nil {
+		b.log.Printf("setMyCommands: %v", err)
+	}
+}
+
+// avisarReinicio consume la marca de /restart y avisa «ya volví»
+// al mismo chat que lo pidió.
+func (b *Bot) avisarReinicio() {
+	dir := filepath.Dir(b.cfg.OffsetPath)
+	m, ok := reinicio.Pendiente(dir)
+	if !ok || m.Canal != "telegram" {
+		return
+	}
+	reinicio.Consumir(dir)
+	if chatID, err := strconv.ParseInt(m.Destino, 10, 64); err == nil {
+		b.send(chatID, m.Aviso(time.Now()))
 	}
 }

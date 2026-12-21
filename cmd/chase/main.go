@@ -34,6 +34,7 @@ import (
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/platformexpert"
+	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/swapadv"
 	"github.com/iglm/chase/internal/telegram"
@@ -253,7 +254,7 @@ func main() {
 	// `chase desktop`, `chase setup`, `chase chat`.
 	// chase version|update|help = /version|/update|/help (maraton M-205)
 	if len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h") {
-		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase agent · chase version · chase update · chase help")
+		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos")
 		fmt.Println("Experto en plataformas: chase plataforma y chase termux son diagnóstico solo lectura a 0 tokens.")
 		return
 	}
@@ -265,6 +266,14 @@ func main() {
 			os.Args[1] = "/update"
 		case "help", "ayuda":
 			os.Args[1] = "/help"
+		case "status", "estado":
+			os.Args[1] = "/status"
+		case "restart", "reiniciar":
+			os.Args[1] = "/restart"
+		case "comandos", "commands":
+			os.Args[1] = "/commands"
+		case "doctor":
+			os.Args[1] = "/doctor"
 		}
 	}
 	mode := ""
@@ -516,6 +525,16 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		exit(1)
+	}
+	// Aviso «ya volví» de /restart en terminal/desktop: la marca
+	// de otro canal la consume su canal, no este proceso.
+	if !*tg && !*wa && mode != "api" {
+		if m, ok := reinicio.Pendiente(filepath.Dir(*ledgerPath)); ok &&
+			(m.Canal == "terminal" || m.Canal == "desktop" || m.Canal == "sin-sesion" || m.Canal == "local") &&
+			!reinicio.YaReiniciado(m) {
+			reinicio.Consumir(filepath.Dir(*ledgerPath))
+			fmt.Println(m.Aviso(time.Now()))
+		}
 	}
 	// /api del dueño: Chase arranca su API sin que nadie busque
 	// el token en el servidor (desktop importa agent, no al revés).
