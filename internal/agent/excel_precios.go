@@ -217,7 +217,7 @@ func (a *Agent) excelPreciosAnswer(msg string) (Reply, bool) {
 				continue
 			}
 			seenURL[r.URL] = true
-			if v, ev, ok := precioEnTexto(r.Title + " " + r.Snippet); ok {
+			if v, ev, ok := precioEnTexto(r.Title + " " + r.Snippet); ok && precioRelevante(tema, r.Title+" "+r.Snippet) {
 				filas = append(filas, filaPrecio{r.Title, v, fuenteDeEnlace(r.URL), r.URL, ev})
 				precios++
 				conPrecio++
@@ -244,7 +244,7 @@ func (a *Agent) excelPreciosAnswer(msg string) (Reply, bool) {
 				continue
 			}
 			texto := out.Page.Title + " " + out.Page.Description + " " + out.Page.Text
-			if v, ev, ok := precioEnTexto(texto); ok {
+			if v, ev, ok := precioEnTexto(texto); ok && precioRelevante(tema, texto) {
 				titulo := out.Page.Title
 				if titulo == "" {
 					titulo = r.Title
@@ -312,4 +312,31 @@ func (a *Agent) excelPreciosAnswer(msg string) (Reply, bool) {
 	texto := fmt.Sprintf("🐶 Listo, Lucas: te adjunto el Excel de precios de %s.%s Busqué con %d consultas (tema y por familia), leí las páginas que no traían precio en el fragmento y saqué %d precios reales con fuente y enlace; lo que no mostró precio unitario quedó declarado como hueco en el archivo, sin inventar valores.",
 		tema, ruta, len(consultas), precios)
 	return Reply{Text: texto + registroRuta(intentos), Route: "excel-precios", Origin: origenSistema, Files: a.pendingFiles}, true
+}
+
+// precioRelevante descarta precios de otro tema que el buscador
+// mezcla («batería» de carro o musical en repuestos de moto):
+// el texto debe nombrar el modelo/marca del tema o ser del
+// dominio (moto) con una familia de repuesto.
+func precioRelevante(tema, texto string) bool {
+	n := normLow(texto)
+	for _, malo := range []string{"bateria acustica", "percusion", "instrumentos musicales", "baterias de carros", "bateria para carro", "para carro"} {
+		if strings.Contains(n, malo) {
+			return false
+		}
+	}
+	temaN := normLow(tema)
+	for _, tok := range strings.Fields(temaN) {
+		if len(tok) >= 4 && tok != "moto" && tok != "precios" && tok != "repuestos" && strings.Contains(n, tok) {
+			return true
+		}
+	}
+	if strings.Contains(temaN, "moto") && strings.Contains(n, "moto") {
+		for _, fam := range []string{"filtro", "pastilla", "arrastre", "bujia", "llanta", "amortiguador", "bateria", "repuesto"} {
+			if strings.Contains(n, fam) {
+				return true
+			}
+		}
+	}
+	return false
 }
