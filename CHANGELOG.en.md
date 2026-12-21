@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.37] — Reconciled tree: waves 5-9, commands, management, tools, bare /model and Excel in one main
+
+Single coordinated repair: parallel fronts uploaded from stale bases and main lost waves 5-9 twice. The full tree is restored on the current HEAD without losing any front and the version grows coherently (two fronts had published as "0.36"). Includes the 0.33 red-CI fixes: management race across clones, memory hijacking the swarm, help missing the swarm section, and the battery against live network. Installers and ISO await the owner's word. Note: [docs/version-0.37.en.md](docs/version-0.37.en.md)
+
 ## [0.36] — Price Excel at the root and local-model HTTP 400 fixed
 
 Closed order “create a price Excel for X and send it to me” executed by Go before the model: family reformulations, reading pages with no price in the snippet, real prices with source and link, attached .xlsx with declared gaps, never returning the task (exact V-Strom 250 parts regression). Qwen2.5 1.5B local HTTP 400: the engine started with 2048 context while the client paged for the RAM-declared window (up to 8192); engine and declaration now match, llama.cpp overflow is recognized to halve the budget, no native tools go to the local engine, the local profile wins over strong turns and escalation pages to the real window. /status names the last primary failure. Installers and ISO await the owner's word. Note: [docs/version-0.36.en.md](docs/version-0.36.en.md)

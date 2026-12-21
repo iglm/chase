@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -166,15 +167,23 @@ func TestOpenAIAPIEstrictaModeloYRuta(t *testing.T) {
 // /api del dueño: arranca si no corre, detecta si ya corre.
 func TestStartAgentAPIArrancaYDetecta(t *testing.T) {
 	s := newTestServer(t)
-	already, err := StartAgentAPI(s.Agent, "token-arranque", "127.0.0.1:18799")
+	// Puerto libre real: el fijo 18799 puede estar ocupado por
+	// otro proceso de la máquina y el sondeo lo daría por bueno.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	already, err := StartAgentAPI(s.Agent, "token-arranque", addr)
 	if err != nil || already {
 		t.Fatalf("primer arranque: already=%v err=%v", already, err)
 	}
-	already, err = StartAgentAPI(s.Agent, "token-arranque", "127.0.0.1:18799")
+	already, err = StartAgentAPI(s.Agent, "token-arranque", addr)
 	if err != nil || !already {
 		t.Fatalf("segundo debe detectar corriendo: already=%v err=%v", already, err)
 	}
-	if ProbeAgentAPI("127.0.0.1:18799", "token-malo") {
+	if ProbeAgentAPI(addr, "token-malo") {
 		t.Fatal("sondeo con token malo no debe dar por buena la API")
 	}
 }

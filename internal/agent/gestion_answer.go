@@ -12,15 +12,24 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/chase/internal/gestion"
 )
 
+// gestionInitMu serializa la inicialización perezosa: clones en
+// paralelo llamaban gestionStore sobre el mismo base y la
+// escritura de a.Gestion corría contra la lectura (race CI
+// 0.33, TestDocumentoConcurrenteMismoHash).
+var gestionInitMu sync.Mutex
+
 // gestionStore devuelve el almacén compartido; perezoso para
 // agentes construidos sin New (tests) y con raíz temporal si no
 // hay ledger, igual que notes.FromEnv.
 func (a *Agent) gestionStore() *gestion.Store {
+	gestionInitMu.Lock()
+	defer gestionInitMu.Unlock()
 	if a.Gestion != nil {
 		return a.Gestion
 	}

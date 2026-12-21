@@ -109,9 +109,13 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.37 — árbol reconciliado, ningún frente perdido
+
+Reparación coordinada única: oleadas 5-9, comandos 0.34, gestión, herramientas locales con descubrimiento sin modelo, /model con número pelado y Excel de precios con HTTP 400 reparado conviven en un solo main, con las reparaciones del CI rojo 0.33 (race de gestión, memoria que secuestraba el enjambre, ayuda sin swarm, batería contra red viva). Detalle: [docs/version-0.37.md](docs/version-0.37.md). Instaladores e ISO en espera de la palabra del dueño.
+
 ## 🚀 Novedades 0.34 — /status y /restart reales, set completo de comandos
 
-Registro central único de 23 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop. `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.34.md](docs/version-0.32.md).
+Registro central único de 23 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop. `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.34.md](docs/version-0.34.md).
 
 ## 🚀 Novedades 0.31 — oleadas 5 a 9: núcleo, ciencia, campo vivo, datos/GIS y autonomía con compuertas
 

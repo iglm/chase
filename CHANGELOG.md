@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.37] — Árbol reconciliado: oleadas 5-9, comandos, gestión, herramientas, /model pelado y Excel en un solo main
+
+Reparación coordinada única: los frentes paralelos subieron desde bases viejas y main perdió las oleadas 5-9 dos veces. Se restaura el árbol completo sobre el HEAD vigente sin perder ningún frente y la versión crece coherente (dos frentes habían publicado «0.36»). Incluye las reparaciones del CI rojo 0.33: race de gestión entre clones, memoria que secuestraba el enjambre, ayuda sin sección swarm y batería contra red viva. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.37.md](docs/version-0.37.md)
+
 ## [0.36] — Excel de precios de raíz y HTTP 400 del modelo local reparado
 
 Orden cerrada «crea un Excel de precios de X y mándamelo» ejecutada por Go antes que el modelo: reformulaciones por familia, lectura de páginas sin precio en el fragmento, precios reales con fuente y enlace, .xlsx adjunto con huecos declarados, nunca devolver la tarea (regresión exacta repuestos V-Strom 250). HTTP 400 del Qwen2.5 1.5B local: el motor arrancaba con contexto 2048 mientras el cliente paginaba para la ventana declarada por RAM (hasta 8192); ahora motor y declaración coinciden, el overflow de llama.cpp se reconoce para partir el presupuesto, no van tools nativas al motor local, el perfil local manda sobre turno fuerte y la escalación pagina a la ventana real. /status nombra el último fallo del principal. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.36.md](docs/version-0.36.md)

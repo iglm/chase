@@ -91,7 +91,8 @@ func TestReservaModeloBloqueadoConTopeAgotado(t *testing.T) {
 
 func TestReservaClasificacionLocalVsModelo(t *testing.T) {
 	a, _ := agenteReserva(t, 100000, 0)
-	locales := []string{"/status", "/hora", "calc: 2+2", "2+2", "web: precio del café hoy"}
+	// «herramientas» es descubrimiento local cerrado desde 0.36.
+	locales := []string{"/status", "/hora", "calc: 2+2", "2+2", "web: precio del café hoy", "herramientas"}
 	for _, msg := range locales {
 		if !a.turnoLocalDeterminista(msg) {
 			t.Errorf("%q clasificado como gasto de modelo, es local", msg)
@@ -102,7 +103,7 @@ func TestReservaClasificacionLocalVsModelo(t *testing.T) {
 		"busca quién es el ministro de agricultura hoy",
 		"analiza el documento /tmp/informe.pdf y dime los riesgos",
 		"en paralelo: resume el café; resume el cacao",
-		"festivos de Colombia 2026", "hola", "herramientas",
+		"festivos de Colombia 2026", "hola",
 	}
 	for _, msg := range modelo {
 		if a.turnoLocalDeterminista(msg) {

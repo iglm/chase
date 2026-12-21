@@ -7,3 +7,5 @@ Excel de precios: orden cerrada ejecutada por Go antes que el modelo (`internal/
 HTTP 400 local: el motor arrancaba con `-c 2048` mientras la ventana declarada por RAM llegaba a 8192. Ahora coinciden (2048-8192), el overflow de llama.cpp se reconoce, no van tools nativas al motor local, el perfil tiny manda sobre turno fuerte y la escalación pagina a la ventana real. `/status` nombra el último fallo del principal.
 
 Instaladores e ISO en espera de la palabra de Lucas; servidor desplegado en 0.36.
+
+Descubrimiento de herramientas (segundo frente publicado como 0.36, fusionado en 0.37): «ayuda sha256» y «busca herramienta fertilizante» degradaban sin modelo y la búsqueda viva secuestraba la segunda. Ahora el descubrimiento es sintaxis cerrada a 0 tokens antes de la búsqueda viva y sin modelo las herramientas locales reclaman su intención clara.

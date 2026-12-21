@@ -105,6 +105,16 @@ func TestBateriaFortalecimiento(t *testing.T) {
 			return tool.Name == "uuid" || tool.Name == "contrasena" ||
 				strings.Contains(fold(ex), "ulid")
 		}
+		// Ejemplo en vivo: herramienta que declara red (p. ej.
+		// red-diagnostico contra example.com) devuelve latencia y
+		// estado reales, no deterministas por naturaleza. La
+		// batería lo ejercita una vez y exige reclamo y salida
+		// acotada, pero no le pide determinismo ni lo corre dos
+		// veces contra la red viva (CI 0.33).
+		enVivo := func(tool Tool) bool {
+			s, ok := RegistrySpec(tool.Name)
+			return ok && s.NeedsNetwork
+		}
 		total := 0
 		for _, tool := range Catalog() {
 			if len(tool.Examples) == 0 {
@@ -122,6 +132,9 @@ func TestBateriaFortalecimiento(t *testing.T) {
 				if n := utf8.RuneCountInString(out); n > bateriaMaxSalidaRunes {
 					t.Errorf("ejemplo de %q: salida de %d runas supera el tope %d (%q)",
 						tool.Name, n, bateriaMaxSalidaRunes, ex)
+				}
+				if enVivo(tool) {
+					continue
 				}
 				// Determinismo del propio ejemplo, salvo generadores.
 				out2, ok2 := bateriaTry(t, ex)

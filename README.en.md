@@ -109,9 +109,13 @@ Detail by platform: [docs/instalacion.md](docs/instalacion.md) · On Linux the i
 
 On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, without Ollama), 10 categories × 100, hidden holdout 100/100 on both engines and 30/30 heavy tasks. Where Go calculates, searches or aggregates, the local model matches the paid one. Honest status: Linux + Telegram tested by battery; ChaseOS validated in a virtual machine, real hardware pending.
 
+## 🚀 What's new in 0.37 — reconciled tree, no front lost
+
+Single coordinated repair: waves 5-9, 0.34 commands, management, local tools with model-free discovery, bare-number /model and the price Excel with the HTTP 400 fixed live in one main, with the 0.33 red-CI fixes (management race, memory hijacking the swarm, help missing swarm, battery against live network). Detail: [docs/version-0.37.en.md](docs/version-0.37.en.md). Installers and ISO await the owner's word.
+
 ## 🚀 What's new in 0.34 — real /status and /restart, full command set
 
-One central registry of 23 commands generating help, the Telegram menu, the WhatsApp list and desktop templates. `/restart` truly restarts itself and reports back in the same chat; `/status` shows probed health; `/doctor` runs real probes. Detail: [docs/comandos.en.md](docs/comandos.en.md) · [docs/version-0.34.en.md](docs/version-0.32.en.md).
+One central registry of 23 commands generating help, the Telegram menu, the WhatsApp list and desktop templates. `/restart` truly restarts itself and reports back in the same chat; `/status` shows probed health; `/doctor` runs real probes. Detail: [docs/comandos.en.md](docs/comandos.en.md) · [docs/version-0.34.en.md](docs/version-0.34.en.md).
 
 ## 🚀 What's new in 0.31 — waves 5 to 9: core, science, live field, data/GIS and gated autonomy
 
