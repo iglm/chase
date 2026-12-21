@@ -119,7 +119,7 @@ func (a *Agent) providerHelpText() string {
 	b.WriteString("Claro, eso se cambia aquí mismo hablando, sin comandos raros 🐶.\n\n")
 	b.WriteString(a.providerStatusText())
 	b.WriteString("\n\nAtajos exactos si los prefieres: «usa 7api», «cambia a openrouter» o «pasame al local» y cambio en vivo; " +
-		"`chase setup` para conectar una clave nueva; `/model` para cambiar solo el modelo dentro del mismo proveedor; `/api` para esta lista.\n\n")
+		"`chase setup` para conectar una clave nueva; `/model` para cambiar solo el modelo dentro del mismo proveedor; `/provider` para esta lista.\n\n")
 	b.WriteString(a.providerListText())
 	return b.String()
 }

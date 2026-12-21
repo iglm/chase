@@ -80,18 +80,18 @@ func TestLatidoSoloMisionLarga(t *testing.T) {
 	}
 }
 
-func TestApiEsSelectorProveedores(t *testing.T) {
-	if !esComandoProveedor("/api") || !esComandoProveedor("cambia de proveedor") {
-		t.Fatal("/api y lenguaje natural abren el selector")
+func TestProviderEsSelectorProveedores(t *testing.T) {
+	if esComandoProveedor("/api") || !esComandoProveedor("/provider") || !esComandoProveedor("cambia de proveedor") {
+		t.Fatal("/provider y lenguaje natural abren el selector; /api es el bloque de conexión")
 	}
 	a := &Agent{LedgerPath: t.TempDir() + "/ledger.jsonl"}
-	rep, ok := a.proveedorAnswer("/api", "/api")
+	rep, ok := a.proveedorAnswer("/provider", "/provider")
 	if !ok {
-		t.Fatal("/api sin respuesta")
+		t.Fatal("/provider sin respuesta")
 	}
 	for _, want := range []string{"1) ⭐ Modelo local recomendado", "2) 🧩 Modelos auxiliares locales", "OpenRouter", "Responde solo el número", "nunca se pegan en el chat"} {
 		if !strings.Contains(rep.Text, want) {
-			t.Fatalf("lista /api sin %q:\n%s", want, rep.Text)
+			t.Fatalf("lista /provider sin %q:\n%s", want, rep.Text)
 		}
 	}
 	// Elegir auxiliares desde la lista responde de verdad.

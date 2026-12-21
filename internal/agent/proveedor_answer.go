@@ -186,11 +186,13 @@ func (a *Agent) pendingChoiceAnswer(trim, plain string) (Reply, bool) {
 	return det(a.applyModel(id, strong, provider))
 }
 
-// esComandoProveedor: /api exacto y frases formales de cambio.
+// esComandoProveedor: /provider y /proveedor exactos y frases
+// formales de cambio. /api NO es esto: es el bloque de conexión
+// del dueño (apicli_answer.go), restaurado 2026-12-21.
 func esComandoProveedor(msg string) bool {
 	plain := strings.Trim(normLow(msg), "¿?¡!., ")
 	switch plain {
-	case "/api", "/proveedor", "cambia de proveedor", "cambiar de proveedor",
+	case "/provider", "/proveedor", "cambia de proveedor", "cambiar de proveedor",
 		"quiero cambiar de proveedor", "usa otro proveedor", "otro proveedor",
 		"cambia la api", "cambiar de api", "cambia de api", "usa otra api",
 		"otra api", "proveedores", "que proveedores hay", "qué proveedores hay",
@@ -200,7 +202,7 @@ func esComandoProveedor(msg string) bool {
 		"que proveedor usas", "qué proveedor usas", "que api usas", "qué api usas":
 		return true
 	}
-	return strings.HasPrefix(plain, "/api@")
+	return strings.HasPrefix(plain, "/provider@") || strings.HasPrefix(plain, "/proveedor@")
 }
 
 // proveedorAnswer handles provider/model switching in plain
@@ -209,9 +211,11 @@ func esComandoProveedor(msg string) bool {
 func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 	plain := strings.Trim(low, "¿?¡!., ")
-	// /api exacto (Lucas, 2026-12-19): lista numerada de
+	// /provider y /proveedor exactos: lista numerada de
 	// proveedores con opción local recomendada y auxiliares.
-	if plain == "/api" || strings.HasPrefix(plain, "/api@") || plain == "/proveedor" {
+	// /api jamás entra aquí: es el bloque de conexión.
+	if plain == "/provider" || plain == "/proveedor" ||
+		strings.HasPrefix(plain, "/provider@") || strings.HasPrefix(plain, "/proveedor@") {
 		return det(a.providerListText())
 	}
 
@@ -360,7 +364,7 @@ func (a *Agent) applyProviderByID(id string) string {
 		return "Elegiste " + preset.Name + " 🐶. Falta su clave API (" + reason + ").\n" +
 			"No la pegues aquí en el chat. Ponla así, en tu equipo: corre «chase setup», elige " + preset.Name + " y pégala ahí donde no se ve; queda guardada en tu chase.env como " + preset.KeyEnv + ".\n" +
 			"Modelo que usaré por defecto: " + preset.DefaultCheap + " (luego «cambia de modelo» si quieres otro).\n" +
-			"Cuando la pongas, dime /api, responde el número de " + preset.Name + " y cambio en vivo sin reiniciar. Mientras tanto sigues en " + a.Client.CurrentProviderName() + " (" + a.Client.Cheap + ")."
+			"Cuando la pongas, dime /provider, responde el número de " + preset.Name + " y cambio en vivo sin reiniciar. Mientras tanto sigues en " + a.Client.CurrentProviderName() + " (" + a.Client.Cheap + ")."
 	}
 	path := envfile.LoadedPath()
 	persist := []struct{ k, v string }{

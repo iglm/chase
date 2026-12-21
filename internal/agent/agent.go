@@ -846,15 +846,16 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.connectAnswer(msg); ok {
 		return rep, nil
 	}
-	// /api selector de proveedor y frases de cambio: comando
-	// formal del dueño, antes que el modelo (Lucas, 2026-12-19).
+	// /provider selector de proveedor y frases de cambio:
+	// comando formal del dueño, antes que el modelo. /api ya
+	// salió arriba como bloque de conexión (2026-12-21).
 	if esComandoProveedor(msg) {
 		if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
 			rep.Origin = origenSistema
 			return rep, nil
 		}
 	}
-	// Selección pelada tras una lista (/model, /api): «42»,
+	// Selección pelada tras una lista (/model, /provider): «42»,
 	// «fuerte 42» o el ID exacto reclaman antes que el modelo
 	// (Lucas, 2026-12-20). Sin lista pendiente no reclama.
 	if a.esSeleccionPendiente(msg) {
@@ -864,7 +865,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 	}
 	// Orden formal de modelo local («descárgalo» tras la oferta de
-	// /api, descarga directa o consulta de progreso): sintaxis del
+	// /provider, descarga directa o consulta de progreso): sintaxis del
 	// dueño, igual que /api. Debe ejecutar antes que modelo-primero;
 	// si no, un modelo que no invoca la herramienta modelo_local
 	// puede negar una capacidad que el runtime sí tiene (fallo en
