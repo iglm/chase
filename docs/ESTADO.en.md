@@ -15,9 +15,9 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.40** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.40.en.md](version-0.40.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.40"`); this page must match that value, and
+- **Code version 0.41** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.41.en.md](version-0.41.en.md). The version lives in `internal/buildinfo`
+  (`Version = "0.41"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
 - **Termux update and phone care (0.40)**: `/update` on Termux installs to
   the writable `$PREFIX/bin/chase` path, never next to `linker64` or into

@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.41] — The APK opens and shares the Termux configuration
+
+From Lucas's real test (2026-12-21): he configured Chase in Termux and the APK stayed in "Degraded mode: no model configured" without opening. Double root cause: the APK launches the embedded binary as `-cerebro <dir> -ledger <file> desktop` and the mode sat behind the flags, so "desktop" fell through as a chat message; and the APK and Termux live in different sandboxes, so the APK cannot read Termux's `chase.env`. Now a known subcommand after known flags is reordered to the front (exact APK regression), the APK imports the Termux configuration by itself through a fixed bridge command (`chase exportar-config-apk`, Java UI only, never via loopback) and stores it encrypted in the Keystore, and the error screen carries "Import Termux configuration" and "Configure Chase" buttons so it never traps the user. Note: [docs/version-0.41.en.md](docs/version-0.41.en.md)
+
 ## [0.40] — Termux update fixed, phone care and update button in the APK
 
 From Lucas's real test on the Reno7 (2026-12-21): `/update` on Termux resolved the executable as `/apex/com.android.runtime/bin/linker64` and tried to back up into a read-only path; the destination is now `$PREFIX/bin/chase`, never a system path, and the Termux message invents neither systemd nor sudo. «Mejor mi celular» and «hazte cargo del celular» enter the deterministic zero-token diagnostic with daily-care activation. «⬇ Buscar y aplicar actualizaciones» button in the panel: in the APK it downloads `Chase.apk`, verifies its SHA-256 against `SHA256SUMS.txt` and launches the Android installer for the owner to confirm; on a computer it leaves `/update` ready. Note: [docs/version-0.40.en.md](docs/version-0.40.en.md)

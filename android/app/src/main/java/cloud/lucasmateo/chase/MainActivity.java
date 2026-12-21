@@ -169,6 +169,25 @@ public final class MainActivity extends Activity {
         retryButton.setVisibility(View.GONE);
         retryButton.setOnClickListener(v -> restartDesktop());
         overlay.addView(retryButton);
+        Button importButton = new Button(this);
+        importButton.setText("Importar configuración de Termux");
+        importButton.setAllCaps(false);
+        importButton.setOnClickListener(v -> new Thread(() -> {
+            boolean ok = engine.importarConfigTermux();
+            runOnUiThread(() -> {
+                Toast.makeText(this, ok
+                        ? "Configuración de Termux importada. Abriendo Chase…"
+                        : "No pude importar: revisa Termux, el permiso de comandos y allow-external-apps=true.",
+                        Toast.LENGTH_LONG).show();
+                if (ok) restartDesktop();
+            });
+        }, "chase-import-termux").start());
+        overlay.addView(importButton);
+        Button configButton = new Button(this);
+        configButton.setText("Configurar Chase");
+        configButton.setAllCaps(false);
+        configButton.setOnClickListener(v -> showSettings());
+        overlay.addView(configButton);
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -338,6 +357,9 @@ public final class MainActivity extends Activity {
                 desktop = null;
                 desktopUri = null;
                 if (old != null) old.stop();
+                // Config compartida: si configuró en Termux y la APK
+                // no tiene clave, se importa sola antes de abrir.
+                engine.importarConfigTermux();
                 ChaseEngine.DesktopSession session = engine.startDesktop();
                 runOnUiThread(() -> {
                     if (destroyed || generation != desktopGeneration) {

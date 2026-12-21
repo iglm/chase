@@ -9,6 +9,12 @@ func TestIntentLenguajeNatural(t *testing.T) {
 	for _, msg := range []string{
 		"repara mi celular",
 		"mejor mi celular",
+		"mejor celular",
+		"mejora celular",
+		"mejor el celular",
+		"arregla celular",
+		"celular lento",
+		"optimiza mi telefono",
 		"hazte cargo del celular",
 		"encárgate de mi celular",
 		"cuida mi celular",

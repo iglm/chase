@@ -78,13 +78,65 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
+	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
 		return append(args[:1], args[2:]...)
 	}
 	return args
+}
+
+// reorderModeAfterFlags: la APK lanza el binario embebido como
+// [libchase.so -cerebro <dir> -ledger <file> desktop]; sin esto el
+// modo quedaba tras las banderas, "desktop" caía como mensaje de
+// chat y la APK mostraba el degradado "no tengo modelo configurado"
+// sin abrir nunca la interfaz (prueba real de Lucas, 2026-12-21).
+// Solo se mueve un subcomando conocido tras banderas conocidas.
+func reorderModeAfterFlags(args []string) []string {
+	i := 1
+	for i < len(args) {
+		switch args[i] {
+		case "-cerebro", "--cerebro", "-ledger", "--ledger":
+			i += 2
+		case "-strong", "--strong", "-dry", "--dry":
+			i++
+		default:
+			goto done
+		}
+	}
+done:
+	if i <= 1 || i >= len(args) {
+		return args
+	}
+	switch args[i] {
+	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	default:
+		return args
+	}
+	out := []string{args[0], args[i]}
+	out = append(out, args[1:i]...)
+	out = append(out, args[i+1:]...)
+	return out
+}
+
+// exportarConfigAPK imprime en JSON solo las claves de modelo que la
+// APK necesita importar desde Termux (sandboxes distintos: la APK no
+// puede leer el chase.env de Termux). Lo invoca únicamente el puente
+// interno de la APK con comando fijo, tras el permiso del dueño;
+// en Termux el dueño ya puede leer su propio chase.env.
+func exportarConfigAPK() {
+	keys := []string{"CHASE_PROVIDER", "CHASE_API_BASE", "CHASE_MODEL_CHEAP",
+		"CHASE_MODEL_STRONG", "CHASE_FALLBACK_MODELS", "CHASE_FALLBACKS",
+		"OPENROUTER_API_KEY", "CHASE_API_KEY", "SEVENAPI_API_KEY",
+		"GEMINI_API_KEY", "CHASE_GEMINI_MODEL"}
+	out := map[string]string{}
+	for _, k := range keys {
+		if v := os.Getenv(k); v != "" {
+			out[k] = v
+		}
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(out)
 }
 
 // mergeChaseEnv merges lines into chase.env (0600, backup kept),
@@ -240,7 +292,7 @@ func runLocalModel(args []string) error {
 
 func main() {
 	exe, _ := os.Executable()
-	os.Args = normalizeArgs(os.Args, exe)
+	os.Args = reorderModeAfterFlags(normalizeArgs(os.Args, exe))
 	// Load chase.env automatically: a Windows/desktop user must
 	// never source env files by hand.
 	envfile.LoadDefault()
@@ -288,10 +340,14 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
+		case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "exportar-config-apk" {
+		exportarConfigAPK()
+		return
 	}
 	if mode == "plataforma" || mode == "plataformas" || mode == "termux" || mode == "android" {
 		// chase plataforma [windows|macos|linux|android|termux|chaseos]

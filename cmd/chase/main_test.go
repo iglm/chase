@@ -30,3 +30,17 @@ func TestNormalizeArgsTermux(t *testing.T) {
 		}
 	}
 }
+
+// APK: [libchase.so -cerebro dir -ledger file desktop] debe abrir el
+// desktop, no tratar "desktop" como mensaje (degradado sin modelo).
+func TestReorderModeAfterFlagsAPK(t *testing.T) {
+	in := []string{"libchase.so", "-cerebro", "/data/cerebro", "-ledger", "/data/ledger.jsonl", "desktop"}
+	want := []string{"libchase.so", "desktop", "-cerebro", "/data/cerebro", "-ledger", "/data/ledger.jsonl"}
+	if got := reorderModeAfterFlags(append([]string{}, in...)); !reflect.DeepEqual(got, want) {
+		t.Errorf("reorder = %q, want %q", got, want)
+	}
+	msg := []string{"chase", "-cerebro", "/data/cerebro", "hola chase"}
+	if got := reorderModeAfterFlags(append([]string{}, msg...)); !reflect.DeepEqual(got, msg) {
+		t.Errorf("mensaje movido: %q", got)
+	}
+}

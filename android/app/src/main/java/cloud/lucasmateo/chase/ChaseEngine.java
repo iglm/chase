@@ -171,6 +171,43 @@ public final class ChaseEngine {
 
     // --- process ----------------------------------------------------
 
+    /**
+     * Si la APK no tiene clave propia, importa la configuración que
+     * el dueño ya hizo en Termux (chase setup) por el puente fijo y
+     * la guarda cifrada en el Keystore. Devuelve true si quedó clave.
+     */
+    public boolean importarConfigTermux() {
+        if (hasSecret("api_key")) return true;
+        try {
+            TermuxBridge bridge = TermuxBridge.get(ctx);
+            if (!bridge.termuxInstalled() || !bridge.permissionGranted()) return false;
+            org.json.JSONObject r = bridge.importarConfigTermux();
+            if (r.has("error")) return false;
+            org.json.JSONObject cfg = new org.json.JSONObject(r.optString("stdout", "{}"));
+            String key = cfg.optString("OPENROUTER_API_KEY", "");
+            if (key.isEmpty()) key = cfg.optString("CHASE_API_KEY", "");
+            if (key.isEmpty()) key = cfg.optString("SEVENAPI_API_KEY", "");
+            if (key.isEmpty()) return false;
+            putSecret("api_key", key);
+            if (!cfg.optString("CHASE_PROVIDER", "").isEmpty())
+                putPlain("provider", cfg.optString("CHASE_PROVIDER"));
+            if (!cfg.optString("CHASE_API_BASE", "").isEmpty())
+                putPlain("api_base", cfg.optString("CHASE_API_BASE"));
+            if (!cfg.optString("CHASE_MODEL_CHEAP", "").isEmpty())
+                putPlain("model_cheap", cfg.optString("CHASE_MODEL_CHEAP"));
+            if (!cfg.optString("CHASE_MODEL_STRONG", "").isEmpty())
+                putPlain("model_strong", cfg.optString("CHASE_MODEL_STRONG"));
+            if (!cfg.optString("CHASE_FALLBACK_MODELS", "").isEmpty())
+                putPlain("fallback_models", cfg.optString("CHASE_FALLBACK_MODELS"));
+            if (!cfg.optString("GEMINI_API_KEY", "").isEmpty())
+                putSecret("gemini_key", cfg.optString("GEMINI_API_KEY"));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+
     private ProcessBuilder builder(List<String> args) throws Exception {
         return builder(args, null);
     }

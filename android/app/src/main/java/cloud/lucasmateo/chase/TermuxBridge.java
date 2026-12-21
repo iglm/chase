@@ -317,12 +317,31 @@ public final class TermuxBridge {
 
     /** Dispara el intent oficial y espera el resultado acotado. */
     public JSONObject ejecutar(String binario, String[] args) throws Exception {
+        if (!ALLOWED.contains(binario)) {
+            return new JSONObject().put("error", "binario no declarado en el puente: " + binario);
+        }
+        return ejecutarInterno(binario, args, 110);
+    }
+
+    /**
+     * Importación de la configuración que el dueño ya hizo en Termux
+     * (chase setup): comando FIJO, solo desde la UI Java de la APK,
+     * nunca alcanzable por el loopback del Go embebido. La APK y
+     * Termux viven en sandboxes distintos y la APK no puede leer el
+     * chase.env de Termux; sin esto configuraba en Termux y la APK
+     * seguía en degradado sin modelo (Lucas, 2026-12-21).
+     */
+    public JSONObject importarConfigTermux() throws Exception {
+        JSONObject r = ejecutarInterno("chase", new String[]{"exportar-config-apk"}, 20);
+        audit("chase-exportar-config", r.has("error") ? "error" : "allow",
+                System.currentTimeMillis());
+        return r;
+    }
+
+    private JSONObject ejecutarInterno(String binario, String[] args, int timeoutSeg) throws Exception {
         if (panico()) {
             return new JSONObject().put("error",
                     "modo pánico activo: puente apagado por el dueño en el panel Termux");
-        }
-        if (!ALLOWED.contains(binario)) {
-            return new JSONObject().put("error", "binario no declarado en el puente: " + binario);
         }
         if (!termuxInstalled()) {
             return new JSONObject().put("error", "Termux no está instalado (F-Droid)");
@@ -357,7 +376,7 @@ public final class TermuxBridge {
             return new JSONObject().put("error", "Termux rechazó el intent: " + e.getMessage());
         }
         // Foto/GPS pueden tardar; el contexto Go acota por capacidad.
-        if (!holder.latch.await(110, TimeUnit.SECONDS)) {
+        if (!holder.latch.await(timeoutSeg, TimeUnit.SECONDS)) {
             pending.remove(id);
             return new JSONObject().put("error",
                     "Termux no respondió a tiempo (¿allow-external-apps=true y Termux despierto?)");

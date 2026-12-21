@@ -898,6 +898,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.termuxAnswer(msg); ok {
 		return rep, nil
 	}
+	// Diagnóstico/cuidado del equipo en palabras ordinarias
+	// («mejor celular», «mejor mi celular», «hazte cargo del
+	// celular»): sintaxis cerrada del dueño, Go a 0 tokens antes
+	// que modelo-primero; si no, el modelo inventa salidas
+	// (systemd en Android, Lucas 2026-12-21).
+	if rep, ok := deviceDiagAnswer(msg); ok {
+		return rep, nil
+	}
 	// Descubrimiento de herramientas locales (0.33): forma
 	// explícita cerrada antes de la búsqueda viva, que secuestraba
 	// «busca herramienta fertilizante» hacia la web. Go responde
