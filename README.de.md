@@ -143,7 +143,7 @@ Token-Effizienz als Lebensform; bescheidene Hardware zuerst (alter PC, Termux, U
 
 ## Fähigkeiten und ehrliche Zählung
 
-Echte, prüfbare Zählung: `Catalog()` bringt **127 Einträge**; einer dispatcht den Meister von 120 Unterwerkzeugen, sodass es **246 aufrufbare Namen** lokal zu 0 Tokens gibt, plus die entdeckbaren Modellwerkzeuge. Anleitungen: [Anbieter](docs/proveedores.md) · [Installation](docs/instalacion.md) · [Termux-Experte](docs/termux-experto.md) · [Plattformen](docs/plataformas-experto.md) · [Status](docs/ESTADO.md).
+Echte, prüfbare Zählung: `Catalog()` bringt **132 Einträge**; einer dispatcht den Meister von 120 Unterwerkzeugen, sodass es **251 aufrufbare Namen** lokal zu 0 Tokens gibt, plus die entdeckbaren Modellwerkzeuge. Anleitungen: [Anbieter](docs/proveedores.md) · [Installation](docs/instalacion.md) · [Termux-Experte](docs/termux-experto.md) · [Plattformen](docs/plataformas-experto.md) · [Status](docs/ESTADO.md).
 
 ## Chase an deine Plattform verbinden (API oder CLI)
 

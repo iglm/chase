@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.31] — Waves 5 to 9: core, science, live field, data/GIS and gated autonomy
+
+Joint declared closure, integrated in sequence 5→9 and verified per wave (vet, tests and race green per wave): 49 new standard-library-only Go packages in the single binary, general tools for every domain (Chase is for the planet; agriculture is one domain among many), Wasm only as a declared signed plasmid. Wave 5: multiuser RAG with user collections, citations and abstention, lazy BM25 store with RAM budget measured on the real binary. Wave 6: general statistics and science, MILP declared out. Wave 7: live field and perception, conditionals gate-only. Wave 8: general data/GIS/editorial, conditional gates. Wave 9: gated autonomy, real actuation impossible by construction. Fully wired: model tools in ordinary words, explicit family dispatch also without a model, catalog updated (132 entries, 251 names). Installers and ISO wait for the owner's word, untouched. Note: [docs/version-0.31.md](docs/version-0.31.md)
+
 ## [0.30] — Waves 2, 3 and 4: 117 capabilities from Python to native Go
 
 Documents, text/web, NLP/citations, network, formats, field, media/utilities, light ML, optimization and 15 new field/editorial capabilities, standard-library Go with parity against Python, wired as model tools and family dispatch (127 entries, 246 names). README rewritten in 10 languages. Installers and ISO await the owner's word. Note: [docs/version-0.30.en.md](docs/version-0.30.en.md)

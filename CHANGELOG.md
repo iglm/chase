@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.31] — Oleadas 5 a 9: núcleo, ciencia, campo vivo, datos/GIS y autonomía con compuertas
+
+Cierre conjunto declarado, integrado en secuencia 5→9 y verificado por oleada (vet, pruebas y race en verde por oleada): 49 paquetes Go nuevos solo biblioteca estándar en el binario único, herramientas generales de todo dominio (Chase es para el planeta; la agricultura es un dominio más) y Wasm solo plásmido firmado declarado. Oleada 5: RAG multiusuario con colecciones del usuario, cita y abstención, almacén BM25 perezoso con presupuesto RAM medido en binario real (arranque sin crecimiento, primera consulta +0,78 MiB, +926 B por sesión extra 1 vs 10, caché 27 KiB). Oleada 6: estadística y ciencia general, MILP fuera declarado. Oleada 7: campo vivo y percepción, condicionales solo puerta. Oleada 8: datos/GIS/editorial general, condicionales puerta. Oleada 9: autonomía con compuertas, actuación real imposible por construcción. Cableado íntegro: herramientas del modelo en palabras ordinarias, despacho explícito por familia también sin modelo y catálogo (132 entradas, 251 nombres). Instaladores e ISO en espera de la palabra del dueño, sin tocar. Nota: [docs/version-0.31.md](docs/version-0.31.md)
+
 ## [0.30] — Oleadas 2, 3 y 4: 117 capacidades de Python a Go nativo
 
 Documentos, texto/web, NLP/citas, red, formatos, campo, media/utilidades, aprendizaje ligero, optimización y 15 capacidades nuevas de campo/editorial, en Go solo biblioteca estándar con paridad contra Python, cableadas como herramientas del modelo y despacho por familia (127 entradas, 246 nombres). README rehecho en 10 idiomas. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.30.md](docs/version-0.30.md)

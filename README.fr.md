@@ -143,7 +143,7 @@ Efficacité des tokens comme mode de vie ; matériel humble d'abord (vieux PC, T
 
 ## Capacités et comptage honnête
 
-Comptage réel et vérifiable : `Catalog()` contient **127 entrées** ; une répartit le maître de 120 sous-outils, de sorte qu'il y a **246 noms invocables** locaux à 0 tokens, plus les outils du modèle découvrables. Guides : [fournisseurs](docs/proveedores.md) · [installation](docs/instalacion.md) · [expert Termux](docs/termux-experto.md) · [plateformes](docs/plataformas-experto.md) · [état](docs/ESTADO.md).
+Comptage réel et vérifiable : `Catalog()` contient **132 entrées** ; une répartit le maître de 120 sous-outils, de sorte qu'il y a **251 noms invocables** locaux à 0 tokens, plus les outils du modèle découvrables. Guides : [fournisseurs](docs/proveedores.md) · [installation](docs/instalacion.md) · [expert Termux](docs/termux-experto.md) · [plateformes](docs/plataformas-experto.md) · [état](docs/ESTADO.md).
 
 ## Connecter Chase à votre plateforme (API ou CLI)
 

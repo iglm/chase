@@ -143,7 +143,7 @@ Chase は単一 Go バイナリの個人エージェントです。モデルが�
 
 ## 能力と正直な数
 
-実在し検証可能な数：`Catalog()` には **127 エントリ**。1つが 120 サブツールのマスターをディスパッチするので、ローカルに 0 トークンで **246 の呼び出し可能な名前**があり、さらに発見可能なモデルツールがあります。ガイド：[プロバイダー](docs/proveedores.md) · [インストール](docs/instalacion.md) · [Termux エキスパート](docs/termux-experto.md) · [プラットフォーム](docs/plataformas-experto.md) · [状態](docs/ESTADO.md)。
+実在し検証可能な数：`Catalog()` には **132 エントリ**。1つが 120 サブツールのマスターをディスパッチするので、ローカルに 0 トークンで **251 の呼び出し可能な名前**があり、さらに発見可能なモデルツールがあります。ガイド：[プロバイダー](docs/proveedores.md) · [インストール](docs/instalacion.md) · [Termux エキスパート](docs/termux-experto.md) · [プラットフォーム](docs/plataformas-experto.md) · [状態](docs/ESTADO.md)。
 
 ## Chase をあなたのプラットフォームへ接続（API または CLI）
 
