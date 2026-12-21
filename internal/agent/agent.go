@@ -891,6 +891,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if rep, ok := a.cienciaDatosAnswer(msg); ok {
 			return rep, nil
 		}
+		if rep, ok := oleadas234Answer(msg); ok {
+			return rep, nil
+		}
 		// Sin API, un modelo local offline sí es modelo; si no
 		// hay, modo degradado declarado. La cascada semántica
 		// local no sustituye al modelo en lenguaje natural.
@@ -1191,7 +1194,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if !a.templateAllowed(msg) && !a.reservaBloqueada && !a.modeloFalloLocal {
 			return Reply{}, false
 		}
-		return a.cienciaDatosAnswer(msg)
+		if rep, ok := a.cienciaDatosAnswer(msg); ok {
+			return rep, true
+		}
+		return oleadas234Answer(msg)
 	}(); ok {
 		return rep, nil
 	}
