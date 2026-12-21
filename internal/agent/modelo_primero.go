@@ -11,6 +11,8 @@ package agent
 import (
 	"regexp"
 	"strings"
+
+	"github.com/iglm/chase/internal/tools"
 )
 
 var (
@@ -41,6 +43,13 @@ func fastPathExacto(msg string) bool {
 		}
 	}
 	if strings.HasPrefix(low, "/") {
+		return true
+	}
+	// Descubrimiento de herramientas locales: forma explícita
+	// cerrada («herramientas», «ayuda <nombre>», «busca
+	// herramienta <tema>») que Go resuelve a 0 tokens sin
+	// interpretar charla (0.36).
+	if tools.DescubrimientoReclama(t) {
 		return true
 	}
 	n := normalizeChatTokens(t)

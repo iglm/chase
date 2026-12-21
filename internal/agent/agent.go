@@ -854,6 +854,15 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.comandosAnswer(msg, sess); ok {
 		return rep, nil
 	}
+	// Descubrimiento de herramientas locales (0.33): forma
+	// explícita cerrada antes de la búsqueda viva, que secuestraba
+	// «busca herramienta fertilizante» hacia la web. Go responde
+	// a 0 tokens con o sin modelo.
+	if tools.DescubrimientoReclama(msg) {
+		if out, ok := tools.TryIn(msg, a.Cerebro); ok {
+			return Reply{Text: out, Route: "tool"}, nil
+		}
+	}
 	if a.Client == nil || !a.Client.Available() {
 		if rep, ok := a.commanderAnswer(msg, sess); ok {
 			return rep, nil
@@ -915,6 +924,15 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 		if rep, ok := oleadas234Answer(msg); ok {
 			return rep, nil
+		}
+		// Sin modelo, las herramientas locales deterministas sí
+		// reclaman su intención clara a 0 tokens (0.36: «ayuda
+		// sha256», «herramientas» y «cuánto es 2+2» degradaban
+		// sin llegar a tools.TryIn, que vive abajo en la
+		// cascada). TryIn solo reclama intención clara; la
+		// conversación y la opinión siguen al degradado.
+		if out, ok := tools.TryIn(msg, a.Cerebro); ok {
+			return Reply{Text: out, Route: "tool"}, nil
 		}
 		// Sin API, un modelo local offline sí es modelo; si no
 		// hay, modo degradado declarado. La cascada semántica

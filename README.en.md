@@ -110,6 +110,11 @@ Detail by platform: [docs/instalacion.md](docs/instalacion.md) · On Linux the i
 On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, without Ollama), 10 categories × 100, hidden holdout 100/100 on both engines and 30/30 heavy tasks. Where Go calculates, searches or aggregates, the local model matches the paid one. Honest status: Linux + Telegram tested by battery; ChaseOS validated in a virtual machine, real hardware pending.
 
 ## 🚀 What's new in 0.33 — local tools strengthened
+## 🚀 What's new in 0.36 — tool discovery without a model
+
+«herramientas», «ayuda sha256» and «busca herramienta fertilizante» answer at 0 tokens with or without a model, before live search. Live catalog: 128 entries, 247 names, documented in [docs/herramientas-catalogo.en.md](docs/herramientas-catalogo.en.md). Detail: [docs/version-0.36.en.md](docs/version-0.36.en.md).
+
+## 🚀 What's new in 0.34 — real /status and /restart, full command set
 
 Live catalog documented tool by tool (128 entries, 247 callable names) in [docs/herramientas-catalogo.en.md](docs/herramientas-catalogo.en.md), generated from the code with a verification gate. A 317-case adversarial battery caught and fixed 3 defects. Zero-token discovery: «herramientas», «ayuda sha256», «busca herramienta fertilizante». Detail: [docs/version-0.33.en.md](docs/version-0.33.en.md).
 

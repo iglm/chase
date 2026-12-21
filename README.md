@@ -110,6 +110,11 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
 ## 🚀 Novedades 0.33 — herramientas locales fortalecidas
+## 🚀 Novedades 0.36 — descubrimiento de herramientas sin modelo
+
+«herramientas», «ayuda sha256» y «busca herramienta fertilizante» responden a 0 tokens con o sin modelo, antes de la búsqueda viva. Catálogo vivo: 128 entradas, 247 nombres, documentado en [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md). Detalle: [docs/version-0.36.md](docs/version-0.36.md).
+
+## 🚀 Novedades 0.34 — /status y /restart reales, set completo de comandos
 
 Catálogo vivo documentado herramienta por herramienta (128 entradas, 247 nombres invocables) en [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md), generado desde el código con compuerta de verificación. Batería adversaria de 317 casos que cazó y reparó 3 defectos (conversación secuestrada, signo negativo perdido, salida JSON sin tope). Descubrimiento a 0 tokens: «herramientas», «ayuda sha256», «busca herramienta fertilizante». Detalle: [docs/version-0.33.md](docs/version-0.33.md).
 

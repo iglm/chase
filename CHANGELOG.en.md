@@ -1,6 +1,11 @@
 # Changelog — Chase
 
+## [0.36] — Tool discovery claims without a model and before live search
+
+Closure of the local-tools strengthening (0.33): «herramientas», «ayuda <name>» and «busca herramienta <topic>» are closed syntax Go answers at 0 tokens with or without a model, before live search hijacked «busca herramienta fertilizante» to the web; without a model, deterministic local tools claim their clear intent instead of degrading («cuánto es 2+2» included), and conversation still goes to declared degraded mode. Full-door regression with no client. Live catalog regenerated: 128 entries, 247 names. Installers and ISO await the owner's word. Note: [docs/version-0.36.en.md](docs/version-0.36.en.md)
+
 ## [0.34] — Price Excel at the root and local-model HTTP 400 fixed
+## [0.35] — /model accepts the bare number: "42" switches the model
 
 Closed order “create a price Excel for X and send it to me” executed by Go before the model: family reformulations, reading pages with no price in the snippet, real prices with source and link, attached .xlsx with declared gaps, never returning the task (exact V-Strom 250 parts regression). Qwen2.5 1.5B local HTTP 400: the engine started with 2048 context while the client paged for the RAM-declared window (up to 8192); engine and declaration now match, llama.cpp overflow is recognized to halve the budget, no native tools go to the local engine, the local profile wins over strong turns and escalation pages to the real window. /status names the last primary failure. Installers and ISO await the owner's word. Note: [docs/version-0.34.en.md](docs/version-0.34.en.md)
 

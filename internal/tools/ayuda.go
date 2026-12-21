@@ -636,3 +636,23 @@ func ayudaTruncate(s string, maxRunes int) string {
 	}
 	return strings.TrimSpace(cut) + "…"
 }
+
+// DescubrimientoReclama dice si msg es una forma explícita de
+// descubrimiento de herramientas (panorama, ficha o búsqueda por
+// tema) que este despacho reclama a 0 tokens. El agente lo usa
+// como sintaxis cerrada: con modelo, no espera al modelo para
+// listar lo que Go ya sabe; sin modelo, no degrada.
+func DescubrimientoReclama(msg string) bool {
+	orig := strings.TrimSpace(msg)
+	if orig == "" || len([]rune(orig)) > maxInputRunes {
+		return false
+	}
+	orig = strings.TrimLeft(orig, "¿¡ ")
+	trimmed := stripSentenceEnd(orig, true)
+	payload := stripSentenceEnd(orig, false)
+	if trimmed == "" {
+		return false
+	}
+	_, ok := tryAyudaHerramientas(payload, fold(trimmed))
+	return ok
+}

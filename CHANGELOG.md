@@ -1,6 +1,11 @@
 # Changelog — Chase
 
+## [0.36] — Descubrimiento de herramientas reclama sin modelo y antes de la búsqueda viva
+
+Cierre del fortalecimiento de herramientas locales (0.33): «herramientas», «ayuda <nombre>» y «busca herramienta <tema>» son sintaxis cerrada que Go responde a 0 tokens con o sin modelo, antes de la búsqueda viva que secuestraba «busca herramienta fertilizante» hacia la web; sin modelo, las herramientas locales deterministas reclaman su intención clara en vez de degradar («cuánto es 2+2» incluido), y la conversación sigue al degradado declarado. Regresión por la puerta completa sin cliente. Catálogo vivo regenerado: 128 entradas, 247 nombres. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.36.md](docs/version-0.36.md)
+
 ## [0.34] — Excel de precios de raíz y HTTP 400 del modelo local reparado
+## [0.35] — /model acepta el número pelado: «42» cambia el modelo
 
 Orden cerrada «crea un Excel de precios de X y mándamelo» ejecutada por Go antes que el modelo: reformulaciones por familia, lectura de páginas sin precio en el fragmento, precios reales con fuente y enlace, .xlsx adjunto con huecos declarados, nunca devolver la tarea (regresión exacta repuestos V-Strom 250). HTTP 400 del Qwen2.5 1.5B local: el motor arrancaba con contexto 2048 mientras el cliente paginaba para la ventana declarada por RAM (hasta 8192); ahora motor y declaración coinciden, el overflow de llama.cpp se reconoce para partir el presupuesto, no van tools nativas al motor local, el perfil local manda sobre turno fuerte y la escalación pagina a la ventana real. /status nombra el último fallo del principal. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.34.md](docs/version-0.34.md)
 
