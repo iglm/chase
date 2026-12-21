@@ -41,6 +41,7 @@ import (
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/termuxexpert"
 	"github.com/iglm/chase/internal/ui"
+	"github.com/iglm/chase/internal/webui"
 	"github.com/iglm/chase/internal/whatsapp"
 )
 
@@ -76,7 +77,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
+	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -261,7 +262,7 @@ func main() {
 	// `chase desktop`, `chase setup`, `chase chat`.
 	// chase version|update|help = /version|/update|/help (maraton M-205)
 	if len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h") {
-		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos")
+		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos · chase webui [127.0.0.1:8080]")
 		fmt.Println("Experto en plataformas: chase plataforma y chase termux son diagnóstico solo lectura a 0 tokens.")
 		return
 	}
@@ -286,7 +287,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "diff-audit", "usage-summary", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
+		case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -389,6 +390,52 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(out)
+		return
+	}
+	if mode == "webui" || mode == "panel" {
+		// Panel ligero solo-loopback en todo el sistema (no solo
+		// Termux): reutiliza campohibrido, no duplica el desktop.
+		addr := webui.DefaultListenAddr
+		if len(os.Args) > 1 && os.Args[1] != "" {
+			addr = os.Args[1]
+		}
+		cerebro := envfile.DefaultCerebro()
+		store := webui.FileStore{ProfilePath: filepath.Join(cerebro, "profile_override")}
+		srv, err := webui.NewServer(webui.Config{
+			Addr:           addr,
+			DiffBasePath:   filepath.Join(cerebro, "diff", "base.md"),
+			DiffTargetPath: filepath.Join(cerebro, "diff", "target.md"),
+			GetProfile:     store.GetProfile,
+			SetProfile:     store.SetProfile,
+			DiffAudit:      webui.MakeDiffAudit(webui.DefaultWebDiffMaxBytes),
+			UsageSummary: func(session, provider string) (string, error) {
+				return campohibrido.ResumenUsage(cerebro, session, provider)
+			},
+			DoctorRun: func(ctx context.Context) (string, error) {
+				prof := termuxexpert.Detect()
+				pendientes := 0
+				if q, qerr := campohibrido.OpenQueue(campohibrido.DirPorDefecto(cerebro)); qerr == nil {
+					if reqs, lerr := q.Listar(); lerr == nil {
+						pendientes = len(reqs)
+					}
+				}
+				enLinea := campohibrido.EnLinea()
+				tablero := campohibrido.Tablero(campohibrido.Senales{
+					EnLinea: enLinea, NubeOK: enLinea,
+				}, termuxexpert.InTermux(), 0, false)
+				return tablero + "\n" + campohibrido.DoctorHardware(
+					float64(prof.RAMGB), float64(prof.StorageGB), nil, 0, pendientes), nil
+			},
+		})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "webui:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Chase panel local en http://%s/ (solo este equipo; Ctrl+C para parar)\n", srv.Addr())
+		if err := srv.ListenAndServe(); err != nil {
+			fmt.Fprintln(os.Stderr, "webui:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	if mode == "modelo-local" || mode == "local-model" {

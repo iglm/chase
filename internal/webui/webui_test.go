@@ -1,0 +1,108 @@
+package webui
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestFileStoreProfilePersistenceAndAutoReset(t *testing.T) {
+	store := FileStore{ProfilePath: filepath.Join(t.TempDir(), "profile_override")}
+	if p, err := store.GetProfile(); err != nil || p != "auto" {
+		t.Fatalf("auto inicial: %q %v", p, err)
+	}
+	if err := store.SetProfile("offline_only"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := store.GetProfile(); p != "offline_only" {
+		t.Fatalf("offline_only: %q", p)
+	}
+	if err := store.SetProfile("inventado"); err == nil {
+		t.Fatal("perfil inventado debía rechazarse")
+	}
+	if err := store.SetProfile("auto"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := store.GetProfile(); p != "auto" {
+		t.Fatalf("volver a auto: %q", p)
+	}
+	if _, err := os.Stat(store.ProfilePath); !os.IsNotExist(err) {
+		t.Fatal("auto debía borrar el override")
+	}
+}
+
+func TestMakeDiffAuditComparesAndEnforcesLimit(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a.md"), filepath.Join(dir, "b.md")
+	_ = os.WriteFile(a, []byte("presupuesto: $100\n"), 0o600)
+	_ = os.WriteFile(b, []byte("presupuesto: $250\n"), 0o600)
+	raw, err := MakeDiffAudit(1024)(a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, ok := raw.(DiffResult)
+	if !ok || !strings.Contains(rep.Report, "presupuesto") || !strings.Contains(rep.Report, "1 contradicción") {
+		t.Fatalf("reporte inesperado: %+v", raw)
+	}
+	if _, err := MakeDiffAudit(4)(a, b); err == nil {
+		t.Fatal("límite de tamaño debía aplicar")
+	}
+}
+
+func TestPanelPerfilEndpointsYLoopback(t *testing.T) {
+	active := "fast"
+	srv, err := NewServer(Config{
+		DoctorRun:    func(context.Context) (string, error) { return "Doctor campo ok", nil },
+		UsageSummary: func(string, string) (string, error) { return "Usage ok", nil },
+		DiffAudit:    MakeDiffAudit(1024),
+		GetProfile:   func() (string, error) { return active, nil },
+		SetProfile:   func(p string) error { active = p; return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := srv.Handler()
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080/", nil)
+	req.RemoteAddr = "127.0.0.1:40000"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "offline_only") {
+		t.Fatalf("panel: %d %s", rec.Code, rec.Body.String())
+	}
+	form := url.Values{"profile": {"long_context"}}
+	post := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/profile", strings.NewReader(form.Encode()))
+	post.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	post.RemoteAddr = "127.0.0.1:40000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, post)
+	if rec.Code != http.StatusSeeOther || active != "long_context" {
+		t.Fatalf("perfil: %d %q", rec.Code, active)
+	}
+	for _, path := range []string{"/api/doctor", "/api/usage-summary"} {
+		r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080"+path, nil)
+		r.RemoteAddr = "127.0.0.1:40000"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		var out any
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &out) != nil {
+			t.Fatalf("%s: %d", path, w.Code)
+		}
+	}
+	// Host ajeno (rebinding) rechazado.
+	bad := httptest.NewRequest(http.MethodGet, "http://evil.example/", nil)
+	bad.RemoteAddr = "127.0.0.1:40000"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, bad)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("host ajeno: %d", rec.Code)
+	}
+	if _, err := NewServer(Config{Addr: "0.0.0.0:8080"}); err == nil {
+		t.Fatal("0.0.0.0 debía rechazarse: solo loopback")
+	}
+}

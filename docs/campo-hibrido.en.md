@@ -26,3 +26,16 @@ real no-signal Reno7 test is still pending.
 Boot script at `~/.termux/boot/chase.sh`: wake-lock, doctor,
 lockfile against duplicate instances, `chase daemon` in
 background. Without wake-lock Android may kill it; doctor says so.
+
+## Local panel `chase webui` (whole system)
+
+`chase webui [127.0.0.1:8080]` serves the light visual door on
+computer, server and Termux: traffic lights/doctor, persisted
+profile selector (`profile_override` in the cerebro; `auto`
+removes it), filtered usage and 8 MiB-bounded diff-audit, all
+reusing campohibrido without duplicating the full desktop.
+Loopback only, foreign Host rejected. No profile blocks
+providers: routing stays generic over the full live catalog.
+Termux:Widget shortcut at
+`scripts/termux-shortcuts/abrir-chase.sh` (copy to
+`~/.shortcuts/`, `chmod +x`).

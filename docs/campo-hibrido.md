@@ -96,3 +96,17 @@ Panel WebUI: el desktop existente es la puerta visual única de
 todo el sistema —mismo panel en computadora, APK y servidor—
 con botones 🌱 Campo híbrido y ✅ Aprobaciones aditivos, sin
 destruir ni duplicar la interfaz.
+
+## Panel local `chase webui` (todo el sistema)
+
+`chase webui [127.0.0.1:8080]` sirve la puerta visual ligera en
+computadora, servidor y Termux: semáforo/doctor, selector de
+perfil persistido (`profile_override` en el cerebro; `auto` lo
+borra), consumo con filtros y diff-audit acotado a 8 MiB, todo
+reutilizando campohibrido sin duplicar el desktop completo.
+Solo escucha en loopback y rechaza Host ajenos. Ningún perfil
+bloquea proveedores: el router sigue genérico sobre el catálogo
+vivo completo. Atajo Termux:Widget en
+`scripts/termux-shortcuts/abrir-chase.sh` (copiar a
+`~/.shortcuts/`, `chmod +x`): levanta el panel si no corre y
+abre el navegador.
