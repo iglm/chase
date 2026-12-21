@@ -15,10 +15,18 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.39** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.39.md](version-0.39.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.39"`); esta página debe
+- **Versión del código 0.40** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.40.md](version-0.40.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.40"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
+- **Actualización en Termux y cuidado del celular (0.40)**: `/update` en
+  Termux instala en la ruta escribible `$PREFIX/bin/chase`, jamás junto a
+  `linker64` ni en rutas del sistema, y el mensaje no inventa systemd ni
+  sudo; «mejor mi celular» y «hazte cargo del celular» entran al
+  diagnóstico determinista a cero tokens con activación del cuidado diario;
+  botón «⬇ Buscar y aplicar actualizaciones» en la APK, que descarga
+  `Chase.apk`, verifica SHA-256 contra `SHA256SUMS.txt` y lanza el
+  instalador de Android para que el dueño confirme.
 - **Campo híbrido y puerta visual (0.39)**: modo campo híbrido offline en
   todas las superficies (local primero, caída al campo con contexto, cola
   idempotente con sincronización al reconectar), Termux al máximo y APK

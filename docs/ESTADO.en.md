@@ -15,10 +15,18 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.39** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.39.en.md](version-0.39.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.39"`); this page must match that value, and
+- **Code version 0.40** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.40.en.md](version-0.40.en.md). The version lives in `internal/buildinfo`
+  (`Version = "0.40"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
+- **Termux update and phone care (0.40)**: `/update` on Termux installs to
+  the writable `$PREFIX/bin/chase` path, never next to `linker64` or into
+  system paths, and its message invents neither systemd nor sudo; «mejor mi
+  celular» and «hazte cargo del celular» enter the deterministic zero-token
+  diagnostic with daily-care activation; an «⬇ Buscar y aplicar
+  actualizaciones» button in the APK downloads `Chase.apk`, verifies its
+  SHA-256 against `SHA256SUMS.txt` and launches the Android installer for
+  the owner to confirm.
 - **Hybrid field mode and visual door (0.39)**: offline hybrid field mode
   on every surface (local first, fall to the field keeping context,
   idempotent queue syncing on reconnect), Termux at maximum and the APK
