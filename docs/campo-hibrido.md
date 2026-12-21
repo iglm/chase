@@ -79,3 +79,7 @@ Housekeeping: prune seguro de aprobaciones terminales, rotación
 de auditoría y limpieza acotada aprobada. Atajos de widget:
 «crea acceso de estado» deja scriptlet de un toque; nota, GPS y
 modo campo híbrido se disparan en palabras ordinarias.
+
+Scripts stop/status en Termux: `chase status` y `/status` dan
+el estado real; `/restart` reinicia de verdad y avisa al volver;
+parada limpia con lockfile y wake-lock liberado.
