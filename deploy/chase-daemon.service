@@ -1,0 +1,39 @@
+[Unit]
+Description=Chase - agente liviano, daemon único (telegram+scheduler+whatsapp+api/desktop en un proceso, un cerebro compartido)
+After=network-online.target
+Wants=network-online.target
+# Alternativa a chase-telegram + chase-scheduler (+ api suelta):
+# un solo proceso residente en vez de uno por canal. No lo corras
+# a la vez que las unidades viejas con el mismo token de Telegram
+# (409) ni con el mismo puerto de API.
+Conflicts=chase-telegram.service chase-scheduler.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/chase
+EnvironmentFile=/etc/chase/chase.env
+# Canales: todos los configurados por defecto. Para fijarlos:
+# Environment=CHASE_DAEMON_CHANNELS=telegram,scheduler,api
+ExecStart=/opt/chase/chase daemon -cerebro /opt/chase/cerebro -ledger /var/lib/chase/ledger.jsonl
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=5
+# Gobierno de RAM (0.38): límite blando propio en el proceso
+# (suelo 512 MiB, 1/8 de la RAM, techo 1 GiB; GOMEMLIMIT del
+# dueño manda) y MemoryHigh como presión suave de systemd, sin
+# MemoryMax duro: si el motor local (llama-server hijo) vive en
+# este cgroup necesita su espacio; súbelo si usas modelo local
+# grande. MemorySwapMax=0 evita que el heap frío se vaya a swap
+# en silencio en vez de devolverse.
+MemoryHigh=1536M
+MemorySwapMax=0
+NoNewPrivileges=true
+ProtectSystem=strict
+# /opt/chase escribible solo para que /update pueda reemplazar el binario
+# (sin esto ProtectSystem=strict lo deja en read-only y /update falla).
+ReadWritePaths=/opt/chase /var/lib/chase /srv/gembridge-fork-ws/encargos
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

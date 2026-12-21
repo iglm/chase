@@ -117,6 +117,17 @@ type Client struct {
 	BackoffBase time.Duration
 	BreakerTTL  time.Duration
 
+	// EnsureLocal, when set, starts the managed local engine(s)
+	// on first real model use (0.38 lazy engine: a resident
+	// daemon/scheduler that never talks to the model must not
+	// keep llama-server resident). It runs before the attempt
+	// chain is built and may publish the engine endpoint via
+	// SetBaseURL/AddOfflineFallback. Nil = nothing to start.
+	EnsureLocal func()
+	// configMu guards BaseURL/Fallbacks against the one-time
+	// lazy-engine publication racing concurrent turns.
+	configMu sync.RWMutex
+
 	mu sync.Mutex
 	// lastMu guards the Last* fields above: one Client is shared
 	// by the swarm, the filita and every channel, so concurrent
@@ -476,10 +487,38 @@ func (c *Client) Available() bool {
 	if c == nil {
 		return false
 	}
+	c.configMu.RLock()
+	defer c.configMu.RUnlock()
 	if c.Cheap != "" && (c.APIKey != "" || isLoopbackBase(c.BaseURL)) {
 		return true
 	}
 	return len(c.Fallbacks) > 0
+}
+
+// SetBaseURL publishes a lazily started local engine endpoint.
+func (c *Client) SetBaseURL(base string) {
+	if c == nil || base == "" {
+		return
+	}
+	c.configMu.Lock()
+	c.BaseURL = strings.TrimRight(base, "/")
+	c.configMu.Unlock()
+}
+
+// AddOfflineFallback appends the lazily started offline reserve
+// as the last endpoint, once.
+func (c *Client) AddOfflineFallback(base, modelID string) {
+	if c == nil || base == "" || modelID == "" {
+		return
+	}
+	c.configMu.Lock()
+	defer c.configMu.Unlock()
+	for _, f := range c.Fallbacks {
+		if f.Offline && f.BaseURL == base {
+			return
+		}
+	}
+	c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: base, Model: modelID, Offline: true})
 }
 
 // ChainNames lists primary + fallback models for status/identity,
@@ -492,9 +531,12 @@ func (c *Client) ChainNames() []string {
 	if c.Cheap != "" {
 		out = append(out, c.Cheap)
 	}
-	for _, f := range c.Fallbacks {
+	c.configMu.RLock()
+	baseURL, fallbacks := c.BaseURL, append([]Endpoint(nil), c.Fallbacks...)
+	c.configMu.RUnlock()
+	for _, f := range fallbacks {
 		name := f.Model
-		if f.BaseURL != c.BaseURL && !IsLegacyBase(f.BaseURL) {
+		if f.BaseURL != baseURL && !IsLegacyBase(f.BaseURL) {
 			host := strings.TrimPrefix(strings.TrimPrefix(f.BaseURL, "https://"), "http://")
 			if i := strings.Index(host, "/"); i >= 0 {
 				host = host[:i]
@@ -652,15 +694,18 @@ func (c *Client) attempts(strong bool) []Endpoint {
 		seen[k] = true
 		out = append(out, e)
 	}
+	c.configMu.RLock()
+	baseURL, fallbacks := c.BaseURL, append([]Endpoint(nil), c.Fallbacks...)
+	c.configMu.RUnlock()
 	name := c.Cheap
 	if strong && c.Strong != "" {
 		name = c.Strong
 	}
-	add(Endpoint{BaseURL: c.BaseURL, Model: name, APIKey: c.APIKey})
+	add(Endpoint{BaseURL: baseURL, Model: name, APIKey: c.APIKey})
 	if strong && c.Cheap != "" {
-		add(Endpoint{BaseURL: c.BaseURL, Model: c.Cheap, APIKey: c.APIKey})
+		add(Endpoint{BaseURL: baseURL, Model: c.Cheap, APIKey: c.APIKey})
 	}
-	for _, f := range c.Fallbacks {
+	for _, f := range fallbacks {
 		add(f)
 	}
 	// Hard cap: fallback must not become a token bonfire. The
@@ -796,6 +841,9 @@ func es400(err error) bool {
 }
 
 func (c *Client) askMessagesEffort(ctx context.Context, system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
+	if c.EnsureLocal != nil {
+		c.EnsureLocal() // motor local perezoso: solo si se usa
+	}
 	c.resetLast()
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {

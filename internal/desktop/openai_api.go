@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/ramguard"
 )
 
 // AgentAPITokenEnv names the env var holding the Bearer token for
@@ -183,7 +184,12 @@ func (s *Server) openAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req oaRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<20)).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, ramguard.InputCapBytes(nil))).Decode(&req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			writeAPIError(w, http.StatusRequestEntityTooLarge, "cuerpo demasiado grande: techo de entrada declarado (CHASE_MAX_INPUT_MIB)", "invalid_request_error")
+			return
+		}
 		writeAPIError(w, http.StatusBadRequest, "JSON inválido", "invalid_request_error")
 		return
 	}
@@ -300,6 +306,13 @@ func (s *Server) streamChat(w http.ResponseWriter, id string, created int64, mod
 // loopback requires CHASE_AGENT_API_TOKEN: an open agent API on a
 // network without a token is never served.
 func (s *Server) RunAPI(addr string) error {
+	return s.RunAPIContext(context.Background(), addr)
+}
+
+// RunAPIContext is RunAPI under a caller context (daemon mode).
+// The same server serves the desktop UI and /v1: in the daemon,
+// api+desktop are one goroutine, not two processes.
+func (s *Server) RunAPIContext(ctx context.Context, addr string) error {
 	if addr == "" {
 		addr = os.Getenv("CHASE_API_ADDR")
 	}
@@ -333,8 +346,14 @@ func (s *Server) RunAPI(addr string) error {
 		fmt.Println("   Esa URL lleva tu token: no la compartas. Por HTTPS (Tailscale Serve/proxy) el service worker cachea el icono y avisa si Chase esta apagado.")
 		fmt.Println("   Si abres por un proxy/tailnet, declara ese host: CHASE_DESKTOP_ALLOW_HOSTS=<tu-host> (sin declararlo, el guard lo rechaza aun con token).")
 	}
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
-	return serveGraceful(srv, ln)
+	srv := newHTTPServer(s.Handler())
+	return serveGracefulCtx(ctx, srv, ln)
+}
+
+// newHTTPServer bounds idle connections (0.38): a resident
+// server must not accumulate dead keep-alive sockets forever.
+func newHTTPServer(h http.Handler) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 120 * time.Second}
 }
 
 // serveGraceful serves until SIGINT/SIGTERM, then shuts down and
@@ -342,7 +361,11 @@ func (s *Server) RunAPI(addr string) error {
 // process group is killed instead of orphaned. A signal used to
 // kill the process mid-Serve, skipping every deferred cleanup.
 func serveGraceful(srv *http.Server, ln net.Listener) error {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	return serveGracefulCtx(context.Background(), srv, ln)
+}
+
+func serveGracefulCtx(parent context.Context, srv *http.Server, ln net.Listener) error {
+	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.Serve(ln) }()
@@ -379,7 +402,7 @@ func StartAgentAPI(a *agent.Agent, token, addr string) (bool, error) {
 		}
 		return false, err
 	}
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	srv := newHTTPServer(s.Handler())
 	go func() { _ = srv.Serve(ln) }()
 	for i := 0; i < 30; i++ {
 		if ProbeAgentAPI(addr, token) {

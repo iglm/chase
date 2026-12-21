@@ -7,15 +7,33 @@
 // format inspired by the public SKILL.md convention, no code copied.
 package skills
 
-import "strings"
+import (
+	"io"
+	"os"
+	"strings"
+	"sync"
+)
 
 // Skill is one SKILL.md: index data always, body on demand.
+// Since 0.38 Load keeps only the frontmatter resident (Body="");
+// the body is read from Path the first time BodyCapped needs it
+// and can be dropped again by hibernation (Body="").
 type Skill struct {
 	Name        string
 	Description string
 	Trigger     string // comma-separated phrases; defaults to name words
-	Body        string
+	Body        string // eager body (Parse); lazy skills keep it ""
 	Path        string
+	// cache holds the lazily loaded body behind a mutex: clones
+	// share the Skills backing array, so parallel chats matching
+	// the same skill (and idle hibernation dropping it) must not
+	// race on a plain string field. Copies of Skill share it.
+	cache *skillBodyCache
+}
+
+type skillBodyCache struct {
+	mu   sync.Mutex
+	body string
 }
 
 // Load reads <cerebro>/skills/*/SKILL.md. Missing dir = no skills.
@@ -28,7 +46,7 @@ func Load(cerebro string) []Skill {
 
 // Parse splits YAML-ish frontmatter (name/description/trigger) from body.
 func Parse(doc, fallbackName, path string) Skill {
-	s := Skill{Name: fallbackName, Path: path, Body: strings.TrimSpace(doc)}
+	s := Skill{Name: fallbackName, Path: path, Body: strings.TrimSpace(doc), cache: &skillBodyCache{}}
 	if !strings.HasPrefix(doc, "---") {
 		return s
 	}
@@ -55,7 +73,69 @@ func Parse(doc, fallbackName, path string) Skill {
 		}
 	}
 	s.Body = strings.TrimSpace(rest[end+4:])
+	// Clone the frontmatter fields: they are substrings of doc,
+	// and a substring retains the whole file backing array. With
+	// lazy bodies (ParseIndex) that would keep every SKILL.md
+	// resident through its one-line description — measured
+	// +2.2 MiB PSS with 200 skills before this clone.
+	s.Name = strings.Clone(s.Name)
+	s.Description = strings.Clone(s.Description)
+	s.Trigger = strings.Clone(s.Trigger)
 	return s
+}
+
+// ParseIndex is Parse without retaining the body: only the
+// frontmatter (name/description/trigger) stays resident. A skill
+// without frontmatter keeps no body either; BodyCapped re-reads
+// the file on demand.
+func ParseIndex(doc, fallbackName, path string) Skill {
+	s := Parse(doc, fallbackName, path)
+	s.Body = ""
+	return s
+}
+
+// maxSkillFileBytes caps one SKILL.md read on demand.
+const maxSkillFileBytes = 256 << 10
+
+// body returns the eager Body, or the lazily loaded one, reading
+// Path (capped) on first use. Safe for concurrent clones.
+func (s *Skill) body() string {
+	if s.Body != "" {
+		return s.Body
+	}
+	if s.cache == nil || s.Path == "" {
+		return ""
+	}
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	if s.cache.body != "" {
+		return s.cache.body
+	}
+	f, err := os.Open(s.Path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxSkillFileBytes))
+	if err != nil {
+		return ""
+	}
+	s.cache.body = Parse(string(b), s.Name, s.Path).Body
+	return s.cache.body
+}
+
+// DropBody releases a lazily loaded body (idle hibernation); the
+// canonical text stays in the SKILL.md on disk. Reports whether a
+// resident body was actually dropped.
+func (s *Skill) DropBody() bool {
+	if s.cache == nil {
+		return false
+	}
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	had := s.cache.body != ""
+	s.cache.body = ""
+	return had
 }
 
 // Index renders the cheap one-line-per-skill index.
@@ -103,11 +183,21 @@ func Match(skills []Skill, msg string) *Skill {
 	return nil
 }
 
-// BodyCapped returns the skill body truncated to maxChars runes.
+// BodyCapped returns the skill body truncated to maxChars runes,
+// loading it from disk on first use (lazy since 0.38).
 func (s *Skill) BodyCapped(maxChars int) string {
-	r := []rune(s.Body)
-	if len(r) > maxChars {
-		return string(r[:maxChars]) + "\n…[skill recortada por presupuesto]"
+	body := s.body()
+	if maxChars <= 0 {
+		return body
 	}
-	return s.Body
+	// Head-only cap (the steps live at the start), scanned
+	// without materialising []rune of the whole body.
+	count := 0
+	for i := range body {
+		if count == maxChars {
+			return body[:i] + "\n…[skill recortada por presupuesto]"
+		}
+		count++
+	}
+	return body
 }

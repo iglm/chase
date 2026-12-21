@@ -26,6 +26,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -43,9 +44,31 @@ type Tool struct {
 	NeedsNetwork bool
 }
 
-// Catalog returns the full list of embedded tools. The slice is a
-// fresh copy on every call; callers may sort or filter it freely.
+// catalogCache is built once (0.38): the catalog is immutable
+// program data, rebuilding it (with fresh alias/example slices)
+// on every help/status/validation call was pure garbage in
+// long-lived processes.
+var (
+	catalogOnce  sync.Once
+	catalogCache []Tool
+)
+
+// Catalog returns the full list of embedded tools, built once and
+// cached; each call returns a deep-enough copy (slice + aliases +
+// examples) so callers may sort/filter/mutate without poisoning
+// the cache, without rebuilding the catalog itself.
 func Catalog() []Tool {
+	catalogOnce.Do(func() { catalogCache = buildCatalog() })
+	out := make([]Tool, len(catalogCache))
+	for i, t := range catalogCache {
+		t.Aliases = append([]string(nil), t.Aliases...)
+		t.Examples = append([]string(nil), t.Examples...)
+		out[i] = t
+	}
+	return out
+}
+
+func buildCatalog() []Tool {
 	src := catalog
 	out := make([]Tool, 0, len(src)+30)
 	for _, t := range src {

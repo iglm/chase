@@ -595,3 +595,55 @@ func MaybeStartOfflineReserve() (func(), error) {
 	}
 	return eng.Stop, nil
 }
+
+// --- Lazy engine start (0.38) -------------------------------------
+// A resident process (daemon, scheduler, telegram, api) must not
+// keep llama-server resident just for existing: the engine starts
+// on the first real model call. EnsureEnginesFromEnv is the
+// one-time gate; concurrent first calls serialize on the mutex,
+// a failure is retried on the next model call (never cached as
+// permanent), and StopAllEngines still owns shutdown.
+
+var (
+	lazyMu      sync.Mutex
+	lazyDone    bool
+	primaryDone bool
+	reserveDone bool
+	// injectable for tests
+	startPrimaryFn = MaybeStartFromEnv
+	startReserveFn = MaybeStartOfflineReserve
+)
+
+// EnsureEnginesFromEnv starts the primary local engine and/or the
+// offline reserve if configured, exactly once on success. It
+// reports whether this call performed the start. The stop funcs
+// are intentionally dropped: engines register themselves and
+// StopAllEngines kills the whole tree at shutdown.
+func EnsureEnginesFromEnv() (started bool, err error) {
+	lazyMu.Lock()
+	defer lazyMu.Unlock()
+	if lazyDone {
+		return false, nil
+	}
+	if !primaryDone {
+		if _, err := startPrimaryFn(); err != nil {
+			return false, err
+		}
+		primaryDone = true
+	}
+	if !reserveDone {
+		if _, err := startReserveFn(); err != nil {
+			return false, err
+		}
+		reserveDone = true
+	}
+	lazyDone = true
+	return true, nil
+}
+
+// EnginesStarted reports whether the lazy gate already ran.
+func EnginesStarted() bool {
+	lazyMu.Lock()
+	defer lazyMu.Unlock()
+	return lazyDone
+}

@@ -358,6 +358,17 @@ func (c *LRU[K, V]) Put(key K, value V) {
 	}
 }
 
+// Clear drops every cached entry (idle hibernation); hit/miss
+// counters stay, they are audit, not cache.
+func (c *LRU[K, V]) Clear() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := c.order.Len()
+	c.order.Init()
+	c.items = map[K]*list.Element{}
+	return n
+}
+
 // Len is the number of cached entries.
 func (c *LRU[K, V]) Len() int {
 	c.mu.Lock()

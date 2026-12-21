@@ -34,12 +34,14 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unicode"
 
+	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/semsearch"
 )
 
@@ -140,6 +142,11 @@ type Store struct {
 	snap       atomic.Pointer[snapshot]
 	refreshMu  sync.Mutex
 	refreshErr atomic.Pointer[errorBox]
+	// lastReload/reloads gobiernan el debounce de recargas (0.38):
+	// una ráfaga de escrituras en el cerebro no paga una recarga
+	// completa por búsqueda; la primera recarga siempre pasa.
+	lastReload atomic.Int64 // unix nano de la última recarga completa
+	reloads    atomic.Int64
 }
 
 type errorBox struct{ err error }
@@ -613,6 +620,16 @@ func (s *Store) maybeRefresh() {
 		s.setRefreshErr(nil)
 		return
 	}
+	// Debounce (0.38): si ya hubo una recarga completa hace menos
+	// del intervalo, esta búsqueda sigue con la foto vigente y la
+	// siguiente tras el intervalo recoge toda la ráfaga de una
+	// vez. La primera recarga nunca se difiere: un cambio recién
+	// hecho por el dueño se ve en la primera búsqueda.
+	if last := s.lastReload.Load(); last != 0 {
+		if s.clock().UnixNano()-last < int64(refreshDebounce()) {
+			return
+		}
+	}
 	fresh, err := Load(s.dir)
 	if err != nil {
 		s.setRefreshErr(err)
@@ -622,8 +639,28 @@ func (s *Store) maybeRefresh() {
 	// El manifiesto del escaneo manda: puede traer sellos de
 	// archivos que Load saltó por ilegibles.
 	next.manifest = man
+	// Intercambio atómico de la foto inmutable: los lectores en
+	// curso terminan con la vieja, los nuevos ven la nueva entera.
 	s.snap.Store(next)
+	s.lastReload.Store(s.clock().UnixNano())
+	s.reloads.Add(1)
 	s.setRefreshErr(nil)
+	// La foto vieja ya no tiene dueño nuevo: devolver su heap al
+	// sistema en segundo plano si el pico lo justifica, sin
+	// frenar la búsqueda que disparó el refresco.
+	go ramguard.ReleaseIfHeapIdleAbove(ramguard.IdleThreshold)
+}
+
+// refreshDebounce es el intervalo mínimo entre recargas completas
+// del cerebro (CHASE_CEREBRO_REFRESH_DEBOUNCE_MS, defecto 1500;
+// 0 lo apaga).
+func refreshDebounce() time.Duration {
+	if v := os.Getenv("CHASE_CEREBRO_REFRESH_DEBOUNCE_MS"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
+			return time.Duration(n) * time.Millisecond
+		}
+	}
+	return 1500 * time.Millisecond
 }
 
 // Dir is the cerebro directory this store indexes ("" if none).

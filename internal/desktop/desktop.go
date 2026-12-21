@@ -13,10 +13,12 @@
 package desktop
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -34,6 +36,7 @@ import (
 	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/graph"
+	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/ui"
 )
@@ -587,8 +590,19 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req chatReq
-	// 128MiB = guarda física de memoria (loopback autenticado), no límite de prompt: un prompt larguísimo entra completo.
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<20)).Decode(&req); err != nil || strings.TrimSpace(req.Message) == "" {
+	// Techo declarado de entrada (0.38): CHASE_MAX_INPUT_MIB,
+	// defecto 16 MiB. Un prompt larguísimo entra completo; más
+	// allá se rechaza declarado (413), nunca se come sin cota.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, ramguard.InputCapBytes(nil))).Decode(&req); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			http.Error(w, "mensaje demasiado grande: techo de entrada declarado (CHASE_MAX_INPUT_MIB)", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "mensaje vacío", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.Message) == "" {
 		http.Error(w, "mensaje vacío", http.StatusBadRequest)
 		return
 	}
@@ -630,6 +644,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 // CHASE_DESKTOP_NO_OPEN=1. Port: CHASE_DESKTOP_PORT or 8765,
 // falling back to a free port.
 func (s *Server) Run(openBrowser bool) error {
+	return s.RunContext(context.Background(), openBrowser)
+}
+
+// RunContext is Run under a caller context (daemon mode: one
+// process, desktop as one goroutine among channels).
+func (s *Server) RunContext(ctx context.Context, openBrowser bool) error {
 	port := os.Getenv("CHASE_DESKTOP_PORT")
 	if port == "" {
 		port = "8765"
@@ -648,8 +668,8 @@ func (s *Server) Run(openBrowser bool) error {
 	if openBrowser {
 		OpenBrowser(url)
 	}
-	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 5 * time.Second}
-	return serveGraceful(srv, ln)
+	srv := newHTTPServer(s.Handler())
+	return serveGracefulCtx(ctx, srv, ln)
 }
 
 func OpenBrowser(url string) {

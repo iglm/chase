@@ -109,6 +109,10 @@ Detail by platform: [docs/instalacion.md](docs/instalacion.md) · On Linux the i
 
 On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, without Ollama), 10 categories × 100, hidden holdout 100/100 on both engines and 30/30 heavy tasks. Where Go calculates, searches or aggregates, the local model matches the paid one. Honest status: Linux + Telegram tested by battery; ChaseOS validated in a virtual machine, real hardware pending.
 
+## 🚀 What's new in 0.38 — single daemon and RAM that returns
+
+The jcode RAM adoption, reconciled onto 0.37 losing no front: `chase daemon` runs telegram, scheduler, WhatsApp and API/desktop in **one process** with one shared agent and cerebro (the classic modes stay the same; the daemon is not activated in production in this version). Generous soft memory limit on server too, heap returned to the OS after heavy tables and idle, idle cache hibernation, skills and local engine on demand, and declared input ceilings. Measured: post-table PSS for 200k×8 from 351,092 to 36,516 KiB (−89.6%); the peak does not drop, by design. Detail: [docs/version-0.38.en.md](docs/version-0.38.en.md). Installers and ISO await the owner's word.
+
 ## 🚀 What's new in 0.37 — reconciled tree, no front lost
 
 Single coordinated repair: waves 5-9, 0.34 commands, management, local tools with model-free discovery, bare-number /model and the price Excel with the HTTP 400 fixed live in one main, with the 0.33 red-CI fixes (management race, memory hijacking the swarm, help missing swarm, battery against live network). Detail: [docs/version-0.37.en.md](docs/version-0.37.en.md). Installers and ISO await the owner's word.

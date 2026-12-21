@@ -26,6 +26,7 @@ import (
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/skills"
 	"github.com/iglm/chase/internal/tools"
 )
@@ -165,12 +166,65 @@ func toolCallHash(tc toolCall) string {
 }
 
 func pruneObs(s string) string {
-	r := []rune(s)
-	if len(r) <= toolObsMaxRunes {
-		return s
+	return ramguard.CapRunes(s, toolObsMaxRunes, "…[observación podada: cabeza y cola]…")
+}
+
+// toolOutMaxRunes es el techo de salida de herramienta en origen
+// (0.38): ninguna herramienta entrega más que esto al bucle, con
+// el corte declarado en el propio texto. El bucle poda además a
+// toolObsMaxRunes para el prompt.
+const toolOutMaxRunes = 16000
+
+// obsLedger guarda las observaciones del turno UNA vez (0.38,
+// inmutables sin copiar): antes el prompt crecía con todas las
+// observaciones y se reenviaba entero en cada paso, duplicado en
+// la cadena observations. Ahora el prompt base es inmutable, la
+// última observación va íntegra (podada) y las anteriores entran
+// con presupuesto total declarado; la cadena para verificación
+// de citas se arma una sola vez al salir, con techo total.
+type obsLedger struct {
+	obs []string
+}
+
+const (
+	obsPriorBudgetRunes = 6000  // anteriores en el prompt, en total
+	obsTotalBudgetRunes = 24000 // cadena de citas, en total
+)
+
+func (l *obsLedger) add(obs string) { l.obs = append(l.obs, obs) }
+
+// prompt arma base + anteriores acotadas + última observación.
+// lastInLedger=false cuando last es un error de validación que no
+// entró al ledger: todas las observaciones reales son anteriores.
+func (l *obsLedger) prompt(base, last string, lastInLedger bool) string {
+	var b strings.Builder
+	b.WriteString(base)
+	prior := l.obs
+	if lastInLedger && len(prior) > 0 {
+		prior = prior[:len(prior)-1]
 	}
-	half := toolObsMaxRunes / 2
-	return string(r[:half]) + "\n…[observación podada: cabeza y cola]…\n" + string(r[len(r)-half:])
+	if len(prior) > 0 {
+		joined := strings.Join(prior, "\n")
+		joined = ramguard.CapRunes(joined, obsPriorBudgetRunes,
+			"…[observaciones anteriores podadas por presupuesto total; la última va íntegra]…")
+		b.WriteString("\n\n")
+		b.WriteString(packer.FenceUntrusted("observaciones anteriores de herramientas", joined))
+	}
+	b.WriteString("\n\n")
+	b.WriteString(packer.FenceUntrusted("observación de herramienta", last))
+	b.WriteString("\n\nCon esa observación: pide otra herramienta SOLO con JSON si aún falta evidencia, o responde final citando la evidencia. No inventes resultados.")
+	return b.String()
+}
+
+// String arma la cadena de citas una sola vez, con techo total
+// declarado (antes crecía sin cota: 20 pasos × 6000 runas).
+func (l *obsLedger) String() string {
+	if len(l.obs) == 0 {
+		return ""
+	}
+	joined := "\n" + strings.Join(l.obs, "\n")
+	return ramguard.CapRunes(joined, obsTotalBudgetRunes,
+		"…[cadena de observaciones podada por techo total de memoria]…")
 }
 
 // execTool runs one validated read-only tool. Errors are classified
@@ -185,6 +239,18 @@ func (a *Agent) execTool(tc toolCall) (string, string) {
 // herramienta y recurso, y lo consecuente exige confirmación del
 // dueño en su mensaje, nunca en la llamada del modelo.
 func (a *Agent) execToolModo(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
+	out, classErr := a.execToolModoInner(tc, modo, confirmado)
+	if classErr == "" {
+		// Techo en origen con corte declarado + devolución de
+		// heap si la herramienta fue un pico pesado (tabla).
+		out = ramguard.CapRunes(out, toolOutMaxRunes,
+			"…[salida de herramienta podada en origen por techo de memoria: cabeza y cola]…")
+		ramguard.ReleaseIfHeapIdleAbove(ramguard.HeavyPeakThreshold)
+	}
+	return out, classErr
+}
+
+func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
 	if tc.Tool == "paralelo" {
 		// Lecturas independientes en paralelo acotado; cualquier
 		// escritura (programar) sale del lote y va en serie tras.
@@ -601,7 +667,7 @@ func (a *Agent) execToolModo(tc toolCall, modo modoAgente, confirmado bool) (str
 		return a.cienciaDatosTool(tc.Tool, val)
 	case "herramienta_campo", "herramienta_documentos", "herramienta_texto", "herramienta_red", "herramienta_ml", "herramienta_nuevas", "herramienta_nucleo", "herramienta_ciencia", "herramienta_campovivo", "herramienta_datosgis", "herramienta_autonomia":
 		fam := strings.TrimPrefix(tc.Tool, "herramienta_")
-		if out, ok := tools.Try(fam+": "+val); ok {
+		if out, ok := tools.Try(fam + ": " + val); ok {
 			return out, ""
 		}
 		return "", "NOT_FOUND: sin datos completos para " + fam
@@ -629,19 +695,20 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 	confirmado := confirmadoPorDueno(msg)
 	guarda := &guardaAntiBucle{}
 	lineasVistas := map[string]bool{}
-	observations := ""
+	ledger := &obsLedger{}
 	extraIn, extraOut := 0, 0
 	repaired := false
 	lastObs := ""
 	for step := 0; step < toolLoopMaxSteps; step++ {
 		tc, ok, looksTool := parseToolCall(answer)
 		if !ok && !looksTool {
-			return answer, extraIn, extraOut, observations
+			return answer, extraIn, extraOut, ledger.String()
 		}
 		var obs string
+		obsInLedger := false
 		if !ok {
 			if repaired {
-				return answer, extraIn, extraOut, observations
+				return answer, extraIn, extraOut, ledger.String()
 			}
 			repaired = true
 			obs = "INVALID_ARGS: tu JSON de herramienta no validó. Responde SOLO {\"tool\":\"nombre\",\"args\":{...}} con el catálogo, o la respuesta final normal."
@@ -658,12 +725,12 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 						if err == nil && strings.TrimSpace(ans) != "" {
 							if _, isTool, _ := parseToolCall(ans); !isTool {
 								in, out = a.recordModel(route, budget.EstimateTokens(systemPrompt+user), ans, in, out)
-								return ans, extraIn + in, extraOut + out, observations
+								return ans, extraIn + in, extraOut + out, ledger.String()
 							}
 						}
-						return "Modo degradado: el modelo repitió la misma herramienta y no pudo sintetizar la evidencia; no entrego la observación cruda ni invento la respuesta.", extraIn, extraOut, observations
+						return "Modo degradado: el modelo repitió la misma herramienta y no pudo sintetizar la evidencia; no entrego la observación cruda ni invento la respuesta.", extraIn, extraOut, ledger.String()
 					}
-					return "No pude cerrar la respuesta: el modelo repitió la misma herramienta dos veces y no obtuve evidencia útil; queda declarado el hueco.", extraIn, extraOut, observations
+					return "No pude cerrar la respuesta: el modelo repitió la misma herramienta dos veces y no obtuve evidencia útil; queda declarado el hueco.", extraIn, extraOut, ledger.String()
 				}
 				obs = "INVALID_ARGS: llamada repetida bloqueada (misma herramienta y argumentos). Cambia la consulta o responde final con lo que tienes, declarando el hueco si falta."
 			} else {
@@ -680,21 +747,23 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				} else {
 					obs, _ = recortarYaVisto(pruneObs(memory.RedactSecrets(out)), lineasVistas)
 					lastObs = obs
-					observations += "\n" + obs
+					ledger.add(obs)
+					obsInLedger = true
 				}
 			}
 		}
-		user := userPrompt + "\n\n" + packer.FenceUntrusted("observación de herramienta", obs) +
-			"\n\nCon esa observación: pide otra herramienta SOLO con JSON si aún falta evidencia, o responde final citando la evidencia. No inventes resultados."
+		// Prompt base inmutable: la observación nueva no se
+		// acumula sobre el prompt anterior (sin copias crecientes).
+		user := ledger.prompt(userPrompt, obs, obsInLedger)
 		est := budget.EstimateTokens(systemPrompt + user)
 		if err := a.Ledger.Check(a.Limits, est); err != nil {
-			return answer + "\n\n(Paré el bucle de herramientas: la siguiente pasada no cabe en el presupuesto de hoy; queda declarado.)", extraIn, extraOut, observations
+			return answer + "\n\n(Paré el bucle de herramientas: la siguiente pasada no cabe en el presupuesto de hoy; queda declarado.)", extraIn, extraOut, ledger.String()
 		}
 		timeout := deadline
 		if deadline > 0 {
 			timeout = deadline - time.Since(start)
 			if timeout <= 0 {
-				return answer + "\n\n(Paré el bucle de herramientas por plazo global del turno; queda declarado.)", extraIn, extraOut, observations
+				return answer + "\n\n(Paré el bucle de herramientas por plazo global del turno; queda declarado.)", extraIn, extraOut, ledger.String()
 			}
 		}
 		ans, in, out, err := boundedModelCall(timeout, func(ctx context.Context) (string, int, int, error) {
@@ -706,18 +775,17 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				extraIn += in
 				extraOut += out
 			}
-			return answer + "\n\n(La pasada tras la herramienta falló; te dejo la respuesta anterior con el hueco declarado.)", extraIn, extraOut, observations
+			return answer + "\n\n(La pasada tras la herramienta falló; te dejo la respuesta anterior con el hueco declarado.)", extraIn, extraOut, ledger.String()
 		}
 		in, out = a.recordModel(route, est, ans, in, out)
 		extraIn += in
 		extraOut += out
 		answer = ans
-		userPrompt = user
 	}
 	if _, ok, _ := parseToolCall(answer); ok {
 		answer += "\n\n(Alcancé el máximo de 20 pasos de herramienta; queda declarado lo que falte.)"
 	}
-	return answer, extraIn, extraOut, observations
+	return answer, extraIn, extraOut, ledger.String()
 }
 
 func excerptAround(text, needle string, width int) string {

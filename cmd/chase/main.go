@@ -14,7 +14,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -34,6 +33,7 @@ import (
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/platformexpert"
+	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/swapadv"
@@ -75,7 +75,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "plataforma", "plataformas", "termux", "android":
+	case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -249,12 +249,18 @@ func main() {
 		if os.Getenv("GOGC") == "" {
 			debug.SetGCPercent(lim.GoGC)
 		}
+	} else {
+		// Límite blando también en servidor/desktop (0.38):
+		// suelo generoso 512 MiB, 1/8 de la RAM, techo 1 GiB.
+		// GOMEMLIMIT del dueño manda; CHASE_RAM_OFF=1 lo apaga;
+		// CHASE_RAM_LIMIT_MIB fija el valor del dueño.
+		ramguard.ApplySoftLimit(nil)
 	}
 	// Subcommands, Hermes-style: `chase` = terminal chat,
 	// `chase desktop`, `chase setup`, `chase chat`.
 	// chase version|update|help = /version|/update|/help (maraton M-205)
 	if len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h") {
-		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos")
+		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos")
 		fmt.Println("Experto en plataformas: chase plataforma y chase termux son diagnóstico solo lectura a 0 tokens.")
 		return
 	}
@@ -279,7 +285,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "plataforma", "plataformas", "termux", "android":
+		case "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -379,6 +385,8 @@ func main() {
 	tgUsers := flag.Bool("telegram-users", false, "list Telegram owners/approved/pending, then exit")
 	version := flag.Bool("version", false, "print Chase version and exit")
 	sched := flag.Bool("scheduler", false, "run the safe cron daemon (allowlisted actions, budget, JSONL log)")
+	daemonFlag := flag.Bool("daemon", false, "run every configured channel in ONE process over one shared agent/cerebro (telegram+scheduler+whatsapp+api/desktop)")
+	daemonChannels := flag.String("daemon-channels", "", "daemon channels, comma-separated: telegram,scheduler,whatsapp,api,desktop (default: all configured; or CHASE_DAEMON_CHANNELS)")
 	usageDays := flag.Int("usage-days", 0, "print the real savings measurement for the last N days (14 = standard) and exit; 0 tokens")
 	usageJSON := flag.Bool("usage-json", false, "with -usage-days, print the measurement as JSON instead of text")
 	graphJSON := flag.Bool("graph-json", false, "print cerebro knowledge graph as JSON and exit; 0 tokens")
@@ -496,23 +504,30 @@ func main() {
 		cleanupEngines()
 		os.Exit(code)
 	}
-	if stopEngine, err := localmodel.MaybeStartFromEnv(); err != nil {
-		fmt.Fprintln(os.Stderr, "modelo local:", err)
-	} else if stopEngine != nil {
-		stopEngines = append(stopEngines, stopEngine)
-	}
-	// M-315: con API remota elegida, el modelo descargado arranca
-	// como reserva offline (ultimo fallback), sin tocar la API.
-	if stopReserve, err := localmodel.MaybeStartOfflineReserve(); err != nil {
-		fmt.Fprintln(os.Stderr, "reserva offline:", err)
-	} else if stopReserve != nil {
-		stopEngines = append(stopEngines, stopReserve)
+	// Motor local perezoso (0.38): por defecto NO arranca al
+	// nacer el proceso; arranca en la primera llamada real al
+	// modelo (gancho EnsureLocal del cliente, cableado en
+	// agent.New) y una sola vez por proceso, así un daemon o
+	// scheduler que nunca conversa no mantiene llama-server
+	// residente. CHASE_LOCAL_ENGINE_EAGER=1 restaura el arranque
+	// inmediato. La reserva offline (M-315) sigue la misma regla.
+	if v := os.Getenv("CHASE_LOCAL_ENGINE_EAGER"); v == "1" || v == "true" {
+		if stopEngine, err := localmodel.MaybeStartFromEnv(); err != nil {
+			fmt.Fprintln(os.Stderr, "modelo local:", err)
+		} else if stopEngine != nil {
+			stopEngines = append(stopEngines, stopEngine)
+		}
+		if stopReserve, err := localmodel.MaybeStartOfflineReserve(); err != nil {
+			fmt.Fprintln(os.Stderr, "reserva offline:", err)
+		} else if stopReserve != nil {
+			stopEngines = append(stopEngines, stopReserve)
+		}
 	}
 	// Modos sin su propio manejo de señal (one-shot, chat, agent
 	// JSONL): SIGINT/SIGTERM también mata los motores locales.
 	// API/desktop/Telegram/scheduler ya cierran con
 	// contexto y vuelven por el defer de arriba.
-	if !*tg && !*wa && !*sched && mode != "api" && mode != "desktop" && mode != "escritorio" {
+	if !*tg && !*wa && !*sched && !*daemonFlag && mode != "daemon" && mode != "demonio" && mode != "api" && mode != "desktop" && mode != "escritorio" {
 		sigCh := make(chan os.Signal, 1)
 		signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 		go func() {
@@ -588,27 +603,27 @@ func main() {
 		fmt.Println(agent.FormatUsageReport(rep, ulang))
 		return
 	}
+	if mode == "daemon" || mode == "demonio" || *daemonFlag {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := runDaemon(ctx, a, *ledgerPath, *daemonChannels); err != nil {
+			fmt.Fprintln(os.Stderr, "daemon:", err)
+			exit(2)
+		}
+		return
+	}
 	if *sched {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		fmt.Println("chase scheduler: trabajos allowlist, sin shell, presupuesto y log activos")
-		tick := time.NewTicker(30 * time.Second)
-		defer tick.Stop()
-		for {
-			for _, line := range a.RunDue(ctx, time.Now()) {
-				fmt.Println(line)
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-			}
-		}
+		go a.WatchIdle(ctx)
+		_ = runScheduler(ctx, a)
+		return
 	}
 	if *wa {
 		ch := whatsapp.New(whatsapp.FromEnv(), a)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		go a.WatchIdle(ctx)
 		if err := ch.Run(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "whatsapp:", err)
 			exit(2)
@@ -620,6 +635,7 @@ func main() {
 		bot := telegram.New(telegram.FromEnv(offset), a)
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
+		go a.WatchIdle(ctx)
 		if err := bot.Run(ctx); err != nil {
 			fmt.Fprintln(os.Stderr, "telegram:", err)
 			exit(2)
@@ -638,14 +654,22 @@ func main() {
 	if mode == "api" {
 		// OpenAI-compatible API server (CHASE_API_ADDR,
 		// CHASE_AGENT_API_TOKEN). No browser, no desktop UI open.
-		if err := desktop.New(a).RunAPI(""); err != nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		go a.WatchIdle(ctx)
+		err := desktop.New(a).RunAPIContext(ctx, "")
+		cancel()
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "api:", err)
 			exit(1)
 		}
 		return
 	}
 	if mode == "desktop" || mode == "escritorio" {
-		if err := desktop.New(a).Run(os.Getenv("CHASE_DESKTOP_NO_OPEN") == ""); err != nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		go a.WatchIdle(ctx)
+		err := desktop.New(a).RunContext(ctx, os.Getenv("CHASE_DESKTOP_NO_OPEN") == "")
+		cancel()
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "desktop:", err)
 			exit(1)
 		}
@@ -656,8 +680,14 @@ func main() {
 		// Piped stdin is ONE whole prompt, however long:
 		// `chase < prompt.txt` eats it complete, no line cuts.
 		if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice == 0 {
-			if data, err := io.ReadAll(os.Stdin); err == nil {
+			// Techo declarado de entrada (0.38): stdin ya no se
+			// lee sin cota; el corte se declara al dueño y al modelo.
+			if data, truncated, err := ramguard.ReadCapped(os.Stdin, ramguard.InputCapBytes(nil)); err == nil {
 				msg = strings.TrimSpace(string(data))
+				if truncated {
+					fmt.Fprintln(os.Stderr, "chase: entrada recortada por techo de memoria declarado (CHASE_MAX_INPUT_MIB)")
+					msg += "\n\n[entrada recortada por techo de memoria declarado: falta el final]"
+				}
 			}
 		}
 	}
@@ -692,7 +722,7 @@ func runTerminalChat(a *agent.Agent, strong bool) {
 		fmt.Println("   Exit: exit · Desktop: chase desktop · Update: /update · Frequent asks cost 0 tokens.")
 	}
 	sc := bufio.NewScanner(os.Stdin)
-	sc.Buffer(make([]byte, 64*1024), 128<<20) // línea/prompt larguísimo sin corte
+	sc.Buffer(make([]byte, 64*1024), int(ramguard.InputCapBytes(nil))) // techo declarado CHASE_MAX_INPUT_MIB (defecto 16 MiB)
 	for {
 		fmt.Print("\ntú> ")
 		if !sc.Scan() {

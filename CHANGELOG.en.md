@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.38] — jcode RAM adoption reconciled onto 0.37: single daemon and heap that returns
+
+Reconciliation of the RAM adoption (born on 0.30 as another "0.31") onto the complete 0.37 tree, losing no front: waves 5-9, commands, management, tools, bare /model and the Excel live alongside the eight memory techniques. Single multi-channel daemon (`chase daemon`, `deploy/chase-daemon.service` unit) over one shared agent and cerebro, atomic cerebro with debounced refresh, soft `GOMEMLIMIT` on server/desktop too (512 MiB floor, 1/8 of RAM, 1 GiB ceiling; the owner's wins) with `FreeOSMemory` after peaks and idle, idle hibernation of derived caches, copy-free immutables in the tool loop, declared input/output ceilings at the source, lazy skills/catalog/local engine, and a reproducible PSS benchmark gated in CI. Measured (0.30 baseline vs the adoption): post-table PSS for 200k×8 from 351,092 to 36,516 KiB (−89.6%); daemon 24,632 KiB vs 34,960 KiB for two processes (−29.5%); idle with 200 skills from 39,724 to 30,224 KiB (−23.9%); the table peak does not drop, by design, so work is not punished. The daemon is not activated in production in this version. Installers and ISO await the owner's word, untouched. Note: [docs/version-0.38.en.md](docs/version-0.38.en.md)
+
 ## [0.37] — Reconciled tree: waves 5-9, commands, management, tools, bare /model and Excel in one main
 
 Single coordinated repair: parallel fronts uploaded from stale bases and main lost waves 5-9 twice. The full tree is restored on the current HEAD without losing any front and the version grows coherently (two fronts had published as "0.36"). Includes the 0.33 red-CI fixes: management race across clones, memory hijacking the swarm, help missing the swarm section, and the battery against live network. Installers and ISO await the owner's word. Note: [docs/version-0.37.en.md](docs/version-0.37.en.md)

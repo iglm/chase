@@ -940,7 +940,7 @@ func (s *Server) habilidadVer(w http.ResponseWriter, r *http.Request) {
 		if fold(sk.Name) == name {
 			writeJSON(w, map[string]any{"name": sk.Name, "description": sk.Description,
 				"trigger": sk.Trigger,
-				"body":    truncRunes(memory.RedactSecrets(sk.Body), 12000)})
+				"body":    truncRunes(memory.RedactSecrets(sk.BodyCapped(12000)), 12000)}) // cuerpo bajo demanda (0.38)
 			return
 		}
 	}

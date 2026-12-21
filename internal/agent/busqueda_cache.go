@@ -461,6 +461,18 @@ func (c *BusquedaCache) Invalidar(consulta string, clase ClaseEvidencia) {
 }
 
 // Estadisticas devuelve una foto de los conteos de auditoría.
+// Vaciar suelta la evidencia cacheada (hibernación idle 0.38);
+// los circuitos de proveedor se conservan: son estado de
+// protección, no caché derivada.
+func (c *BusquedaCache) Vaciar() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := len(c.positivas) + len(c.negativas)
+	c.positivas = make(map[string]*entradaPositiva)
+	c.negativas = make(map[string]*entradaNegativa)
+	return n
+}
+
 func (c *BusquedaCache) Estadisticas() EstadisticasBusquedaCache {
 	c.mu.Lock()
 	defer c.mu.Unlock()

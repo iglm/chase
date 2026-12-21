@@ -15,10 +15,20 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.37** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.37.md](version-0.37.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.37"`); esta página debe
+- **Versión del código 0.38** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.38.md](version-0.38.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.38"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
+- **Adopción RAM de jcode (0.38), reconciliada sobre la 0.37 sin perder frentes**:
+  daemon único multi-canal (`chase daemon`, `deploy/chase-daemon.service`; **no
+  activado en producción** en esta versión, los modos de siempre siguen), cerebro
+  atómico con refresco debounce, límite blando `GOMEMLIMIT` con `FreeOSMemory`
+  tras picos e idle, hibernación idle de cachés derivadas, inmutables sin copiar
+  en el bucle de herramientas, límites declarados en origen, skills/catálogo/motor
+  local perezosos y benchmark PSS con compuerta en CI. Medido contra la base 0.30:
+  PSS post tabla 200k×8 351.092 → 36.516 KiB (−89,6 %); daemon −29,5 % frente a
+  dos procesos; reposo con 200 skills −23,9 %; el pico no baja, por diseño.
+  Instaladores e ISO en espera de la palabra del dueño, sin tocar.
 - **Un solo binario en Go, biblioteca estándar más una única
   dependencia propia versionada** (`github.com/iglm/lectura-web-universal`
   en `go.mod`), sin Python. En Android el mismo binario va embebido en el APK

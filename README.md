@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.38 — daemon único y RAM que vuelve
+
+La adopción RAM de jcode, reconciliada sobre la 0.37 sin perder ningún frente: `chase daemon` corre telegram, scheduler, WhatsApp y API/desktop en **un solo proceso** con un agente y un cerebro compartidos (los modos de siempre siguen igual; el daemon no se activa en producción en esta versión). Límite blando de memoria generoso también en servidor, heap devuelto al sistema tras tablas pesadas e inactividad, hibernación idle de cachés, skills y motor local bajo demanda, y techos de entrada declarados. Medido: PSS post tabla 200k×8 de 351.092 a 36.516 KiB (−89,6 %); el pico no baja, por diseño. Detalle: [docs/version-0.38.md](docs/version-0.38.md). Instaladores e ISO en espera de la palabra del dueño.
+
 ## 🚀 Novedades 0.37 — árbol reconciliado, ningún frente perdido
 
 Reparación coordinada única: oleadas 5-9, comandos 0.34, gestión, herramientas locales con descubrimiento sin modelo, /model con número pelado y Excel de precios con HTTP 400 reparado conviven en un solo main, con las reparaciones del CI rojo 0.33 (race de gestión, memoria que secuestraba el enjambre, ayuda sin swarm, batería contra red viva). Detalle: [docs/version-0.37.md](docs/version-0.37.md). Instaladores e ISO en espera de la palabra del dueño.

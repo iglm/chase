@@ -2,6 +2,7 @@ package session
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -177,5 +178,33 @@ func TestContextKeepsNewestTurnAndArtifacts(t *testing.T) {
 	}
 	if !strings.Contains(ctx, "enlace=https://example.com/guia") {
 		t.Fatalf("artefactos amputados:\n%s", ctx)
+	}
+}
+
+// Hibernación 0.38: se suelta la copia en RAM; lo canónico
+// (incluido el documento del hilo) vuelve de sessions.json.
+func TestHibernateSueltaRAMYRecargaDeDisco(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	s := New(path)
+	s.Record("telegram:1", "hola chase", "hola dueño", "deterministic")
+	s.SetDocument("telegram:1", "indicadores.csv", "Lucas Mateo,95 hectareas")
+	if n := s.Hibernate(); n != 1 {
+		t.Fatalf("hibernate soltó %d sesiones, quiero 1", n)
+	}
+	if len(s.sessions) != 0 {
+		t.Fatal("la copia en RAM debió soltarse")
+	}
+	got := s.Get("telegram:1")
+	if got == nil || len(got.Turns) != 1 {
+		t.Fatalf("la sesión no volvió de disco: %+v", got)
+	}
+	if got.LastArtifacts.DocumentText != "Lucas Mateo,95 hectareas" {
+		t.Fatalf("el documento canónico se perdió: %+v", got.LastArtifacts)
+	}
+	// Sin archivo, RAM es lo canónico: no se suelta nada.
+	mem := New("")
+	mem.Record("x:1", "hola", "respuesta", "deterministic")
+	if n := mem.Hibernate(); n != 0 || mem.Get("x:1") == nil {
+		t.Fatal("store en memoria no debe hibernar")
 	}
 }

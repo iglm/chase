@@ -24,6 +24,7 @@ package tools
 import (
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // Risk clasifica el daño posible si la herramienta se dispara
@@ -287,11 +288,51 @@ var specOverrides = map[string]specOverride{
 	},
 }
 
+// registryCache se construye una vez (0.38): el registro es dato
+// inmutable del programa; reconstruirlo entero para buscar una
+// Spec era basura repetida en procesos longevos.
+var (
+	registryOnce  sync.Once
+	registryCache []Spec
+	registryIndex map[string]int // fold(nombre|alias) -> posición
+)
+
+func buildRegistryOnce() {
+	registryCache = buildRegistry()
+	registryIndex = make(map[string]int, len(registryCache)*2)
+	for i, sp := range registryCache {
+		if _, dup := registryIndex[fold(sp.Name)]; !dup {
+			registryIndex[fold(sp.Name)] = i
+		}
+		for _, a := range sp.Aliases {
+			if _, dup := registryIndex[fold(a)]; !dup {
+				registryIndex[fold(a)] = i
+			}
+		}
+	}
+}
+
 // Registry devuelve el registro único: una Spec por herramienta
-// del catálogo, en orden de catálogo, copia fresca en cada
-// llamada. Es la fuente para slots/precondiciones/costo/riesgo
-// de cualquier compuerta (router, enjambre, fallback).
+// del catálogo, en orden de catálogo, construido una vez y
+// cacheado; cada llamada devuelve copia con slices propias. Es
+// la fuente para slots/precondiciones/costo/riesgo de cualquier
+// compuerta (router, enjambre, fallback).
 func Registry() []Spec {
+	registryOnce.Do(buildRegistryOnce)
+	out := make([]Spec, len(registryCache))
+	for i, sp := range registryCache {
+		sp.Aliases = append([]string(nil), sp.Aliases...)
+		sp.Slots = append([]Slot(nil), sp.Slots...)
+		sp.Preconditions = append([]string(nil), sp.Preconditions...)
+		sp.Equivalents = append([]string(nil), sp.Equivalents...)
+		sp.Positive = append([]string(nil), sp.Positive...)
+		sp.Negative = append([]string(nil), sp.Negative...)
+		out[i] = sp
+	}
+	return out
+}
+
+func buildRegistry() []Spec {
 	cat := Catalog()
 	out := make([]Spec, 0, len(cat))
 	for _, t := range cat {
@@ -356,16 +397,16 @@ func Registry() []Spec {
 // RegistrySpec busca por nombre o alias (sin acentos ni
 // mayúsculas). ok=false si no está en el registro único.
 func RegistrySpec(name string) (Spec, bool) {
-	want := fold(strings.TrimSpace(name))
-	for _, s := range Registry() {
-		if fold(s.Name) == want {
-			return s, true
-		}
-		for _, a := range s.Aliases {
-			if fold(a) == want {
-				return s, true
-			}
-		}
+	registryOnce.Do(buildRegistryOnce)
+	if i, ok := registryIndex[fold(strings.TrimSpace(name))]; ok {
+		sp := registryCache[i]
+		sp.Aliases = append([]string(nil), sp.Aliases...)
+		sp.Slots = append([]Slot(nil), sp.Slots...)
+		sp.Preconditions = append([]string(nil), sp.Preconditions...)
+		sp.Equivalents = append([]string(nil), sp.Equivalents...)
+		sp.Positive = append([]string(nil), sp.Positive...)
+		sp.Negative = append([]string(nil), sp.Negative...)
+		return sp, true
 	}
 	return Spec{}, false
 }

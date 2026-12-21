@@ -594,7 +594,7 @@ func (ch *Channel) Handler() http.Handler {
 // public exposure is a deliberate reverse-proxy step, never a default.
 func (ch *Channel) Run(ctx context.Context) error {
 	ch.avisarReinicio()
-	srv := &http.Server{Addr: ch.cfg.Addr, Handler: ch.Handler()}
+	srv := &http.Server{Addr: ch.cfg.Addr, Handler: ch.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() { <-ctx.Done(); _ = srv.Close() }()
 	ch.log.Printf("escuchando en %s, allowlist=%d numeros", ch.cfg.Addr, len(ch.cfg.AllowedNumbers))
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {

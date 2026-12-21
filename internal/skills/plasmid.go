@@ -58,7 +58,7 @@ func LoadWithReport(cerebro string) ([]Skill, LoadReport) {
 		mb, merr := os.ReadFile(manifestPath)
 		if merr != nil {
 			rep.Local++
-			out = append(out, Parse(string(b), e.Name(), path))
+			out = append(out, ParseIndex(string(b), e.Name(), path))
 			continue
 		}
 		var p microbe.Plasmid
@@ -71,7 +71,7 @@ func LoadWithReport(cerebro string) ([]Skill, LoadReport) {
 			continue
 		}
 		rep.Accepted = append(rep.Accepted, p.Name+" "+p.Version)
-		out = append(out, Parse(string(b), e.Name(), path))
+		out = append(out, ParseIndex(string(b), e.Name(), path))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	sort.Strings(rep.Accepted)

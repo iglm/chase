@@ -15,10 +15,12 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"io"
 	"strings"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/ramguard"
 )
 
 type agentIn struct {
@@ -39,7 +41,7 @@ type agentOut struct {
 
 func runAgentJSONL(a *agent.Agent, strong bool, in io.Reader, out io.Writer) error {
 	sc := bufio.NewScanner(in)
-	sc.Buffer(make([]byte, 64*1024), 128<<20) // prompt larguísimo sin corte
+	sc.Buffer(make([]byte, 64*1024), int(ramguard.InputCapBytes(nil))) // techo declarado CHASE_MAX_INPUT_MIB
 	enc := json.NewEncoder(out)
 	flush := func() {
 		if f, ok := out.(interface{ Flush() error }); ok {
@@ -89,5 +91,11 @@ func runAgentJSONL(a *agent.Agent, strong bool, in io.Reader, out io.Writer) err
 		})
 		flush()
 	}
-	return sc.Err()
+	if err := sc.Err(); err != nil {
+		if err == bufio.ErrTooLong {
+			return fmt.Errorf("línea demasiado grande: techo de entrada declarado (CHASE_MAX_INPUT_MIB, defecto 16 MiB)")
+		}
+		return err
+	}
+	return nil
 }

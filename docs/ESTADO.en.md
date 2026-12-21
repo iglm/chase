@@ -15,10 +15,20 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.37** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.37.en.md](version-0.37.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.37"`); this page must match that value, and
+- **Code version 0.38** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.38.en.md](version-0.38.en.md). The version lives in `internal/buildinfo`
+  (`Version = "0.38"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
+- **jcode RAM adoption (0.38), reconciled onto 0.37 losing no front**: single
+  multi-channel daemon (`chase daemon`, `deploy/chase-daemon.service`; **not
+  activated in production** in this version, the classic modes stay), atomic
+  cerebro with debounced refresh, soft `GOMEMLIMIT` with `FreeOSMemory` after
+  peaks and idle, idle hibernation of derived caches, copy-free immutables in
+  the tool loop, declared ceilings at the source, lazy skills/catalog/local
+  engine, and a PSS benchmark gated in CI. Measured against the 0.30 baseline:
+  post-table PSS for 200k×8 351,092 → 36,516 KiB (−89.6%); daemon −29.5% vs two
+  processes; idle with 200 skills −23.9%; the peak does not drop, by design.
+  Installers and ISO await the owner's word, untouched.
 - **A single Go binary, standard library plus one versioned
   dependency of the author's own** (`github.com/iglm/lectura-web-universal`
   in `go.mod`), no Python. On Android the same binary is embedded in the APK as

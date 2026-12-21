@@ -42,6 +42,7 @@ import (
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/plan"
 	"github.com/iglm/chase/internal/project"
+	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/remind"
 	"github.com/iglm/chase/internal/router"
 	"github.com/iglm/chase/internal/schedule"
@@ -115,9 +116,10 @@ type Agent struct {
 	modeloFalloLocal  bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
 	qualityRetry      bool // puerta de calidad ya reencaminó este turno una vez
 	currentSession    *session.Session
-	prefijoCache      *prefijoHolder // cosecha jcode: prefijo estable entre turnos
-	pendingThoughts   []string       // líneas para el bloque Pensamientos de este turno
-	pendingFiles      []ReplyFile    // archivos generados en el turno (Excel real) para adjuntar
+	prefijoCache      *prefijoHolder   // cosecha jcode: prefijo estable entre turnos
+	actividad         *actividadHolder // actividad/idle compartida por clones (ram.go)
+	pendingThoughts   []string         // líneas para el bloque Pensamientos de este turno
+	pendingFiles      []ReplyFile      // archivos generados en el turno (Excel real) para adjuntar
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
 	// revés). already=true si ya respondía en esa dirección.
@@ -193,7 +195,19 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
 	}}
+	if a.Client != nil {
+		// Motor local perezoso (0.38): arranca en la primera
+		// llamada real al modelo, no residente desde el boot.
+		a.Client.EnsureLocal = a.ensureLocalEngines
+	}
 	a.Skills, a.SkillsReport = skills.LoadWithReport(cerebro)
+	if len(a.Skills) >= 20 {
+		// Lazy skills (0.38): bodies were read transiently to
+		// parse frontmatter and dropped; return that heap now
+		// or the arena stays resident and lazy saves nothing
+		// (measured: 200 skills, reposo igual o peor sin esto).
+		ramguard.ReleaseNow(false)
+	}
 	a.wireRouterInfo()
 	a.ensureShared() // reserva sembrada desde el ledger, una sola vez
 	return a, nil
@@ -652,6 +666,10 @@ func (a *Agent) ensureShared() {
 			a.auditChain = chain
 		}
 	}
+	if a.actividad == nil {
+		a.actividad = &actividadHolder{}
+		a.actividad.tocar()
+	}
 	if a.docsFilita == nil {
 		// Una sola filita de documentos para todos los clones: el
 		// hash de idempotencia y el estado final se ven igual en
@@ -766,6 +784,17 @@ func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat 
 		a.confirmID = identidadDesdeID(chat)
 		defer func() { a.confirmID = prevConfirmID }()
 	}
+	a.ensureShared()
+	a.actividad.tocar()
+	a.actividad.enCurso.Add(1)
+	defer func() {
+		a.actividad.enCurso.Add(-1)
+		a.actividad.tocar()
+		// Pico pesado (tabla/herramienta): devolver el heap al
+		// sistema al cerrar el turno; la línea base 0.30 lo
+		// dejaba en el pico indefinidamente (~341 MiB).
+		ramguard.ReleaseIfHeapIdleAbove(ramguard.HeavyPeakThreshold)
+	}()
 	a.currentSession = sess
 	defer func() { a.currentSession = nil }()
 	a.turnDepth++

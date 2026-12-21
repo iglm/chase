@@ -396,6 +396,23 @@ func (s *Store) Get(id string) *Session {
 	return &cp
 }
 
+// Hibernate drops the in-memory copy of every session (idle
+// hibernation, 0.38). The canonical state is sessions.json on
+// disk — Get/List reload it on next use, including the thread
+// document text — so nothing is lost. A memory-only store
+// (path="") keeps everything: there RAM IS the canonical copy.
+// Returns how many sessions were dropped from RAM.
+func (s *Store) Hibernate() int {
+	if s == nil || s.path == "" {
+		return 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := len(s.sessions)
+	s.sessions = map[string]*Session{}
+	return n
+}
+
 // List returns copies of every live session, most recently updated
 // first. It re-reads the file first so chats recorded by another
 // Chase process (Telegram, WhatsApp, terminal) show up in lists
