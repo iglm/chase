@@ -1,0 +1,8 @@
+level	page_num	block_num	par_num	line_num	word_num	left	top	width	height	conf	text
+1	1	0	0	0	0	0	0	1700	2200	-1	
+2	1	1	0	0	0	100	100	800	60	-1	
+5	1	1	1	1	1	100	100	120	40	96.5	Fertilizante
+5	1	1	1	1	2	240	100	80	40	91.0	urea
+5	1	1	1	1	3	340	100	60	40	45.2	25
+5	1	1	1	2	1	100	160	90	40	88.0	kg/ha
+5	1	1	1	2	2	210	160	140	40	-1	

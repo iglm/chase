@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+<title>Revista Agronómica</title><link>https://example.org/</link>
+<description>Novedades del sector cafetero</description>
+<item><title>Roya: nuevo umbral</title><link>https://example.org/roya</link>
+<description>Umbral actualizado para zonas altas.</description>
+<content:encoded>&lt;p&gt;Texto completo&lt;/p&gt;</content:encoded>
+<guid>roya-2026-01</guid><dc:creator>Equipo Editorial</dc:creator>
+<pubDate>Mon, 02 Nov 2026 08:00:00 -0500</pubDate>
+<category>café</category><category>sanidad</category></item>
+<item><title>Precios del café</title><link>https://example.org/precios</link>
+<description>Resumen semanal de precios.</description><guid>precios-2026-02</guid>
+<pubDate>Tue, 03 Nov 2026 09:30:00 -0500</pubDate><category>mercado</category></item>
+</channel></rss>

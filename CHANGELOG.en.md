@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.30] — Waves 2, 3 and 4: 117 capabilities from Python to native Go
+
+Documents, text/web, NLP/citations, network, formats, field, media/utilities, light ML, optimization and 15 new field/editorial capabilities, standard-library Go with parity against Python, wired as model tools and family dispatch (127 entries, 246 names). README rewritten in 10 languages. Installers and ISO await the owner's word. Note: [docs/version-0.30.en.md](docs/version-0.30.en.md)
+
 ## [0.29] — Data science without a model too: the fallback claims before degraded mode
 
 Root fix for the live failure of 2026-12-20: with a model-less brain, "haz una prueba t: A: 10 12 11 13; B: 14 15 13 16" degraded at 0 tokens because the no-model branch in `answerInner` cut to declared degraded mode before reaching `cienciaDatosAnswer` in the cascade, even though the deterministic fallback already claimed in unit tests. Now, with no model or in degraded mode (reserve exhausted or local failure), the closed data-science fallback —explicit verb with complete data— claims before degraded mode; with a healthy model, model-first and `templateAllowed` rule untouched, and chat, opinion and verb-without-data are still not hijacked. Regression through the full door (`Answer` with no client) with the exact phrase and negatives. Note: [docs/version-0.29.md](docs/version-0.29.md)

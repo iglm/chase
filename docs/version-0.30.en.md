@@ -1,0 +1,3 @@
+# Chase 0.30 — waves 2, 3 and 4 + new capabilities
+
+117 capabilities harvested from Python packages into native Go (102 evaluated + 15 new field/editorial ones) across 12 internal modules, standard library only, no cgo, no new dependencies, parity-tested against Python. Fully wired: model tools, explicit family dispatch and 10 new catalog entries (127 entries, 246 callable names). Wasm/wazero only where pertinent with a signed mature engine; none verified in this wave and native Go was objectively better, declared. README rewritten from scratch in 10 languages. 0.30 installers and ISO await the owner's word; server deployed on 0.30.

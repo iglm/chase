@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.30] — Oleadas 2, 3 y 4: 117 capacidades de Python a Go nativo
+
+Documentos, texto/web, NLP/citas, red, formatos, campo, media/utilidades, aprendizaje ligero, optimización y 15 capacidades nuevas de campo/editorial, en Go solo biblioteca estándar con paridad contra Python, cableadas como herramientas del modelo y despacho por familia (127 entradas, 246 nombres). README rehecho en 10 idiomas. Instaladores e ISO en espera de la palabra del dueño. Nota: [docs/version-0.30.md](docs/version-0.30.md)
+
 ## [0.29] — Ciencia de datos también sin modelo: el respaldo reclama antes del degradado
 
 Reparación de raíz del fallo vivo del 2026-12-20: con cerebro sin modelo, «haz una prueba t: A: 10 12 11 13; B: 14 15 13 16» degradaba a 0 tokens porque la rama sin modelo de `answerInner` cortaba hacia el degradado declarado antes de llegar a `cienciaDatosAnswer` en la cascada, pese a que el respaldo determinista ya reclamaba en prueba unitaria. Ahora, sin modelo o en degradado (reserva agotada o fallo local), el respaldo cerrado de ciencia de datos —verbo explícito con datos completos— reclama antes del degradado; con modelo sano, modelo-primero y `templateAllowed` mandan intactos, y la charla, la opinión y el verbo sin datos siguen sin secuestrarse. Regresión por la puerta completa (`Answer` sin cliente) con la frase exacta y negativos. Nota: [docs/version-0.29.md](docs/version-0.29.md)

@@ -1,0 +1,32 @@
+{
+ "origen_xlsx": "openpyxl",
+ "origen_docx": "python-docx",
+ "pdf_paginas": 2,
+ "pdf_texto_pagina1": "Café de Sevilla, Valle\nRendimiento del lote Río Pijao\nSegunda línea ¡con signos!\nTercera línea",
+ "pdf_texto_pagina2": "Anexo: dosis 25 kg/ha de urea",
+ "xlsx_hojas": [
+  "Costos",
+  "Notas"
+ ],
+ "xlsx_costos_filas": 3,
+ "xlsx_b2": 25,
+ "xlsx_c3": 2100,
+ "xlsx_formula_b4": "SUM(B2:B3)",
+ "docx_titulo": "Informe del lote Río Pijao",
+ "docx_tabla": [
+  [
+   "Insumo",
+   "Dosis"
+  ],
+  [
+   "Urea",
+   "25 kg/ha"
+  ]
+ ],
+ "pptx_diapositivas": 2,
+ "pptx_primera_titulo": "Charla de poda",
+ "pptx_primera_vinetas": 3,
+ "ocr_palabras": 4,
+ "ocr_texto": "Fertilizante urea 25\nkg/ha",
+ "ocr_ancho": 1700
+}

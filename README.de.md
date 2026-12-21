@@ -4,17 +4,18 @@
 
 # 🐶 Chase
 
-### Der leichte persönliche Agent, der mit den Händen arbeitet und den Mund nur ausgibt, wenn nötig
+### Der leichte persönliche Agent, der mit den Händen arbeitet und den Mund nur benutzt, wenn es nötig ist
 
-**[⬇️ Installieren](#-chase-installieren--ein-einziger-befehl)** ·
+**[⬇️ Installieren](#-instalar-chase--un-solo-comando)** ·
 [Releases](https://github.com/iglm/chase/releases) ·
 [Anbieter](docs/proveedores.md) ·
 [Technologien des Autors](docs/tecnologias-del-autor.md) ·
-[Stand](docs/ESTADO.md) ·
-[Filita](docs/filita.md) · [Intelligente Warteschlange](docs/cola-inteligente.md) · [Bakterielles Design](docs/diseno-bacteriano.md) ·
-[🎬 Tutorial-Videos](docs/videos-tutoriales.md)
+[Status](docs/ESTADO.md) ·
+[Kleine Warteschlange](docs/filita.md) · [Intelligente Warteschlange](docs/cola-inteligente.md) · [Bakterielles Design](docs/diseno-bacteriano.md) ·
+[📱 Termux-Experte](docs/termux-experto.md) · [🖥️ Experte auf allen Plattformen](docs/plataformas-experto.md) ·
+[🎬 Tutorialvideos](docs/videos-tutoriales.md)
 
-**Autor: Lucas Mateo Tabares Franco · MIT-Lizenz · Go · Ein einziges Binary**
+**Autor: Lucas Mateo Tabares Franco · MIT-Lizenz · Go · Eine einzige Binärdatei**
 
 [![Release](https://img.shields.io/github/v/release/iglm/chase?label=release&color=84cc16)](https://github.com/iglm/chase/releases/latest)
 [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml)
@@ -24,7 +25,9 @@
 
 ![Chase, der echte Shih Tzu von Lucas Mateo Tabares Franco](docs/assets/hero-chase.webp)
 
-*Chase trägt den Namen von Lucas' Shih Tzu: klein, treu und immer aufmerksam. Er bellt nicht für alles. Zuerst schaut er, rechnet, sucht in seinem Gedächtnis… und nur wenn nötig, spricht er mit dem Modell.*
+*Chase ist nach Lucas' Shih Tzu benannt: klein, treu und
+immer aufmerksam. Er bellt nicht wegen allem. Zuerst schaut er, rechnet,
+sucht in seinem Gedächtnis… und nur wenn nötig spricht er mit dem Modell.*
 
 </div>
 
@@ -32,7 +35,8 @@
 
 ## ⬇️ Chase installieren — ein einziger Befehl
 
-**Kopieren, einfügen, Enter. Keine komplizierten URLs, nichts kompilieren.** Danach öffnet sich die geführte Einrichtung von selbst; danach nur `chase`.
+**Kopieren, einfügen, Enter. Keine komplizierten URLs, nichts zu kompilieren.**
+Am Ende öffnet sich die geführte Einrichtung von selbst; danach nur `chase`.
 
 </div>
 
@@ -56,308 +60,107 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — direktes APK
 
-**Android: [⬇️ Chase.apk herunterladen](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** — APK mit dem stabilen Chase-Schlüssel signiert; auf dem Telefon öffnen und Browser-Installationen erlauben, falls Android fragt.
+**Android: [⬇️ Chase.apk herunterladen](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** — APK, signiert mit dem stabilen Chase-Schlüssel; öffne es auf deinem Telefon und erlaube die Installation aus dem Browser, wenn Android danach fragt.
 · Alle Plattformen und Versionen:
 [Releases](https://github.com/iglm/chase/releases)
 
-### 📦 Installer direkt herunterladen (ohne Befehle)
+### 📦 Installationsprogramme direkt herunterladen (ohne Befehle)
 
 | Dein Gerät | Herunterladen | Was du tust |
 |---|---|---|
 | 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip)** | Entpacken und `chase.exe setup` ausführen; dann `chase.exe` |
-| 🤖 Android (Telefon) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Herunterladen, Datei öffnen und installieren; ein altes Chase-APK zuerst deinstallieren |
-| 💾 Portabler USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Auf dem USB entpacken, Telegram/Desktop-Starter öffnen; Anleitung: [docs/usb-portable.md](docs/usb-portable.md) |
-| 🐶 USB-Mini-Betriebssystem | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Startet einen x86_64-PC vom USB mit minimalem Alpine und Chase auf der Konsole; Anleitung: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
+| 🤖 Android (Telefon) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/latest/download/Chase.apk)** | Herunterladen, Datei öffnen und installieren; wenn du ein altes Chase-APK hattest, deinstalliere es zuerst |
+| 💾 Tragbares USB | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/latest/download/chase-usb-portable.zip)** | Auf dem USB entpacken, den Telegram/Desktop-Starter öffnen; Anleitung: [docs/usb-portable.md](docs/usb-portable.md) |
+| 🐶 USB-Mini-Betriebssystem | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/latest/download/chaseusb.apkovl.tar.gz)** | Einen x86_64-PC von USB mit minimalem Alpine und Chase in der Konsole starten; Anleitung: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
 | 🐧 Linux PC/Server | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-amd64.deb)** | Entpacken (oder `sudo apt install ./chase-linux-amd64.deb`) und `chase setup` |
 | 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-arm64.tar.gz)** | Entpacken und `./chase setup` |
 | 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-macos-amd64.tar.gz)** | Entpacken und `./chase setup` |
-| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | In Termux entpacken und `chase setup` |
-| 🐧 Linux ARM64 / Raspberry Pi 64-bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.deb)** | Entpacken oder `.deb` installieren und `chase setup` |
+| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-termux-android-arm64.tar.gz)** | Oder ein kurzer Befehl in Termux: `curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh \| sh`, dein erster Erfolg ist das Nur-Lese-Audit `chase plataforma` (Alias `chase termux`, seit 0.01) und dann `chase setup`; Anleitung: [docs/termux-experto.md](docs/termux-experto.md) · [alle Plattformen](docs/plataformas-experto.md) |
+| 📱 iPhone (PWA) | Kein Store: Safari → Teilen → Zum Home-Bildschirm | Anleitung: [docs/pwa-iphone.md](docs/pwa-iphone.md) |
+| 🐧 Linux ARM64 / Raspberry Pi 64-Bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/latest/download/chase-linux-arm64.deb)** | Entpacken oder das `.deb` installieren und `chase setup` |
 | 🐧 Linux ARMv7 / ARMv6 / 386 | **[ARMv7](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv7.tar.gz)** · **[ARMv6](https://github.com/iglm/chase/releases/latest/download/chase-linux-armv6.tar.gz)** · **[386](https://github.com/iglm/chase/releases/latest/download/chase-linux-386.tar.gz)** | Alte Geräte und kleine Boards |
-| 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz)** | Server und spezielle Architekturen |
-| 🔐 Download verifizieren | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt)** | Vergleiche das SHA-256 deiner Datei |
-| 🗂️ Alle Versionen | **[Releases](https://github.com/iglm/chase/releases)** | Vollständige Installer-Historie |
+| 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/latest/download/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/latest/download/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/latest/download/chase-linux-s390x.tar.gz)** | Server und besondere Architekturen |
+| 🔐 Download prüfen | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt)** | Vergleiche die SHA-256 deiner Datei |
+| 🗂️ Alle Versionen | **[Releases](https://github.com/iglm/chase/releases)** | Vollständige Installationsgeschichte |
 
-> Du hast Chase schon installiert: lade nichts herunter, schreibe **`/update`** im Chat und er steigt allein zur neuesten stabilen Version auf.
+> Du hast Chase schon installiert: lade nichts herunter, schreibe **`/update`**
+> im Chat, und er steigt allein auf die neueste stabile Version.
 
 <div align="center">
 
 Am Ende, auf jedem System:
 
-**Die geführte Einrichtung öffnet sich beim Installieren von selbst**: kurzer Schritt-1-Bildschirm mit OpenRouter, MODELO LOCAL RECOMENDADO POR CHASE nach deinem RAM, vorkonfiguriertem 7API, geführtem Custom und allen Anbietern hinter „alle sehen“ → **`chase`** öffnet den Chat · **`chase desktop`** den Desktop. Telegram und sind optional, niemals Voraussetzung. Einmal installiert, aktualisiert er sich allein mit **`/update`**.
+Die geführte Einrichtung öffnet sich bei der Installation von selbst: kurzer Bildschirm
+mit VON CHASE EMPFOHLENEM LOKALEM MODELL, vorkonfiguriertem 7API,
+OpenRouter und Custom → **`chase`** öffnet den Chat · **`chase desktop`** den für den
+Desktop. Telegram ist optional, niemals Voraussetzung. Vor dem großen Download des lokalen Modells bietet die geführte Einrichtung die Hilfsmodelle nach deinem RAM an.
+Einmal installiert, aktualisiert er sich allein mit **`/update`**.
 
-Detail pro Plattform: [docs/instalacion.md](docs/instalacion.md)
+Detail je Plattform: [docs/instalacion.md](docs/instalacion.md) · Unter Linux erstellt das Installationsprogramm die **Chase**-Verknüpfung in deinem Anwendungsmenü und warnt, wenn `~/.local/bin` in deinem PATH fehlt; deinstallieren: `sh ~/.local/share/chase/uninstall.sh` (behält deine Konfiguration und dein Gehirn).
 
-🎬 **Lieber als Video sehen?** Interaktiver Tutorial-Weg aus 30 Videos, in Lernreihenfolge und mit Übung nach jedem: [Chase von null — Playlist der Tutorial-Videos](docs/videos-tutoriales.md)
+🎬 **Siehst du es lieber im Video?** Interaktiver Tutorialweg aus 30 Videos, in Lernreihenfolge und mit Übung nach jedem: [Chase von null — Tutorialvideo-Playlist](docs/videos-tutoriales.md)
 
 </div>
 
 ---
 
-## 🔓 Keine eigene Zensur: Chase begrenzt legale Inhalte für Erwachsene nicht
-
-**Chase setzt keine eigenen Filter und keine Zensur über legale Inhalte
-für Erwachsene zwischen Erwachsenen.** Das ist die ausdrückliche und
-dauerhafte Entscheidung seines Besitzers Lucas Mateo Tabares Franco:
-Chase begrenzt, predigt und verweigert legale Themen für Erwachsene
-nicht, die Suche behält deine Anfrage genau so, wie du sie geschrieben
-hast, und wenn ein externes Modell sie ablehnt, versucht Chase einen
-anderen Weg, statt die Ablehnung als endgültige Antwort zu liefern. Die
-einzigen Grenzen sind rechtliche und operative: Minderjährige, nicht
-einvernehmliche und illegale Inhalte werden immer abgelehnt, und
-Zerstörerisches oder Folgenreiches verlangt die Bestätigung des
-Besitzers. Diese Politik darf ohne das ausdrückliche Wort des Besitzers
-nicht umgekehrt werden: [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
-
-Aktueller Stand 0.07: die geführte Einrichtung öffnet sich beim
-Installieren von selbst, Schritt 1 ist ein kurzer Bildschirm mit
-OpenRouter, dem von Chase empfohlenen lokalen Modell nach deinem RAM,
-vorkonfiguriertem 7API, geführtem Custom und der vollständigen
-Anbieterliste hinter „alle sehen“; „diagnostica mi celular“ liest dein
-Gerät lokal mit 0 Tokens und gibt ein ehrliches Urteil mit sicherem
-Plan; der Gesprächsfaden bleibt erhalten, ohne Zehntausende Tokens pro
-das APK ist jetzt mit dem stabilen Chase-Schlüssel signiert veröffentlicht (Direktdownload oben), auf Android kannst du es direkt installieren oder weiter Termux oder Telegram nutzen, und
-Termux wurde bereits erfolgreich auf dem echten OPPO Reno 7a des
-Besitzers installiert.
-
----
 
 ## 🧪 Adversarialer Benchmark: 1.000/1.000
 
-Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen das kompilierte Binary: **1.000/1.000 Fälle mit Bezahlmodell (7API) und 1.000/1.000 mit lokalem Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100 Fälle, plus **versteckter Holdout 100/100 auf beiden Engines** und 30/30 schwere Aufgaben (CSV mit 500.001 Zeilen, 200-Seiten-Dokument, 100k-Zeilen-Logs). Wo Go rechnet, sucht oder aggregiert, hält lokal mit bezahlt mit; die Grenze des 1.5B ist lange offene Generierung. Ehrlicher Stand: Linux + Telegram batteriegetestet; ChaseOS in VM validiert, echte Hardware ausstehend. Download: [neueste Release](https://github.com/iglm/chase/releases/latest) (0.25 ausgerollt; neue Serie 0.01–0.29, nur letzte Release).
+Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen die kompilierte Binärdatei: **1.000/1.000 Fälle im bezahlten Modell und 1.000/1.000 im lokalen Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100, versteckter Holdout 100/100 in beiden Engines und 30/30 schwere Aufgaben. Wo Go rechnet, sucht oder aggregiert, gleicht das lokale dem bezahlten. Ehrlicher Status: Linux + Telegram per Batterie getestet; ChaseOS in virtueller Maschine validiert, echte Hardware ausstehend.
 
+## 🚀 Neu in 0.30 — Wellen 2, 3 und 4: 117 neue Fähigkeiten
 
+Ernte von Python-Paketen zu nativem Go, ohne ganze Pakete zu portieren oder einen Python-Interpreter einzubetten: **117 Fähigkeiten** (102 bewertete + 15 neue aus Feld und Redaktion) in 12 internen Modulen, nur Standardbibliothek, kein cgo und keine neuen Abhängigkeiten, jede mit Parität, bewiesen gegen Python als Orakel.
 
+- **Dokumente:** PDF extrahieren/vereinen/teilen/erzeugen, Excel xlsx, Word docx, PowerPoint pptx, OCR-Parsing.
+- **Text und Web:** Markdown→HTML, Frontmatter, sauberer Artikel, RSS/Atom, Spracherkennung, TF-IDF, TextRank, Entitäten, Fernández-Huerta-Lesbarkeit, DOI/ISBN/ORCID/BibTeX.
+- **Netz und Formate:** HTTP mit Wiederholungen, Sitemaps, Robots, DNS, IP-Subnetze, RDAP, REST, GraphQL, WebSockets, MQTT; JSON Schema, sicheres YAML, TOML, XML/XPath, kolumbianisches CSV, Protobuf, MessagePack, Vorlagen, Monitoring.
+- **Feld:** Einheiten, Finanzen Kapitalwert/IRR, Feiertage Kolumbiens, Wiederholungen, Gradtag, ET0 Penman-Monteith, Wasserbilanz, NPK, Verbesserungen, Bewässerung, USDA-Boden, Wasserqualität FAO 29, BBCH-Phänologie.
+- **Medien und Werkzeuge:** Bilder, EXIF, WAV, eigene QR- und Barcodes, Krypto/TOTP, Anti-Zip-Slip-Kompression, MIME, ICS, vCard, es-CO-Format.
+- **Lernen und Optimierung:** k-Means, kNN, CART, Wald, Logistik, Naive Bayes, PCA/SVD, DBSCAN, Kreuzvalidierung; Holt-Winters, Simplex, Ungarisch, TSP, Monte Carlo, Dijkstra/A*, PageRank, Rucksack.
+- **Neu, nicht vorgesehen:** Kirsche→Export-Ernte, Arbeitsfenster, Feldtagebuch je Los, Rost/Bohrer-Inzidenz mit Wilson-Intervallen, Stichproben, Grenzen, Regenregister, Kaffeekosten und Break-even-Punkt, Input-Vergleicher, Nachernte, Baumschule, FEFO-Lager, Manuskript-Inkonsistenzen, Querverweise und validiertes Zenodo-Blatt.
 
-## 🚀 Neu in 0.01–0.29 (neue Serie, 0.25 ausgerollt)
+Alles verdrahtet: Modellwerkzeuge in gewöhnlichen Worten (`herramienta_campo`, `herramienta_documentos`, `herramienta_texto`, `herramienta_red`, `herramienta_ml`, `herramienta_nuevas`), explizites Dispatch nach Familie (`campo: festivos 2026`, `citas: doi …`, `red: subred 192.168.1.0/24`) und aktualisierter Katalog. Wasm mit wazero nur, wo es mit reifer signierter Engine pertinent ist; in dieser Welle war natives Go objektiv besser, und so wird es erklärt. Detail: [docs/version-0.30.md](docs/version-0.30.md).
 
-**0.29:** der deterministische Datenwissenschafts-Fallback greift auch ohne Modell oder im degradierten Modus: „haz una prueba t: A: 10 12 11 13; B: 14 15 13 16“ antwortet in Go mit 0 Tokens statt zu degradieren; mit gesundem Modell gilt Modell-zuerst und Chat oder Meinung wird nicht gekapert. Details in [docs/version-0.29.md](docs/version-0.29.md).
+**0.29:** der deterministische Data-Science-Fallback beansprucht auch ohne Modell. **0.28:** lokale Data Science (t-Test, ANOVA, Regression mit p, Reihen, IDW-Geo, Grafiken). **0.27:** deterministisches „descárgalo“ vor dem Modell. **0.26:** echtes Excel mit lebendigen Formeln und `/api`-Auswahl. Vollständige Geschichte in [CHANGELOG.md](CHANGELOG.md).
 
-**0.28:** lokale Datenwissenschaft mit 0 Tokens: t-Test, ANOVA, Chi-Quadrat, Konfidenzintervalle und multiple Regression mit p-Werten; Zeitreihen mit Resampling, Saisonalität und Prognoseintervall; Grundstücks-Geo und IDW-Bodenkarten; Tukey-Boxplots, gruppierte Balken und PNG-Anhänge. Das Modell entscheidet und synthetisiert; Go führt aus. Details in [docs/version-0.28.md](docs/version-0.28.md).
+## 🔓 Keine eigene Zensur
 
-**0.26:** Excel real `.xlsx` (hojas y fórmulas vivas, adjunto en Telegram), `/api` selector numerado de proveedor con opción local recomendada y auxiliares locales, fallback ante error 400/plazo, latidos solo en misión larga, cierre «no» y voz con reintento. [docs/version-0.26.md](docs/version-0.26.md).
-
-**0.25:** vollständige jcode- und OpenCode-Ernte in Go mit Tests (Suchkürzung bereits gesehener Zeilen, stabiles Präfix mit Cache-Warnung, Kontextobergrenze pro Sitzung, Plan/Build-Modi, allow/ask/deny-Berechtigungen, Anti-Schleifen-Wächter und AGENTS.md per Referenz) und der Gedankenblock mit Trace, Route und Tokens **standardmäßig aus**: er erscheint nur auf Wunsch des Besitzers. Details in [docs/version-0.25.md](docs/version-0.25.md).
-
-Auf Anordnung von Lucas Mateo Tabares Franco (2026-12-18) wurden die früheren Releases gelöscht und die Nummerierung begann neu: **das Android-APK ist jetzt veröffentlicht und mit dem stabilen Chase-Schlüssel signiert (Direktdownload oben; ein altes APK zuerst deinstallieren, weil sich die Signatur geändert hat), die ISO/ChaseOS ist in einer virtuellen Maschine validiert und **auf echter Hardware ungetestet**, und das Termux-Paket wurde bereits erfolgreich auf dem echten OPPO Reno 7a des Besitzers installiert, wenn auch nicht auf jedem Modell jeder Marke getestet: das Audit deines Telefons gilt über dem, was die Anleitung annimmt. Vollbild in [docs/ESTADO.md](docs/ESTADO.md).
----
+Chase setzt keine eigenen Filter auf legalen Erwachseneninhalt zwischen Erwachsenen, nach ausdrücklicher Entscheidung seines Besitzers. Die einzigen Grenzen sind rechtliche und betriebliche: Minderjährige, Nicht-Einvernehmliches und Illegales werden immer abgelehnt; Destruktives verlangt Bestätigung. Detail in [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
 
 ## Die Idee in einem Satz
 
-> **Die Hände machen die Arbeit; der Mund erklärt nur.**
+Chase ist ein persönlicher Agent in einer einzigen Go-Binärdatei: das Modell denkt und unterhält sich; Go führt lokal, deterministisch und zu 0 Tokens alles aus, was Code besser macht —rechnen, suchen, aggregieren, konvertieren, validieren— und gibt Tokens nur aus, wenn Urteil oder Sprache nötig ist.
 
-Ein schwerer Agent steckt die vollständige Historie in jede Runde, lädt immer alle Skills und ruft das Modell sogar, um die Uhrzeit zu sagen. Chase macht das Gegenteil, wie auf einer gut geordneten Farm: die Waage wiegt, der Rechner rechnet, das Notizbuch erinnert und der Verwalter erklärt nur, was die Hände schon getan haben.
+## Was er ist und was er nicht ist
 
-| Auf der Farm | In Chase | Kosten |
-|---|---|---:|
-| Die Waage meint nicht, wie viel der Kaffee wiegt | Exakte Go-Werkzeuge: Rechnung, Daten, Dokumente, Pläne | **0 Tokens** |
-| Das Notizbuch behält nur das Wichtige | Markdown-Gehirn-Gedächtnis, relevante Fragmente | **0 Tokens** |
-| Den bekannten Weg fragt man nicht | Deterministischer Router: Uhrzeit, Stand, Budget, Gedächtnis | **0 Tokens** |
-| Den Chef ruft man nur zum Entscheiden | Billiges Alltagsmodell, starkes selten und explizit | Hartes Budget |
-| Die Lagertür hat ein Schloss | Allowlist, Anti-SSRF, ohne Shell, Zustand 0600 | Sicherheit zuerst |
+Er ist ein Agent mit echten Händen: Gedächtnis, Notizen, Agenda, Dokumente, Daten, Web, Kanäle (Telegram, WhatsApp), Desktop, API und CLI, um ihn an Plattformen zu verbinden, lokales Modell, das von niemandem abhängt, und deterministische Werkzeuge. Er ist kein verkleideter Chatbot, kein Ergebnis-Suchsystem und erfindet weder Zahlen noch Zitate: wenn er keinen Beleg hat, erklärt er es.
 
-**Chase hängt nicht von einem Server, von GemBridge oder von Gemini ab.** Er funktioniert vollständig und allein, offline im Häufigen, auf deinem PC, deinem Server oder deinem Telefon. GemBridge ist eine **optionale** äußere Hand für große Aufträge; wenn er nicht da ist, läuft Chase gleich weiter und der Auftrag wartet.
+## Philosophie
 
-> Mit Chase zu sprechen erfordert weder Telegram noch: `chase` öffnet den Terminal-Chat und `chase desktop` den lokalen Desktop.
+Token-Effizienz als Lebensform; bescheidene Hardware zuerst (alter PC, Termux, USB), skalierend bis zur Oberklasse; MIT-Open-Source und mehrsprachige Dokumentation; Autonomie mit Bremsen (Zahlungen, Veröffentlichung, Löschungen und Signaturen verlangen Bestätigung; Geheimnisse niemals in Repos oder Chat); technische Ehrlichkeit mit benanntem Beweis.
 
-Die geltende Version ist immer die des Badges oben und von [Releases](https://github.com/iglm/chase/releases/latest) —dieses README friert keine Zahl ein, die morgen alt ist—; Historie und Notizen pro Version in [CHANGELOG.md](CHANGELOG.md). Installer und APK werden pro stabiler Version in [Releases](https://github.com/iglm/chase/releases) veröffentlicht; ein bereits installierter Chase aktualisiert sich mit `/update` —SHA-256-Prüfsumme verifiziert, Backup der vorherigen Version und, ohne Prüfsumme, installiert er nicht—, damit kein Kunde alt wird, ohne es zu wissen.
+## Fähigkeiten und ehrliche Zählung
 
-## Belege, kein Rauch
+Echte, prüfbare Zählung: `Catalog()` bringt **127 Einträge**; einer dispatcht den Meister von 120 Unterwerkzeugen, sodass es **246 aufrufbare Namen** lokal zu 0 Tokens gibt, plus die entdeckbaren Modellwerkzeuge. Anleitungen: [Anbieter](docs/proveedores.md) · [Installation](docs/instalacion.md) · [Termux-Experte](docs/termux-experto.md) · [Plattformen](docs/plataformas-experto.md) · [Status](docs/ESTADO.md).
 
-![Tokens: Chase gegenüber Hermes](docs/assets/tokens-chase-vs-hermes.svg)
+## Chase an deine Plattform verbinden (API oder CLI)
 
-- Gleiche Aufgabe gemessen: **Chase 772 Tokens gegenüber 15.565 von Hermes** ([docs/chase-vs-hermes.md](docs/chase-vs-hermes.md)).
-- Batterie von **1.000 Offline-Tests in 1.000/1.000** ([docs/pruebas-1000.md](docs/pruebas-1000.md)).
-- Professioneller Benchmark mit dokumentierten, nicht versteckten Fehlern ([docs/benchmark-profesional.md](docs/benchmark-profesional.md)).
-- Ehrlicher Vergleich Agent für Agent, mit Schwächen ([docs/comparativa-agentes.md](docs/comparativa-agentes.md)).
-- Modelle im direkten Vergleich mit Kosten pro richtiger Antwort, gemessen und mit ihren Fehlern dokumentiert.
+Schreibe in Chase `/api`, und er erzeugt dir den vollständigen kopierfertigen Block (Display name, öffentliche HTTPS Base URL, API key und ein einziges `chase`-Modell, das innen skaliert); `/cli` erzeugt den Befehl mit seinen Argumenten in getrennten Feldern. Anleitung: [docs/conectar-plataforma.md](docs/conectar-plataforma.md).
 
-## So arbeitet er innen
+## Lokales Modell, das von niemandem abhängt
 
-![Chase-Architektur](docs/assets/arquitectura-chase.svg)
+Chase erkennt deinen RAM, empfiehlt das geeignete lokale Modell und lädt es auf den geschlossenen Befehl des Besitzers („descárgalo“) herunter, ausgeführt von der Runtime vor dem Modell. Ohne API und ohne Cloud arbeiten die deterministischen Werkzeuge weiter zu 0 Tokens.
 
-1. **Deterministischer Router** — Uhrzeit, Datum, Stand, Budget und Gedächtnissuche ohne Modell.
-2. **Lokale Werkzeuge zuerst** — exakte Rechnung, Umwandlung, Daten, Dokumente und Planung in Go.
-3. **Gehirn-Gedächtnis** — `MEMORY.md`-Index <10 KB + Themen + Tagebücher; lokale BM25-/semantische Suche und nur relevante Fragmente.
-4. **Packer mit Budget** — kurzes System + Faden + passende Fragmente + Frage; Deckel pro Runde und pro Tag, JSONL-Ledger und geschlossener Fehler.
-5. **Plan vor dem Ausführen** — Plan mit 5 Feldern, Schritte mit Stand und Beleg, Stapel-Ausführung lokaler Schritte und Done-Check.
-6. **Modell in Stufen** — billig für den Alltag, stark nur selten; automatische Backup-Kette, durch Sonden verifiziert.
-7. **Skills auf Nachfrage** — einzeiliger Index; der Körper lädt nur, wenn das Thema übereinstimmt.
+## Ehrlicher Status und Grenzen
 
-## Karte der Fähigkeiten und Anleitungen
-
-| Fähigkeit | Stand | Anleitung |
-|---|---|---|
-| Go-stdlib-Architektur, 0 Tokens lokal, minimales Modell | Verfügbar | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Technologien aus anderen Repos des Autors, mit Credits | Verfügbar | [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md) |
-| Integration eigener Repos in Go (Welle 1) | Verfügbar | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Universelle Fähigkeiten: Akten, Chronologien, Belege (0 Tokens) | Verfügbar | [docs/habilidades-universales.md](docs/habilidades-universales.md) |
-| Phase A/B: Panzerung + lokale Werkzeuge (Duplikate, Tabellen, Hauptbuch, GPS-Foto, verschlüsseltes Backup, Doctor) | Nächste stabile via `/update` | [docs/fase-a-b-blindaje-herramientas.md](docs/fase-a-b-blindaje-herramientas.md) |
-| Feldarbeit: Farm-/Excel-Register, Besuchsplanung, Spesen (0 Tokens) | Verfügbar | [docs/trabajo-de-campo.md](docs/trabajo-de-campo.md) |
-| Lokaler Vernetzungsgraph (Desktop/Android) | Verfügbar | [docs/GRAPH_ENGINEERING.md](docs/GRAPH_ENGINEERING.md) |
-| Offline mit kleinen Modellen + furchtlose Grenze | Verfügbar | [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md) |
-| Hilfsmodelle nach Klasse: Definition, lokale ohne API und Live-Preis | Verfügbar | [docs/modelos-auxiliares.md](docs/modelos-auxiliares.md) · [docs/auxiliares-locales.md](docs/auxiliares-locales.md) |
-| Sicheres Binance Spot, standardmäßig nur Lesen | Verfügbar | [docs/TRADING.md](docs/TRADING.md) |
-| Universeller Trading- und technische-Analyse-Motor (optionales Modul) | Verfügbar, standardmäßig Paper/nur Lesen | [docs/TRADING.md](docs/TRADING.md) |
-| Chase Negocios: CPM/PERT, Earned Value, KPIs, Pareto/RFM, Break-even (lokal und frei) | Verfügbar, 0 Tokens | [docs/negocios.md](docs/negocios.md) |
-| Analytisches Paper-Trading: rollende Korrelation, Kalenderbänder, AR(p)-Basislinie, Register mit Kosten | Verfügbar, nur Analyse/Paper | [docs/TRADING.md](docs/TRADING.md) |
-| Konnektoren, MCP und CLI | Verfügbar | [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md) |
-| Binance-/Krypto-Spenden | Aktiv | [Chase unterstützen](#chase-unterstützen) · [.github/FUNDING.yml](.github/FUNDING.yml) |
-| Handy-Diagnose, lebendiger Faden und legale Erwachseneninhalte ohne eigene Zensur (0.06) | Verfügbar | [docs/version-0.06.md](docs/version-0.06.md) · [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md) |
-| Versionshistorie | Aktuell | [CHANGELOG.md](CHANGELOG.md) |
+Chase 0.30 auf dem Server des Besitzers ausgerollt und auf main veröffentlicht. Erklärte Grenzen: ISO/ChaseOS nicht auf echter Hardware getestet; Termux auf dem OPPO Reno 7a des Besitzers getestet, nicht auf jeder Marke; vollständiges OCR bleibt Schnittstelle ohne signierte Engine; der echte Test des Besitzers auf Linux und Telegram ist das Tor. Installationsprogramme und ISO der 0.30 warten auf das Wort des Besitzers. Vollständiges Bild in [docs/ESTADO.md](docs/ESTADO.md).
 
-## Was er im Rucksack trägt
+## Ökosystem
 
-![120 deterministische Werkzeuge](docs/assets/herramientas-120.svg)
+[iglm/chase](https://github.com/iglm/chase) der Agent · [iglm/chase-os](https://github.com/iglm/chase-os) das USB/ISO-Betriebssystem · [lucasmateo.cloud](https://lucasmateo.cloud) das redaktionelle Schaufenster des Autors.
 
-- **Natürliche Sprache ohne zu lernende Befehle**: Suchen, einen Link lesen, sich erinnern, programmieren, ein Projekt erstellen oder Gemini beauftragen wird in normalen Sätzen erbeten. `/update`, `/goal` und `/status` existieren, sind aber nicht Pflicht.
-- **In Go vorgeladene Werkzeuge**: Rechner und Umwandlungen —Arroba, Kaffee-Carga und Fanegada inklusive—, mehrstufige Verkettung von Finanzen, Statistik und Agro, Hauptkatalog von **120 deterministischen Werkzeugen**, universelle Suite und fortgeschrittene Excel/PDF/Repo-Suite. Alles lokal, ohne Shell.
-- **Daten, Formate und schwere Bücher**: CSV/TSV/JSON mit kolumbianischen Zahlen, Bürosoftware, Umwandlung mit SHA-256-Protokoll, PDF mit Zitaten pro Seite —ToUnicode-Karte, zitiert niemals unlesbaren Text—, EPUB und kompletter NotebookLM-artiger Ordner mit lokalem semantischem Gedächtnis und Zitaten pro Dokument.
-- **Zitiertes Internet**: öffentliche Links ohne Konto und ohne Cookies mit [lectura-web-universal](https://github.com/iglm/lectura-web-universal) lesen, standardmäßig Suche ohne Schlüssel, Synthese mit Quellen [1][2] und Tor, das erfundene Zitate blockiert. Wetter, RSS-Schlagzeilen und offizielle TRM immer mit Quelle und Uhrzeit.
-- **Tägliche Nutzung**: Erinnerungen mit Snooze, Notizen, Listen und Aufgaben, lokale Agenda mit `.ics`-Export, Dokumente, Projektmodus, lokale Mail, die **niemals allein sendet**, sichere Automatisierungen ohne Shell und deklarierte Sprachnotizen.
-- **Vielfältige Konnektoren, MCP und CLI**: einziges Register in Desktop, Android, Termux und Linux; sage „Konnektoren“ und Chase listet für 0 Tokens, was auf diesem Gerät aktiv ist ([docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md)).
-- **Sicheres Binance Spot**: nativer Go-stdlib-Client, standardmäßig Testnet und nur Lesen, Auszahlungen im Code blockiert; „saldo binance“, „precio binance BTCUSDT“ und Testorder für 0 Tokens ([docs/BINANCE.md](docs/BINANCE.md)).
-- **Kanäle**: CLI, natives Android-APK —Chat, mit Keystore verschlüsselte Konfiguration, spanische Stimme und OCR auf dem Telefon—, Telegram mit vom Eigentümer genehmigtem Pairing mit geschlossen fehlschlagender Allowlist und sicherer Cron ohne Shell.
-- **`/goal`, Planer und Prompt-Verbesserer**: geplantes dauerhaftes Ziel, Planmotor mit Abhängigkeiten und Pflichtbeleg, und Autoübersetzer von Bitten für 0 Tokens. Gute Planung spart Stunden.
-- **Optionale Delegation an Gemini via GemBridge**: Vertrag `chase-gembridge-v1`, Auftrag mit atomarem Lease und Heartbeat, Lieferung mit Beleg und Hashes, mechanische Verifizierung in Chase. Produzent ≠ Verifizierer. [docs/contrato-chase-gembridge.md](docs/contrato-chase-gembridge.md)
+## Lizenz
 
-![Optionales GemBridge](docs/assets/gembridge-opcional.svg)
-
-## Wähle deine Tür: der kurze Schritt-1-Selektor
-
-![Chase wählt einen Anbieter unter mehreren Türen](docs/assets/proveedores-chase.webp)
-
-Chase spricht **OpenAI-kompatible Chat Completions**, also bist du nicht mit einer einzigen API verheiratet. In `chase setup` und in Android **Configurar** wählst du aus der Liste und Chase füllt Basis-URL, Schlüsselvariable und Anfangsmodell aus —alles editierbar—:
-
-**OpenRouter** (empfohlen) · Google Gemini · OpenAI · Groq · Together AI · DeepSeek · Mistral AI · xAI · **OmniRouter.app** · lokaler **9Router** · lokales **OmniRoute** · LiteLLM Proxy · Ollama Cloud · lokales Ollama · LM Studio · FreeLLM/freelm · llama.cpp · LocalAI · vLLM · Jan · GPT4All · anderer OpenAI-kompatibler.
-
-Chase schlägt **OpenRouter**, die **offiziellen APIs** jeder Plattform oder ein **lokales Modell** auf deinem Gerät vor; er empfiehlt keine grauen Plattformen. Eine bereits existierende kompatible Konfiguration funktioniert weiter, ohne als Empfehlung zu erscheinen.
-
-```bash
-CHASE_PROVIDER=openrouter
-OPENROUTER_API_KEY=tu-clave
-
-# o un gateway local corriendo en tu equipo:
-CHASE_PROVIDER=9router
-NINE_ROUTER_API_KEY=tu-clave
-```
-
-Der Schlüssel eines Anbieters wird niemals still an einen anderen Host gesandt, und die Tür zu wechseln öffnet die Geldbörse nicht: hartes Budget und Ledger befehlen gleich. Vollständige Tabelle, erklärte Homonyme und Regeln: [docs/proveedores.md](docs/proveedores.md).
-
-Ohne Schlüssel arbeitet Chase deterministisch + Gedächtnis für 0 Tokens. Schlüssel gehen nur über Umgebung oder Android-Keystore, niemals in Repo-Dateien oder im Chat; das Ledger speichert niemals den Text der Fragen.
-
-## Installation und erster Test
-
-> ⬆️ Die Ein-Schritt-Installationsbefehle stehen **ganz oben, in [Chase installieren](#-chase-installieren--ein-einziger-befehl)**. Dieser Abschnitt ist das Detail und die Kompilierung aus Code.
-
-![Chase-Plattformen](docs/assets/plataformas-chase.svg)
-
-Linux, macOS, Windows, Termux und Android-APK: [docs/instalacion.md](docs/instalacion.md) · [docs/android.md](docs/android.md) · [docs/plataformas.md](docs/plataformas.md) —was auf jeder Plattform zu erwarten ist, mit ehrlichen Android-Grenzen, ohne sie dem Desktop aufzuzwingen—.
-
-```bash
-go build -o chase ./cmd/chase
-./chase setup                  # configuración guiada, selector corto del Paso 1
-./chase "¿qué hora es?"         # determinista, 0 tokens
-./chase "convierte 2 cargas a kilos"
-./chase "planifica: vender mi libro sin gastar tokens"
-./chase -dry "¿cómo ahorro tokens?"   # muestra prompt y estimación
-```
-
-Und in Telegram, ohne Befehle zu lernen:
-
-```text
-lee la carpeta /ruta/de/mis/libros
-busca fertilización en café en mi carpeta
-recuérdame mañana a las 7 buscar el precio del café
-/goal vender mi libro sin gastar tokens
-/update
-```
-
-## Repo-Struktur
-
-```
-cmd/chase/     CLI y servicios (Telegram, scheduler)
-internal/      110 paquetes: router, tools, memory, plan, goal,
-               budget, model, library, pdfread, datatable,
-               delegate, gembridge, telegram, updater…
-android/       APK nativo; el mismo binario Go va como libchase.so
-docs/          documentación bilingüe ES/EN con imágenes y diagramas
-benchmarks/    arnés y datos crudos reproducibles
-examples/      cerebro de ejemplo ficticio
-deploy/        unidades systemd de ejemplo
-scripts/       instaladores de una línea
-```
-
-Go 1.23, Standardbibliothek; einzige Abhängigkeit: `github.com/iglm/lectura-web-universal`, eigener Web-Lese-Motor. Ohne beliebige Shell, ohne Sitzungs-Cookies, ohne herunterladbare Plugins, Anti-SSRF, geschlossen fehlschlagende Allowlist und atomarer Zustand mit 0600-Rechten. Vollständige Härtung: [docs/endurecimiento.md](docs/endurecimiento.md) · [docs/blindaje-integral-chase-go.md](docs/blindaje-integral-chase-go.md).
-
-## Technologien aus anderen Repos des Autors
-
-Chase versammelt Technologien, die **Lucas Mateo Tabares Franco** in anderen eigenen Repos geschaffen hat, angepasst an Go und ein einziges Binary: [lectura-web-universal](https://github.com/iglm/lectura-web-universal) als einzige Abhängigkeit, den eigenen [turbovec-companion](https://github.com/iglm/turbovec-companion) im semantischen Gedächtnis, X/Facebook-Companions ohne Konto, optionale Delegation via [gembridge-companion-go](https://github.com/iglm/gembridge-companion-go) und die öffentliche Kontinuitäts- und Forschungsmethode. Das private Gehirn kommt nicht hinein; vom öffentlichen nur Methode. Kanonische Karte mit Credits, Lizenzen, was integriert ist, was optional ist und wie sich Chase aktualisiert, wenn der Autor einen Companion verbessert: [docs/tecnologias-del-autor.md](docs/tecnologias-del-autor.md). Integrationskarte Welle 1 (welches Go-Repo schon in Chase lebt, was Reimplementierung ist, was optional ist und was noch nicht behauptet wird): [docs/integracion-repos-go.md](docs/integracion-repos-go.md). Vernetzungsgraph des Gehirns, lokal und für 0 Tokens (Desktop, Android und `chase graph`): [docs/grafo-interconexiones.md](docs/grafo-interconexiones.md).
-
-## Winzige Offline-Modelle und furchtlose Grenze
-
-Weil Chase sehr wenige Tokens ausgibt, kann ein winziges lokales Modell ohne Agentenfähigkeiten ihn **offline** tragen —Chase ist der Agent: lokale Werkzeuge zuerst, Mikroaufgabe mit beschnittenem Kontext, strenger Vertrag, Reinigung und eine Reparatur— und ein **Grenz**-Modell wird furchtlos, selten und mit minimalem Kontext genutzt. **Wirklich getestet 6 Modelle von 360M bis 3B mit Kontext 2048** (RAM, Platte, Tokens und Ergebnis pro Modell): 2 GB RAM → Qwen2.5-0.5B, 4 GB oder mehr → Qwen2.5-1.5B (Apache-2.0, das größte mit freier kommerzieller Nutzung getestete; das 3B wurde wegen Nur-Forschung-Lizenz zurückgezogen). Rezept, Profile `tiny`/`frontier` und ehrliche Grenzen: [docs/modelos-pequenos-offline-frontera.md](docs/modelos-pequenos-offline-frontera.md).
-
-## Chase-Ökosystem: welches Repo was tut
-
-| Teil | Was es ist | Link |
-|---|---|---|
-| **Chase** (dieses Repo) | Der Agent: einziges Go-Binary, Markdown-Gehirn, lokale Hände, Modell nur wenn nötig | [iglm/chase](https://github.com/iglm/chase) · [Schaufenster](https://chase.lucasmateo.cloud) |
-| **ChaseOS** | Boot-Schale: heute Alpine-USB, morgen nativer Rust-Kernel; steckt keine Agentenlogik in den Boot | [iglm/chase-os](https://github.com/iglm/chase-os) |
-| **lectura-web-universal** | Einzige Go-Abhängigkeit: öffentliche Links ohne Konto und ohne Cookies lesen | [iglm/lectura-web-universal](https://github.com/iglm/lectura-web-universal) |
-| **GemBridge** (optional) | Äußere Hand für große Aufträge mit Gemini; Chase ohne ihn vollständig | [docs/gembridge.md](docs/gembridge.md) |
-| **Tutorial-Videos** | 30 Videos in Lernreihenfolge mit Übung | [docs/videos-tutoriales.md](docs/videos-tutoriales.md) |
-| **Blockchain mit Kriterium** | Signierte Hash-Kette, did:key-Identität, kostenloser Bitcoin-Anker, ERC-8004 und x402; ohne Token und ohne persönliche Daten in der Kette | [docs/blockchain.md](docs/blockchain.md) |
-
-## Lokales Modell ohne von jemandem abzuhängen
-
-Chase **lädt selbst herunter und nutzt** das für deinen RAM passende lokale Modell, mit seinem eigenen per SHA-256 verifizierten Motor: ohne Ollama oder irgendein Programm von Hand zu installieren. Gleich in Terminal, Desktop und Telegram, in natürlicher Sprache:
-
-| Dein RAM | Empfohlenes Modell | Wie |
-|---|---|---|
-| Weniger als 2 GB | Billige API oder deterministischer 0-Tokens-Modus | `chase setup` |
-| 2 GB | Qwen2.5 0.5B (Apache-2.0) | Sage „descárgalo“ oder `chase modelo-local` |
-| 4 GB oder mehr | Qwen2.5 1.5B (Apache-2.0) | Sage „descárgalo“ oder `chase modelo-local` |
-
-Detail, optionale Motoren und Grenzen: [docs/modelo-local-segun-hardware.md](docs/modelo-local-segun-hardware.md) · [docs/OFFLINE_AND_MODELS.md](docs/OFFLINE_AND_MODELS.md).
-
-## Frontend, Konnektoren und MCP
-
-`chase desktop` ist die vollständige Oberfläche mit verdrahteten Knöpfen: Hauptchat und parallele Chats, Konnektoren und MCP-Server, die aus der Oberfläche selbst einbezogen werden können, Graph, Notizen und Einstellungen. Anleitung: [docs/desktop-chats.md](docs/desktop-chats.md) · [docs/conectores-mcp-cli.md](docs/conectores-mcp-cli.md).
-
-## Stand und ehrliche Grenzen
-
-Vollständiges und verifizierbares Foto: [docs/ESTADO.md](docs/ESTADO.md) · Architektur: [docs/arquitectura.md](docs/arquitectura.md) · Werkzeuge: [docs/herramientas-locales.md](docs/herramientas-locales.md).
-
-Ohne eigene Themenfilter oder Predigten: jedes Thema fließt zum Modell, das du wählst; die einzigen eigenen Grenzen sind operative (Geheimnisse, Bestätigung für Destruktives/Folgenreiches, Anti-SSRF, keine versteckte Shell) und was Anbieter/Modell ablehnt, wird als seine Entscheidung deklariert, ohne Verkleidung: [docs/sin-filtros-propios.md](docs/sin-filtros-propios.md).
-
-Deklarierte Ausstehende, nicht verkleidet: eigene-Nummer für echten Versand, Sprach-/OCR-Test auf dem echten Telefon des Eigentümers, entworfenes aber nicht gebautes iPhone —es verlangt Mac/Xcode—, mit lokalem Schlüssel signiertes APK —nicht Play Store; Chase hängt von keinem Laden ab— und echte 14-Tage-Ersparnismessung, um die Jahresprognose zu bestätigen. Repo-Beschneidungs-Audit: [docs/auditoria-poda-repo.md](docs/auditoria-poda-repo.md).
-
-## Chase unterstützen
-
-Chase ist kostenlos und quelloffen unter MIT-Lizenz und wird es bleiben. Wenn er dir nützlich ist und du seine Entwicklung unterstützen willst, kannst du über die Kanäle unten freiwillig spenden. Spenden ist keine Voraussetzung, ihn zu nutzen, kauft keine Funktionen oder keinen Support und ändert die Lizenz nicht.
-
-- **Binance Pay ID (Binance-UID):** `73300140`
-
-<details>
-<summary>Spende mit Kryptowährungen</summary>
-
-- **USDT (BEP20- / BNB-Smart-Chain-Netzwerk):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
-- **BTC (Bitcoin-Netzwerk):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
-- **TRX (Tron- / TRC20-Netzwerk):** `TT3zts896npdPcZgv8wTtJRQV7TJzSxaxv`
-
-Verifiziere vor dem Senden von Kryptowährungen immer das Netzwerk und die vollständige Adresse in diesem Abschnitt: an das falsche Netzwerk zu senden kann die Mittel verloren gehen lassen. Für USDT nutze nur das oben angegebene BEP20-Netzwerk und für TRX nur das Tron-Netzwerk (TRC20); Mindesteinzahlung von TRX auf Binance: mehr als 0,99 TRX.
-
-</details>
-
-PayPal wird aktiviert, wenn ein bestätigter öffentlicher `paypal.me`-Link existiert; aus Privatsphäre wird keine persönliche Mail veröffentlicht.
-
----
-
-<div align="center">
-
-**Chase will nicht der Agent sein, der am meisten spricht. Er will der sein, der pro Token am meisten Arbeit macht.**
-
-🐶 *Klein, treu und immer aufmerksam — ohne zu viel auszugeben.*
-
-</div>
+MIT. Autor: **Lucas Mateo Tabares Franco**.

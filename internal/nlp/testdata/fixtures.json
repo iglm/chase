@@ -1,0 +1,686 @@
+{
+ "tfidf": {
+  "docs": [
+   "El café necesita nitrógeno y potasio para la cosecha.",
+   "La roya del café afecta las hojas y reduce la cosecha.",
+   "El cacao crece bajo sombra con buen suelo y humedad.",
+   "La fertilización del café con urea aporta nitrógeno al suelo.",
+   "El aguacate Hass se exporta desde Colombia a Europa.",
+   "Suelo ácido: aplicar cal calcítica antes de sembrar café."
+  ],
+  "query": "café cosecha nitrógeno",
+  "vocab": [
+   "acido",
+   "afecta",
+   "aguacate",
+   "antes",
+   "aplicar",
+   "aporta",
+   "buen",
+   "cacao",
+   "cafe",
+   "cal",
+   "calcitica",
+   "colombia",
+   "cosecha",
+   "crece",
+   "europa",
+   "exporta",
+   "fertilizacion",
+   "hass",
+   "hojas",
+   "humedad",
+   "necesita",
+   "nitrogeno",
+   "potasio",
+   "reduce",
+   "roya",
+   "sembrar",
+   "sombra",
+   "suelo",
+   "urea"
+  ],
+  "idf": [
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   1.336472236621213,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   1.8472978603872037,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   1.8472978603872037,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   2.252762968495368,
+   1.5596157879354227,
+   2.252762968495368
+  ],
+  "hits": [
+   {
+    "doc": 0,
+    "score": 0.6774895191660114
+   },
+   {
+    "doc": 3,
+    "score": 0.3705626948603267
+   },
+   {
+    "doc": 1,
+    "score": 0.3508359182499881
+   },
+   {
+    "doc": 5,
+    "score": 0.10337676770537917
+   }
+  ]
+ },
+ "tfidf_min_df": {
+  "docs": [
+   "El café necesita nitrógeno y potasio para la cosecha.",
+   "La roya del café afecta las hojas y reduce la cosecha.",
+   "El cacao crece bajo sombra con buen suelo y humedad.",
+   "La fertilización del café con urea aporta nitrógeno al suelo.",
+   "El aguacate Hass se exporta desde Colombia a Europa.",
+   "Suelo ácido: aplicar cal calcítica antes de sembrar café."
+  ],
+  "query": "suelo café",
+  "vocab": [
+   "cafe",
+   "cosecha",
+   "nitrogeno",
+   "suelo"
+  ],
+  "idf": [
+   1.336472236621213,
+   1.8472978603872037,
+   1.8472978603872037,
+   1.5596157879354227
+  ],
+  "hits": [
+   {
+    "doc": 5,
+    "score": 1.0
+   },
+   {
+    "doc": 2,
+    "score": 0.7593387031634324
+   },
+   {
+    "doc": 3,
+    "score": 0.7435144293045761
+   },
+   {
+    "doc": 1,
+    "score": 0.38140973919318827
+   },
+   {
+    "doc": 0,
+    "score": 0.29635109941512255
+   }
+  ]
+ },
+ "segmentacion": [
+  {
+   "text": "El Dr. Rojas llegó a las 2.5 hectáreas. ¿Vio la roya? ¡Sí, la vio!",
+   "sentences": [
+    "El Dr. Rojas llegó a las 2.5 hectáreas.",
+    "¿Vio la roya?",
+    "¡Sí, la vio!"
+   ]
+  },
+  {
+   "text": "J. R. Tabares escribió el informe. Luego lo envió, etc. y esperó.",
+   "sentences": [
+    "J. R. Tabares escribió el informe.",
+    "Luego lo envió, etc. y esperó."
+   ]
+  },
+  {
+   "text": "La dosis fue 1.5 kg por planta. El suelo mejoró mucho.",
+   "sentences": [
+    "La dosis fue 1.5 kg por planta.",
+    "El suelo mejoró mucho."
+   ]
+  },
+  {
+   "text": "Sin punto final en esta frase",
+   "sentences": [
+    "Sin punto final en esta frase"
+   ]
+  },
+  {
+   "text": "Primera oración. Segunda con «cita.» Tercera oración.",
+   "sentences": [
+    "Primera oración.",
+    "Segunda con «cita.»",
+    "Tercera oración."
+   ]
+  }
+ ],
+ "textrank": {
+  "text": "El café colombiano se cultiva en laderas de la cordillera. La roya es la enfermedad más grave del café en Colombia. El control de la roya exige variedades resistentes y buen manejo. El precio del café depende del mercado internacional. Las variedades resistentes a la roya protegen la cosecha del café. El fútbol es el deporte más popular del país.",
+  "n": 2,
+  "scores": [
+   0.7802520042464536,
+   1.1693151903286225,
+   0.8110160229863548,
+   0.7802520042464536,
+   1.4591647781921153,
+   0.15
+  ],
+  "resumen": [
+   "La roya es la enfermedad más grave del café en Colombia.",
+   "Las variedades resistentes a la roya protegen la cosecha del café."
+  ]
+ },
+ "entidades": [
+  {
+   "text": "Aplicar 200 kg/ha de urea el 15/03/2026 y 2,5 L/ha de glifosato.",
+   "entities": [
+    {
+     "type": "dosis",
+     "text": "200 kg/ha",
+     "start": 8,
+     "end": 17,
+     "value": 200.0,
+     "value_max": 0.0,
+     "unit": "kg/ha"
+    },
+    {
+     "type": "producto",
+     "text": "urea",
+     "start": 21,
+     "end": 25,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "fecha",
+     "text": "15/03/2026",
+     "start": 29,
+     "end": 39,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "dosis",
+     "text": "2,5 L/ha",
+     "start": 42,
+     "end": 50,
+     "value": 2.5,
+     "value_max": 0.0,
+     "unit": "L/ha"
+    },
+    {
+     "type": "producto",
+     "text": "glifosato",
+     "start": 54,
+     "end": 63,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    }
+   ]
+  },
+  {
+   "text": "Del 2 a 3 kg/ha de DAP y cal calcítica al 10 % el 3 de mayo de 2026.",
+   "entities": [
+    {
+     "type": "dosis",
+     "text": "2 a 3 kg/ha",
+     "start": 4,
+     "end": 15,
+     "value": 2.0,
+     "value_max": 3.0,
+     "unit": "kg/ha"
+    },
+    {
+     "type": "producto",
+     "text": "DAP",
+     "start": 19,
+     "end": 22,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "producto",
+     "text": "cal calcítica",
+     "start": 25,
+     "end": 38,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "dosis",
+     "text": "10 %",
+     "start": 42,
+     "end": 46,
+     "value": 10.0,
+     "value_max": 0.0,
+     "unit": "%"
+    },
+    {
+     "type": "fecha",
+     "text": "3 de mayo de 2026",
+     "start": 50,
+     "end": 67,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    }
+   ]
+  },
+  {
+   "text": "Basacote 6M: 50 g por planta; registro 2026-12-20, ácidos húmicos 500 mL/L.",
+   "entities": [
+    {
+     "type": "producto",
+     "text": "Basacote",
+     "start": 0,
+     "end": 8,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "dosis",
+     "text": "50 g",
+     "start": 13,
+     "end": 17,
+     "value": 50.0,
+     "value_max": 0.0,
+     "unit": "g"
+    },
+    {
+     "type": "fecha",
+     "text": "2026-12-20",
+     "start": 39,
+     "end": 49,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "producto",
+     "text": "ácidos húmicos",
+     "start": 51,
+     "end": 65,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "dosis",
+     "text": "500 mL/L",
+     "start": 66,
+     "end": 74,
+     "value": 500.0,
+     "value_max": 0.0,
+     "unit": "mL/L"
+    }
+   ]
+  },
+  {
+   "text": "Sin entidades en esta frase del campo.",
+   "entities": []
+  },
+  {
+   "text": "KCl a 100-150 kg/ha, mancozeb 2 g/L y Trichoderma el 1 de junio.",
+   "entities": [
+    {
+     "type": "producto",
+     "text": "KCl",
+     "start": 0,
+     "end": 3,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "dosis",
+     "text": "100-150 kg/ha",
+     "start": 6,
+     "end": 19,
+     "value": 100.0,
+     "value_max": 150.0,
+     "unit": "kg/ha"
+    },
+    {
+     "type": "producto",
+     "text": "mancozeb",
+     "start": 21,
+     "end": 29,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "dosis",
+     "text": "2 g/L",
+     "start": 30,
+     "end": 35,
+     "value": 2.0,
+     "value_max": 0.0,
+     "unit": "g/L"
+    },
+    {
+     "type": "producto",
+     "text": "Trichoderma",
+     "start": 38,
+     "end": 49,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    },
+    {
+     "type": "fecha",
+     "text": "1 de junio",
+     "start": 53,
+     "end": 63,
+     "value": 0.0,
+     "value_max": 0.0,
+     "unit": ""
+    }
+   ]
+  }
+ ],
+ "difusa": [
+  {
+   "a": "café",
+   "b": "cafe",
+   "levenshtein": 1,
+   "ratio": 0.75,
+   "jaro": 0.8333333333333334,
+   "jaro_winkler": 0.8833333333333334
+  },
+  {
+   "a": "roya",
+   "b": "roja",
+   "levenshtein": 1,
+   "ratio": 0.75,
+   "jaro": 0.8333333333333334,
+   "jaro_winkler": 0.8666666666666667
+  },
+  {
+   "a": "aguacate",
+   "b": "aguacates",
+   "levenshtein": 1,
+   "ratio": 0.8888888888888888,
+   "jaro": 0.9629629629629629,
+   "jaro_winkler": 0.9777777777777777
+  },
+  {
+   "a": "kitten",
+   "b": "sitting",
+   "levenshtein": 3,
+   "ratio": 0.5714285714285714,
+   "jaro": 0.746031746031746,
+   "jaro_winkler": 0.746031746031746
+  },
+  {
+   "a": "MARTHA",
+   "b": "MARHTA",
+   "levenshtein": 2,
+   "ratio": 0.6666666666666667,
+   "jaro": 0.9444444444444445,
+   "jaro_winkler": 0.9611111111111111
+  },
+  {
+   "a": "Dixon",
+   "b": "Dickson",
+   "levenshtein": 3,
+   "ratio": 0.5714285714285714,
+   "jaro": 0.7904761904761904,
+   "jaro_winkler": 0.8323809523809523
+  },
+  {
+   "a": "",
+   "b": "",
+   "levenshtein": 0,
+   "ratio": 1.0,
+   "jaro": 1.0,
+   "jaro_winkler": 1.0
+  },
+  {
+   "a": "abc",
+   "b": "",
+   "levenshtein": 3,
+   "ratio": 0.0,
+   "jaro": 0.0,
+   "jaro_winkler": 0.0
+  },
+  {
+   "a": "suelo",
+   "b": "suelo",
+   "levenshtein": 0,
+   "ratio": 1.0,
+   "jaro": 1.0,
+   "jaro_winkler": 1.0
+  },
+  {
+   "a": "fertilización",
+   "b": "fertilizacion",
+   "levenshtein": 1,
+   "ratio": 0.9230769230769231,
+   "jaro": 0.9487179487179488,
+   "jaro_winkler": 0.9692307692307692
+  },
+  {
+   "a": "cosecha",
+   "b": "cosechas",
+   "levenshtein": 1,
+   "ratio": 0.875,
+   "jaro": 0.9583333333333334,
+   "jaro_winkler": 0.975
+  },
+  {
+   "a": "plátano",
+   "b": "platano",
+   "levenshtein": 1,
+   "ratio": 0.8571428571428572,
+   "jaro": 0.8492063492063492,
+   "jaro_winkler": 0.8793650793650793
+  }
+ ],
+ "silabas": [
+  {
+   "word": "café",
+   "syllables": 2
+  },
+  {
+   "word": "agricultura",
+   "syllables": 5
+  },
+  {
+   "word": "suelo",
+   "syllables": 2
+  },
+  {
+   "word": "aire",
+   "syllables": 2
+  },
+  {
+   "word": "país",
+   "syllables": 2
+  },
+  {
+   "word": "murciélago",
+   "syllables": 4
+  },
+  {
+   "word": "buey",
+   "syllables": 1
+  },
+  {
+   "word": "hoy",
+   "syllables": 1
+  },
+  {
+   "word": "rey",
+   "syllables": 1
+  },
+  {
+   "word": "maíz",
+   "syllables": 2
+  },
+  {
+   "word": "oír",
+   "syllables": 2
+  },
+  {
+   "word": "león",
+   "syllables": 2
+  },
+  {
+   "word": "teatro",
+   "syllables": 3
+  },
+  {
+   "word": "cuidado",
+   "syllables": 3
+  },
+  {
+   "word": "queso",
+   "syllables": 2
+  },
+  {
+   "word": "guerra",
+   "syllables": 2
+  },
+  {
+   "word": "pingüino",
+   "syllables": 3
+  },
+  {
+   "word": "agua",
+   "syllables": 2
+  },
+  {
+   "word": "Europa",
+   "syllables": 3
+  },
+  {
+   "word": "fertilización",
+   "syllables": 5
+  },
+  {
+   "word": "cosecha",
+   "syllables": 3
+  },
+  {
+   "word": "roya",
+   "syllables": 2
+  },
+  {
+   "word": "aguacate",
+   "syllables": 4
+  },
+  {
+   "word": "cacao",
+   "syllables": 3
+  },
+  {
+   "word": "nitrógeno",
+   "syllables": 4
+  },
+  {
+   "word": "potasio",
+   "syllables": 3
+  },
+  {
+   "word": "hoja",
+   "syllables": 2
+  },
+  {
+   "word": "raíz",
+   "syllables": 2
+  },
+  {
+   "word": "búho",
+   "syllables": 2
+  },
+  {
+   "word": "vehículo",
+   "syllables": 4
+  },
+  {
+   "word": "aéreo",
+   "syllables": 4
+  },
+  {
+   "word": "poesía",
+   "syllables": 4
+  },
+  {
+   "word": "huerta",
+   "syllables": 2
+  },
+  {
+   "word": "quiebra",
+   "syllables": 2
+  },
+  {
+   "word": "guayaba",
+   "syllables": 3
+  },
+  {
+   "word": "y",
+   "syllables": 1
+  },
+  {
+   "word": "yuca",
+   "syllables": 2
+  },
+  {
+   "word": "examen",
+   "syllables": 3
+  },
+  {
+   "word": "xilófono",
+   "syllables": 4
+  }
+ ],
+ "legibilidad": [
+  {
+   "text": "El café crece en la ladera. El suelo es bueno.",
+   "words": 10,
+   "syllables": 16,
+   "sentences": 2,
+   "fh": 90.44
+  },
+  {
+   "text": "La fertilización nitrogenada del cafetal incrementa significativamente la productividad durante la cosecha principal.",
+   "words": 13,
+   "syllables": 43,
+   "sentences": 1,
+   "fh": 0.5323076923077039
+  },
+  {
+   "text": "El niño come pan. La niña bebe agua. El perro corre.",
+   "words": 11,
+   "syllables": 18,
+   "sentences": 3,
+   "fh": 80.84
+  }
+ ]
+}

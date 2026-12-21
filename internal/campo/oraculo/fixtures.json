@@ -1,0 +1,337 @@
+[
+ {
+  "capacidad": 61,
+  "nombre": "ha_m2",
+  "esperado": 25000.0
+ },
+ {
+  "capacidad": 61,
+  "nombre": "carga_kg",
+  "esperado": 375
+ },
+ {
+  "capacidad": 61,
+  "nombre": "kgha_gm2",
+  "esperado": 15.0
+ },
+ {
+  "capacidad": 61,
+  "nombre": "ppm_kgha",
+  "esperado": 40.0
+ },
+ {
+  "capacidad": 61,
+  "nombre": "meq_ppm_k",
+  "esperado": 156.4
+ },
+ {
+  "capacidad": 61,
+  "nombre": "fanegada_ha",
+  "esperado": 0.64
+ },
+ {
+  "capacidad": 62,
+  "nombre": "vpn",
+  "esperado": 243.42599549211099
+ },
+ {
+  "capacidad": 62,
+  "nombre": "tir",
+  "esperado": 0.23375192852825866
+ },
+ {
+  "capacidad": 62,
+  "nombre": "cuota",
+  "esperado": 88848.7886783416
+ },
+ {
+  "capacidad": 62,
+  "nombre": "ea",
+  "esperado": 0.12682503013196977
+ },
+ {
+  "capacidad": 62,
+  "nombre": "payback",
+  "esperado": 2.5
+ },
+ {
+  "capacidad": 63,
+  "nombre": "festivos_2025",
+  "esperado": 18
+ },
+ {
+  "capacidad": 63,
+  "nombre": "festivos_2026",
+  "esperado": 19
+ },
+ {
+  "capacidad": 63,
+  "nombre": "pascua_2026",
+  "esperado_texto": "2026-04-05"
+ },
+ {
+  "capacidad": 63,
+  "nombre": "chiquinquira_2026",
+  "esperado_texto": "2026-07-13"
+ },
+ {
+  "capacidad": 63,
+  "nombre": "reyes_2026",
+  "esperado_texto": "2026-01-12"
+ },
+ {
+  "capacidad": 64,
+  "nombre": "rrule_semanal_5a",
+  "esperado_texto": "2026-01-19"
+ },
+ {
+  "capacidad": 64,
+  "nombre": "rrule_mensual_ultimo_3o",
+  "esperado_texto": "2026-03-31"
+ },
+ {
+  "capacidad": 64,
+  "nombre": "cron_siguiente",
+  "esperado_texto": "2026-01-05 06:30"
+ },
+ {
+  "capacidad": 64,
+  "nombre": "rrule_diaria_conteo",
+  "esperado": 4
+ },
+ {
+  "capacidad": 65,
+  "nombre": "gdd",
+  "esperado": 12.0
+ },
+ {
+  "capacidad": 65,
+  "nombre": "gdd_techo",
+  "esperado": 13.0
+ },
+ {
+  "capacidad": 65,
+  "nombre": "horas_frio",
+  "esperado": 4
+ },
+ {
+  "capacidad": 65,
+  "nombre": "utah",
+  "esperado": 3.5
+ },
+ {
+  "capacidad": 66,
+  "nombre": "et0_fao",
+  "esperado": 3.9746213781879285
+ },
+ {
+  "capacidad": 66,
+  "nombre": "es25",
+  "esperado": 3.1677777175068473
+ },
+ {
+  "capacidad": 66,
+  "nombre": "delta25",
+  "esperado": 0.18868182684282603
+ },
+ {
+  "capacidad": 66,
+  "nombre": "ra_uccle",
+  "esperado": 41.08837556354228
+ },
+ {
+  "capacidad": 66,
+  "nombre": "hargreaves",
+  "esperado": 4.859446218843064
+ },
+ {
+  "capacidad": 67,
+  "nombre": "taw",
+  "esperado": 84.0
+ },
+ {
+  "capacidad": 67,
+  "nombre": "raw",
+  "esperado": 42.0
+ },
+ {
+  "capacidad": 67,
+  "nombre": "ks_medio",
+  "esperado": 0.5
+ },
+ {
+  "capacidad": 67,
+  "nombre": "dr_dia2",
+  "esperado": 7.80952380952381
+ },
+ {
+  "capacidad": 69,
+  "nombre": "dap_kg",
+  "esperado": 100.0
+ },
+ {
+  "capacidad": 69,
+  "nombre": "urea_kg",
+  "esperado": 221.7391304347826
+ },
+ {
+  "capacidad": 69,
+  "nombre": "costo_total",
+  "esperado": 993478.2608695652
+ },
+ {
+  "capacidad": 69,
+  "nombre": "grado_n_mezcla",
+  "esperado": 23.0
+ },
+ {
+  "capacidad": 70,
+  "nombre": "cal_al",
+  "esperado": 3.3
+ },
+ {
+  "capacidad": 70,
+  "nombre": "cal_bases",
+  "esperado": 2.999999999999999
+ },
+ {
+  "capacidad": 70,
+  "nombre": "yeso",
+  "esperado": 11.18
+ },
+ {
+  "capacidad": 70,
+  "nombre": "eleccion_mg_alto",
+  "esperado_texto": "calcitica"
+ },
+ {
+  "capacidad": 70,
+  "nombre": "eleccion_mg_bajo",
+  "esperado_texto": "dolomitica"
+ },
+ {
+  "capacidad": 71,
+  "nombre": "caudal_boquilla",
+  "esperado": 1.0
+ },
+ {
+  "capacidad": 71,
+  "nombre": "producto_tanque",
+  "esperado": 4.0
+ },
+ {
+  "capacidad": 71,
+  "nombre": "dilucion",
+  "esperado": 1.0
+ },
+ {
+  "capacidad": 71,
+  "nombre": "cv",
+  "esperado": 20.0
+ },
+ {
+  "capacidad": 72,
+  "nombre": "tiempo_aspersion",
+  "esperado": 3.0
+ },
+ {
+  "capacidad": 72,
+  "nombre": "tiempo_goteo",
+  "esperado": 11.11111111111111
+ },
+ {
+  "capacidad": 72,
+  "nombre": "cu",
+  "esperado": 80.0
+ },
+ {
+  "capacidad": 72,
+  "nombre": "hazen",
+  "esperado": 5.922363433793709
+ },
+ {
+  "capacidad": 73,
+  "nombre": "plantas_marco",
+  "esperado": 5000.0
+ },
+ {
+  "capacidad": 73,
+  "nombre": "tresbolillo",
+  "esperado": 1283.0005981991685
+ },
+ {
+  "capacidad": 73,
+  "nombre": "humedad",
+  "esperado": 909.0909090909091
+ },
+ {
+  "capacidad": 73,
+  "nombre": "cargas",
+  "esperado": 10.0
+ },
+ {
+  "capacidad": 74,
+  "nombre": "textura_franco",
+  "esperado_texto": "franco"
+ },
+ {
+  "capacidad": 74,
+  "nombre": "textura_arcilloso",
+  "esperado_texto": "arcilloso"
+ },
+ {
+  "capacidad": 74,
+  "nombre": "cic",
+  "esperado": 7.5
+ },
+ {
+  "capacidad": 74,
+  "nombre": "sat_bases",
+  "esperado": 80.0
+ },
+ {
+  "capacidad": 74,
+  "nombre": "ca_mg",
+  "esperado": 2.6666666666666665
+ },
+ {
+  "capacidad": 75,
+  "nombre": "ras",
+  "esperado": 3.464101615137755
+ },
+ {
+  "capacidad": 75,
+  "nombre": "tds",
+  "esperado": 768.0
+ },
+ {
+  "capacidad": 75,
+  "nombre": "ussl",
+  "esperado_texto": "C3-S1"
+ },
+ {
+  "capacidad": 75,
+  "nombre": "dureza",
+  "esperado": 300
+ },
+ {
+  "capacidad": 76,
+  "nombre": "ventana_cafe_inicio",
+  "esperado_texto": "2026-10-11"
+ },
+ {
+  "capacidad": 76,
+  "nombre": "ventana_cacao_fin",
+  "esperado_texto": "2026-09-11"
+ },
+ {
+  "capacidad": 76,
+  "nombre": "etapas_cafe",
+  "esperado": 18
+ },
+ {
+  "capacidad": 76,
+  "nombre": "duracion_etapa65",
+  "esperado": 20
+ }
+]

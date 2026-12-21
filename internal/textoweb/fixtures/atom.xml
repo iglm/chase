@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Boletín Técnico</title><subtitle>Notas de campo</subtitle>
+<link rel="alternate" href="https://example.org/boletin"/>
+<entry><title>Poda de renovación</title>
+<link rel="alternate" href="https://example.org/poda"/>
+<summary>Cuándo renovar por zoca.</summary><id>urn:poda:1</id>
+<published>2026-10-15T07:00:00-05:00</published>
+<author><name>Equipo Editorial</name></author>
+<category term="poda"/></entry>
+</feed>

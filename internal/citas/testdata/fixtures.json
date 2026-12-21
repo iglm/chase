@@ -1,0 +1,132 @@
+{
+ "doi": [
+  {
+   "input": "10.5281/zenodo.25118805",
+   "valid": true
+  },
+  {
+   "input": "doi:10.1000/xyz123",
+   "valid": true
+  },
+  {
+   "input": "https://doi.org/10.1016/j.agsy.2020.102999",
+   "valid": true
+  },
+  {
+   "input": "10.123/corto",
+   "valid": false
+  },
+  {
+   "input": "10.5281/",
+   "valid": false
+  },
+  {
+   "input": "10.5281/zenodo.123.",
+   "valid": false
+  },
+  {
+   "input": "9.5281/zenodo.1",
+   "valid": false
+  },
+  {
+   "input": "10.5281/con espacio",
+   "valid": false
+  },
+  {
+   "input": "10.1234567890/largo",
+   "valid": false
+  },
+  {
+   "input": "https://dx.doi.org/10.1590/S0100-204X2020000100001",
+   "valid": true
+  }
+ ],
+ "isbn": [
+  {
+   "input": "978-958-44-1234-5",
+   "valid10": false,
+   "valid13": false
+  },
+  {
+   "input": "958-44-1234-0",
+   "valid10": false,
+   "valid13": false
+  },
+  {
+   "input": "0-306-40615-2",
+   "valid10": true,
+   "valid13": false
+  },
+  {
+   "input": "9780306406157",
+   "valid10": false,
+   "valid13": true
+  },
+  {
+   "input": "9791090636071",
+   "valid10": false,
+   "valid13": true
+  },
+  {
+   "input": "9780306406158",
+   "valid10": false,
+   "valid13": false
+  },
+  {
+   "input": "0306406153",
+   "valid10": false,
+   "valid13": false
+  },
+  {
+   "input": "123456789X",
+   "valid10": true,
+   "valid13": false
+  },
+  {
+   "input": "978-3-16-148410-0",
+   "valid10": false,
+   "valid13": true
+  }
+ ],
+ "orcid": [
+  {
+   "input": "0000-0002-9662-2087",
+   "valid": true
+  },
+  {
+   "input": "0009-0009-9551-7726",
+   "valid": true
+  },
+  {
+   "input": "0009-0009-6812-7263",
+   "valid": true
+  },
+  {
+   "input": "0000-0002-1825-0097",
+   "valid": true
+  },
+  {
+   "input": "0000-0002-1825-0098",
+   "valid": false
+  },
+  {
+   "input": "https://orcid.org/0000-0002-9662-2087",
+   "valid": true
+  },
+  {
+   "input": "0000-0002-9662-208X",
+   "valid": false
+  },
+  {
+   "input": "1234-5678-9012-3456",
+   "valid": false
+  }
+ ],
+ "extract_dois": {
+  "text": "Ver 10.5281/zenodo.25118805 y (10.1000/xyz123), repetido 10.5281/zenodo.25118805.",
+  "dois": [
+   "10.5281/zenodo.25118805",
+   "10.1000/xyz123"
+  ]
+ }
+}
