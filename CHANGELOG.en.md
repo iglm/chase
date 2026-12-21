@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.32] — General management: accounting, notes and coffee growers
+
+Farm or any-business accounting, management notes and contacts/coffee growers in native standard-library Go (`internal/gestion`), in ordinary words at 0 tokens: «vendí café por 2 millones en el lote 3», «me deben 500 mil», «balance de este mes», «mis caficultores». Income/expenses by category and lot, receivables/payables with partial payments, accrual and cash balance, period flow, CSV/JSON export, contacts with farms/lots, visits and commitments, sha256 zip backup with validated restore. Local per-user data (owner local channels share; Telegram/WhatsApp isolate by principal), model tool `herramienta_gestion`, deterministic explicit-verb fallback that hijacks neither chat nor the notes vault, `gestion` catalog entry (128 entries, 247 names). No transaction delete/edit, declared. Installers and ISO await the owner's word. Note: [docs/version-0.32.en.md](docs/version-0.32.en.md)
+
 ## [0.31] — Real /status and /restart, full command set
 
 One central command registry (`internal/comandos`, Hermes pattern) generating help, the Telegram menu (`setMyCommands`), the WhatsApp list and desktop slash templates/cards: 23 commands, all also in exact plain words at 0 tokens before the model, without hijacking conversation. /restart truly restarts itself (exec, same PID on Unix/Termux/systemd/Docker; spawn on Windows) with a marker, thread/queue persistence and an "I'm back" notice in the same chat. /status with probed health: last real model failure, local engine probed, RAM, uptime, sessions, channels; /doctor with real probes. Owner-only commands gated on Telegram/WhatsApp, silent in groups. Installers and ISO await the owner's word. Note: [docs/version-0.31.en.md](docs/version-0.31.en.md)

@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.32 — gestión general: contabilidad, notas y caficultores
+
+Chase lleva la contabilidad de la finca o de cualquier negocio y gestiona notas y contactos/caficultores, en palabras ordinarias a 0 tokens: «vendí café por 2 millones en el lote 3», «me deben 500 mil», «balance de este mes», «mis caficultores». Ingresos/gastos por categoría y lote, cuentas por cobrar/pagar con abonos, balance y flujo, contactos con fincas, visitas y compromisos, respaldo con sha256 y restauración validada, datos locales por usuario. Detalle: [docs/version-0.32.md](docs/version-0.32.md).
+
 ## 🚀 Novedades 0.31 — /status y /restart reales, set completo de comandos
 
 Registro central único de 23 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop, todos también en palabras ordinarias («reiníciate», «¿cómo estás de salud?»). `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.31.md](docs/version-0.31.md).
@@ -147,7 +151,7 @@ Eficiencia de tokens como forma de vida; hardware humilde primero (PC viejo, Ter
 
 ## Capacidades y conteo honesto
 
-Conteo real y verificable: `Catalog()` trae **127 entradas**; una despacha el maestro de 120 subherramientas, así que hay **246 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
+Conteo real y verificable: `Catalog()` trae **128 entradas**; una despacha el maestro de 120 subherramientas, así que hay **247 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
 
 ## Conectar Chase a tu plataforma (API o CLI)
 
@@ -159,7 +163,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.31 desplegado en el servidor del dueño y publicado en main. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.32 desplegado en el servidor del dueño y publicado en main. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO de la 0.32 quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 

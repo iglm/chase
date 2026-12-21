@@ -147,7 +147,7 @@ Chase 是单个 Go 二进制文件中的个人智能体：模型负责思考和�
 
 ## 能力与诚实计数
 
-真实可验证的计数：`Catalog()` 有 **127 个条目**；其中一个分发 120 个子工具的主控，因此本地有 **246 个可调用名称**，0 token，外加可发现的模型工具。指南：[服务提供商](docs/proveedores.md) · [安装](docs/instalacion.md) · [Termux 专家](docs/termux-experto.md) · [平台](docs/plataformas-experto.md) · [状态](docs/ESTADO.md)。
+真实可验证的计数：`Catalog()` 有 **128 个条目**；其中一个分发 120 个子工具的主控，因此本地有 **247 个可调用名称**，0 token，外加可发现的模型工具。指南：[服务提供商](docs/proveedores.md) · [安装](docs/instalacion.md) · [Termux 专家](docs/termux-experto.md) · [平台](docs/plataformas-experto.md) · [状态](docs/ESTADO.md)。
 
 ## 把 Chase 连接到你的平台（API 或 CLI）
 

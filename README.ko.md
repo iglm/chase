@@ -147,7 +147,7 @@ Chase는 단일 Go 바이너리 안의 개인 에이전트입니다. 모델이 �
 
 ## 능력과 정직한 개수
 
-실제 검증 가능한 개수: `Catalog()`에는 **항목 127개**가 있습니다. 하나가 하위 도구 120개의 마스터를 디스패치하므로 로컬에 0 토큰으로 **호출 가능한 이름 246개**가 있고, 거기에 발견 가능한 모델 도구가 더해집니다. 가이드: [제공자](docs/proveedores.md) · [설치](docs/instalacion.md) · [Termux 전문가](docs/termux-experto.md) · [플랫폼](docs/plataformas-experto.md) · [상태](docs/ESTADO.md).
+실제 검증 가능한 개수: `Catalog()`에는 **항목 128개**가 있습니다. 하나가 하위 도구 120개의 마스터를 디스패치하므로 로컬에 0 토큰으로 **호출 가능한 이름 247개**가 있고, 거기에 발견 가능한 모델 도구가 더해집니다. 가이드: [제공자](docs/proveedores.md) · [설치](docs/instalacion.md) · [Termux 전문가](docs/termux-experto.md) · [플랫폼](docs/plataformas-experto.md) · [상태](docs/ESTADO.md).
 
 ## Chase를 당신의 플랫폼에 연결 (API 또는 CLI)
 

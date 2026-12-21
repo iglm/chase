@@ -147,7 +147,7 @@ Eficiência de tokens como modo de vida; hardware humilde primeiro (PC antigo, T
 
 ## Capacidades e contagem honesta
 
-Contagem real e verificável: `Catalog()` traz **127 entradas**; uma despacha o mestre de 120 subferramentas, de modo que há **246 nomes invocáveis** locais a 0 tokens, mais as ferramentas do modelo descobríveis. Guias: [provedores](docs/proveedores.md) · [instalação](docs/instalacion.md) · [Termux especialista](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
+Contagem real e verificável: `Catalog()` traz **128 entradas**; uma despacha o mestre de 120 subferramentas, de modo que há **247 nomes invocáveis** locais a 0 tokens, mais as ferramentas do modelo descobríveis. Guias: [provedores](docs/proveedores.md) · [instalação](docs/instalacion.md) · [Termux especialista](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
 
 ## Conectar o Chase à sua plataforma (API ou CLI)
 

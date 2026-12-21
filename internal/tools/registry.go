@@ -273,6 +273,12 @@ var specOverrides = map[string]specOverride{
 	"estimacion-pert": {
 		negative: []string{"qué opinas de la estimación del viaje"},
 	},
+	"gestion": {
+		slots:         []Slot{req("orden", "texto", "verbo explícito con monto o referencia completa: vendí/compré/me deben/debo/cobré/pagué/balance/ficha")},
+		preconditions: []string{"solo reclama verbos explícitos; charla sobre plata es conversación", "datos locales por usuario; respaldo con ruta fijada por el adaptador, nunca por el argumento", "sin borrado ni edición de movimientos: un error se corrige con movimiento contrario declarado"},
+		risk:          RiskMedium,
+		negative:      []string{"qué opinas de la contabilidad de la finca", "la plata del café me tiene pensando", "y eso del balance, ¿cómo lo ves?"},
+	},
 	"ciencia-datos": {
 		safe:          true,
 		slots:         []Slot{req("datos", "lista", "grupos o pares fecha=valor completos tras «ciencia-datos:»"), opt("prueba", "texto", "t, anova, chi-cuadrado, regresión, serie, caja o lote")},

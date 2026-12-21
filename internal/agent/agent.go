@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/delegate"
 	"github.com/iglm/chase/internal/documents"
 	"github.com/iglm/chase/internal/gembridge"
+	"github.com/iglm/chase/internal/gestion"
 	"github.com/iglm/chase/internal/goal"
 	"github.com/iglm/chase/internal/localhands"
 	"github.com/iglm/chase/internal/localmodel"
@@ -82,6 +83,7 @@ type Agent struct {
 	crispr            *microbe.CRISPR   // immune memory, lazy (microbe_answer.go)
 	Sessions          *session.Store
 	Notes             *notes.Store
+	Gestion           *gestion.Store // contabilidad/notas/contactos por usuario (0.31)
 	Daily             *daily.Client
 	Voice             *voice.Client
 	Active            *remind.ActiveStore
@@ -186,6 +188,7 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 		Web: web.FromEnv(), Social: social.FromEnv(), Schedule: schedule.FromEnv(ledgerPath),
 		Cerebro: cerebro, Sessions: session.New(sessionPath(ledgerPath)),
 		Notes: notes.FromEnv(ledgerPath), Daily: daily.NewClient(), Voice: voice.New(), LedgerPath: ledgerPath}
+	a.gestionStore() // materializa el almacén: los clones comparten puntero y mutex
 	a.Router = &router.Router{Store: store, BudgetToday: func() (int, int) {
 		used, _ := ledger.TodayTotal()
 		return used, lim.MaxPerDay
@@ -683,6 +686,7 @@ func nextReservaID() string {
 // guard themselves with mutexes / file locks.
 func (a *Agent) CloneForParallelChat() *Agent {
 	a.ensureShared()
+	a.gestionStore()
 	cp := *a
 	cp.turnDepth = 0
 	cp.confirmedOnce = false
@@ -895,6 +899,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		// seguimiento no reclaman (cienciaDatosIntencion) y
 		// siguen al degradado declarado. Con modelo disponible
 		// esta rama no corre: modelo-primero intacto.
+		if rep, ok := a.gestionAnswer(msg); ok {
+			return rep, nil
+		}
 		if rep, ok := a.cienciaDatosAnswer(msg); ok {
 			return rep, nil
 		}
@@ -1191,6 +1198,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		}
 		return a.fieldworkAnswer(msg)
 	}(); ok {
+		return rep, nil
+	}
+	if rep, ok := a.gestionAnswer(msg); ok {
 		return rep, nil
 	}
 	if rep, ok := func() (Reply, bool) {

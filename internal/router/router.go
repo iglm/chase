@@ -297,6 +297,7 @@ func (r *Router) help(lang string) string {
 			"• \"search who is…\" / \"search coffee price\" — web, cited, no commands to learn\n" +
 			"• paste any link — I read it (X/Facebook too, no account, 0 tokens)\n" +
 			"• \"remind me tomorrow at 7 to…\" — safe cron, no shell\n" +
+			"• \"vendí café por 2 millones en el lote 3\" / \"me deben 500 mil\" / \"balance de este mes\" / \"mis caficultores\" — accounting, notes and contacts, local per user, 0 tokens\n" +
 			"• \"ask Gemini to…\" — big task in the shared workspace (lease + verification)\n" +
 			"• \"search: <topic>\" — cerebro memory only\n" +
 			"• \"gembridge: status\" — optional server hands, read-only\n" +
@@ -317,6 +318,7 @@ func (r *Router) help(lang string) string {
 		"• «diagnostica mi celular» / «repara mi celular» — diagnóstico real del equipo donde corro, a 0 tokens, con plan para no comprar uno nuevo\n" +
 		"• pégame cualquier enlace — lo leo (X/Facebook también, sin cuenta, 0 tokens)\n" +
 		"• «recuérdame mañana a las 7…» — cron seguro, sin shell\n" +
+		"• «vendí café por 2 millones en el lote 3» / «me deben 500 mil» / «balance de este mes» / «mis caficultores» — contabilidad, notas y contactos locales por usuario, 0 tokens\n" +
 		"• «encárgale a Gemini que…» — tarea grande en el espacio conjunto (lease + verificación)\n" +
 		"• «busca: <tema>» — solo memoria cerebro\n" +
 		"• «web: <consulta>» / «investiga: <consulta>» / «lee: <url>» — internet citado y barato\n" +
