@@ -140,6 +140,13 @@ func tryCalc(orig, folded string) (string, bool) {
 		return strings.TrimSpace(string([]rune(orig)[len([]rune(folded[:end])):]))
 	}
 	if end, ok := matchCalcLeadIn(explicitCalcRe, folded); ok {
+		// «suma de voluntades», «resta de importancia»: sin ningún
+		// dígito ni función es conversación ordinaria, no cálculo.
+		lead := folded[:end]
+		if (strings.HasPrefix(lead, "suma") || strings.HasPrefix(lead, "resta")) &&
+			!strings.ContainsAny(folded[end:], "0123456789") && !mathWordRe.MatchString(folded[end:]) {
+			return "", false
+		}
 		expr = restAfter(end)
 		explicit, prefixed = true, true
 	}

@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.33 — herramientas locales fortalecidas
+
+Catálogo vivo documentado herramienta por herramienta (128 entradas, 247 nombres invocables) en [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md), generado desde el código con compuerta de verificación. Batería adversaria de 317 casos que cazó y reparó 3 defectos (conversación secuestrada, signo negativo perdido, salida JSON sin tope). Descubrimiento a 0 tokens: «herramientas», «ayuda sha256», «busca herramienta fertilizante». Detalle: [docs/version-0.33.md](docs/version-0.33.md).
+
 ## 🚀 Novedades 0.32 — gestión general: contabilidad, notas y caficultores
 
 Chase lleva la contabilidad de la finca o de cualquier negocio y gestiona notas y contactos/caficultores, en palabras ordinarias a 0 tokens: «vendí café por 2 millones en el lote 3», «me deben 500 mil», «balance de este mes», «mis caficultores». Ingresos/gastos por categoría y lote, cuentas por cobrar/pagar con abonos, balance y flujo, contactos con fincas, visitas y compromisos, respaldo con sha256 y restauración validada, datos locales por usuario. Detalle: [docs/version-0.32.md](docs/version-0.32.md).
@@ -163,7 +167,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.32 desplegado en el servidor del dueño y publicado en main. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO de la 0.32 quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.33 desplegado en el servidor del dueño y publicado en main. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO de la 0.33 quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 

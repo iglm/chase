@@ -109,6 +109,10 @@ Detail by platform: [docs/instalacion.md](docs/instalacion.md) · On Linux the i
 
 On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, without Ollama), 10 categories × 100, hidden holdout 100/100 on both engines and 30/30 heavy tasks. Where Go calculates, searches or aggregates, the local model matches the paid one. Honest status: Linux + Telegram tested by battery; ChaseOS validated in a virtual machine, real hardware pending.
 
+## 🚀 What's new in 0.33 — local tools strengthened
+
+Live catalog documented tool by tool (128 entries, 247 callable names) in [docs/herramientas-catalogo.en.md](docs/herramientas-catalogo.en.md), generated from the code with a verification gate. A 317-case adversarial battery caught and fixed 3 defects. Zero-token discovery: «herramientas», «ayuda sha256», «busca herramienta fertilizante». Detail: [docs/version-0.33.en.md](docs/version-0.33.en.md).
+
 ## 🚀 What's new in 0.32 — general management: accounting, notes and coffee growers
 
 Chase keeps the accounting of the farm or any business and manages notes and contacts/coffee growers, in ordinary words at 0 tokens: «vendí café por 2 millones en el lote 3», «me deben 500 mil», «balance de este mes», «mis caficultores». Income/expenses by category and lot, receivables/payables with partial payments, balance and flow, contacts with farms, visits and commitments, sha256 backup with validated restore, local per-user data. Detail: [docs/version-0.32.en.md](docs/version-0.32.en.md).
@@ -163,7 +167,7 @@ Chase detects your RAM, recommends the suitable local model and downloads it on 
 
 ## Honest status and limits
 
-Chase 0.32 deployed on the owner's server and published on main. Declared limits: ISO/ChaseOS untested on real hardware; Termux tested on the owner's OPPO Reno 7a, not on every brand; full OCR is still an interface without a signed engine; the owner's real test on Linux and Telegram is the gate. The 0.32 installers and ISO await the owner's word. Full picture in [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.33 deployed on the owner's server and published on main. Declared limits: ISO/ChaseOS untested on real hardware; Termux tested on the owner's OPPO Reno 7a, not on every brand; full OCR is still an interface without a signed engine; the owner's real test on Linux and Telegram is the gate. The 0.33 installers and ISO await the owner's word. Full picture in [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosystem
 

@@ -248,7 +248,14 @@ func tryJSON(orig, folded string) (string, bool) {
 				if err := json.Indent(&buf, raw, "", "  "); err != nil {
 					return fmt.Sprintf("No es un JSON válido: %v", err), true
 				}
-				return buf.String(), true
+				// Anidamiento profundo amplifica cuadráticamente:
+				// salida acotada y truncamiento declarado, nunca
+				// decenas de millones de runas en un chat.
+				out := buf.String()
+				if r := []rune(out); len(r) > 60000 {
+					return string(r[:59000]) + "\n… (salida truncada a 59.000 caracteres; el JSON es válido pero demasiado anidado para mostrarlo entero)", true
+				}
+				return out, true
 			}},
 		{[]string{"minifica json", "minificar json", "minify json", "json minificado", "compacta json"},
 			func(raw []byte) (string, bool) {

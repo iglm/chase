@@ -19,7 +19,8 @@ func InspectSafeFile(allowedRoot, relPath string) (string, error) {
 	}
 	info, err := os.Stat(safePath)
 	if err != nil {
-		return "", err
+		// Sin ruta absoluta en el mensaje: el error viaja al chat.
+		return "", fmt.Errorf("no pude abrir «%s» dentro de la raíz autorizada", filepath.Base(safePath))
 	}
 	if info.IsDir() {
 		return InspectSafeDirectory(allowedRoot, relPath)
@@ -27,7 +28,7 @@ func InspectSafeFile(allowedRoot, relPath string) (string, error) {
 
 	f, err := os.Open(safePath)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("no pude abrir «%s» dentro de la raíz autorizada", filepath.Base(safePath))
 	}
 	defer f.Close()
 
@@ -81,7 +82,7 @@ func InspectSafeDirectory(allowedRoot, relPath string) (string, error) {
 	}
 	entries, err := os.ReadDir(safeDir)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("no pude leer la carpeta «%s» dentro de la raíz autorizada", filepath.Base(safeDir))
 	}
 	extCount := make(map[string]int)
 	var totalBytes int64

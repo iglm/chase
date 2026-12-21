@@ -297,6 +297,17 @@ func TryIn(text, allowedRoot string) (string, bool) {
 		return "", false
 	}
 
+	// Descubrimiento/ayuda (ayuda.go): «herramientas» por
+	// categorías sin volcar el catálogo, ficha por nombre, búsqueda
+	// por tema y sugerencia ante typo sin ejecutar. Va primero
+	// porque «herramienta <nombre>»/«ayuda <nombre>» no deben caer
+	// en un despachador por el solo nombre; sus formas exactas no
+	// capturan las listas completas («herramientas 120/nuevas/
+	// avanzadas») ni la conversación ordinaria.
+	if out, ok := tryAyudaHerramientas(payload, folded); ok {
+		return out, true
+	}
+
 	// Multi-step chains first: a complete serious problem (loan,
 	// regression, dose→bags→cost…) must be chained whole, never
 	// partially claimed by a single-step tool below. tryChain only
@@ -351,7 +362,7 @@ func TryIn(text, allowedRoot string) (string, bool) {
 // opinionMentionRe: pregunta de opinión o charla sobre un tema,
 // sin comando ni slots. El registro único lo declara negativo
 // dorado para toda herramienta.
-var opinionMentionRe = regexp.MustCompile(`^(que opinas|que piensas|hablame de|cuentame de|que sabes de|opinion sobre)\b`)
+var opinionMentionRe = regexp.MustCompile(`^(que opinas|que piensas|opinion sobre|(hablame|cuentame|que sabes|explicame)( de| del| sobre)?)\b`)
 
 // stripSentenceEnd removes trailing sentence punctuation. With
 // stripPeriod it also removes final periods (the matching view);

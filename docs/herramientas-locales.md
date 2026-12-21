@@ -288,7 +288,7 @@ Seguridad: entrada acotada a 8.000 runas; toda ruta se resuelve
 con `filepath.Clean` + `EvalSymlinks` dentro de la raíz
 autorizada y sin raíz se deniega; el recorrido no sigue enlaces
 simbólicos y tiene topes de archivos y bytes. Notas:
-[version-0.15.0.md](version-0.15.0.md).
+[version-0.15.md](version-0.15.md).
 
 ## Auxiliares por categoría y herramientas anticipatorias
 
@@ -317,3 +317,14 @@ finanzas, educación, viajes, seguridad y energía— a 0 tokens y sin
 red. Formulación, estándar de aceptación y límites honestos en
 [herramientas-ampliacion-m304.md](herramientas-ampliacion-m304.md).
 Escribe `catalogo ampliado` para verlas vivas.
+
+## Catálogo completo, herramienta por herramienta
+
+El inventario completo —cada entrada de `Catalog()` y cada una de
+las 120 del catálogo maestro, con alias, descripción, ejemplos en
+palabras ordinarias, cómo se invoca, entradas, salida y límites—
+vive en [herramientas-catalogo.md](herramientas-catalogo.md),
+generado desde el catálogo vivo del binario con
+`go run scripts/generar-catalogo-herramientas.go` (y verificado con
+`-check`), para que los conteos de esa página sean siempre los del
+binario y no una cifra copiada a mano.

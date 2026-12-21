@@ -109,6 +109,10 @@ Détail par plateforme : [docs/instalacion.md](docs/instalacion.md) · Sur Linux
 
 Le 2026-12-17 Chase a passé une vraie batterie adversariale contre le binaire compilé : **1 000/1 000 cas en modèle payant et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100, holdout caché 100/100 sur les deux moteurs et 30/30 tâches lourdes. Là où Go calcule, cherche ou agrège, le local égale le payant. État honnête : Linux + Telegram testés par batterie ; ChaseOS validé en machine virtuelle, matériel réel en attente.
 
+## 🚀 Nouveautés 0.33 — outils locaux renforcés
+
+Catalogue vivant documenté outil par outil (128 entrées, 247 noms) dans [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md), généré depuis le code avec vérification. Batterie de 317 cas, 3 défauts réparés. Découverte à 0 jeton : «herramientas», «ayuda sha256». Détail : [docs/version-0.33.md](docs/version-0.33.md).
+
 ## 🚀 Nouveautés 0.31 — /status et /restart réels, jeu complet de commandes
 
 Registre central unique de 23 commandes générant l'aide, le menu Telegram, la liste WhatsApp et les modèles du bureau, toutes aussi en mots ordinaires. `/restart` redémarre vraiment et prévient au retour dans le même chat ; `/status` montre une santé prouvée ; `/doctor` diagnostique avec des sondes réelles. Détail : [docs/comandos.en.md](docs/comandos.en.md).

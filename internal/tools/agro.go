@@ -234,7 +234,12 @@ func agroComputable(folded string, isDensity bool) bool {
 // plantingDensity: plantas/ha = 10.000 / (distancia surcos ×
 // distancia plantas). Tresbolillo (equilateral triangle) packs
 // 2/√3 ≈ 1,1547 times more for the same spacing.
+var negativeAgroRe = regexp.MustCompile(`-\s*\d`)
+
 func plantingDensity(folded string) (string, bool) {
+	if negativeAgroRe.MatchString(folded) {
+		return "Las distancias de siembra deben ser positivas; un valor negativo no tiene sentido en el lote.", true
+	}
 	tresbolillo := strings.Contains(folded, "tresbolillo") ||
 		strings.Contains(folded, "triangular") || strings.Contains(folded, "triangulo")
 	var row, plant float64
@@ -288,6 +293,9 @@ func plantingDensity(folded string) (string, bool) {
 //   - "dosis 200 kg/ha con 5000 plantas/ha" → gramos por planta
 //   - "dosis 40 g/planta con 5000 plantas/ha" → kg/ha
 func fertilizerDose(folded string) (string, bool) {
+	if negativeAgroRe.MatchString(folded) {
+		return "La dosis, el área y la densidad deben ser positivas; un valor negativo no se convierte en positivo en silencio.", true
+	}
 	density := 0.0
 	if m := densityRe.FindStringSubmatch(folded); m != nil {
 		density, _ = parseNumber(m[1])

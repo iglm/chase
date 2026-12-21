@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.33] — Local tools strengthened: documented catalog, adversarial battery and discovery
+
+Verified live inventory (128 entries, 120 master tools, 247 callable names) and per-tool documentation generated from the real catalog in [docs/herramientas-catalogo.en.md](docs/herramientas-catalogo.en.md) with a reproducible generator and `-check` gate. A 317-case adversarial battery caught and fixed 3 defects: conversational mentions with «del» hijacked and «suma de voluntades» claimed by the calculator; negative signs silently dropped in density/dose; quadratic amplification when formatting nested JSON, now bounded with declared truncation. Zero-token discovery upgrade: «herramientas» gives a category overview without dumping all 247, «ayuda <name>»/«cómo uso <name>» returns the card, «busca herramienta <topic>» finds by topic and near typos suggest without executing. Installers and ISO await the owner's word. Note: [docs/version-0.33.en.md](docs/version-0.33.en.md)
+
 ## [0.32] — General management: accounting, notes and coffee growers
 
 Farm or any-business accounting, management notes and contacts/coffee growers in native standard-library Go (`internal/gestion`), in ordinary words at 0 tokens: «vendí café por 2 millones en el lote 3», «me deben 500 mil», «balance de este mes», «mis caficultores». Income/expenses by category and lot, receivables/payables with partial payments, accrual and cash balance, period flow, CSV/JSON export, contacts with farms/lots, visits and commitments, sha256 zip backup with validated restore. Local per-user data (owner local channels share; Telegram/WhatsApp isolate by principal), model tool `herramienta_gestion`, deterministic explicit-verb fallback that hijacks neither chat nor the notes vault, `gestion` catalog entry (128 entries, 247 names). No transaction delete/edit, declared. Installers and ISO await the owner's word. Note: [docs/version-0.32.en.md](docs/version-0.32.en.md)

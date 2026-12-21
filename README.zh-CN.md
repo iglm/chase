@@ -109,6 +109,10 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 
 2026-12-17，Chase 针对编译好的二进制文件通过了真实对抗测试：**付费模型 1,000/1,000 例，本地模型 1,000/1,000 例**（Qwen2.5-1.5B 配 llama.cpp，不用 Ollama），10 类 × 100，两个引擎的隐藏留出集均为 100/100，重任务 30/30。在 Go 计算、搜索或聚合的地方，本地模型与付费模型持平。诚实状态：Linux + Telegram 已由测试验证；ChaseOS 已在虚拟机中验证，真实硬件待测。
 
+## 🚀 0.33 新功能——本地工具强化
+
+实时目录逐工具文档化（128 条、247 个名称）见 [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md)。317 个用例修复 3 个缺陷。0 token 发现：「herramientas」「ayuda sha256」。详情：[docs/version-0.33.md](docs/version-0.33.md)。
+
 ## 🚀 0.31 新功能 — 真正的 /status 与 /restart，完整命令集
 
 一个包含 23 条命令的中央注册表，生成帮助、Telegram 菜单、WhatsApp 列表和桌面模板，全部也可用日常语言。`/restart` 真正重启并在同一聊天中报告回来；`/status` 显示经探测的健康状态；`/doctor` 用真实探针诊断。详情：[docs/comandos.en.md](docs/comandos.en.md)。

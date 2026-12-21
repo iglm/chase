@@ -282,7 +282,7 @@ Security: input capped at 8,000 runes; every path resolves with
 `filepath.Clean` + `EvalSymlinks` inside the authorized root and
 is denied without a root; walks never follow symlinks and are
 bounded in files and bytes. Notes:
-[version-0.15.0.en.md](version-0.15.0.en.md).
+[version-0.15.en.md](version-0.15.en.md).
 
 ## Auxiliary categories and anticipatory local tools
 
@@ -311,3 +311,14 @@ education, travel, security and energy— at 0 tokens with no network.
 Formulation, acceptance standard and honest limits in
 [herramientas-ampliacion-m304.en.md](herramientas-ampliacion-m304.en.md).
 Type `catalogo ampliado` to see them live.
+
+## Complete catalog, tool by tool
+
+The complete inventory —every `Catalog()` entry and each of the
+120 master-catalog tools, with aliases, description, examples in
+ordinary words, how to invoke it, inputs, output and limits— lives
+in [herramientas-catalogo.en.md](herramientas-catalogo.en.md),
+generated from the binary's live catalog with
+`go run scripts/generar-catalogo-herramientas.go` (and verified
+with `-check`), so that page's counts are always the binary's own
+and never a hand-copied figure.
