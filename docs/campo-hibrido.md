@@ -58,3 +58,10 @@ motivo, nunca el secreto.
    al volver la señal sincroniza solo.
 
 Honesto: falta tu prueba real en el Reno7 sin señal.
+
+## Arranque en Termux
+
+Script de arranque en `~/.termux/boot/chase.sh` (Termux:Boot):
+`termux-wake-lock`, doctor de estado, lockfile para no duplicar
+instancias y `chase daemon` en segundo plano. Sin wake-lock
+Android puede matar el proceso; el doctor lo declara.

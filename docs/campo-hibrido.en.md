@@ -22,3 +22,7 @@ audit by hash only. Reno7 guide: Termux + Termux:API from
 F-Droid, download the local model once with signal, permissions
 one by one, unrestricted battery for Termux. Honest limit: your
 real no-signal Reno7 test is still pending.
+
+Boot script at `~/.termux/boot/chase.sh`: wake-lock, doctor,
+lockfile against duplicate instances, `chase daemon` in
+background. Without wake-lock Android may kill it; doctor says so.
