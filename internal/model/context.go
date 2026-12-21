@@ -303,6 +303,11 @@ func isContextOverflow(err error) bool {
 		"too many tokens", "prompt too long", "exceeds the context",
 		"num_ctx", "n_ctx", "context window", "input is too long",
 		"reduce the length",
+		// llama.cpp en vivo (Qwen2.5 1.5B, 2026-12-20): «request
+		// (N tokens) exceeds the available context size (2048
+		// tokens)» no calzaba con ningún marcador y el turno
+		// caía al respaldo en vez de partir el presupuesto.
+		"context size", "available context", "exceeds the available",
 	} {
 		if strings.Contains(low, marker) {
 			return true

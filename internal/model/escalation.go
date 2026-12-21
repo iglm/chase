@@ -169,6 +169,13 @@ func (c *Client) AskMessagesTierContext(ctx context.Context, system, user string
 	if !dec.Allowed {
 		return "", 0, 0, dec, errNoBudget
 	}
+	// Perfil tiny: la escalación también pagina a la ventana
+	// real; ir directo con max_tokens grande era otro 400 de
+	// contexto del motor local.
+	if c.ProfileFor(dec.Strong) == ProfileTiny {
+		ans, in, out, err := c.ManagedAskMessagesContext(ctx, system, user, dec.Strong, maxOutput)
+		return ans, in, out, dec, err
+	}
 	ans, in, out, err := c.askMessagesEffort(ctx, system, user, dec.Strong, maxOutput, dec.ReasoningEffort)
 	return ans, in, out, dec, err
 }

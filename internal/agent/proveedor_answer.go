@@ -35,10 +35,9 @@ import (
 )
 
 type pendingChoice struct {
-	Kind    string   `json:"kind"` // "proveedor" | "modelo" | "aux:<clase>"
+	Kind    string   `json:"kind"` // "proveedor" | "modelo"
 	Options []string `json:"options"`
 	Unix    int64    `json:"unix"`
-	Session string   `json:"session,omitempty"` // sesión que pidió la lista
 }
 
 func (a *Agent) pendingChoicePath() string {
@@ -52,22 +51,8 @@ func (a *Agent) pendingChoicePath() string {
 	return filepath.Join(dir, "eleccion-pendiente.json")
 }
 
-// currentChoiceSession: identidad de la sesión del turno. La
-// sesión puede no existir aún en el primer turno (Get devuelve
-// nil), pero confirmID ya trae el ID del chat.
-func (a *Agent) currentChoiceSession() string {
-	if a.confirmID.sesion != "" {
-		return a.confirmID.sesion
-	}
-	if a.currentSession != nil {
-		return a.currentSession.ID
-	}
-	return ""
-}
-
 func (a *Agent) savePendingChoice(kind string, options []string) {
-	sess := a.currentChoiceSession()
-	b, err := json.Marshal(pendingChoice{Kind: kind, Options: options, Unix: time.Now().Unix(), Session: sess})
+	b, err := json.Marshal(pendingChoice{Kind: kind, Options: options, Unix: time.Now().Unix()})
 	if err == nil {
 		_ = os.WriteFile(a.pendingChoicePath(), b, 0o600)
 	}
@@ -85,14 +70,6 @@ func (a *Agent) loadPendingChoice() (pendingChoice, bool) {
 	if time.Since(time.Unix(p.Unix, 0)) > 10*time.Minute {
 		return pendingChoice{}, false
 	}
-	// La elección es de la sesión que pidió la lista: un número
-	// pelado en otro chat no la reclama. Sin sesión en alguno de
-	// los dos lados (CLI/tests) se acepta, como antes.
-	if p.Session != "" {
-		if cur := a.currentChoiceSession(); cur != "" && cur != p.Session {
-			return pendingChoice{}, false
-		}
-	}
 	return p, true
 }
 
@@ -100,91 +77,8 @@ func (a *Agent) clearPendingChoice() { _ = os.Remove(a.pendingChoicePath()) }
 
 var (
 	providerSwitchRe = regexp.MustCompile(`(?i)^(cambia|cambiar|usa|usar|pon|poner|quiero|necesito)?\s*(de\s+|el\s+|la\s+|otro\s+|otra\s+)?(proveedor|api)\b\s*(a\s+|por\s+)?(.*)$`)
-	bareChoiceRe     = regexp.MustCompile(`(?i)^(usa\s+el|pon\s+el|quiero\s+el|el|opci[oó]n|numero|número)?\s*([0-9]{1,3})\s*[.!]?$`)
-	bareStrongRe     = regexp.MustCompile(`(?i)^(fuerte|strong)\s+(.+)$`)
+	bareChoiceRe     = regexp.MustCompile(`(?i)^(usa\s+el|pon\s+el|quiero\s+el|el|opci[oó]n|numero|número)?\s*([0-9]{1,2})\s*[.!]?$`)
 )
-
-// esSeleccionPendiente: el mensaje es una selección pelada de la
-// lista recién mostrada (número, «fuerte N» o ID exacto de la
-// lista). Sin elección pendiente vigente no reclama nada: un
-// número suelto en conversación sigue siendo conversación.
-func (a *Agent) esSeleccionPendiente(msg string) bool {
-	plain := strings.Trim(normLow(msg), "¿?¡!., ")
-	p, ok := a.loadPendingChoice()
-	if !ok {
-		return false
-	}
-	if bareChoiceRe.MatchString(plain) {
-		return true
-	}
-	sel := plain
-	if m := bareStrongRe.FindStringSubmatch(plain); m != nil {
-		sel = strings.TrimSpace(m[2])
-		if bareChoiceRe.MatchString(sel) {
-			return true
-		}
-	}
-	for _, id := range p.Options {
-		if strings.EqualFold(sel, id) {
-			return true
-		}
-	}
-	return false
-}
-
-// pendingChoiceAnswer aplica la selección pelada de la lista
-// pendiente: número = diario (o proveedor/auxiliar según la
-// lista), «fuerte N» o «fuerte <id>» = modelo fuerte, ID exacto
-// pelado = ese modelo. Aplica en vivo y guarda, sin reiniciar.
-func (a *Agent) pendingChoiceAnswer(trim, plain string) (Reply, bool) {
-	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
-	p, ok := a.loadPendingChoice()
-	if !ok {
-		return Reply{}, false
-	}
-	strong := false
-	sel := plain
-	rawSel := strings.Trim(trim, "¿?¡!., ")
-	if m := bareStrongRe.FindStringSubmatch(plain); m != nil {
-		strong = true
-		sel = strings.TrimSpace(m[2])
-		if i := strings.Index(rawSel, " "); i >= 0 {
-			rawSel = strings.TrimSpace(rawSel[i+1:])
-		}
-	}
-	id := ""
-	if m := bareChoiceRe.FindStringSubmatch(sel); m != nil {
-		n, _ := strconv.Atoi(m[2])
-		if n < 1 || n > len(p.Options) {
-			return det(fmt.Sprintf("Esa opción no está en la lista que te di (1 a %d) 🐶. Dime el número otra vez, «fuerte <número>» o el ID exacto.", len(p.Options)))
-		}
-		id = p.Options[n-1]
-	} else {
-		for _, opt := range p.Options {
-			if strings.EqualFold(rawSel, opt) {
-				id = opt
-				break
-			}
-		}
-		if id == "" {
-			return Reply{}, false
-		}
-	}
-	a.clearPendingChoice()
-	if p.Kind == "proveedor" && !strong {
-		return det(a.applyProviderByID(id))
-	}
-	provider := ""
-	if a.Client != nil {
-		provider = model.ProviderName(a.Client.BaseURL)
-	}
-	if strings.HasPrefix(p.Kind, "aux:") && !strong {
-		if class, ok := model.ParseAuxClass(strings.TrimPrefix(p.Kind, "aux:")); ok {
-			return det(a.applyAux(class, id, provider))
-		}
-	}
-	return det(a.applyModel(id, strong, provider))
-}
 
 // esComandoProveedor: /api exacto y frases formales de cambio.
 func esComandoProveedor(msg string) bool {
@@ -215,11 +109,24 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 		return det(a.providerListText())
 	}
 
-	// Respuesta simple a una lista reciente: «42», «el 42»,
-	// «fuerte 42» o el ID exacto pelado (Lucas, 2026-12-20:
-	// /model listó 44 modelos y respondió solo «42»).
-	if rep, ok := a.pendingChoiceAnswer(trim, plain); ok {
-		return rep, true
+	// Respuesta simple a una lista reciente: «2», «el 2».
+	if m := bareChoiceRe.FindStringSubmatch(plain); m != nil {
+		if p, ok := a.loadPendingChoice(); ok {
+			n, _ := strconv.Atoi(m[2])
+			if n >= 1 && n <= len(p.Options) {
+				a.clearPendingChoice()
+				if p.Kind == "proveedor" {
+					return det(a.applyProviderByID(p.Options[n-1]))
+				}
+				provider := ""
+				if a.Client != nil {
+					provider = model.ProviderName(a.Client.BaseURL)
+				}
+				return det(a.applyModel(p.Options[n-1], false, provider))
+			}
+			return det(fmt.Sprintf("Esa opción no está en la lista que te di (1 a %d). Dime el número otra vez o «cambia de proveedor».", len(p.Options)))
+		}
+		return Reply{}, false
 	}
 
 	// Intención con typos y forma «cómo»: «como te cambio de
@@ -252,8 +159,10 @@ func (a *Agent) proveedorAnswer(trim, low string) (Reply, bool) {
 		if !ok {
 			return det(a.providerStatusText())
 		}
-		// modelAnswer ya guardó la elección pendiente y el pie
-		// de la lista dice que vale responder solo el número.
+		if ids := a.loadModelList(); len(ids) > 0 {
+			a.savePendingChoice("modelo", ids)
+			rep.Text += "\n\nResponde solo el número (ej.: «2») y lo cambio en vivo, sin reiniciar."
+		}
 		return rep, true
 	case "cambia de proveedor", "cambiar de proveedor", "quiero cambiar de proveedor",
 		"usa otro proveedor", "otro proveedor", "cambia la api", "cambiar de api",

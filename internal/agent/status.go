@@ -136,6 +136,16 @@ func (a *Agent) detailedStatus(lang string) string {
 				fmt.Fprintf(&b, "• Último modelo que respondió: %s\n", used)
 			}
 		}
+		// Último fallo real del principal (p. ej. el HTTP 400 de
+		// contexto del Qwen local): /status lo nombra, no lo
+		// esconde tras el respaldo que respondió.
+		if fb := a.Client.LastSnapshot().Fallback; fb != "" {
+			if en {
+				fmt.Fprintf(&b, "• Last primary failure: %s\n", fb)
+			} else {
+				fmt.Fprintf(&b, "• Último fallo del principal: %s\n", fb)
+			}
+		}
 		// Auxiliary models by class (Hermes-style); local tools
 		// first, aux only when local cannot do it.
 		{

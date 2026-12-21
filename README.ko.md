@@ -109,9 +109,13 @@ Telegram은 선택 사항이며 결코 필수가 아닙니다. 큰 로컬 모델
 
 2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 테스트를 통과했습니다: **유료 모델 1,000/1,000 케이스, 로컬 모델 1,000/1,000 케이스**(llama.cpp를 갖춘 Qwen2.5-1.5B, Ollama 없이), 10개 카테고리 × 100, 두 엔진 모두 숨겨진 홀드아웃 100/100, 무거운 작업 30/30. Go가 계산, 검색, 집계하는 곳에서는 로컬이 유료와 동등합니다. 정직한 상태: Linux + Telegram은 테스트로 검증됨. ChaseOS는 가상 머신에서 검증됨, 실제 하드웨어는 대기 중.
 
-## 🚀 0.34 새 기능 — 실제 /status와 /restart, 전체 명령 세트
+## 🚀 0.33 새 기능 — 로컬 도구 강화
 
-23개 명령의 중앙 레지스트리가 도움말, Telegram 메뉴, WhatsApp 목록, 데스크톱 템플릿을 생성합니다. `/restart`는 실제로 재시작하고 같은 채팅에서 돌아왔음을 알리며, `/status`는 탐침으로 확인한 건강 상태를, `/doctor`는 실제 탐침 진단을 보여줍니다. 상세: [docs/comandos.en.md](docs/comandos.en.md)。
+실시간 카탈로그를 도구별로 문서화(128개 항목, 이름 247개) [docs/herramientas-catalogo.md](docs/herramientas-catalogo.md). 317개 배터리가 결함 3개를 수정. 0토큰 탐색: «herramientas», «ayuda sha256». 상세: [docs/version-0.33.md](docs/version-0.33.md)。
+
+## 🚀 0.31 새 기능 — 실제 /status와 /restart, 전체 명령 세트
+
+23개 명령의 중앙 레지스트리가 도움말, Telegram 메뉴, WhatsApp 목록, 데스크톱 템플릿을 생성하며 모두 일상 언어로도 됩니다. `/restart`는 실제로 재시작하고 같은 채팅에서 돌아왔음을 알리며, `/status`는 탐침으로 확인한 건강 상태를, `/doctor`는 실제 탐침 진단을 보여줍니다. 상세: [docs/comandos.en.md](docs/comandos.en.md)。
 
 ## 🚀 0.30 새 기능 — 2, 3, 4차 파동: 새 능력 117개
 
@@ -147,7 +151,7 @@ Chase는 단일 Go 바이너리 안의 개인 에이전트입니다. 모델이 �
 
 ## 능력과 정직한 개수
 
-실제 검증 가능한 개수: `Catalog()`에는 **항목 133개**가 있습니다. 하나가 하위 도구 120개의 마스터를 디스패치하므로 로컬에 0 토큰으로 **호출 가능한 이름 252개**가 있고, 거기에 발견 가능한 모델 도구가 더해집니다. 가이드: [제공자](docs/proveedores.md) · [설치](docs/instalacion.md) · [Termux 전문가](docs/termux-experto.md) · [플랫폼](docs/plataformas-experto.md) · [상태](docs/ESTADO.md).
+실제 검증 가능한 개수: `Catalog()`에는 **항목 128개**가 있습니다. 하나가 하위 도구 120개의 마스터를 디스패치하므로 로컬에 0 토큰으로 **호출 가능한 이름 247개**가 있고, 거기에 발견 가능한 모델 도구가 더해집니다. 가이드: [제공자](docs/proveedores.md) · [설치](docs/instalacion.md) · [Termux 전문가](docs/termux-experto.md) · [플랫폼](docs/plataformas-experto.md) · [상태](docs/ESTADO.md).
 
 ## Chase를 당신의 플랫폼에 연결 (API 또는 CLI)
 

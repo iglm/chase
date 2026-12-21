@@ -53,18 +53,22 @@ func (c *Client) ProfileFor(strong bool) Profile {
 	case "normal", "off", "none":
 		return ProfileNormal
 	}
-	if strong {
-		return ProfileFrontier
-	}
 	name := ""
 	if c != nil {
 		name = c.Cheap
+		// Local manda sobre strong: un turno fuerte sobre el
+		// motor local sigue siendo tiny (ventana y tope de
+		// salida reales); frontier lo dejaba sin recorte y
+		// llama.cpp respondía 400 de contexto.
 		if localRuntimes[c.Provider] {
 			return ProfileTiny
 		}
 		if isLoopbackBase(c.BaseURL) && tinySizeRe.MatchString(name) {
 			return ProfileTiny
 		}
+	}
+	if strong {
+		return ProfileFrontier
 	}
 	if tinySizeRe.MatchString(name) && isLoopbackBase(c.BaseURL) {
 		return ProfileTiny

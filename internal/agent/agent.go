@@ -825,13 +825,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 	}
-	// Selección pelada tras una lista (/model, /api): «42»,
-	// «fuerte 42» o el ID exacto reclaman antes que el modelo
-	// (Lucas, 2026-12-20). Sin lista pendiente no reclama.
-	if a.esSeleccionPendiente(msg) {
-		if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
-			rep.Origin = origenSistema
-			return rep, nil
+	if bareChoiceRe.MatchString(strings.Trim(normLow(msg), "¿?¡!., ")) {
+		if _, ok := a.loadPendingChoice(); ok {
+			if rep, ok := a.proveedorAnswer(strings.TrimSpace(msg), normLow(msg)); ok {
+				rep.Origin = origenSistema
+				return rep, nil
+			}
 		}
 	}
 	// Orden formal de modelo local («descárgalo» tras la oferta de
@@ -887,6 +886,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := formalFastPathAnswer(msg); ok {
 		return rep, nil
 	}
+	// Orden cerrada de ejecución «crea un Excel de precios de X y
+	// mándamelo» (fallo vivo 2026-12-20, repuestos V-Strom 250):
+	// Go busca con reformulaciones, lee páginas, extrae precios
+	// con fuente y adjunta el .xlsx antes que el modelo, para que
+	// un modelo débil o caído no devuelva la tarea pidiendo ítems.
+	if rep, ok := a.excelPreciosAnswer(msg); ok {
+		return rep, nil
+	}
 	if a.modeloPrimeroActivo(msg) && !a.confirmedOnce {
 		return a.answerModelFirst(msg, strong, sess)
 	}
@@ -907,9 +914,6 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 			return rep, nil
 		}
 		if rep, ok := oleadas234Answer(msg); ok {
-			return rep, nil
-		}
-		if rep, ok := oleadas56789Answer(msg); ok {
 			return rep, nil
 		}
 		// Sin API, un modelo local offline sí es modelo; si no
@@ -1218,10 +1222,7 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		if rep, ok := a.cienciaDatosAnswer(msg); ok {
 			return rep, true
 		}
-		if rep, ok := oleadas234Answer(msg); ok {
-			return rep, true
-		}
-		return oleadas56789Answer(msg)
+		return oleadas234Answer(msg)
 	}(); ok {
 		return rep, nil
 	}

@@ -1,16 +1,8 @@
 # Changelog — Chase
 
-## [0.35] — /model accepts the bare number: "42" switches the model
+## [0.34] — Price Excel at the root and local-model HTTP 400 fixed
 
-Fix for the live failure on 2026-12-20: /model listed 44 models and Lucas replied just "42", but only "cambia de modelo" saved the pending choice, not /model itself, so the number went unclaimed. Now every model list saves that session's pending choice and the next turn accepts the bare number (daily), "fuerte 42" (strong) and the bare exact ID, applying live and persisting to chase.env without restarting; same for per-class auxiliary lists. With no pending list a loose number is never hijacked, another session cannot claim the choice, and out-of-range replies state the range and change nothing. Exact regression /model → 42. Note: [docs/version-0.35.en.md](docs/version-0.35.en.md)
-
-
-
-
-
-## [0.34] — Real /status and /restart, full command set
-
-One central command registry (`internal/comandos`, Hermes pattern) generating help, the Telegram menu (`setMyCommands`), the WhatsApp list and desktop slash templates/cards: 23 commands, closed orders also in plain words at 0 tokens before the model, without hijacking conversation. /restart truly restarts itself (exec, same PID on Unix/Termux/systemd/Docker; spawn on Windows) with a marker, thread/queue persistence and an "I'm back" notice in the same chat. /status with probed health; /doctor with real probes. Owner-only commands gated on Telegram/WhatsApp, silent in groups. Installers and ISO await the owner's word. Note: [docs/version-0.34.en.md](docs/version-0.34.en.md)
+Closed order “create a price Excel for X and send it to me” executed by Go before the model: family reformulations, reading pages with no price in the snippet, real prices with source and link, attached .xlsx with declared gaps, never returning the task (exact V-Strom 250 parts regression). Qwen2.5 1.5B local HTTP 400: the engine started with 2048 context while the client paged for the RAM-declared window (up to 8192); engine and declaration now match, llama.cpp overflow is recognized to halve the budget, no native tools go to the local engine, the local profile wins over strong turns and escalation pages to the real window. /status names the last primary failure. Installers and ISO await the owner's word. Note: [docs/version-0.34.en.md](docs/version-0.34.en.md)
 
 ## [0.33] — Local tools strengthened: documented catalog, adversarial battery and discovery
 
@@ -19,11 +11,9 @@ Verified live inventory (128 entries, 120 master tools, 247 callable names) and 
 ## [0.32] — General management: accounting, notes and coffee growers
 
 Farm or any-business accounting, management notes and contacts/coffee growers in native standard-library Go (`internal/gestion`), in ordinary words at 0 tokens: «vendí café por 2 millones en el lote 3», «me deben 500 mil», «balance de este mes», «mis caficultores». Income/expenses by category and lot, receivables/payables with partial payments, accrual and cash balance, period flow, CSV/JSON export, contacts with farms/lots, visits and commitments, sha256 zip backup with validated restore. Local per-user data (owner local channels share; Telegram/WhatsApp isolate by principal), model tool `herramienta_gestion`, deterministic explicit-verb fallback that hijacks neither chat nor the notes vault, `gestion` catalog entry (128 entries, 247 names). No transaction delete/edit, declared. Installers and ISO await the owner's word. Note: [docs/version-0.32.en.md](docs/version-0.32.en.md)
+## [0.31] — Real /status and /restart, full command set
 
-## [0.31] — Waves 5 to 9: core, science, live field, data/GIS and gated autonomy
-
-Joint declared closure, integrated in sequence 5→9 and verified per wave (vet, tests and race green per wave): 49 new standard-library-only Go packages in the single binary, general tools for every domain (Chase is for the planet; agriculture is one domain among many), Wasm only as a declared signed plasmid. Wave 5: multiuser RAG with user collections, citations and abstention, lazy BM25 store with RAM budget measured on the real binary. Wave 6: general statistics and science, MILP declared out. Wave 7: live field and perception, conditionals gate-only. Wave 8: general data/GIS/editorial, conditional gates. Wave 9: gated autonomy, real actuation impossible by construction. Fully wired: model tools in ordinary words, explicit family dispatch also without a model, catalog updated (132 entries, 251 names). Installers and ISO wait for the owner's word, untouched. Note: [docs/version-0.31.md](docs/version-0.31.md)
-
+One central command registry (`internal/comandos`, Hermes pattern) generating help, the Telegram menu (`setMyCommands`), the WhatsApp list and desktop slash templates/cards: 23 commands, all also in exact plain words at 0 tokens before the model, without hijacking conversation. /restart truly restarts itself (exec, same PID on Unix/Termux/systemd/Docker; spawn on Windows) with a marker, thread/queue persistence and an "I'm back" notice in the same chat. /status with probed health: last real model failure, local engine probed, RAM, uptime, sessions, channels; /doctor with real probes. Owner-only commands gated on Telegram/WhatsApp, silent in groups. Installers and ISO await the owner's word. Note: [docs/version-0.31.en.md](docs/version-0.31.en.md)
 ## [0.30] — Waves 2, 3 and 4: 117 capabilities from Python to native Go
 
 Documents, text/web, NLP/citations, network, formats, field, media/utilities, light ML, optimization and 15 new field/editorial capabilities, standard-library Go with parity against Python, wired as model tools and family dispatch (127 entries, 246 names). README rewritten in 10 languages. Installers and ISO await the owner's word. Note: [docs/version-0.30.en.md](docs/version-0.30.en.md)

@@ -191,7 +191,7 @@ func New(cfg Config, a *agent.Agent) *Channel {
 		if rep.Route != "filita" {
 			ch.log.Printf("numero=%s ruta=%s tokens=%d+%d", chat, rep.Route, rep.Input, rep.Output)
 		}
-		if err := ch.sendReply(chat, rep.Text); err != nil {
+		if err := ch.sendReplyCompleta(chat, rep); err != nil {
 			ch.log.Printf("send numero=%s: %v", chat, err)
 		}
 	})

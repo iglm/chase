@@ -110,7 +110,7 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 	switch cmd.Nombre {
 	case "help":
 		a.wireRouterInfo()
-		return det(a.Router.Help("es") + "\n\n" + comandos.Ayuda("es") + "\n" + tools.CountLineES())
+		return det(a.Router.Help("es") + "\n\n" + comandos.Ayuda("es") + "\n" + tools.CountLineES() + "\n" + swarmHelpSection() + "\n" + declaredLimitsES)
 	case "commands":
 		return det(comandos.Ayuda("es") + "\n" + tools.CountLineES())
 	case "status":

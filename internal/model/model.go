@@ -947,7 +947,11 @@ func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, m
 	}
 	msgs = append(msgs, Message{Role: "user", Content: user})
 	req := chatReq{Model: ep.Model, MaxTokens: maxOutput, ReasoningEffort: effort, Messages: msgs}
-	if wantsNativeTools(system) {
+	// Al motor local no van tools nativas: la plantilla las
+	// renderiza dentro del prompt sin que planContext las cuente
+	// (inflan la ventana tiny y empujan el 400 de contexto) y el
+	// contrato JSON en texto ya cubre al modelo pequeño.
+	if wantsNativeTools(system) && !isLoopbackBase(ep.BaseURL) {
 		req.Tools = NativeToolDefs()
 	}
 	if isOpenRouterBase(ep.BaseURL) {

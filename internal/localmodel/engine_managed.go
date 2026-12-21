@@ -27,6 +27,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -408,6 +409,28 @@ func (e *RunningEngine) Stop() {
 	e.cmd = nil
 }
 
+// engineContextTokens es la ventana real con la que arranca
+// llama-server: la declarada para el cliente en
+// CHASE_MODEL_CONTEXT_TOKENS, acotada a lo probado (2048-8192);
+// sin declarar, el piso seguro 2048. Motor y cliente deben
+// coincidir o el 400 de contexto vuelve.
+func engineContextTokens() int {
+	for _, key := range []string{"CHASE_MODEL_CONTEXT_TOKENS", "CHASE_CONTEXT_TOKENS"} {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			if n, err := strconv.Atoi(v); err == nil {
+				if n < 2048 {
+					return 2048
+				}
+				if n > 8192 {
+					return 8192
+				}
+				return n
+			}
+		}
+	}
+	return 2048
+}
+
 // StartEngine launches the managed engine with the model file on
 // a free loopback port and waits until it answers. The user never
 // sees or types this.
@@ -429,7 +452,13 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 		"-m", modelFile,
 		"--host", "127.0.0.1",
 		"--port", fmt.Sprint(port),
-		"-c", "2048",
+		// El contexto real del motor debe ser el declarado en
+		// CHASE_MODEL_CONTEXT_TOKENS (EnvLines lo dimensiona por
+		// RAM: 2048-8192). Arrancar siempre en 2048 mientras el
+		// cliente paginaba para 4096/8192 era el HTTP 400 del
+		// Qwen2.5 1.5B en vivo (2026-12-20): llama.cpp rechaza
+		// prompt+salida que excede su -c.
+		"-c", fmt.Sprint(engineContextTokens()),
 		"--embedding", // local embeddings auxiliary on the same GGUF (/v1/embeddings), chat unaffected
 		"--no-webui",
 	)

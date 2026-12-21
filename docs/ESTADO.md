@@ -15,9 +15,12 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.35** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.35.md](version-0.35.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.35"`); esta página debe
+- **Versión del código 0.34** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.34.md](version-0.34.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.34"`); esta página debe
+- **Versión del código 0.34** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.34.md](version-0.34.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.34"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
 - **Un solo binario en Go, biblioteca estándar más una única
   dependencia propia versionada** (`github.com/iglm/lectura-web-universal`

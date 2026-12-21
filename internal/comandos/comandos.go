@@ -138,7 +138,11 @@ func Parse(msg string) (*Comando, string, bool) {
 		{"busca en tu memoria ", "memory"},
 		{"olvida de tu memoria ", "memory"},
 	} {
-		if strings.HasPrefix(n, pre.frase) {
+		// Pedido compuesto (memoria + cálculo/cruce) no es el
+		// comando: va al enjambre/modelo, que cruza y calcula.
+		if strings.HasPrefix(n, pre.frase) && !strings.ContainsAny(n, "?") &&
+			!strings.Contains(n, "cruza") && !strings.Contains(n, "calculo") &&
+			!strings.Contains(n, "cuanto") && !strings.Contains(n, "cuantas") {
 			// El argumento se toma del texto original tras el
 			// prefijo aproximado: se devuelve normalizado, que
 			// es lo que la búsqueda de memoria tokeniza igual.

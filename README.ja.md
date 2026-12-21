@@ -109,9 +109,13 @@ Telegram は任意で、決して必須ではありません。大きなロー�
 
 2026-12-17、Chase はコンパイル済みバイナリに対する実際の敵対的テストに合格しました：**有料モデルで 1,000/1,000 ケース、ローカルモデルで 1,000/1,000 ケース**（llama.cpp 付き Qwen2.5-1.5B、Ollama なし）、10 カテゴリ × 100、両エンジンで隠しホールドアウト 100/100、重いタスク 30/30。Go が計算、検索、集計する場面では、ローカルは有料に並びます。正直な状態：Linux + Telegram はテストで検証済み。ChaseOS は仮想マシンで検証済み、実ハードウェアは未検証。
 
-## 🚀 0.34 の新機能 — 本物の /status と /restart、完全なコマンドセット
+## 🚀 0.33 の新機能 — ローカルツールの強化
 
-23 コマンドの中央レジストリがヘルプ、Telegram メニュー、WhatsApp リスト、デスクトップテンプレートを生成します。`/restart` は本当に再起動して同じチャットで報告し、`/status` は探査済みの健康状態を示し、`/doctor` は実プローブで診断します。詳細: [docs/comandos.en.md](docs/comandos.en.md)。
+実カタログをツールごとに文書化（128件、名前247）[docs/herramientas-catalogo.md](docs/herramientas-catalogo.md)。317件のバッテリーが3件の欠陥を修正。0トークン発見：「herramientas」「ayuda sha256」。詳細：[docs/version-0.33.md](docs/version-0.33.md)。
+
+## 🚀 0.31 の新機能 — 本物の /status と /restart、完全なコマンドセット
+
+23 コマンドの中央レジストリがヘルプ、Telegram メニュー、WhatsApp リスト、デスクトップテンプレートを生成し、すべて通常の言葉でも使えます。`/restart` は本当に再起動して同じチャットで報告し、`/status` は探査済みの健康状態を示し、`/doctor` は実プローブで診断します。詳細: [docs/comandos.en.md](docs/comandos.en.md)。
 
 ## 🚀 0.30 の新機能 — 第2、3、4波：117 の新能力
 
@@ -147,7 +151,7 @@ Chase は単一 Go バイナリの個人エージェントです。モデルが�
 
 ## 能力と正直な数
 
-実在し検証可能な数：`Catalog()` には **133 エントリ**。1つが 120 サブツールのマスターをディスパッチするので、ローカルに 0 トークンで **252 の呼び出し可能な名前**があり、さらに発見可能なモデルツールがあります。ガイド：[プロバイダー](docs/proveedores.md) · [インストール](docs/instalacion.md) · [Termux エキスパート](docs/termux-experto.md) · [プラットフォーム](docs/plataformas-experto.md) · [状態](docs/ESTADO.md)。
+実在し検証可能な数：`Catalog()` には **128 エントリ**。1つが 120 サブツールのマスターをディスパッチするので、ローカルに 0 トークンで **247 の呼び出し可能な名前**があり、さらに発見可能なモデルツールがあります。ガイド：[プロバイダー](docs/proveedores.md) · [インストール](docs/instalacion.md) · [Termux エキスパート](docs/termux-experto.md) · [プラットフォーム](docs/plataformas-experto.md) · [状態](docs/ESTADO.md)。
 
 ## Chase をあなたのプラットフォームへ接続（API または CLI）
 
@@ -159,7 +163,7 @@ Chase は RAM を検出し、適したローカルモデルを推奨し、所有
 
 ## 正直な状態と限界
 
-Chase 0.30 は所有者のサーバーにデプロイされ、main に公開済み。宣言された限界：ISO/ChaseOS は実ハードウェア未検証。Termux は所有者の OPPO Reno 7a で検証済み、全ブランドではない。完全な OCR は署名済みエンジンのないインターフェースのまま。Linux と Telegram での所有者の実テストがゲート。0.30 のインストーラーと ISO は所有者の言葉を待っています。全体像は [docs/ESTADO.md](docs/ESTADO.md) に。
+Chase 0.31 は所有者のサーバーにデプロイされ、main に公開済み。宣言された限界：ISO/ChaseOS は実ハードウェア未検証。Termux は所有者の OPPO Reno 7a で検証済み、全ブランドではない。完全な OCR は署名済みエンジンのないインターフェースのまま。Linux と Telegram での所有者の実テストがゲート。0.30 のインストーラーと ISO は所有者の言葉を待っています。全体像は [docs/ESTADO.md](docs/ESTADO.md) に。
 
 ## エコシステム
 
