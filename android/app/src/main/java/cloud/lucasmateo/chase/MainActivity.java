@@ -84,6 +84,9 @@ public final class MainActivity extends Activity {
     private static final int REQ_MIC = 2;
     private static final int REQ_IMAGE = 3;
     private static final int REQ_FILE = 4;
+    private static final int REQ_TERMUX = 7;
+    private boolean reintentoImportAlVolver = false;
+    private volatile boolean importEnCurso = false;
 
     // Provider dropdown, mirrored from internal/model/providers.go.
     // OpenRouter is first/recommended; official cloud APIs and
@@ -173,16 +176,7 @@ public final class MainActivity extends Activity {
         Button importButton = new Button(this);
         importButton.setText("Importar configuración de Termux");
         importButton.setAllCaps(false);
-        importButton.setOnClickListener(v -> new Thread(() -> {
-            boolean ok = engine.importarConfigTermux();
-            runOnUiThread(() -> {
-                Toast.makeText(this, ok
-                        ? "Configuración de Termux importada. Abriendo Chase…"
-                        : "No pude importar: revisa Termux, el permiso de comandos y allow-external-apps=true.",
-                        Toast.LENGTH_LONG).show();
-                if (ok) restartDesktop();
-            });
-        }, "chase-import-termux").start());
+        importButton.setOnClickListener(v -> importarYReiniciar(true));
         overlay.addView(importButton);
         Button configButton = new Button(this);
         configButton.setText("Configurar Chase");
@@ -203,11 +197,14 @@ public final class MainActivity extends Activity {
         // pide el permiso al abrir; al concederlo importa y abre.
         try {
             TermuxBridge bridge = TermuxBridge.get(this);
-            if (bridge.termuxInstalled() && !bridge.permissionGranted()
-                    && !engine.tieneConfigPropia()) {
-                requestPermissions(new String[]{TermuxBridge.PERMISSION}, 7);
+            if (ImportTermuxLogic.pedirPermisoAlAbrir(bridge.termuxInstalled(),
+                    bridge.permissionGranted(), engine.tieneConfigPropia())) {
+                requestPermissions(new String[]{TermuxBridge.PERMISSION}, REQ_TERMUX);
             }
         } catch (Exception ignored) {}
+        // Con permiso ya concedido y sin config propia, restartDesktop
+        // importa de Termux en cada apertura antes de arrancar el
+        // binario; sin permiso importa el callback al concederlo.
         restartDesktop();
     }
 
@@ -373,8 +370,19 @@ public final class MainActivity extends Activity {
                 desktopUri = null;
                 if (old != null) old.stop();
                 // Config compartida: si configuró en Termux y la APK
-                // no tiene clave, se importa sola antes de abrir.
-                engine.importarConfigTermux();
+                // no tiene clave usable, se importa sola en cada
+                // apertura (permiso ya concedido) antes de abrir, y
+                // el resultado se declara: silencio = degradado mudo.
+                try {
+                    TermuxBridge bridge = TermuxBridge.get(this);
+                    if (ImportTermuxLogic.importarAlAbrir(bridge.termuxInstalled(),
+                            bridge.permissionGranted(), engine.tieneConfigPropia())) {
+                        ChaseEngine.ImportResult r =
+                                engine.importarConfigTermuxDetalle(false);
+                        runOnUiThread(() -> Toast.makeText(this, r.mensaje,
+                                Toast.LENGTH_LONG).show());
+                    }
+                } catch (Exception ignored) {}
                 ChaseEngine.DesktopSession session = engine.startDesktop();
                 runOnUiThread(() -> {
                     if (destroyed || generation != desktopGeneration) {
@@ -395,6 +403,40 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    /** Importa de Termux declarando el resultado y reinicia el
+     *  binario embebido si entró configuración: sin reinicio el
+     *  proceso degradado de antes seguiría sin modelo. */
+    private void importarYReiniciar(boolean forzar) {
+        if (importEnCurso) return;
+        importEnCurso = true;
+        new Thread(() -> {
+            ChaseEngine.ImportResult r = engine.importarConfigTermuxDetalle(forzar);
+            importEnCurso = false;
+            runOnUiThread(() -> {
+                if (destroyed) return;
+                Toast.makeText(this, r.mensaje, Toast.LENGTH_LONG).show();
+                if (r.ok) restartDesktop();
+            });
+        }, "chase-import-termux").start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Permiso concedido fuera (Ajustes del sistema) y vuelta a la
+        // app: reintentar la importación una vez si sigue sin config.
+        try {
+            TermuxBridge bridge = TermuxBridge.get(this);
+            if (!bridge.permissionGranted()) reintentoImportAlVolver = false;
+            if (desktop != null && ImportTermuxLogic.importarAlVolver(
+                    bridge.termuxInstalled(), bridge.permissionGranted(),
+                    engine.tieneConfigPropia(), reintentoImportAlVolver)) {
+                reintentoImportAlVolver = true;
+                importarYReiniciar(false);
+            }
+        } catch (Exception ignored) {}
     }
 
     private void watchDesktop(ChaseEngine.DesktopSession session, int generation) {
@@ -764,7 +806,23 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode == REQ_MIC) {
+        if (requestCode == REQ_TERMUX) {
+            // Caso Lucas 0.42: conceder RUN_COMMAND (al abrir o desde
+            // el panel) no disparaba nada y el chat quedaba degradado
+            // con el doctor en verde. Ahora importa y reinicia.
+            boolean concedido = results.length > 0
+                    && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (ImportTermuxLogic.importarTrasConceder(concedido,
+                    engine.tieneConfigPropia())) {
+                reintentoImportAlVolver = true;
+                importarYReiniciar(false);
+            } else if (!concedido) {
+                Toast.makeText(this, "Sin el permiso de comandos de Termux la APK "
+                        + "no puede importar tu configuración de Termux; puedes "
+                        + "configurar Chase adentro o concederlo en el panel Termux.",
+                        Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQ_MIC) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
                 listenNow();
             } else {
@@ -874,6 +932,11 @@ public final class MainActivity extends Activity {
         EditText connectorsJson = secretField("Conectores/MCP JSON (opcional, lista mcp-http)", "connectors_json");
         connectorsJson.setSingleLine(false);
         connectorsJson.setMinLines(2);
+        Button importTermux = new Button(this);
+        importTermux.setText("Importar configuración de Termux");
+        importTermux.setAllCaps(false);
+        importTermux.setOnClickListener(v -> importarYReiniciar(true));
+        form.addView(importTermux);
         form.addView(providerLabel);
         form.addView(provider);
         form.addView(apiBase);
@@ -961,6 +1024,7 @@ public final class MainActivity extends Activity {
         tv.setText(texto);
         form.addView(tv);
         String[][] acciones = {
+                {"Importar configuración de Termux", "importar"},
                 {"Pedir permiso RUN_COMMAND", "permiso"},
                 {"Abrir Termux", "abrir"},
                 {"Termux estado (en el chat)", "estado"},
@@ -983,8 +1047,10 @@ public final class MainActivity extends Activity {
             b.setAllCaps(false);
             b.setOnClickListener(v -> {
                 switch (a[1]) {
+                    case "importar":
+                        holder[0].dismiss(); importarYReiniciar(true); break;
                     case "permiso":
-                        requestPermissions(new String[]{TermuxBridge.PERMISSION}, 7);
+                        requestPermissions(new String[]{TermuxBridge.PERMISSION}, REQ_TERMUX);
                         break;
                     case "abrir":
                         Intent launch = getPackageManager().getLaunchIntentForPackage("com.termux");

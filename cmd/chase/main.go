@@ -146,14 +146,18 @@ func clavesExportablesAPK() []string {
 	return keys
 }
 
-func exportarConfigAPK() {
+func exportarConfigAPKMap() map[string]string {
 	out := map[string]string{}
 	for _, k := range clavesExportablesAPK() {
 		if v := os.Getenv(k); v != "" {
 			out[k] = v
 		}
 	}
-	_ = json.NewEncoder(os.Stdout).Encode(out)
+	return out
+}
+
+func exportarConfigAPK() {
+	_ = json.NewEncoder(os.Stdout).Encode(exportarConfigAPKMap())
 }
 
 // asegurarPuenteTermux activa allow-external-apps=true en

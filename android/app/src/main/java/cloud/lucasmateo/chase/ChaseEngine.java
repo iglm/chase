@@ -186,26 +186,60 @@ public final class ChaseEngine {
             "LLAMACPP_API_KEY", "LOCALAI_API_KEY", "VLLM_API_KEY", "JAN_API_KEY",
             "GPT4ALL_API_KEY", "CHASE_API_KEY"};
 
+    /** Config propia USABLE: una clave guardada pero indescifrable
+     *  (Keystore/restore parcial) no bloquea la importación para
+     *  siempre; se puede reemplazar importando de Termux. */
     public boolean tieneConfigPropia() {
-        if (hasSecret("api_key") || hasSecret("gemini_key")) return true;
-        for (String k : CLAVES_PROVEEDOR) if (hasSecret("env_" + k)) return true;
+        if (!getSecret("api_key").isEmpty() || !getSecret("gemini_key").isEmpty()) return true;
+        for (String k : CLAVES_PROVEEDOR) if (!getSecret("env_" + k).isEmpty()) return true;
         return false;
     }
 
+    /** Resultado declarado de importar: qué entró (proveedor y
+     *  nombres de clave, jamás valores) o qué eslabón faltó. */
+    public static final class ImportResult {
+        public final boolean ok;
+        public final String mensaje;
+        ImportResult(boolean ok, String mensaje) { this.ok = ok; this.mensaje = mensaje; }
+    }
+
     public boolean importarConfigTermux() {
-        if (tieneConfigPropia()) return true;
+        return importarConfigTermuxDetalle(false).ok;
+    }
+
+    /** forzar=true es el botón explícito del dueño: reimporta aunque
+     *  ya haya configuración, y declara el resultado. Sin forzar, la
+     *  automática nunca pisa una configuración propia usable. */
+    public ImportResult importarConfigTermuxDetalle(boolean forzar) {
+        if (!forzar && tieneConfigPropia())
+            return new ImportResult(true, "Ya tienes configuración en la APK; no la pisé.");
         try {
             TermuxBridge bridge = TermuxBridge.get(ctx);
-            if (!bridge.termuxInstalled() || !bridge.permissionGranted()) return false;
+            if (!bridge.termuxInstalled())
+                return new ImportResult(false, "Falta el eslabón Termux: no está instalado (instálalo de F-Droid) o configura Chase adentro de la APK.");
+            if (!bridge.permissionGranted())
+                return new ImportResult(false, "Falta el eslabón permiso: concede «Ejecutar comandos en el entorno de Termux» a Chase (botón «Pedir permiso RUN_COMMAND» del panel Termux).");
+            if (bridge.panico())
+                return new ImportResult(false, "Falta el eslabón puente: el modo pánico está activo en el panel Termux; apágalo para importar.");
             org.json.JSONObject r = bridge.importarConfigTermux();
-            if (r.has("error")) return false;
-            org.json.JSONObject cfg = new org.json.JSONObject(r.optString("stdout", "{}"));
-            boolean alguna = false;
+            if (r.has("error"))
+                return new ImportResult(false, "Termux no entregó la configuración: " + r.optString("error")
+                        + " Revisa allow-external-apps=true, reinicia Termux una vez y actualiza Chase en Termux con /update.");
+            String stdout = r.optString("stdout", "").trim();
+            org.json.JSONObject cfg;
+            try {
+                cfg = new org.json.JSONObject(stdout.isEmpty() ? "{}" : stdout);
+            } catch (Exception e) {
+                return new ImportResult(false, "Termux respondió algo ilegible al exportar (código "
+                        + r.optInt("codigo", -1) + "); actualiza Chase en Termux con /update y reintenta.");
+            }
+            java.util.List<String> importadas = new java.util.ArrayList<>();
             for (String k : CLAVES_PROVEEDOR) {
                 String v = cfg.optString(k, "");
-                if (!v.isEmpty()) { putSecret("env_" + k, v); alguna = true; }
+                if (!v.isEmpty()) { putSecret("env_" + k, v); importadas.add(k); }
             }
-            if (!alguna) return false;
+            if (importadas.isEmpty())
+                return new ImportResult(false, "Termux respondió, pero su Chase no trajo ninguna clave: corre «chase setup» en Termux (o /update si es viejo) y toca importar otra vez.");
             // Compatibilidad con la configuración propia anterior.
             String key = cfg.optString("OPENROUTER_API_KEY", "");
             if (key.isEmpty()) key = cfg.optString("CHASE_API_KEY", "");
@@ -221,11 +255,27 @@ public final class ChaseEngine {
             for (String[] par : planos) {
                 if (!cfg.optString(par[0], "").isEmpty()) putPlain(par[1], cfg.optString(par[0]));
             }
+            // Gemini sola sin proveedor declarado manda como google:
+            // dejar el openrouter por defecto sin clave la descartaba.
+            boolean hayGemini = !cfg.optString("GEMINI_API_KEY", "").isEmpty();
+            boolean hayOtra = importadas.size() > (hayGemini ? 1 : 0);
+            String proveedor = ImportTermuxLogic.proveedorImportado(
+                    cfg.optString("CHASE_PROVIDER", ""), hayGemini, hayOtra);
+            if ("google".equals(proveedor)
+                    && cfg.optString("CHASE_PROVIDER", "").isEmpty()) {
+                putPlain("provider", "google");
+                if (cfg.optString("CHASE_API_BASE", "").isEmpty())
+                    putPlain("api_base",
+                            "https://generativelanguage.googleapis.com/v1beta/openai");
+            }
             if (!cfg.optString("CHASE_FALLBACKS", "").isEmpty())
                 putSecret("fallback_chain", cfg.optString("CHASE_FALLBACKS"));
-            return true;
+            String quien = proveedor.isEmpty() ? "tu proveedor de Termux" : proveedor;
+            return new ImportResult(true, "Importé de Termux: proveedor " + quien
+                    + ", claves " + String.join(", ", importadas)
+                    + " (guardadas cifradas). Reinicio Chase para usarlas.");
         } catch (Exception e) {
-            return false;
+            return new ImportResult(false, "No pude importar de Termux: " + e.getMessage());
         }
     }
 
@@ -264,6 +314,23 @@ public final class ChaseEngine {
         for (String k : CLAVES_PROVEEDOR) putEnv(env, k, getSecret("env_" + k));
         String provider = getPlain("provider").trim();
         String apiBase = getPlain("api_base").trim();
+        // Rescate Gemini: clave presente pero proveedor guardado
+        // openrouter sin su clave (ajustes guardados sin clave, o
+        // importación anterior a medias) dejaba el binario degradado
+        // descartando Gemini. Gemini manda como principal.
+        boolean hayClaveProveedor = !getSecret("api_key").isEmpty()
+                || !getSecret("env_OPENROUTER_API_KEY").isEmpty()
+                || !getSecret("env_CHASE_API_KEY").isEmpty();
+        if (ImportTermuxLogic.geminiManda(provider,
+                !getSecret("gemini_key").isEmpty()
+                        || !getSecret("env_GEMINI_API_KEY").isEmpty(),
+                hayClaveProveedor)) {
+            provider = "google";
+            apiBase = "https://generativelanguage.googleapis.com/v1beta/openai";
+            if (getPlain("model_cheap").trim().isEmpty()
+                    || "openrouter/auto".equals(getPlain("model_cheap").trim()))
+                putPlain("model_cheap", plainOr("gemini_model", "gemini-3.1-flash-lite"));
+        }
         if (provider.isEmpty() && apiBase.isEmpty()) {
             // Sin configuración importada ni propia: valores de la
             // pantalla de ajustes (OpenRouter recomendado).

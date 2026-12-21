@@ -1,8 +1,12 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/iglm/chase/internal/envfile"
 )
 
 // Termux/Android: the launcher inserted the binary path as argv[1],
@@ -69,5 +73,36 @@ func TestAsegurarPuenteTermuxIdempotente(t *testing.T) {
 	}
 	if asegurarPuenteTermux(home) {
 		t.Fatal("segunda vez no debe tocar nada")
+	}
+}
+
+// Caso exacto Lucas (0.42, Reno7): chase setup guardó Gemini en el
+// chase.env de Termux; la exportación a la APK debe traerla con su
+// proveedor y modelo tras cargar ese archivo, no solo del entorno
+// del proceso que lanza RUN_COMMAND (que no trae ninguna clave).
+func TestExportarConfigAPKDesdeChaseEnvGemini(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, "chase.env")
+	contenido := "CHASE_PROVIDER='google'\n" +
+		"GEMINI_API_KEY='clave-de-prueba'\n" +
+		"CHASE_GEMINI_MODEL='gemini-3.1-flash-lite'\n" +
+		"CHASE_API_BASE='https://generativelanguage.googleapis.com/v1beta/openai'\n" +
+		"CHASE_MODEL_CHEAP='gemini-3.1-flash-lite'\n"
+	if err := os.WriteFile(envPath, []byte(contenido), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range clavesExportablesAPK() {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	t.Setenv("CHASE_ENV_FILE", envPath)
+	if got := envfile.LoadDefault(); got != envPath {
+		t.Fatalf("LoadDefault = %q, quiero %q", got, envPath)
+	}
+	out := exportarConfigAPKMap()
+	if out["GEMINI_API_KEY"] != "clave-de-prueba" ||
+		out["CHASE_PROVIDER"] != "google" ||
+		out["CHASE_GEMINI_MODEL"] != "gemini-3.1-flash-lite" {
+		t.Fatalf("exportación sin Gemini completa: %v", out)
 	}
 }

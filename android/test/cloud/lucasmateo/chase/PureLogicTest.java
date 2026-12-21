@@ -4,6 +4,7 @@ package cloud.lucasmateo.chase;
  * Dependency-free checks for the pure voice/OCR text rules.
  * Run: javac -d /tmp/chase-test android/app/src/main/java/cloud/lucasmateo/chase/VoiceText.java \
  *        android/app/src/main/java/cloud/lucasmateo/chase/OcrText.java \
+ *        android/app/src/main/java/cloud/lucasmateo/chase/ImportTermuxLogic.java \
  *        android/test/cloud/lucasmateo/chase/PureLogicTest.java
  *      java -cp /tmp/chase-test cloud.lucasmateo.chase.PureLogicTest
  */
@@ -95,6 +96,37 @@ public final class PureLogicTest {
         // wasCapped does not false-positive on a short answer that
         // merely ends with the cap sentence.
         ok(!VoiceText.wasCappedForSpeech("Listo. El resto está en pantalla."), "cap false positive");
+
+        // Caso exacto Lucas 0.42 (Reno7): Gemini en Termux, permiso
+        // concedido DESPUES desde el panel, doctor verde, chat
+        // degradado. Conceder debe importar; abrir con permiso ya
+        // concedido y sin config debe importar en cada apertura.
+        ok(ImportTermuxLogic.importarTrasConceder(true, false),
+                "conceder RUN_COMMAND importa (caso Lucas)");
+        ok(!ImportTermuxLogic.importarTrasConceder(false, false),
+                "denegar no importa");
+        ok(!ImportTermuxLogic.importarTrasConceder(true, true),
+                "con config propia no se pisa al conceder");
+        ok(ImportTermuxLogic.importarAlAbrir(true, true, false),
+                "abrir con permiso y sin config importa sola");
+        ok(!ImportTermuxLogic.importarAlAbrir(true, false, false),
+                "abrir sin permiso no importa todavia");
+        ok(ImportTermuxLogic.pedirPermisoAlAbrir(true, false, false),
+                "abrir sin permiso lo pide solo");
+        ok(!ImportTermuxLogic.pedirPermisoAlAbrir(false, false, false),
+                "sin Termux no se pide permiso");
+        ok(ImportTermuxLogic.importarAlVolver(true, true, false, false),
+                "volver de Ajustes con permiso reintenta");
+        ok(!ImportTermuxLogic.importarAlVolver(true, true, false, true),
+                "al volver no se reintenta en bucle");
+        eq("google", ImportTermuxLogic.proveedorImportado("", true, false),
+                "Gemini sola manda como google");
+        eq("openrouter", ImportTermuxLogic.proveedorImportado("openrouter", true, true),
+                "proveedor declarado manda");
+        ok(ImportTermuxLogic.geminiManda("openrouter", true, false),
+                "openrouter guardado sin clave no descarta Gemini");
+        ok(!ImportTermuxLogic.geminiManda("openrouter", true, true),
+                "con clave openrouter Gemini es respaldo");
 
         System.out.println("PureLogicTest OK (" + checks + " checks)");
     }
