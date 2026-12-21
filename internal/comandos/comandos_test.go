@@ -69,3 +69,14 @@ func TestRegistroCompletoYSalidas(t *testing.T) {
 		t.Error("lista WhatsApp sin /restart")
 	}
 }
+
+// Lucas escribió «/uodate» y «update» sin barra en Termux y Chase no
+// lo reconoció: las variantes exactas del caso son regresión.
+func TestParseVariantesUpdateLucas(t *testing.T) {
+	for _, msg := range []string{"/update", "/uodate", "update", "uodate", "/actualizar"} {
+		cmd, _, ok := Parse(msg)
+		if !ok || cmd.Nombre != "update" {
+			t.Errorf("Parse(%q) = %v,%v; quiero update", msg, cmd, ok)
+		}
+	}
+}

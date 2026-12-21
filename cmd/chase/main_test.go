@@ -44,3 +44,30 @@ func TestReorderModeAfterFlagsAPK(t *testing.T) {
 		t.Errorf("mensaje movido: %q", got)
 	}
 }
+
+// Lucas configuró Gemini en Termux y la APK lo descartaba porque la
+// exportación solo traía OpenRouter/CHASE/7API.
+func TestClavesExportablesAPKTraeTodoElCatalogo(t *testing.T) {
+	keys := map[string]bool{}
+	for _, k := range clavesExportablesAPK() {
+		keys[k] = true
+	}
+	for _, want := range []string{"GEMINI_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY",
+		"OPENROUTER_API_KEY", "SEVENAPI_API_KEY", "CHASE_FALLBACKS", "CHASE_PROVIDER"} {
+		if !keys[want] {
+			t.Errorf("falta %s en la exportación a la APK", want)
+		}
+	}
+}
+
+// Sin allow-external-apps=true Termux ignora el intent RUN_COMMAND y
+// la APK nunca agarra Termux: Chase lo repara solo, idempotente.
+func TestAsegurarPuenteTermuxIdempotente(t *testing.T) {
+	home := t.TempDir()
+	if !asegurarPuenteTermux(home) {
+		t.Fatal("primera vez debe reparar")
+	}
+	if asegurarPuenteTermux(home) {
+		t.Fatal("segunda vez no debe tocar nada")
+	}
+}

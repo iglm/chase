@@ -28,6 +28,10 @@ REPO="iglm/chase"
 ASSET="chase-termux-android-arm64.tar.gz"
 DEST="${CHASE_HOME:-$HOME/.local/share/chase}"
 BIN_DIR="${PREFIX:-$HOME/../usr}/bin"
+# Puente APK: sin allow-external-apps=true Termux ignora el intent
+# RUN_COMMAND y la APK no puede agarrar Termux. Idempotente.
+mkdir -p "$HOME/.termux"
+grep -qx 'allow-external-apps=true' "$HOME/.termux/termux.properties" 2>/dev/null || echo 'allow-external-apps=true' >> "$HOME/.termux/termux.properties"
 MARKER="$DEST/.termux-instalado"
 
 # Reversa: vuelve al binario guardado en chase.anterior. Lo

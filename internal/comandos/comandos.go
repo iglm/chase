@@ -68,7 +68,7 @@ var Registro = []Comando{
 		Descripcion: "Bloque de conexión API listo para copiar (solo dueño)", DescEN: "Copy-ready API connection block (owner only)", Dueno: true},
 	{Nombre: "cli", Frases: []string{"conectate por cli", "bloque cli"},
 		Descripcion: "Bloque de conexión CLI listo para copiar (solo dueño)", DescEN: "Copy-ready CLI connection block (owner only)", Dueno: true},
-	{Nombre: "update", Alias: []string{"actualizar"}, Frases: []string{"actualizate", "actualiza chase", "hay actualizacion"},
+	{Nombre: "update", Alias: []string{"actualizar", "uodate", "updte", "actualiza"}, Frases: []string{"actualizate", "actualiza chase", "hay actualizacion", "update", "uodate"},
 		Descripcion: "Buscar y aplicar actualización con informe de mejoras", DescEN: "Check and apply updates with improvement report", Dueno: true},
 	{Nombre: "goal", Alias: []string{"meta"}, Frases: []string{"cual es mi meta", "en que va mi meta"},
 		Descripcion: "Meta activa: crear, ver y ejecutar al decir «sí»", DescEN: "Active goal: create, view, run on «yes»", Argumento: "[lo que quieres lograr]"},

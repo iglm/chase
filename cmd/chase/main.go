@@ -34,6 +34,7 @@ import (
 	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/localmodel"
+	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/platformexpert"
 	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/reinicio"
@@ -125,18 +126,62 @@ done:
 // puede leer el chase.env de Termux). Lo invoca únicamente el puente
 // interno de la APK con comando fijo, tras el permiso del dueño;
 // en Termux el dueño ya puede leer su propio chase.env.
-func exportarConfigAPK() {
+// clavesExportablesAPK: toda clave de proveedor del catálogo vivo
+// (25 proveedores, no solo OpenRouter/7API: Lucas configuró Gemini
+// y la APK lo descartaba) más proveedor, modelos y fallback.
+func clavesExportablesAPK() []string {
 	keys := []string{"CHASE_PROVIDER", "CHASE_API_BASE", "CHASE_MODEL_CHEAP",
 		"CHASE_MODEL_STRONG", "CHASE_FALLBACK_MODELS", "CHASE_FALLBACKS",
-		"OPENROUTER_API_KEY", "CHASE_API_KEY", "SEVENAPI_API_KEY",
-		"GEMINI_API_KEY", "CHASE_GEMINI_MODEL"}
-	out := map[string]string{}
+		"CHASE_GEMINI_MODEL", "SEVENAPI_API_KEY"}
+	seen := map[string]bool{}
 	for _, k := range keys {
+		seen[k] = true
+	}
+	for _, p := range model.ProviderPresets {
+		if p.KeyEnv != "" && !seen[p.KeyEnv] {
+			seen[p.KeyEnv] = true
+			keys = append(keys, p.KeyEnv)
+		}
+	}
+	return keys
+}
+
+func exportarConfigAPK() {
+	out := map[string]string{}
+	for _, k := range clavesExportablesAPK() {
 		if v := os.Getenv(k); v != "" {
 			out[k] = v
 		}
 	}
 	_ = json.NewEncoder(os.Stdout).Encode(out)
+}
+
+// asegurarPuenteTermux activa allow-external-apps=true en
+// ~/.termux/termux.properties (idempotente, reversible quitando la
+// línea): sin ese interruptor Termux ignora el intent RUN_COMMAND
+// y la APK no puede agarrar Termux ni importar la configuración.
+// Devuelve true si tuvo que repararlo.
+func asegurarPuenteTermux(home string) bool {
+	if home == "" {
+		return false
+	}
+	dir := filepath.Join(home, ".termux")
+	path := filepath.Join(dir, "termux.properties")
+	b, _ := os.ReadFile(path)
+	for _, line := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(line) == "allow-external-apps=true" {
+			return false
+		}
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return false
+	}
+	content := string(b)
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	content += "allow-external-apps=true\n"
+	return os.WriteFile(path, []byte(content), 0o644) == nil
 }
 
 // mergeChaseEnv merges lines into chase.env (0600, backup kept),
@@ -296,6 +341,12 @@ func main() {
 	// Load chase.env automatically: a Windows/desktop user must
 	// never source env files by hand.
 	envfile.LoadDefault()
+	if termuxexpert.InTermux() {
+		home, _ := os.UserHomeDir()
+		if asegurarPuenteTermux(home) {
+			fmt.Fprintln(os.Stderr, "Puente APK activado: allow-external-apps=true en ~/.termux/termux.properties (reinicia Termux una vez para que la APK te agarre).")
+		}
+	}
 	// En Termux Chase se pone sus propios límites por RAM leída
 	// (contrato termuxexpert), salvo que el dueño ya fijó los suyos.
 	if termuxexpert.InTermux() && os.Getenv("GOMEMLIMIT") == "" {
@@ -323,7 +374,7 @@ func main() {
 		switch strings.ToLower(os.Args[1]) {
 		case "version", "versión":
 			os.Args[1] = "/version"
-		case "update", "actualiza", "actualizar":
+		case "update", "uodate", "updte", "actualiza", "actualizar":
 			os.Args[1] = "/update"
 		case "help", "ayuda":
 			os.Args[1] = "/help"

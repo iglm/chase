@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
     private NativeVoice voice;
     private WebView web;
     private LinearLayout overlay;
+    private ScrollView overlayScroll;
     private TextView overlayStatus;
     private Button retryButton;
     private ChaseEngine.DesktopSession desktop;
@@ -188,11 +189,25 @@ public final class MainActivity extends Activity {
         configButton.setAllCaps(false);
         configButton.setOnClickListener(v -> showSettings());
         overlay.addView(configButton);
-        root.addView(overlay, new FrameLayout.LayoutParams(
+        overlayScroll = new ScrollView(this);
+        overlayScroll.setFillViewport(true);
+        overlayScroll.addView(overlay, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(overlayScroll, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
         handleShareIntent(getIntent());
+        // Agarrar Termux sola: si está instalado, falta el permiso
+        // de comandos y la APK no tiene configuración propia, se
+        // pide el permiso al abrir; al concederlo importa y abre.
+        try {
+            TermuxBridge bridge = TermuxBridge.get(this);
+            if (bridge.termuxInstalled() && !bridge.permissionGranted()
+                    && !engine.tieneConfigPropia()) {
+                requestPermissions(new String[]{TermuxBridge.PERMISSION}, 7);
+            }
+        } catch (Exception ignored) {}
         restartDesktop();
     }
 
@@ -237,7 +252,7 @@ public final class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 if (!isDesktopUrl(Uri.parse(url))) return;
                 pageReady = true;
-                overlay.setVisibility(View.GONE);
+                overlayScroll.setVisibility(View.GONE);
                 for (String msg : new ArrayList<>(pendingMessages)) sendToDesktop(msg);
                 pendingMessages.clear();
                 if (pendingShareUri != null) {
@@ -343,7 +358,7 @@ public final class MainActivity extends Activity {
     private void showOverlay(String message, boolean canRetry) {
         overlayStatus.setText(message);
         retryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
-        overlay.setVisibility(View.VISIBLE);
+        overlayScroll.setVisibility(View.VISIBLE);
     }
 
     /** Starts or restarts the embedded desktop server off the UI thread. */

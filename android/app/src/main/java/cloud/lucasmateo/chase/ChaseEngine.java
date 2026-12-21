@@ -176,37 +176,58 @@ public final class ChaseEngine {
      * el dueño ya hizo en Termux (chase setup) por el puente fijo y
      * la guarda cifrada en el Keystore. Devuelve true si quedó clave.
      */
+    /** Claves de proveedor del catálogo que la APK sabe guardar. */
+    static final String[] CLAVES_PROVEEDOR = {
+            "OPENROUTER_API_KEY", "SEVENAPI_API_KEY", "NINE_ROUTER_API_KEY",
+            "OMNI_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY",
+            "TOGETHER_API_KEY", "HF_TOKEN", "DEEPSEEK_API_KEY", "MISTRAL_API_KEY",
+            "XAI_API_KEY", "OMNIROUTE_API_KEY", "LITELLM_API_KEY", "OLLAMA_API_KEY",
+            "LMSTUDIO_API_KEY", "FREELLM_API_KEY", "FREELM_API_KEY",
+            "LLAMACPP_API_KEY", "LOCALAI_API_KEY", "VLLM_API_KEY", "JAN_API_KEY",
+            "GPT4ALL_API_KEY", "CHASE_API_KEY"};
+
+    public boolean tieneConfigPropia() {
+        if (hasSecret("api_key") || hasSecret("gemini_key")) return true;
+        for (String k : CLAVES_PROVEEDOR) if (hasSecret("env_" + k)) return true;
+        return false;
+    }
+
     public boolean importarConfigTermux() {
-        if (hasSecret("api_key")) return true;
+        if (tieneConfigPropia()) return true;
         try {
             TermuxBridge bridge = TermuxBridge.get(ctx);
             if (!bridge.termuxInstalled() || !bridge.permissionGranted()) return false;
             org.json.JSONObject r = bridge.importarConfigTermux();
             if (r.has("error")) return false;
             org.json.JSONObject cfg = new org.json.JSONObject(r.optString("stdout", "{}"));
+            boolean alguna = false;
+            for (String k : CLAVES_PROVEEDOR) {
+                String v = cfg.optString(k, "");
+                if (!v.isEmpty()) { putSecret("env_" + k, v); alguna = true; }
+            }
+            if (!alguna) return false;
+            // Compatibilidad con la configuración propia anterior.
             String key = cfg.optString("OPENROUTER_API_KEY", "");
             if (key.isEmpty()) key = cfg.optString("CHASE_API_KEY", "");
             if (key.isEmpty()) key = cfg.optString("SEVENAPI_API_KEY", "");
-            if (key.isEmpty()) return false;
-            putSecret("api_key", key);
-            if (!cfg.optString("CHASE_PROVIDER", "").isEmpty())
-                putPlain("provider", cfg.optString("CHASE_PROVIDER"));
-            if (!cfg.optString("CHASE_API_BASE", "").isEmpty())
-                putPlain("api_base", cfg.optString("CHASE_API_BASE"));
-            if (!cfg.optString("CHASE_MODEL_CHEAP", "").isEmpty())
-                putPlain("model_cheap", cfg.optString("CHASE_MODEL_CHEAP"));
-            if (!cfg.optString("CHASE_MODEL_STRONG", "").isEmpty())
-                putPlain("model_strong", cfg.optString("CHASE_MODEL_STRONG"));
-            if (!cfg.optString("CHASE_FALLBACK_MODELS", "").isEmpty())
-                putPlain("fallback_models", cfg.optString("CHASE_FALLBACK_MODELS"));
+            if (!key.isEmpty()) putSecret("api_key", key);
             if (!cfg.optString("GEMINI_API_KEY", "").isEmpty())
                 putSecret("gemini_key", cfg.optString("GEMINI_API_KEY"));
+            String[][] planos = {{"CHASE_PROVIDER", "provider"},
+                    {"CHASE_API_BASE", "api_base"}, {"CHASE_MODEL_CHEAP", "model_cheap"},
+                    {"CHASE_MODEL_STRONG", "model_strong"},
+                    {"CHASE_FALLBACK_MODELS", "fallback_models"},
+                    {"CHASE_GEMINI_MODEL", "gemini_model"}};
+            for (String[] par : planos) {
+                if (!cfg.optString(par[0], "").isEmpty()) putPlain(par[1], cfg.optString(par[0]));
+            }
+            if (!cfg.optString("CHASE_FALLBACKS", "").isEmpty())
+                putSecret("fallback_chain", cfg.optString("CHASE_FALLBACKS"));
             return true;
         } catch (Exception e) {
             return false;
         }
     }
-
 
     private ProcessBuilder builder(List<String> args) throws Exception {
         return builder(args, null);
@@ -240,18 +261,27 @@ public final class ChaseEngine {
         } catch (Exception ignored) {
             // Sin puente en esta sesión; la app no se cae por eso.
         }
-        String apiBase = plainOr("api_base", "https://openrouter.ai/api/v1");
-        // Existing legacy configs keep resolving silently; new
-        // setups suggest OpenRouter/official/local platforms.
-        putEnv(env, "CHASE_PROVIDER", apiBase.contains("7api.st") ? "7api" : plainOr("provider", "openrouter"));
-        putEnv(env, "OPENROUTER_API_KEY", getSecret("api_key"));
-        if (apiBase.contains("7api.st")) putEnv(env, "SEVENAPI_API_KEY", getSecret("api_key"));
-        putEnv(env, "CHASE_API_KEY", getSecret("api_key"));
-        // Provider dropdown preset (OpenRouter recommended;
-        // official cloud APIs, OmniRoute, local gateways...),
-        // with editable base URL + model below.
+        for (String k : CLAVES_PROVEEDOR) putEnv(env, k, getSecret("env_" + k));
+        String provider = getPlain("provider").trim();
+        String apiBase = getPlain("api_base").trim();
+        if (provider.isEmpty() && apiBase.isEmpty()) {
+            // Sin configuración importada ni propia: valores de la
+            // pantalla de ajustes (OpenRouter recomendado).
+            apiBase = "https://openrouter.ai/api/v1";
+            provider = "openrouter";
+            putEnv(env, "CHASE_MODEL_CHEAP", plainOr("model_cheap", "openrouter/auto"));
+        } else {
+            // Proveedor importado de Termux (p. ej. Gemini): no
+            // pisarlo con la base ni el modelo de OpenRouter.
+            putEnv(env, "CHASE_MODEL_CHEAP", getPlain("model_cheap"));
+        }
+        putEnv(env, "CHASE_PROVIDER", apiBase.contains("7api.st") ? "7api" : provider);
+        if (!getSecret("api_key").isEmpty()) {
+            putEnv(env, "OPENROUTER_API_KEY", getSecret("api_key"));
+            if (apiBase.contains("7api.st")) putEnv(env, "SEVENAPI_API_KEY", getSecret("api_key"));
+            putEnv(env, "CHASE_API_KEY", getSecret("api_key"));
+        }
         putEnv(env, "CHASE_API_BASE", apiBase);
-        putEnv(env, "CHASE_MODEL_CHEAP", plainOr("model_cheap", "openrouter/auto"));
         putEnv(env, "CHASE_MODEL_STRONG", getPlain("model_strong"));
         // Automatic fallback chain, Hermes-style.
         putEnv(env, "CHASE_FALLBACK_MODELS", getPlain("fallback_models"));
