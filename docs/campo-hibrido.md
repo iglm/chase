@@ -110,3 +110,5 @@ vivo completo. Atajo Termux:Widget en
 `scripts/termux-shortcuts/abrir-chase.sh` (copiar a
 `~/.shortcuts/`, `chmod +x`): levanta el panel si no corre y
 abre el navegador.
+
+Vistas con profundidad real: `/chat` (agente completo), `/diff`, `/approvals`, `/maintenance` y `/start`; lanzadores en `scripts/termux-shortcuts/abrir-chase.sh` y `scripts/chase-panel.desktop`. Tres botones no: cada tarjeta abre trabajo de verdad.

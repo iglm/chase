@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -401,6 +402,9 @@ func main() {
 		}
 		cerebro := envfile.DefaultCerebro()
 		store := webui.FileStore{ProfilePath: filepath.Join(cerebro, "profile_override")}
+		var chatOnce sync.Once
+		var chatAgent *agent.Agent
+		var chatErr error
 		srv, err := webui.NewServer(webui.Config{
 			Addr:           addr,
 			DiffBasePath:   filepath.Join(cerebro, "diff", "base.md"),
@@ -410,6 +414,40 @@ func main() {
 			DiffAudit:      webui.MakeDiffAudit(webui.DefaultWebDiffMaxBytes),
 			UsageSummary: func(session, provider string) (string, error) {
 				return campohibrido.ResumenUsage(cerebro, session, provider)
+			},
+			Chat: func(ctx context.Context, msg string) (string, error) {
+				// Agente real, perezoso y una sola vez: el panel no
+				// es un juguete, conversa con todo Chase.
+				chatOnce.Do(func() {
+					chatAgent, chatErr = agent.New(cerebro, filepath.Join(cerebro, ".ledger.jsonl"))
+				})
+				if chatErr != nil {
+					return "", chatErr
+				}
+				rep, err := chatAgent.AnswerInSession("webui:local", msg, false)
+				return rep.Text, err
+			},
+			Approvals: func() (string, error) {
+				q, err := campohibrido.OpenQueue(campohibrido.DirPorDefecto(cerebro))
+				if err != nil {
+					return "", err
+				}
+				reqs, err := q.Listar()
+				if err != nil {
+					return "", err
+				}
+				return campohibrido.TextoLista(reqs), nil
+			},
+			Maintenance: func(ctx context.Context) (string, error) {
+				q, err := campohibrido.OpenQueue(campohibrido.DirPorDefecto(cerebro))
+				if err != nil {
+					return "", err
+				}
+				n, err := q.Prune(7 * 24 * time.Hour)
+				if err != nil {
+					return "", err
+				}
+				return fmt.Sprintf("Mantenimiento seguro: %d terminal(es) vieja(s) podada(s); pendientes intactas.", n), nil
 			},
 			DoctorRun: func(ctx context.Context) (string, error) {
 				prof := termuxexpert.Detect()

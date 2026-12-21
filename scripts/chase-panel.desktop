@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Abrir Chase
+Comment=Panel local de Chase (campo y ciudad)
+Exec=chase webui 127.0.0.1:8080
+Terminal=false
+Categories=Utility;

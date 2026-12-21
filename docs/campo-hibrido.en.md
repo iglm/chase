@@ -39,3 +39,5 @@ providers: routing stays generic over the full live catalog.
 Termux:Widget shortcut at
 `scripts/termux-shortcuts/abrir-chase.sh` (copy to
 `~/.shortcuts/`, `chmod +x`).
+
+Views with real depth: `/chat` (full agent), `/diff`, `/approvals`, `/maintenance` and `/start`; launchers at `scripts/termux-shortcuts/abrir-chase.sh` and `scripts/chase-panel.desktop`. Not three buttons: every card opens real work.

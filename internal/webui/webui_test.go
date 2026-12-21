@@ -106,3 +106,33 @@ func TestPanelPerfilEndpointsYLoopback(t *testing.T) {
 		t.Fatal("0.0.0.0 debía rechazarse: solo loopback")
 	}
 }
+
+func TestVistasProfundidadReal(t *testing.T) {
+	srv, err := NewServer(Config{
+		Chat:        func(context.Context, string) (string, error) { return "respuesta real", nil },
+		Approvals:   func() (string, error) { return "sin pendientes", nil },
+		Maintenance: func(context.Context) (string, error) { return "podadas 0", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := srv.Handler()
+	for _, path := range []string{"/chat", "/diff", "/approvals", "/maintenance", "/start"} {
+		r := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080"+path, nil)
+		r.RemoteAddr = "127.0.0.1:40000"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d", path, w.Code)
+		}
+	}
+	form := url.Values{"msg": {"hola"}}
+	r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080/chat", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.RemoteAddr = "127.0.0.1:40000"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if !strings.Contains(w.Body.String(), "respuesta real") {
+		t.Fatalf("chat: %s", w.Body.String())
+	}
+}

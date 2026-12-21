@@ -25,6 +25,11 @@ type Config struct {
 	SetProfile     func(profile string) error
 	DiffBasePath   string
 	DiffTargetPath string
+	// Profundidad real, no juguete de tres botones (Lucas):
+	// chat con el agente de verdad, aprobaciones y mantenimiento.
+	Chat        func(ctx context.Context, msg string) (string, error)
+	Approvals   func() (string, error)
+	Maintenance func(ctx context.Context) (string, error)
 }
 
 type Server struct {
@@ -65,10 +70,13 @@ pre{white-space:pre-wrap;word-break:break-word}
 {{range .Profiles}}<option value="{{.}}" {{if eq . $.ActiveProfile}}selected{{end}}>{{.}}</option>{{end}}
 </select><button class="btn" type="submit">Aplicar</button></form>
 <p class="muted">offline_only: solo local. fast: local primero y salto libre a la nube. code/long_context: nube primero. auto: según hardware y señal. Ningún perfil bloquea proveedores: el router usa el catálogo vivo completo.</p></div>
-<div class="card"><h2>Herramientas</h2><div class="row">
-<a class="btn" href="/api/doctor">Diagnóstico</a>
-<a class="btn sec" href="/api/usage-summary">Mi consumo</a>
-<a class="btn sec" href="/api/docdiff">Comparar documentos</a></div>
+<div class="card"><h2>¿Qué necesitas?</h2><div class="row">
+<a class="btn" href="/chat">💬 Preguntar</a>
+<a class="btn sec" href="/diff">📄 Comparar documentos</a>
+<a class="btn sec" href="/approvals">✅ Aprobaciones</a>
+<a class="btn sec" href="/maintenance">🩺 Diagnóstico y mantenimiento</a>
+<a class="btn sec" href="/start">🚀 Empezar aquí</a></div>
+<p class="muted">Profundidad real detrás de cada tarjeta: el chat es el agente completo, comparar caza contradicciones, aprobaciones consume una sola vez y mantenimiento poda solo terminales viejas.</p></div>
 <pre>{{.Usage}}</pre></div>
 </div></body></html>`))
 
@@ -109,6 +117,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/doctor", s.handleDoctor)
 	mux.HandleFunc("/api/usage-summary", s.handleUsage)
 	mux.HandleFunc("/api/docdiff", s.handleDocDiff)
+	mux.HandleFunc("/chat", s.handleChat)
+	mux.HandleFunc("/diff", s.handleDiffView)
+	mux.HandleFunc("/approvals", s.handleApprovals)
+	mux.HandleFunc("/maintenance", s.handleMaintenance)
+	mux.HandleFunc("/start", s.handleStart)
 	return loopbackOnly(mux)
 }
 
@@ -278,4 +291,112 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+var viewTemplate = template.Must(template.New("view").Parse(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chase — {{.Title}}</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;padding:16px}
+.wrap{max-width:860px;margin:0 auto;display:grid;gap:14px}
+.card{background:#1e293b;border-radius:14px;padding:16px;border:1px solid #334155}
+.btn{display:inline-block;background:#38bdf8;color:#04101c;font-weight:700;padding:14px;border-radius:10px;border:0;cursor:pointer;font-size:1.05rem;text-decoration:none}
+input,textarea{width:100%;box-sizing:border-box;padding:13px;border-radius:10px;font-size:1.05rem;margin:6px 0}
+pre{white-space:pre-wrap;word-break:break-word}a{color:#38bdf8}</style></head>
+<body><div class="wrap"><div class="card">
+<p><a href="/">← Chase</a></p><h1>{{.Title}}</h1>{{.Body}}
+{{if .Result}}<pre>{{.Result}}</pre>{{end}}
+</div></div></body></html>`))
+
+type viewData struct {
+	Title  string
+	Body   template.HTML
+	Result string
+}
+
+func (s *Server) renderView(w http.ResponseWriter, title, body, result string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = viewTemplate.Execute(w, viewData{Title: title, Body: template.HTML(body), Result: result})
+}
+
+func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
+	form := `<form method="post" action="/chat"><textarea name="msg" rows="4" placeholder="Pregunta en palabras ordinarias…"></textarea><button class="btn" type="submit">Preguntar</button></form><p>Sin señal responde lo determinista y el modelo local; con señal escala a cualquier proveedor del catálogo vivo.</p>`
+	if r.Method == http.MethodGet {
+		s.renderView(w, "💬 Preguntar", form, "")
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "método no permitido", http.StatusMethodNotAllowed)
+		return
+	}
+	_ = r.ParseForm()
+	msg := strings.TrimSpace(r.FormValue("msg"))
+	if msg == "" {
+		s.renderView(w, "💬 Preguntar", form, "Escribe tu pregunta.")
+		return
+	}
+	if s.cfg.Chat == nil {
+		s.renderView(w, "💬 Preguntar", form, "Chat no configurado en este arranque; usa el desktop, la APK o Telegram.")
+		return
+	}
+	out, err := s.cfg.Chat(r.Context(), msg)
+	if err != nil {
+		out = "No pude responder: " + err.Error()
+	}
+	s.renderView(w, "💬 Preguntar", form, out)
+}
+
+func (s *Server) handleDiffView(w http.ResponseWriter, r *http.Request) {
+	form := `<form method="get" action="/diff"><input name="base" placeholder="Ruta documento A"><input name="target" placeholder="Ruta documento B"><button class="btn" type="submit">Comparar</button></form><p>Determinista, 0 tokens, lectura acotada a 8 MiB: cambios de línea y contradicciones de clave.</p>`
+	base, target := r.URL.Query().Get("base"), r.URL.Query().Get("target")
+	if base == "" || target == "" || s.cfg.DiffAudit == nil {
+		s.renderView(w, "📄 Comparar documentos", form, "")
+		return
+	}
+	rep, err := s.cfg.DiffAudit(base, target)
+	if err != nil {
+		s.renderView(w, "📄 Comparar documentos", form, "Error: "+err.Error())
+		return
+	}
+	if dr, ok := rep.(DiffResult); ok {
+		s.renderView(w, "📄 Comparar documentos", form, dr.Report)
+		return
+	}
+	raw, _ := json.MarshalIndent(rep, "", "  ")
+	s.renderView(w, "📄 Comparar documentos", form, string(raw))
+}
+
+func (s *Server) handleApprovals(w http.ResponseWriter, r *http.Request) {
+	out := "Aprobaciones no configuradas en este arranque; usa «chase approvals list»."
+	if s.cfg.Approvals != nil {
+		if txt, err := s.cfg.Approvals(); err == nil {
+			out = txt
+		} else {
+			out = "Error: " + err.Error()
+		}
+	}
+	s.renderView(w, "✅ Aprobaciones", `<p>La cola local es la fuente de verdad. Aprobar consume una sola vez, anti-replay. Aprueba o rechaza en palabras ordinarias en el chat («aprueba &lt;id&gt;») o con <code>chase approvals approve &lt;id&gt;</code>.</p>`, out)
+}
+
+func (s *Server) handleMaintenance(w http.ResponseWriter, r *http.Request) {
+	out := s.doctorText(r.Context())
+	if usage, err := s.usageText("", ""); err == nil {
+		out += "\n" + usage
+	}
+	if s.cfg.Maintenance != nil && r.Method == http.MethodPost {
+		if txt, err := s.cfg.Maintenance(r.Context()); err == nil {
+			out += "\n" + txt
+		} else {
+			out += "\nMantenimiento: " + err.Error()
+		}
+	}
+	s.renderView(w, "🩺 Diagnóstico y mantenimiento",
+		`<form method="post" action="/maintenance"><button class="btn" type="submit">Podar terminales viejas (seguro)</button></form><p>Solo borra aprobaciones terminales viejas; pendientes intactas. Nada se publica ni se gasta.</p>`, out)
+}
+
+func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
+	s.renderView(w, "🚀 Empezar aquí", `<ol>
+<li><strong>Instala y abre</strong> — un comando o la APK; en Termux, «Abrir Chase».</li>
+<li><strong>Elige tu motor</strong> — «descárgalo» para el modelo local offline, o /provider para cualquiera del catálogo vivo de proveedores.</li>
+<li><strong>Primera tarea real</strong> — pregunta en el chat, compara documentos o captura una nota de campo.</li></ol>`, "")
 }
