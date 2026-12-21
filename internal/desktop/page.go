@@ -490,6 +490,8 @@ input,select,textarea{min-width:0!important}
 <button id="androidAhorro">Ahorro 14 días</button>
 <button id="androidGrafo">🕸 Grafo nativo</button>
 <button id="androidTermux">📱 Termux</button>
+<button id="campoHibrido">🌱 Campo híbrido</button>
+<button id="aprobaciones">✅ Aprobaciones</button>
 </div><p class="sub">La interfaz es la misma de Windows; estos botones usan la voz, la foto y los ajustes propios del teléfono.</p></div>
 <div id="tokens">Sesión desktop: <b id="tokTotal">0</b> tokens de modelo.<br>Lo local y determinístico no gasta nada.</div>
 </aside>
@@ -1910,6 +1912,8 @@ if(ANDROID){
  $('androidAhorro').onclick=()=>{cerrarSideMovil();send('/ahorro14')};
  $('androidGrafo').onclick=()=>ANDROID.showGraph();
  $('androidTermux').onclick=()=>ANDROID.showTermux&&ANDROID.showTermux();
+ $('campoHibrido').onclick=()=>send('modo campo hibrido');
+ $('aprobaciones').onclick=()=>send('aprobaciones');
 }
 loadList().then(()=>openChat(active));cuenta();
 setInterval(()=>{if(!document.hidden&&!$('buscar').value)loadList()},15000);

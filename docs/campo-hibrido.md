@@ -91,3 +91,8 @@ Linux, Windows, macOS, servidor, desktop, APK, Xbox y Termux
 comparten la misma decisión híbrida, cola offline, aprobaciones
 atómicas, telemetría, diff-audit y router genérico sobre el
 catálogo vivo. Termux es una superficie más, no la única.
+
+Panel WebUI: el desktop existente es la puerta visual única de
+todo el sistema —mismo panel en computadora, APK y servidor—
+con botones 🌱 Campo híbrido y ✅ Aprobaciones aditivos, sin
+destruir ni duplicar la interfaz.
