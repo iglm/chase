@@ -166,6 +166,11 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 		return det("🐶 Chase " + buildinfo.Version + " (canal: releases de GitHub; /update busca y aplica con informe de mejoras).")
 	case "whoami":
 		return det(a.quienSoyTexto())
+	case "termux":
+		if strings.Contains(normLow(arg), "guia") {
+			return det(termuxGuiaTexto())
+		}
+		return det(a.termuxEstadoTexto())
 	case "model", "provider", "api", "cli", "update", "goal":
 		// Unificados en el registro; ejecutan sus manejadores de
 		// siempre, que ya corren antes en la cascada. Si el turno

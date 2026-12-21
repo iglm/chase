@@ -49,7 +49,7 @@ func TestAllowlistYParseo(t *testing.T) {
 	if err != nil || b.Porcentaje != 82 {
 		t.Fatalf("batería %+v err=%v", b, err)
 	}
-	if d := Declarados(); len(d) != 7 || !strings.Contains(strings.Join(d, ","), "ubicacion") {
+	if d := Declarados(); len(d) < 35 || !strings.Contains(strings.Join(d, ","), "ubicacion") {
 		t.Fatalf("declarados: %v", d)
 	}
 }

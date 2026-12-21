@@ -12,7 +12,7 @@
 [Tecnologías del autor](docs/tecnologias-del-autor.md) ·
 [Estado](docs/ESTADO.md) ·
 [Filita](docs/filita.md) · [Cola inteligente](docs/cola-inteligente.md) · [Diseño bacteriano](docs/diseno-bacteriano.md) ·
-[📱 Termux experto](docs/termux-experto.md) · [🖥️ Experto en todas las plataformas](docs/plataformas-experto.md) ·
+[📱 Termux experto](docs/termux-experto.md) · [📱 Termux al máximo](docs/termux-api-maximo.md) · [🖥️ Experto en todas las plataformas](docs/plataformas-experto.md) ·
 [🎬 Videos tutoriales](docs/videos-tutoriales.md)
 
 **Autor: Lucas Mateo Tabares Franco · Licencia MIT · Go · Un solo binario**
@@ -119,7 +119,7 @@ Reparación coordinada única: oleadas 5-9, comandos 0.34, gestión, herramienta
 
 ## 🚀 Novedades 0.34 — /status y /restart reales, set completo de comandos
 
-Registro central único de 23 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop. `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.34.md](docs/version-0.34.md).
+Registro central único de 24 comandos que genera ayuda, menú de Telegram, lista de WhatsApp y plantillas del desktop. `/restart` se reinicia de verdad y avisa al volver al mismo chat; `/status` muestra salud probada con último fallo real, motor local sondeado y RAM; `/doctor` diagnostica con sondas reales. Detalle: [docs/comandos.md](docs/comandos.md) · [docs/version-0.34.md](docs/version-0.34.md).
 
 ## 🚀 Novedades 0.31 — oleadas 5 a 9: núcleo, ciencia, campo vivo, datos/GIS y autonomía con compuertas
 

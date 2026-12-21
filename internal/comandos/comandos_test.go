@@ -19,6 +19,8 @@ func TestParseSlashYFrases(t *testing.T) {
 		{"nueva conversación", "new", ""},
 		{"/comandos", "commands", ""},
 		{"/quien-soy", "whoami", ""},
+		{"/termux", "termux", ""},
+		{"termux estado", "termux", ""},
 	}
 	for _, c := range casos {
 		cmd, arg, ok := Parse(c.msg)
@@ -47,7 +49,7 @@ func TestRegistroCompletoYSalidas(t *testing.T) {
 	esperados := []string{"help", "commands", "status", "doctor", "restart", "new",
 		"compact", "sessions", "memory", "tools", "usage", "stop", "undo",
 		"export", "logs", "version", "whoami", "model", "provider", "api",
-		"cli", "update", "goal"}
+		"cli", "update", "goal", "termux"}
 	if len(Registro) != len(esperados) {
 		t.Fatalf("registro %d comandos, quiero %d", len(Registro), len(esperados))
 	}

@@ -884,6 +884,12 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.comandosAnswer(msg, sess); ok {
 		return rep, nil
 	}
+	// Termux:API al máximo (Lucas, 2026-12-21): verbo claro de
+	// teléfono ejecuta en Go antes del modelo; fuera de Android
+	// degrada con guía. SMS/llamada con freno de confirmación.
+	if rep, ok := a.termuxAnswer(msg); ok {
+		return rep, nil
+	}
 	// Descubrimiento de herramientas locales (0.33): forma
 	// explícita cerrada antes de la búsqueda viva, que secuestraba
 	// «busca herramienta fertilizante» hacia la web. Go responde

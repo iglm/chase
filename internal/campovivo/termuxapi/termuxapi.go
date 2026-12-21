@@ -19,6 +19,15 @@ import (
 type Comando struct {
 	Binario     string
 	Descripcion string
+	// Permiso Android que la persona concede uno a uno en
+	// Ajustes > Apps > Termux:API > Permisos ("" = ninguno).
+	Permiso string
+	// Freno: acción hacia terceros o irreversible en el acto
+	// (SMS, llamada). La capa de palabras ordinarias exige
+	// confirmación explícita antes de ejecutar.
+	Freno bool
+	// PrimerPlano: Android exige Termux visible (cámara, micro).
+	PrimerPlano bool
 	// ValidarArgs revisa los argumentos dados; nil = no admite ninguno.
 	ValidarArgs func(args []string) error
 }
@@ -35,7 +44,7 @@ var textoSeguro = regexp.MustCompile(`^[^\x00-\x1f]{1,500}$`)
 // Allowlist es el conjunto cerrado de comandos declarados. Todo lo que no
 // esté aquí no se ejecuta, aunque el binario exista en el teléfono.
 var Allowlist = map[string]Comando{
-	"ubicacion": {"termux-location", "GPS del teléfono", func(args []string) error {
+	"ubicacion": {Binario: "termux-location", Descripcion: "GPS del teléfono", Permiso: "Ubicación", ValidarArgs: func(args []string) error {
 		// -p provider, -r request: solo valores conocidos
 		for i := 0; i < len(args); i += 2 {
 			if i+1 >= len(args) {
@@ -56,9 +65,9 @@ var Allowlist = map[string]Comando{
 		}
 		return nil
 	}},
-	"bateria": {"termux-battery-status", "estado de batería", sinArgs},
-	"wifi":    {"termux-wifi-connectioninfo", "wifi actual", sinArgs},
-	"notificacion": {"termux-notification", "notificación local", func(args []string) error {
+	"bateria": {Binario: "termux-battery-status", Descripcion: "estado de batería", ValidarArgs: sinArgs},
+	"wifi":    {Binario: "termux-wifi-connectioninfo", Descripcion: "wifi actual", Permiso: "Ubicación (Android la exige para leer el SSID)", ValidarArgs: sinArgs},
+	"notificacion": {Binario: "termux-notification", Descripcion: "notificación local", Permiso: "Notificaciones", ValidarArgs: func(args []string) error {
 		for i := 0; i < len(args); i += 2 {
 			if i+1 >= len(args) {
 				return errors.New("termuxapi: argumento sin valor")
@@ -72,7 +81,7 @@ var Allowlist = map[string]Comando{
 		}
 		return nil
 	}},
-	"vibrar": {"termux-vibrate", "vibrar (ms dados)", func(args []string) error {
+	"vibrar": {Binario: "termux-vibrate", Descripcion: "vibrar (ms dados)", ValidarArgs: func(args []string) error {
 		if len(args) == 0 {
 			return nil
 		}
@@ -85,8 +94,8 @@ var Allowlist = map[string]Comando{
 		}
 		return errors.New("termuxapi: solo -d <ms>")
 	}},
-	"portapapeles": {"termux-clipboard-get", "leer portapapeles", sinArgs},
-	"sensores": {"termux-sensor", "listar sensores", func(args []string) error {
+	"portapapeles": {Binario: "termux-clipboard-get", Descripcion: "leer portapapeles", ValidarArgs: sinArgs},
+	"sensores": {Binario: "termux-sensor", Descripcion: "listar sensores", ValidarArgs: func(args []string) error {
 		if len(args) == 1 && args[0] == "-l" {
 			return nil
 		}
@@ -127,7 +136,7 @@ func (c Cliente) Ejecutar(ctx context.Context, nombre string, args ...string) ([
 	// Defensa extra: ningún argumento con metacaracteres de shell (no hay
 	// shell, pero un argumento así delata un intento de inyección).
 	for _, a := range args {
-		if strings.ContainsAny(a, ";|&$`><\n") && nombre != "notificacion" {
+		if strings.ContainsAny(a, ";|&$`><\n") && !comandosDeTexto[nombre] {
 			return nil, fmt.Errorf("termuxapi: argumento %q rechazado", a)
 		}
 	}

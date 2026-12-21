@@ -32,6 +32,7 @@ siendo conversación.
 | `/api` `/cli` | Bloque de conexión listo para copiar | ✓ |
 | `/update` | Actualización con informe de mejoras | ✓ |
 | `/goal` | Meta activa: crear, ver, ejecutar al decir «sí» | |
+| `/termux` | Teléfono completo por Termux:API (foto, GPS, SMS/llamada con freno, trabajo persistente, cola offline) | ✓ |
 
 En canales con aprobados (Telegram/WhatsApp) los comandos de dueño
 solo responden al dueño; en grupo, silencio. En terminal/desktop

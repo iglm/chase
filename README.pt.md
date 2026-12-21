@@ -111,7 +111,7 @@ Em 2026-12-17 o Chase passou uma bateria adversarial real contra o binário comp
 
 ## 🚀 Novidades 0.34 — /status e /restart reais, conjunto completo de comandos
 
-Registro central único de 23 comandos que gera ajuda, menu do Telegram, lista do WhatsApp e modelos do desktop. `/restart` reinicia de verdade e avisa ao voltar no mesmo chat; `/status` mostra saúde provada; `/doctor` diagnostica com sondas reais. Detalhe: [docs/comandos.en.md](docs/comandos.en.md).
+Registro central único de 24 comandos que gera ajuda, menu do Telegram, lista do WhatsApp e modelos do desktop. `/restart` reinicia de verdade e avisa ao voltar no mesmo chat; `/status` mostra saúde provada; `/doctor` diagnostica com sondas reais. Detalhe: [docs/comandos.en.md](docs/comandos.en.md).
 
 ## 🚀 Novidades 0.30 — ondas 2, 3 e 4: 117 capacidades novas
 
