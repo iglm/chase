@@ -146,3 +146,6 @@ func readBounded(path string, maxBytes int64) (string, error) {
 	}
 	return string(raw), nil
 }
+
+// campohibridoDiff compara textos pegados sin tocar disco.
+func campohibridoDiff(a, b string) string { return campohibrido.DiffAudit(a, b) }

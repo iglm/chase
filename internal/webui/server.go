@@ -122,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/approvals", s.handleApprovals)
 	mux.HandleFunc("/maintenance", s.handleMaintenance)
 	mux.HandleFunc("/start", s.handleStart)
+	mux.HandleFunc("/onboarding", s.handleOnboarding)
 	return loopbackOnly(mux)
 }
 
@@ -320,7 +321,16 @@ func (s *Server) renderView(w http.ResponseWriter, title, body, result string) {
 }
 
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
-	form := `<form method="post" action="/chat"><textarea name="msg" rows="4" placeholder="Pregunta en palabras ordinarias…"></textarea><button class="btn" type="submit">Preguntar</button></form><p>Sin señal responde lo determinista y el modelo local; con señal escala a cualquier proveedor del catálogo vivo.</p>`
+	active, _ := s.cfg.GetProfile()
+	form := `<form method="post" action="/chat"><label>Motor para esta consulta: <select name="profile">`
+	for _, p := range Perfiles {
+		sel := ""
+		if p == active {
+			sel = " selected"
+		}
+		form += `<option value="` + p + `"` + sel + `>` + p + `</option>`
+	}
+	form += `</select></label><textarea name="msg" rows="4" placeholder="Pregunta en palabras ordinarias…"></textarea><button class="btn" type="submit">Preguntar</button></form><p>Sin señal responde lo determinista y el modelo local; con señal escala a cualquier proveedor del catálogo vivo.</p>`
 	if r.Method == http.MethodGet {
 		s.renderView(w, "💬 Preguntar", form, "")
 		return
@@ -331,6 +341,9 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	msg := strings.TrimSpace(r.FormValue("msg"))
+	if prof := strings.ToLower(strings.TrimSpace(r.FormValue("profile"))); PerfilValido(prof) {
+		_ = s.cfg.SetProfile(prof)
+	}
 	if msg == "" {
 		s.renderView(w, "💬 Preguntar", form, "Escribe tu pregunta.")
 		return
@@ -347,7 +360,21 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDiffView(w http.ResponseWriter, r *http.Request) {
-	form := `<form method="get" action="/diff"><input name="base" placeholder="Ruta documento A"><input name="target" placeholder="Ruta documento B"><button class="btn" type="submit">Comparar</button></form><p>Determinista, 0 tokens, lectura acotada a 8 MiB: cambios de línea y contradicciones de clave.</p>`
+	form := `<form method="post" action="/diff"><textarea name="base_text" rows="6" placeholder="Pega la versión anterior…"></textarea><textarea name="target_text" rows="6" placeholder="Pega la versión nueva…"></textarea><button class="btn" type="submit">Comparar textos</button></form><form method="get" action="/diff"><input name="base" placeholder="Ruta documento A"><input name="target" placeholder="Ruta documento B"><button class="btn" type="submit">Comparar archivos</button></form><p>Determinista, 0 tokens, lectura acotada a 8 MiB: cambios de línea y contradicciones de clave.</p>`
+	if r.Method == http.MethodPost {
+		_ = r.ParseForm()
+		a, b := r.FormValue("base_text"), r.FormValue("target_text")
+		if strings.TrimSpace(a) == "" && strings.TrimSpace(b) == "" {
+			s.renderView(w, "📄 Comparar documentos", form, "Pega al menos un texto para comparar.")
+			return
+		}
+		if len(a) > int(DefaultWebDiffMaxBytes) || len(b) > int(DefaultWebDiffMaxBytes) {
+			s.renderView(w, "📄 Comparar documentos", form, "Texto demasiado grande (tope 8 MiB).")
+			return
+		}
+		s.renderView(w, "📄 Comparar documentos", form, campohibridoDiff(a, b))
+		return
+	}
 	base, target := r.URL.Query().Get("base"), r.URL.Query().Get("target")
 	if base == "" || target == "" || s.cfg.DiffAudit == nil {
 		s.renderView(w, "📄 Comparar documentos", form, "")
@@ -383,15 +410,20 @@ func (s *Server) handleMaintenance(w http.ResponseWriter, r *http.Request) {
 	if usage, err := s.usageText("", ""); err == nil {
 		out += "\n" + usage
 	}
-	if s.cfg.Maintenance != nil && r.Method == http.MethodPost {
-		if txt, err := s.cfg.Maintenance(r.Context()); err == nil {
-			out += "\n" + txt
-		} else {
-			out += "\nMantenimiento: " + err.Error()
+	if r.Method == http.MethodPost {
+		_ = r.ParseForm()
+		if r.FormValue("mode") == "dry" {
+			out += "\nSimulación: no se borró nada. La poda real solo quita aprobaciones terminales viejas."
+		} else if s.cfg.Maintenance != nil {
+			if txt, err := s.cfg.Maintenance(r.Context()); err == nil {
+				out += "\n" + txt
+			} else {
+				out += "\nMantenimiento: " + err.Error()
+			}
 		}
 	}
 	s.renderView(w, "🩺 Diagnóstico y mantenimiento",
-		`<form method="post" action="/maintenance"><button class="btn" type="submit">Podar terminales viejas (seguro)</button></form><p>Solo borra aprobaciones terminales viejas; pendientes intactas. Nada se publica ni se gasta.</p>`, out)
+		`<form method="post" action="/maintenance"><button class="btn" type="submit" name="mode" value="run">Podar terminales viejas (seguro)</button> <button class="btn" type="submit" name="mode" value="dry">Simular (sin borrar)</button></form><p>Solo borra aprobaciones terminales viejas; pendientes intactas. Nada se publica ni se gasta.</p>`, out)
 }
 
 func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
@@ -399,4 +431,28 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 <li><strong>Instala y abre</strong> — un comando o la APK; en Termux, «Abrir Chase».</li>
 <li><strong>Elige tu motor</strong> — «descárgalo» para el modelo local offline, o /provider para cualquiera del catálogo vivo de proveedores.</li>
 <li><strong>Primera tarea real</strong> — pregunta en el chat, compara documentos o captura una nota de campo.</li></ol>`, "")
+}
+
+// handleOnboarding: bienvenida de 3 pasos (equipo, conexión,
+// motor). Guarda el perfil elegido; nunca bloquea proveedores.
+func (s *Server) handleOnboarding(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		_ = r.ParseForm()
+		prof := strings.ToLower(strings.TrimSpace(r.FormValue("profile")))
+		if !PerfilValido(prof) {
+			prof = "auto"
+		}
+		if err := s.cfg.SetProfile(prof); err != nil {
+			s.renderView(w, "🚀 Bienvenida", "", "Error guardando: "+err.Error())
+			return
+		}
+		http.Redirect(w, r, "/?saved=1", http.StatusSeeOther)
+		return
+	}
+	s.renderView(w, "🚀 Bienvenida en 3 pasos", `<form method="post" action="/onboarding">
+<p><strong>1. Tu equipo:</strong> <select name="device"><option value="termux">Celular / Termux</option><option value="pc">Computador</option><option value="server">Servidor</option></select></p>
+<p><strong>2. Tu conexión:</strong> <select name="connection"><option value="hybrid">A veces sin señal (híbrido)</option><option value="offline">Casi nunca hay señal</option><option value="online">Siempre hay internet</option></select></p>
+<p><strong>3. Tu motor:</strong> <select name="profile"><option value="auto">Automático según equipo y señal</option><option value="offline_only">Solo local, sin nube</option><option value="fast">Local primero, nube libre</option><option value="code">Nube primero (código)</option><option value="long_context">Nube primero (documentos largos)</option></select></p>
+<button class="btn" type="submit">Guardar y abrir Chase</button></form>
+<p>Con cualquier proveedor del catálogo vivo; puedes cambiarlo cuando quieras.</p>`, "")
 }
