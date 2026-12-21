@@ -5,6 +5,7 @@
 package termuxapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,7 +13,10 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/iglm/chase/internal/procgroup"
 )
 
 // Comando declarado: binario Termux:API y qué argumentos admite.
@@ -113,8 +117,31 @@ type RunnerExec struct{}
 
 func (RunnerExec) Ejecutar(ctx context.Context, binario string, args []string) ([]byte, error) {
 	// El binario viene de la allowlist, nunca de texto libre del usuario.
+	// Salida acotada: un comando colgado o verborrágico no satura RAM.
 	cmd := exec.CommandContext(ctx, binario, args...)
-	return cmd.Output()
+	procgroup.Configurar(cmd)
+	var buf bytes.Buffer
+	lw := &limitedWriter{buf: &buf, max: MaxSalida}
+	cmd.Stdout = lw
+	err := cmd.Run()
+	return buf.Bytes(), err
+}
+
+const MaxSalida = 256 * 1024
+
+type limitedWriter struct {
+	buf *bytes.Buffer
+	max int
+}
+
+func (l *limitedWriter) Write(p []byte) (int, error) {
+	if l.buf.Len() >= l.max {
+		return len(p), nil
+	}
+	if rem := l.max - l.buf.Len(); len(p) > rem {
+		p = p[:rem]
+	}
+	return l.buf.Write(p)
 }
 
 type Cliente struct {
@@ -143,13 +170,30 @@ func (c Cliente) Ejecutar(ctx context.Context, nombre string, args ...string) ([
 	if c.Runner == nil {
 		return nil, errors.New("termuxapi: sin runner declarado")
 	}
+	if cmd.Freno {
+		return nil, fmt.Errorf("termuxapi: %q lleva freno; exige confirmación del dueño (EjecutarConfirmado)", nombre)
+	}
+	return c.ejecutar(ctx, cmd, args)
+}
+
+// colaTermux serializa subprocesos: cámara/micrófono/intents no
+// admiten avalancha; un permiso negado cuelga a uno, no a todos.
+var colaTermux sync.Mutex
+
+func (c Cliente) ejecutar(ctx context.Context, cmd Comando, args []string) ([]byte, error) {
 	timeout := c.Timeout
 	if timeout <= 0 {
 		timeout = 15 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return c.Runner.Ejecutar(ctx, cmd.Binario, args)
+	colaTermux.Lock()
+	defer colaTermux.Unlock()
+	out, err := c.Runner.Ejecutar(ctx, cmd.Binario, args)
+	if len(out) > MaxSalida {
+		out = out[:MaxSalida]
+	}
+	return out, err
 }
 
 // ---------- Parseo de salidas conocidas ----------

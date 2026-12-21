@@ -26,9 +26,27 @@ func CapacidadOK(clase, capacidad string) bool {
 	}
 }
 
-var secretoRe = regexp.MustCompile(`(?i)(api[_-]?key|token|password)\s*[:=]\s*\S+`)
+var secretoRe = regexp.MustCompile(`(?i)(api[_-]?key|token|password|secret)\s*[:=]\s*\S+`)
 
-func Redactar(s string) string { return secretoRe.ReplaceAllString(s, "$1=[redactado]") }
+// patrones de credencial suelta, sin etiqueta: se enmascaran antes
+// de que cualquier texto salga a un proveedor en la nube.
+var credencialesRe = []*regexp.Regexp{
+	regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`),
+	regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}`),
+	regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}`),
+	regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`),
+	regexp.MustCompile(`\bxox[baprs]-[A-Za-z0-9-]{10,}`),
+	regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._-]{16,}`),
+	regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----`),
+}
+
+func Redactar(s string) string {
+	s = secretoRe.ReplaceAllString(s, "$1=[redactado]")
+	for _, re := range credencialesRe {
+		s = re.ReplaceAllString(s, "[redactado]")
+	}
+	return s
+}
 
 type Auditoria struct {
 	prev   string

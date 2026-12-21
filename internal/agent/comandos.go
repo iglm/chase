@@ -23,11 +23,13 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/campovivo/termuxapi"
 	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/memory"
 	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/session"
+	"github.com/iglm/chase/internal/termuxbridge"
 	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/updater"
 )
@@ -398,6 +400,16 @@ func (a *Agent) doctorProbado() string {
 		fmt.Fprintf(&b, "• Versión: %s, hay %s publicada; arreglo: /update\n", buildinfo.Version, rel.Tag)
 	default:
 		fmt.Fprintf(&b, "• Versión: %s, al día ✅\n", buildinfo.Version)
+	}
+	if termuxapi.EnTermux() {
+		comp := termuxbridge.Complementos("")
+		var vivos []string
+		for n, ok := range comp {
+			if ok {
+				vivos = append(vivos, n)
+			}
+		}
+		fmt.Fprintf(&b, "• Complementos Termux presentes: %s\n", strings.Join(vivos, ", "))
 	}
 	b.WriteString(a.saludProbada())
 	return b.String()

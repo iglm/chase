@@ -47,6 +47,7 @@ import (
 
 	"github.com/iglm/chase/internal/httpx"
 	"github.com/iglm/chase/internal/microbe"
+	"github.com/iglm/chase/internal/seguridad"
 )
 
 // Defaults for the fallback walk. The backoff is deliberately short:
@@ -841,6 +842,7 @@ func es400(err error) bool {
 }
 
 func (c *Client) askMessagesEffort(ctx context.Context, system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
+	user = seguridad.Redactar(user) // ningún secreto pegado viaja a la nube
 	if c.EnsureLocal != nil {
 		c.EnsureLocal() // motor local perezoso: solo si se usa
 	}

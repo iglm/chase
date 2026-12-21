@@ -55,8 +55,13 @@ func TestValidadoresCerrados(t *testing.T) {
 			t.Fatalf("%s %v debió rechazarse", m.nombre, m.args)
 		}
 	}
-	// SMS con punto y coma legítimo sí pasa (sin shell).
-	if _, err := c.Ejecutar(context.Background(), "sms-enviar", "-n", "+573104739889", "lote 3; listo"); err != nil {
+	// Freno: sin confirmación del dueño no sale, aunque sea válido.
+	if _, err := c.Ejecutar(context.Background(), "sms-enviar", "-n", "+573104739889", "lote 3; listo"); err == nil {
+		t.Fatal("sms sin confirmación debió rechazarse por el freno")
+	}
+	// SMS con punto y coma legítimo sí pasa confirmado (sin shell).
+	t.Setenv("CHASE_TERMUX_AUDITORIA", t.TempDir()+"/auditoria.ndjson")
+	if _, err := c.EjecutarConfirmado(context.Background(), true, "sms-enviar", "-n", "+573104739889", "lote 3; listo"); err != nil {
 		t.Fatalf("sms legítimo rechazado: %v", err)
 	}
 	if rf.ultimoBinario != "termux-sms-send" {

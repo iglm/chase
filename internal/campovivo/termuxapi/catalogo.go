@@ -22,7 +22,7 @@ import (
 // aplica porque un SMS con «;» es un SMS legítimo).
 var comandosDeTexto = map[string]bool{
 	"notificacion": true, "sms-enviar": true, "hablar": true,
-	"toast": true, "portapapeles-escribir": true, "compartir": true,
+	"toast": true, "portapapeles-escribir": true, "compartir": true, "dialogo": true,
 }
 
 var (
@@ -294,6 +294,34 @@ func init() {
 		})},
 		"despertar": {Binario: "termux-wake-lock", Descripcion: "mantener Chase despierto con pantalla apagada", ValidarArgs: sinArgs},
 		"dormir":    {Binario: "termux-wake-unlock", Descripcion: "soltar el wake-lock", ValidarArgs: sinArgs},
+		// --- Poderes poco explotados (Gemini, 2026-12-21) ---
+		"dialogo": {Binario: "termux-dialog", Descripcion: "pedir un dato con diálogo nativo", ValidarArgs: pares(map[string]func(string) error{"-t": textoVal(120), "-i": textoVal(200)})},
+		"abrir-url": {Binario: "termux-open-url", Descripcion: "abrir URL https en el navegador", ValidarArgs: func(args []string) error {
+			if len(args) == 1 && strings.HasPrefix(args[0], "https://") && !strings.ContainsAny(args[0], " \n") {
+				return nil
+			}
+			return errors.New("termuxapi: solo una URL https")
+		}},
+		"fondo-pantalla": {Binario: "termux-wallpaper", Descripcion: "fondo de pantalla desde archivo", ValidarArgs: pares(map[string]func(string) error{"-f": rutaSegura})},
+		"infrarrojo":     {Binario: "termux-infrared-transmit", Descripcion: "transmitir infrarrojo (si el hardware lo trae)", ValidarArgs: pares(map[string]func(string) error{"-f": func(s string) error { return enteroEn(s, 10000, 100000) }})},
+		"keystore-lista": {Binario: "termux-keystore", Descripcion: "llaves del keystore Android (solo listar)", ValidarArgs: func(args []string) error {
+			if len(args) == 1 && args[0] == "list" {
+				return nil
+			}
+			return errors.New("termuxapi: solo list; firmar/borrar llaves no declarado")
+		}},
+		"nfc-escribir": {Binario: "termux-nfc", Descripcion: "escribir etiqueta NFC (freno)", Freno: true, ValidarArgs: func(args []string) error {
+			if len(args) == 3 && args[0] == "-w" && args[1] == "text" {
+				return textoVal(200)(args[2])
+			}
+			return errors.New("termuxapi: solo -w text <texto>")
+		}},
+		"usb-accion": {Binario: "termux-usb", Descripcion: "pedir permiso USB de un dispositivo (freno)", Freno: true, ValidarArgs: func(args []string) error {
+			if len(args) == 2 && args[0] == "-r" {
+				return rutaSegura(args[1])
+			}
+			return errors.New("termuxapi: solo -r /dev/bus/usb/...")
+		}},
 	}
 	for k, v := range extra {
 		Allowlist[k] = v

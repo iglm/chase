@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/iglm/chase/internal/campovivo/termuxapi"
+	"github.com/iglm/chase/internal/termuxbridge"
 )
 
 // termuxCliente es inyectable en pruebas.
@@ -52,6 +53,26 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		low == "que puedes hacer con mi celular" || low == "que puedes hacer en termux" {
 		return det(a.termuxEstadoTexto())
 	}
+	if low == "accesos termux" || low == "complementos termux" {
+		comp := termuxbridge.Complementos("")
+		var vivos []string
+		for _, n := range []string{"api", "widget", "tasker", "boot", "float", "x11", "services", "backup", "sshd"} {
+			estado := "no detectado"
+			if comp[n] {
+				estado = "presente ✅"
+			}
+			vivos = append(vivos, "• "+n+": "+estado)
+		}
+		return det("Complementos Termux 🐶:\n" + strings.Join(vivos, "\n") + "\n«crea acceso de estado» deja un scriptlet de Widget de un toque; Boot y Tasker corren con tu confirmación.")
+	}
+	if low == "crea acceso de estado" || low == "crea acceso estado" {
+		br := termuxbridge.New(termuxbridge.Config{})
+		p, err := br.Instalar(termuxbridge.ChannelWidget, "estado-chase.sh", "chase status || chase /status\n")
+		if err != nil {
+			return det("No pude crear el acceso: " + err.Error())
+		}
+		return det("Acceso creado 🐶 en " + p + ". Añade el widget de Termux:Widget a tu pantalla y tócalo cuando quieras mi estado.")
+	}
 	if low == "termux guia" || low == "como activo termux" || low == "activa termux" {
 		return det(termuxapi.GuiaActivacion())
 	}
@@ -64,7 +85,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("sms-enviar") {
 			return det(termuxapi.Degradado("sms-enviar"))
 		}
-		if _, err := cliente.Ejecutar(ctx, "sms-enviar", "-n", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
+		if _, err := cliente.EjecutarConfirmado(ctx, true, "sms-enviar", "-n", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
 			return det("No salió el SMS: " + err.Error() + "\n" + termuxapi.Degradado("sms-enviar"))
 		}
 		return det("SMS enviado a " + strings.TrimSpace(m[1]) + " 🐶.")
@@ -76,7 +97,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !termuxapi.EnTermux() || !termuxapi.BinarioDisponible("llamada") {
 			return det(termuxapi.Degradado("llamada"))
 		}
-		if _, err := cliente.Ejecutar(ctx, "llamada", strings.TrimSpace(m[1])); err != nil {
+		if _, err := cliente.EjecutarConfirmado(ctx, true, "llamada", strings.TrimSpace(m[1])); err != nil {
 			return det("No salió la llamada: " + err.Error())
 		}
 		return det("Llamando a " + strings.TrimSpace(m[1]) + " 🐶.")
