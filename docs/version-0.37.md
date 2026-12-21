@@ -9,3 +9,5 @@ Reparación coordinada única (2026-12-20 noche): los frentes paralelos subieron
 Reparaciones del CI rojo de la 0.33: race en la inicialización perezosa de gestión entre clones en paralelo (mutex de inicialización), pedido compuesto memoria+cálculo que ya no secuestra el comando de memoria y cruza en el enjambre con cálculo determinista, ayuda general con la sección de enjambre y límites declarados, y batería de herramientas que ya no exige determinismo a ejemplos de red viva (latencia real) ni los corre dos veces contra internet.
 
 Catálogo vivo: 133 entradas, 252 nombres invocables. Instaladores e ISO en espera de la palabra de Lucas; servidor desplegado en 0.37.
+
+Acta de reconciliación: [reconciliacion-0.37.md](reconciliacion-0.37.md).

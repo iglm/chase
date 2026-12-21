@@ -89,8 +89,8 @@ func Catalog() []Tool {
 // catalogs — never a hard-coded figure. Catalog() holds Entries
 // entries; one of them (catalogo-maestro-120) dispatches the
 // Master sub-tools by name, so the callable named tools are
-// Named = Entries - 1 + Master - Overlaps (today 236 named over
-// 117 entries). Help and status quote this, and
+// Named = Entries - 1 + Master - Overlaps (today 252 named over
+// 133 entries). Help and status quote this, and
 // readme_count_test.go pins README to the same numbers.
 type Counts struct {
 	Entries  int // len(Catalog())
