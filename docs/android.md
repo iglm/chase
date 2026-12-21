@@ -20,11 +20,13 @@ Descarga `Chase.apk` desde
 [Releases](https://github.com/iglm/chase/releases) y ábrelo en el
 teléfono (Android pedirá permitir instalar desde esa fuente la
 primera vez). Requiere Android 8.0+ (API 26). Verifica el SHA-256
-publicado junto al APK.
+publicado junto al APK. Para actualizar, instala el APK nuevo
+encima del anterior: con la clave estable tus datos y tu
+configuración se conservan, sin desinstalar nada.
 
 ## Usar
 
-1. Abre Chase; verás la misma interfaz desktop adaptada al celular. En la barra lateral, sección **En este teléfono**, toca **Configurar**: clave OpenRouter (recomendado) u oficial/local, token de tu bot
+1. Abre Chase; verás la misma interfaz desktop adaptada al celular. Si ya tienes Chase configurado en Termux en ese teléfono, la APK lo detecta sola: pide el permiso de comandos de Termux al abrir y, al concederlo, importa tu configuración (cualquier proveedor del catálogo, cifrada en el Keystore, sin pisar una configuración propia) y entra con modelo, sin configurar nada otra vez; el botón «Importar configuración de Termux» lo repite cuando quieras. Sin Termux, en la barra lateral, sección **En este teléfono**, toca **Configurar**: clave OpenRouter (recomendado) u oficial/local, token de tu bot
    propio de Telegram (BotFather) y tu ID numérico de dueño. Las
    claves se guardan **cifradas con el Keystore de Android** y solo
    entran al proceso de Chase; sin clave de modelo responde determinista
@@ -91,4 +93,4 @@ En la misma interfaz, sección **En este teléfono**: **🎙 Hablar** (dictado d
 
 ## Cableada a Termux
 
-La APK también usa Termux:API por el puente oficial RUN_COMMAND (panel 📱 Termux con semáforos, frenos y modo pánico): [apk-termux.md](apk-termux.md).
+La APK también usa Termux:API por el puente oficial RUN_COMMAND (panel 📱 Termux con semáforos, frenos y modo pánico) y agarra tu configuración de Termux automáticamente al conceder el permiso, probado en el OPPO Reno7 del dueño (0.43, 2026-12-21: «sirvió»): [apk-termux.md](apk-termux.md).

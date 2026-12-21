@@ -18,6 +18,7 @@ owner, optional GemBridge), like Hermes.
 | macOS Intel | `chase-macos-amd64.tar.gz` |
 | macOS Apple Silicon (M1/M2/M3/M4) | `chase-macos-arm64.tar.gz` |
 | Android with Termux | `chase-termux-android-arm64.tar.gz` |
+| Android without Termux (app) | `Chase.apk` |
 
 Each release ships `SHA256SUMS.txt` to verify your download.
 
@@ -77,6 +78,18 @@ limits (Wasm 4 MiB/2 s, soft `GOMEMLIMIT`) to keep Chase alive with
 the screen off. ColorOS/Reno7 guide with diagnosis and safe
 step-by-step cleanup:
 [termux-reno7-coloros.en.md](termux-reno7-coloros.en.md).
+
+The installer and Chase in Termux enable the bridge to the APK
+by themselves (`allow-external-apps=true`, idempotent and
+reversible; after the first update, close Termux completely and
+reopen it once). If you also install `Chase.apk`, the app detects
+Termux, requests the command permission on open and, when you
+grant it, imports the configuration you already made in
+`chase setup` (any provider in the catalog, encrypted in the
+Keystore, never overwriting the APK's own configuration): you do
+not configure twice. The APK also works without Termux,
+configuring inside. Detail: [android.en.md](android.en.md) ·
+[apk-termux.en.md](apk-termux.en.md).
 
 ## From source (optional)
 

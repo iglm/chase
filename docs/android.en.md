@@ -18,11 +18,13 @@ Download `Chase.apk` from
 [Releases](https://github.com/iglm/chase/releases) and open it on
 the phone (Android will ask to allow installs from that source the
 first time). Requires Android 8.0+ (API 26). Verify the published
-SHA-256 next to the APK.
+SHA-256 next to the APK. To update, install the new APK over the
+previous one: with the stable key your data and configuration are
+kept, with nothing to uninstall.
 
 ## Use
 
-1. Open Chase; you will see the same desktop interface adapted to the phone. In the sidebar phone section, tap **Configurar** (Settings): OpenRouter key (recommended) or official/local, your own
+1. Open Chase; you will see the same desktop interface adapted to the phone. If you already have Chase configured in Termux on that phone, the APK detects it by itself: it requests the Termux command permission on open and, when you grant it, imports your configuration (any provider in the catalog, encrypted in the Keystore, never overwriting its own configuration) and enters with a model, with nothing to configure again; the "Importar configuración de Termux" button repeats it whenever you want. Without Termux, in the sidebar phone section, tap **Configurar** (Settings): OpenRouter key (recommended) or official/local, your own
    Telegram bot token (BotFather) and your numeric owner ID. Keys
    are stored **encrypted with the Android Keystore** and only enter
    the Chase process; without a model key it answers deterministically
@@ -88,4 +90,4 @@ Buttons **🎙 Hablar** (system dictation, on-device when the phone offers it), 
 
 ## Wired to Termux
 
-The APK also uses Termux:API through the official RUN_COMMAND bridge (📱 Termux panel with traffic lights, brakes and panic mode): [apk-termux.en.md](apk-termux.en.md).
+The APK also uses Termux:API through the official RUN_COMMAND bridge (📱 Termux panel with traffic lights, brakes and panic mode) and grabs your Termux configuration automatically when you grant the permission, proven on the owner's OPPO Reno7 (0.43, 2026-12-21: "it worked"): [apk-termux.en.md](apk-termux.en.md).

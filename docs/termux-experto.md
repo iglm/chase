@@ -23,8 +23,12 @@ nombres exactos de los menús cambian según marca y versión; la
 guía da el camino por marca y, cuando un menú no aparece con
 ese nombre, se busca en Ajustes por la palabra clave indicada.
 
-> **Honestidad de prueba:** este paquete **no está probado en
-> un OPPO Reno7 real** ni en cada modelo de cada marca. Está
+> **Honestidad de prueba:** Chase en Termux y la APK sí están
+> probados en el OPPO Reno7 real del dueño (2026-12-21:
+> «termux estado» con 47 de 47 capacidades y la APK importando su
+> configuración, «sirvió»), pero este paquete de diagnóstico y
+> limpieza segura **no está probado de punta a punta en ese
+> teléfono** ni en cada modelo de cada marca. Está
 > construido sobre el instalador de Termux ya existente, las
 > reglas de seguridad de la casa y la documentación pública de
 > cada fabricante. Lo que tu teléfono responda en la auditoría

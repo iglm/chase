@@ -65,5 +65,10 @@ visita se registra con foto, audio y GPS sin escribir nada.
   teléfono y da esta guía; nunca finge ejecutarla.
 - SMS y llamada jamás salen sin tu confirmación exacta, y solo
   el dueño puede confirmarlas en canales con aprobados.
-- **No probado aún en un Reno7 real**: la compuerta es tu prueba
-  en el teléfono con «termux estado» y una foto real.
+- **Probado en un Reno7 real lo básico, falta el resto**: el
+  dueño corrió «termux estado» en su OPPO Reno7 (2026-12-21) con
+  47 de 47 capacidades presentes, y la APK importó su
+  configuración de Termux y entró con modelo (0.43: «sirvió»).
+  Lo que falta probar en ese teléfono es el uso con permisos
+  concedidos uno a uno —foto, GPS, linterna, audio— y el modo
+  campo híbrido sin señal.

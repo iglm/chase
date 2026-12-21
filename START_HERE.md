@@ -7,6 +7,9 @@ Chase en 3 pasos, en cualquier equipo y con cualquier proveedor:
 2. **Elige tu motor** — «descárgalo» deja el modelo local listo
    offline, o `/provider` conecta cualquiera del catálogo vivo
    de proveedores. `/api` y `/cli` dan el bloque para copiar.
+   En el teléfono, si ya configuraste Chase en Termux, la APK
+   importa esa configuración sola al conceder el permiso de
+   comandos de Termux; sin Termux se configura adentro de la app.
 3. **Primera tarea real** — «modo campo híbrido» para los
    semáforos, `chase webui` para el panel local,
    `chase diff-audit A B` para comparar documentos y

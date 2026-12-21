@@ -22,8 +22,12 @@ names vary by brand and version; the guide gives the path per
 brand, and when a menu does not appear under that name, search
 Settings for the keyword shown.
 
-> **Testing honesty:** this package is **not tested on a real
-> OPPO Reno7** nor on every model of every brand. It is built on
+> **Testing honesty:** Chase in Termux and the APK are proven
+> on the owner's real OPPO Reno7 (2026-12-21: "termux estado"
+> with 47 of 47 capabilities and the APK importing his
+> configuration, "it worked"), but this diagnosis and safe
+> cleanup package is **not tested end to end on that phone**
+> nor on every model of every brand. It is built on
 > the existing Termux installer, the house safety rules, and
 > each maker's public documentation. What your phone reports in
 > the audit overrides what this guide assumes. ColorOS/Reno7

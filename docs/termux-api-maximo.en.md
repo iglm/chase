@@ -51,5 +51,10 @@ never duplicated, originals never overwritten.
 - Outside Android, Chase declares the capability lives on your
   phone and gives this guide; it never fakes execution.
 - SMS and calls never go out without your exact confirmation.
-- **Not yet tested on a real Reno7**: the gate is your test on
-  the phone with "termux estado" and one real photo.
+- **The basics are proven on a real Reno7, the rest is not**:
+  the owner ran "termux estado" on his OPPO Reno7 (2026-12-21)
+  with 47 of 47 capabilities present, and the APK imported his
+  Termux configuration and entered with a model (0.43: "it
+  worked"). What remains untested on that phone is use with
+  permissions granted one by one —photo, GPS, torch, audio— and
+  the hybrid field mode without signal.

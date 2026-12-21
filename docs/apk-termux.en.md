@@ -35,25 +35,47 @@ the panel.
 In the interface, **En este teléfono → 📱 Termux**: a light
 native panel with a doctor board (traffic lights for Termux,
 Termux:API, permission, compatible signatures and bridge),
-request permission, open Termux, field mode, rotate token,
-share audit and **panic mode** (turns the bridge off instantly).
+request permission, import the Termux configuration, open
+Termux, field mode, rotate token, share audit and **panic mode**
+(turns the bridge off instantly).
 
-## Activation on the Reno7 (once)
+## Activation (once, almost all automatic)
+
+Since 0.42/0.43 you no longer enable the bridge by hand: the
+Termux installer and Chase running in Termux write
+`allow-external-apps=true` by themselves (idempotent and
+reversible), and the APK requests the command permission on open
+when Termux is installed and it has no configuration of its own.
+Granting it imports your Termux configuration (any
+provider-catalog key, with its fallback, encrypted in the
+Keystore and never overwriting the APK's own configuration) and
+restarts the binary; every open without its own configuration
+and with the permission already granted imports by itself before
+starting and declares the result. The **"Importar configuración
+de Termux"** button (📱 Termux panel, "Configurar Chase" and the
+startup screen) repeats the import whenever you want and says
+what it imported or which link was missing, without showing
+secrets.
+
+The only parts left in your hands:
 
 1. Install Termux and Termux:API from F-Droid (same source;
-   mixing Play Store with F-Droid breaks signatures).
-2. In Termux: `pkg install termux-api` and enable external
-   apps: line `allow-external-apps=true` in
-   `~/.termux/termux.properties`; restart Termux.
-3. Settings → Apps → Chase → Permissions → Additional
-   permissions → "Run commands in Termux environment": Chase
-   only.
-4. Settings → Apps → Termux:API → Permissions: one by one,
-   only what you want to use.
-5. ColorOS/Reno7: Settings → Battery → Termux and Chase →
+   mixing Play Store with F-Droid breaks signatures) and, in
+   Termux, `pkg install termux-api` with Chase installed there
+   (`/update` updates it; after the first update, close Termux
+   completely and reopen it once so the bridge takes).
+2. Open the APK and grant the "Run commands in Termux
+   environment" permission when it asks (Chase only).
+3. Settings → Apps → Termux:API → Permissions: one by one,
+   only what you want to use (camera, location, SMS…).
+4. ColorOS/Reno7: Settings → Battery → Termux and Chase →
    "Allow background activity" and "Auto-start".
-6. In Chase.apk tap **📱 Termux**, then say "termux estado":
+5. In Chase.apk tap **📱 Termux**, then say "termux estado":
    the traffic lights confirm what is alive.
+
+Without Termux the APK still works: the interface opens,
+deterministic tools answer at zero tokens and configuration
+happens inside, in "Configurar Chase".
 
 Photos and audio collected via the APK land in
 `Download/Chase-campo` (shared storage: Termux cannot write
