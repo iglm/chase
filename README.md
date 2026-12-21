@@ -109,6 +109,18 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.31 — oleadas 5 a 9: núcleo, ciencia, campo vivo, datos/GIS y autonomía con compuertas
+
+Cierre conjunto declarado de las oleadas 5 a 9, integradas en secuencia y verificadas por oleada (vet, pruebas y race): **49 paquetes Go nuevos** en `internal/nucleo`, `internal/cienciageneral`, `internal/campovivo`, `internal/datosgis` e `internal/autonomia`, solo biblioteca estándar, sin cgo ni dependencias, todo en el binario único. Chase es para el planeta: herramientas generales de todo dominio y la agricultura es un caso de uso más; Wasm solo como plásmido firmado declarado.
+
+- **Oleada 5, núcleo y memoria:** RAG general multiusuario (cada usuario construye su colección desde sus documentos, con permisos, cita fuente/DOI/página/fragmento y abstención sin evidencia), almacén BM25 en disco con índice perezoso y presupuesto RAM medido (arranque sin crecimiento, primera consulta +0,78 MiB, +926 B por sesión extra 1 vs 10, caché 27 KiB; techos 1/16 MiB, 256 KiB/sesión, 8 MiB), vectores, BPE, DAG reversible, permisos con auditoría, firma de plásmidos, sincronía offline, respaldo probado, MCP gobernado.
+- **Oleada 6, ciencia general:** diseño experimental, Tukey/LSD/Duncan, potencia, AMMI/GGE, mixto REML, GLM, GAM, supervivencia, kriging, Moran/LISA, ETS, PELT/CUSUM, diversidad/ordenación, metaanálisis, boosting, ODE/SDE/DDE, MCMC, NSGA-II, Louvain. MILP fuera declarado (plásmido firmado).
+- **Oleada 7, campo vivo:** gemelo de lotes, SIG offline, visitas/rutas, mercado solo con datos dados, trazabilidad con QR, visión clásica, gobernados, Termux:API, MQTT, etiquetas QR/ESC-POS/IPP, tablero HTML. Condicionales solo puerta firmada.
+- **Oleada 8, datos/GIS/editorial:** Parquet/Arrow, GeoTIFF/NDVI/DEM, SQL espacial propio, tablas PDF, plásmidos Typst/Graphviz/qpdf, pipeline editorial con compuertas, bibliografía con contradicciones, finanzas por centro libre, plugins Wasm revocables, espacios multiusuario, Vega-Lite/Mermaid.
+- **Oleada 9, autonomía con compuertas:** auto-mejora gobernada, GLMM, ARIMA/SARIMA, overlay GIS exacto, escenarios Monte Carlo con procedencia, puerta ONNX y contratos dron/sandbox/modelo local/riego solo simulación e interlocks: la actuación real es imposible por construcción.
+
+Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). Instaladores e ISO de la 0.31 quedan en espera de la palabra del dueño («no lo hagas aun» vigente): no se tocó ningún instalador ni se publicó release de instaladores.
+
 ## 🚀 Novedades 0.30 — oleadas 2, 3 y 4: 117 capacidades nuevas
 
 Cosecha de paquetes Python a Go nativo, sin portar paquetes enteros ni meter un intérprete Python: **117 capacidades** (102 evaluadas + 15 nuevas de campo y editorial) en 12 módulos internos, solo biblioteca estándar, sin cgo ni dependencias nuevas, cada una con paridad probada contra Python como oráculo.
@@ -143,7 +155,7 @@ Eficiencia de tokens como forma de vida; hardware humilde primero (PC viejo, Ter
 
 ## Capacidades y conteo honesto
 
-Conteo real y verificable: `Catalog()` trae **127 entradas**; una despacha el maestro de 120 subherramientas, así que hay **246 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
+Conteo real y verificable: `Catalog()` trae **132 entradas**; una despacha el maestro de 120 subherramientas, así que hay **251 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
 
 ## Conectar Chase a tu plataforma (API o CLI)
 
@@ -155,7 +167,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.30 desplegado en el servidor del dueño y publicado en main. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO de la 0.30 quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.31 publicado en main y desplegado en el servidor del dueño, verificado en destino. Límites declarados: ISO/ChaseOS sin probar en hardware real; Termux probado en el OPPO Reno 7a del dueño, no en cada marca; OCR completo sigue siendo interfaz sin motor firmado; la prueba real del dueño en Linux y Telegram es la compuerta. Instaladores e ISO quedan en espera de la palabra del dueño. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 
