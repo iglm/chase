@@ -65,3 +65,12 @@ Script de arranque en `~/.termux/boot/chase.sh` (Termux:Boot):
 `termux-wake-lock`, doctor de estado, lockfile para no duplicar
 instancias y `chase daemon` en segundo plano. Sin wake-lock
 Android puede matar el proceso; el doctor lo declara.
+
+## Celular viejo, todas las ideas contrastadas
+
+Las ideas de celular viejo entran por el mismo contrato:
+zero-token primero, modelo diminuto offline, cola diferida,
+compactación, política de energía y proveedores genéricos del
+catálogo vivo completo —sin nombres fijos— con degradación
+honesta de lo que el hardware no dé. Nada se destruye: cambios
+aditivos y reversibles sobre la app y el proyecto.
