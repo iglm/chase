@@ -76,6 +76,8 @@ var Registro = []Comando{
 		Descripcion: "Catálogo seleccionable de 25 skills: listar y buscar sin cargarlas todas", DescEN: "Selectable catalog of 25 skills: list and search without loading them all", Argumento: "[buscar <texto>]"},
 	{Nombre: "termux", Frases: []string{"termux estado", "que puedes hacer con mi celular"},
 		Descripcion: "Teléfono completo por Termux:API: foto, audio, GPS, sensores, SMS y llamada con freno, linterna, voz, trabajo persistente y cola offline (solo dueño)", DescEN: "Full phone via Termux:API: photo, audio, GPS, sensors, SMS and calls with brake, torch, voice, persistent jobs and offline queue (owner only)", Dueno: true, Argumento: "[estado|guia]"},
+	{Nombre: "arnes", Alias: []string{"harness"}, Frases: []string{"arnes recursivo", "ejecuta ciclo de arnes recursivo"},
+		Descripcion: "Automejora recursiva tipo Harness²: Propose–Probe–Compose sobre ocho componentes, lecciones con evidencia, candidato en cuarentena (solo dueño)", DescEN: "Harness²-style recursive self-improvement: Propose–Probe–Compose over eight components, evidence-backed lessons, quarantined candidate (owner only)", Dueno: true, Argumento: "[ciclo]"},
 }
 
 // Normaliza: minúsculas, sin acentos ni signos de apertura/cierre,

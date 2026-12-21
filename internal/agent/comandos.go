@@ -173,6 +173,16 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 			return det(termuxGuiaTexto())
 		}
 		return det(a.termuxEstadoTexto())
+	case "arnes":
+		consulta := "arnes recursivo"
+		if strings.Contains(normLow(arg), "ciclo") || strings.Contains(normLow(msg), "ciclo") {
+			consulta = "ejecuta ciclo de arnes recursivo"
+		}
+		if rep, ok := a.arnesAnswer(consulta, sess); ok {
+			rep.Origin = origenSistema
+			return rep, true
+		}
+		return det(comandos.Ayuda("es"))
 	case "model", "provider", "api", "cli", "update", "goal":
 		// Unificados en el registro; ejecutan sus manejadores de
 		// siempre, que ya corren antes en la cascada. Si el turno

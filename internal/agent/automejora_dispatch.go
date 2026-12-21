@@ -14,6 +14,9 @@ import (
 // de hashes) y catálogo seleccionable de skills, en sintaxis cerrada
 // a 0 tokens antes del modelo, sin secuestrar conversación abierta.
 func (a *Agent) automejoraAnswer(msg string, sess *session.Session) (Reply, bool) {
+	if rep, ok := a.arnesAnswer(msg, sess); ok {
+		return rep, true
+	}
 	low := normLow(msg)
 	trim := strings.TrimSpace(low)
 

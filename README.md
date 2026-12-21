@@ -12,7 +12,7 @@
 [Tecnologías del autor](docs/tecnologias-del-autor.md) ·
 [Estado](docs/ESTADO.md) ·
 [Filita](docs/filita.md) · [Cola inteligente](docs/cola-inteligente.md) · [Diseño bacteriano](docs/diseno-bacteriano.md) ·
-[📱 Termux experto](docs/termux-experto.md) · [📱 Termux al máximo](docs/termux-api-maximo.md) · [🖥️ Experto en todas las plataformas](docs/plataformas-experto.md) ·
+[📱 Termux experto](docs/termux-experto.md) · [📱 Termux al máximo](docs/termux-api-maximo.md) · [🧬 Arnés recursivo](docs/arnes-recursivo.md) · [🖥️ Experto en todas las plataformas](docs/plataformas-experto.md) ·
 [🎬 Videos tutoriales](docs/videos-tutoriales.md)
 
 **Autor: Lucas Mateo Tabares Franco · Licencia MIT · Go · Un solo binario**
