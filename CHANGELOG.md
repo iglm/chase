@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.53] - 2026-12-22
+
+- Emparejamiento seguro con GemBridge (patrón SecondPhone auditado, orden de Lucas): `chase emparejar conectar <url>` aprueba en el GemBridge propio con OAuth2+PKCE y recurso `/mcp/ro` de solo lectura, sin copiar tokens; estado local `0600`, refresco con rotación y vencimiento, `pausar`/`reanudar`/`revocar` como freno local, política de categorías protegidas (banca, pagos, salud, gobierno, correo/mensajería principal, autenticadores, contraseñas) y acciones sensibles con aprobación, auditoría con hash sin secretos. Notas: [docs/version-0.53.md](docs/version-0.53.md).
+
 ## [0.52] - 2026-12-22
 
 - Explorador seguro de archivos en Go (`internal/archivos`) y subcomando `chase archivos`: listado paginado cancelable, vista previa acotada, ZIP/tar solo lectura con defensas, copia/movimiento con plan/recibo/hash, cuarentena/restauración, renombrado masivo con deshacer, búsqueda con cobertura declarada y registro de efectos. Patrones de la auditoría RustyFiles sin copiar Rust/GPUI ni activar Ferry.

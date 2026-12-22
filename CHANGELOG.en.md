@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.53] - 2026-12-22
+
+- Safe GemBridge pairing (audited SecondPhone pattern, Lucas order): `chase pair connect <url>` approves in your own GemBridge with OAuth2+PKCE and read-only `/mcp/ro` resource, no copied tokens; local `0600` state, rotating expiring refresh, `pause`/`resume`/`revoke` local kill switch, protected-category policy (banking, payments, health, government, primary mail/messaging, authenticators, passwords), sensitive-action approval, hash audit without secrets. Notes: [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
 ## [0.52] - 2026-12-22
 
 - Safe Go file explorer (`internal/archivos`) and `chase archivos` subcommand: cancellable paged listing, bounded preview, read-only ZIP/tar with defenses, copy/move with plan/receipt/hash, quarantine/restore, bulk rename with undo, search with declared coverage, and effect records. RustyFiles audit patterns without copying Rust/GPUI or enabling Ferry.

@@ -204,3 +204,5 @@ Chase 0.44 已发布，提供适用于所有平台的安装程序（release 中�
 ## 许可证
 
 MIT。作者：**Lucas Mateo Tabares Franco**。
+
+- Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).

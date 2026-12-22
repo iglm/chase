@@ -9,23 +9,36 @@
 // Only read-only tools are callable by default. Write/execute tools
 // require an explicit CHASE_GEMBRIDGE_TOOLS allowlist entry, and even
 // then approval policy lives with the owner, not with the model.
+//
+// Emparejamiento SecondPhone (M-371): if the owner paired Chase with
+// his own GemBridge (chase emparejar conectar, OAuth2+PKCE, approval
+// in his GemBridge, /mcp/ro read-only by default) and no env token
+// is set, the paired token is used and refreshed before expiry with
+// rotation. The local pause (kill switch) cuts use immediately,
+// even if an env token exists, and a paired token is never sent to
+// a different origin than the GemBridge that approved it.
 package gembridge
 
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/iglm/chase/internal/efectos"
-	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/iglm/chase/internal/efectos"
+	"github.com/iglm/chase/internal/emparejamiento"
+	"github.com/iglm/chase/internal/httpx"
 )
 
 // ErrUnavailable means the bridge is disabled or in cooldown. Callers
@@ -35,23 +48,29 @@ var ErrUnavailable = errors.New("gembridge unavailable")
 // ErrToolNotAllowed means the tool is outside the read-only allowlist.
 var ErrToolNotAllowed = errors.New("gembridge tool not allowed")
 
-// Config is read from the environment only. The token never lives in
-// files, the repo or chat.
+// Config comes from the environment, plus the pairing state the
+// owner approved in his own GemBridge. An env token, when set, wins
+// over the paired one; neither ever lives in the repo or chat, and
+// the paired one lives only in its 0600 state file.
 type Config struct {
-	URL            string // CHASE_GEMBRIDGE_URL; empty = disabled
-	Token          string // CHASE_GEMBRIDGE_TOKEN (optional bearer)
+	URL            string                  // CHASE_GEMBRIDGE_URL; empty = paired resource or disabled
+	Token          string                  // CHASE_GEMBRIDGE_TOKEN (optional bearer, wins over pairing)
+	PairingPath    string                  // CHASE_GEMBRIDGE_STATE or ~/.config/chase/gembridge-pairing.json
+	Pairing        *emparejamiento.Almacen // inyectable en pruebas; manda sobre PairingPath
 	Timeout        time.Duration
 	Cooldown       time.Duration
 	AllowedTools   []string // CHASE_GEMBRIDGE_TOOLS, comma-separated
 	MaxResultBytes int
 }
 
-// FromEnv builds the config. No URL = disabled by design: Chase must
-// work fully offline/local unless the owner opts in.
+// FromEnv builds the config. No URL and no pairing = disabled by
+// design: Chase must work fully offline/local unless the owner
+// opts in, by env or by approving the pairing in his GemBridge.
 func FromEnv() Config {
 	cfg := Config{
 		URL:            strings.TrimSpace(os.Getenv("CHASE_GEMBRIDGE_URL")),
 		Token:          os.Getenv("CHASE_GEMBRIDGE_TOKEN"),
+		PairingPath:    emparejamiento.RutaPorDefecto(),
 		Timeout:        5 * time.Second,
 		Cooldown:       30 * time.Second,
 		MaxResultBytes: 6000,
@@ -70,15 +89,19 @@ func FromEnv() Config {
 // Client is a minimal MCP streamable-HTTP client (JSON-RPC 2.0),
 // standard library only. It understands plain JSON and SSE replies.
 type Client struct {
-	cfg  Config
-	HTTP *http.Client
-	Now  func() time.Time
+	cfg     Config
+	pairing *emparejamiento.Almacen
+	HTTP    *http.Client
+	Now     func() time.Time
 
 	mu          sync.Mutex
 	sessionID   string
 	initialized bool
 	failUntil   time.Time
 	nextID      int
+	urlActual   string // endpoint resuelto para la llamada en curso
+	tokenActual string // token resuelto para la llamada en curso
+	ultimoHash  string // hash del último token usado (sesión nueva si rota)
 }
 
 // New returns a client; it never dials at construction time.
@@ -92,14 +115,98 @@ func New(cfg Config) *Client {
 	if cfg.MaxResultBytes <= 0 {
 		cfg.MaxResultBytes = 6000
 	}
-	return &Client{cfg: cfg, HTTP: httpx.Client(cfg.Timeout), Now: time.Now}
+	c := &Client{cfg: cfg, HTTP: httpx.Client(cfg.Timeout), Now: time.Now}
+	if cfg.Pairing != nil {
+		c.pairing = cfg.Pairing
+	} else if cfg.PairingPath != "" {
+		c.pairing = emparejamiento.Nuevo(cfg.PairingPath)
+	}
+	return c
 }
 
 // FromEnvClient is the wiring used by the agent core.
 func FromEnvClient() *Client { return New(FromEnv()) }
 
-// Enabled reports whether the owner configured a bridge at all.
-func (c *Client) Enabled() bool { return c != nil && c.cfg.URL != "" }
+// Enabled reports whether the owner configured a bridge at all:
+// env URL, or a pairing he approved in his own GemBridge. A paused
+// pairing still counts as enabled here; the call itself returns
+// ErrUnavailable so the caller answers locally.
+func (c *Client) Enabled() bool {
+	if c == nil {
+		return false
+	}
+	if c.cfg.URL != "" {
+		return true
+	}
+	if c.pairing == nil {
+		return false
+	}
+	_, err := c.pairing.Cargar()
+	return err == nil || !errors.Is(err, emparejamiento.ErrSinEmparejar)
+}
+
+// resolver decide endpoint y token de esta llamada, releyendo el
+// estado de emparejamiento cada vez: pausar, revocar o refrescar
+// desde otro proceso (chase emparejar ...) manda en la llamada
+// siguiente sin reiniciar. Reglas, en orden:
+//   - Pausado corta siempre que el emparejamiento sea de este
+//     servidor, aunque haya token en el entorno: es el kill switch.
+//   - Token del entorno manda sobre el emparejado.
+//   - Sin URL en el entorno se usa el recurso aprobado (/mcp/ro).
+//   - El token emparejado jamás se envía a otro origen distinto
+//     del GemBridge que lo aprobó.
+//   - Antes de vencer se refresca con rotación (TokenValido).
+func (c *Client) resolver(ctx context.Context) (string, string, error) {
+	endpoint, token := c.cfg.URL, c.cfg.Token
+	if c.pairing == nil {
+		if endpoint == "" {
+			return "", "", ErrUnavailable
+		}
+		return endpoint, token, nil
+	}
+	est, err := c.pairing.Cargar()
+	if errors.Is(err, emparejamiento.ErrSinEmparejar) {
+		if endpoint == "" {
+			return "", "", ErrUnavailable
+		}
+		return endpoint, token, nil
+	}
+	if err != nil {
+		// Estado ilegible: fallar cerrado, no adivinar si estaba
+		// pausado. El mensaje dice cómo salir (revocar).
+		return "", "", fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if endpoint != "" && !mismoOrigen(endpoint, est.BaseURL) {
+		// Emparejamiento de otro GemBridge: ni su token ni su
+		// pausa aplican a este servidor.
+		return endpoint, token, nil
+	}
+	if est.Pausado {
+		return "", "", fmt.Errorf("%w: %w", ErrUnavailable, emparejamiento.ErrPausado)
+	}
+	if endpoint == "" {
+		endpoint = est.Recurso
+		if endpoint == "" {
+			endpoint = strings.TrimSuffix(est.BaseURL, "/") + emparejamiento.RecursoSoloLectura
+		}
+	}
+	if token == "" {
+		token, err = c.pairing.TokenValido(ctx)
+		if err != nil {
+			return "", "", fmt.Errorf("%w: %w", ErrUnavailable, err)
+		}
+	}
+	return endpoint, token, nil
+}
+
+func mismoOrigen(x, y string) bool {
+	ux, err1 := url.Parse(x)
+	uy, err2 := url.Parse(y)
+	if err1 != nil || err2 != nil || ux.Host == "" || uy.Host == "" {
+		return false
+	}
+	return strings.EqualFold(ux.Scheme, uy.Scheme) && strings.EqualFold(ux.Host, uy.Host)
+}
 
 // Read-only classification by EXACT verb tokens (C4). The old
 // substring heuristic let "check_and_pay", "status_pagar" and
@@ -229,14 +336,18 @@ func (c *Client) fail(err error) error {
 // post sends one JSON-RPC message. id nil = notification.
 func (c *Client) post(ctx context.Context, id *int, method string, params any) (*rpcResponse, error) {
 	body, _ := json.Marshal(rpcRequest{JSONRPC: "2.0", ID: id, Method: method, Params: params})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.cfg.URL, bytes.NewReader(body))
+	endpoint := c.urlActual
+	if endpoint == "" {
+		endpoint = c.cfg.URL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	if c.cfg.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.cfg.Token)
+	if c.tokenActual != "" {
+		req.Header.Set("Authorization", "Bearer "+c.tokenActual)
 	}
 	if c.sessionID != "" {
 		req.Header.Set("Mcp-Session-Id", c.sessionID)
@@ -320,9 +431,6 @@ func (c *Client) ensureInit(ctx context.Context) error {
 }
 
 func (c *Client) call(ctx context.Context, method string, params any) (json.RawMessage, error) {
-	if !c.Enabled() {
-		return nil, ErrUnavailable
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.now().Before(c.failUntil) {
@@ -330,6 +438,25 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.cfg.Timeout)
 	defer cancel()
+	endpoint, token, err := c.resolver(ctx)
+	if err != nil {
+		// Pausado o sin emparejar no es falla del servidor: no se
+		// arma el cortocircuito, para que reanudar mande ya. Un
+		// refresco fallido sí espera el enfriamiento.
+		if errors.Is(err, emparejamiento.ErrPausado) || errors.Is(err, emparejamiento.ErrSinEmparejar) {
+			return nil, err
+		}
+		return nil, c.fail(err)
+	}
+	c.urlActual, c.tokenActual = endpoint, token
+	suma := sha256.Sum256([]byte(token))
+	if hash := hex.EncodeToString(suma[:]); hash != c.ultimoHash {
+		// Token nuevo (rotación, pausa levantada, env cambiado):
+		// la sesión MCP anterior ya no representa a este acceso.
+		c.ultimoHash = hash
+		c.initialized = false
+		c.sessionID = ""
+	}
 	if err := c.ensureInit(ctx); err != nil {
 		return nil, c.fail(err)
 	}

@@ -106,3 +106,18 @@ func TestExportarConfigAPKDesdeChaseEnvGemini(t *testing.T) {
 		t.Fatalf("exportación sin Gemini completa: %v", out)
 	}
 }
+
+// chase emparejar|pair es subcomando (SecondPhone M-371), también
+// tras banderas de la APK y tras el argv duplicado de Termux: nunca
+// debe caer como mensaje de chat.
+func TestEmparejarEsSubcomando(t *testing.T) {
+	self := "/data/data/com.termux/files/usr/bin/chase"
+	got := normalizeArgs([]string{"chase", self, "emparejar", "estado"}, self)
+	if !reflect.DeepEqual(got, []string{"chase", "emparejar", "estado"}) {
+		t.Errorf("normalizeArgs emparejar = %q", got)
+	}
+	got = reorderModeAfterFlags([]string{"libchase.so", "-cerebro", "/data/cerebro", "pair", "status"})
+	if !reflect.DeepEqual(got, []string{"libchase.so", "pair", "-cerebro", "/data/cerebro", "status"}) {
+		t.Errorf("reorder pair = %q", got)
+	}
+}

@@ -204,3 +204,5 @@ Chase 0.44은 모든 플랫폼용 설치 프로그램(release에 파일 21개)�
 ## 라이선스
 
 MIT. 저자: **Lucas Mateo Tabares Franco**.
+
+- Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).

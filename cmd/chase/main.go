@@ -34,6 +34,7 @@ import (
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/devdiag"
 	"github.com/iglm/chase/internal/efectos"
+	"github.com/iglm/chase/internal/emparejamiento"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
@@ -87,7 +88,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -119,7 +120,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -384,7 +385,7 @@ func main() {
 	// `chase desktop`, `chase setup`, `chase chat`.
 	// chase version|update|help = /version|/update|/help (maraton M-205)
 	if len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h") {
-		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos · chase webui [127.0.0.1:8080]")
+		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos · chase emparejar estado|conectar <url-de-tu-GemBridge>|pausar|reanudar|revocar · chase webui [127.0.0.1:8080]")
 		fmt.Println("Experto en plataformas: chase plataforma y chase termux son diagnóstico solo lectura a 0 tokens.")
 		return
 	}
@@ -409,7 +410,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -421,6 +422,16 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(out)
+		return
+	}
+	if mode == "emparejar" || mode == "pair" {
+		// chase emparejar estado|conectar <url>|pausar|reanudar|revocar
+		// (SecondPhone M-371: aprobación en tu GemBridge, sin copiar
+		// tokens, solo lectura /mcp/ro, pausa y revocación locales).
+		if err := emparejamiento.Run(context.Background(), os.Args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 	if mode == "exportar-config-apk" {

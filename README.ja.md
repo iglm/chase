@@ -204,3 +204,5 @@ Chase 0.44 は全プラットフォーム向けインストーラー（release �
 ## ライセンス
 
 MIT。作者：**Lucas Mateo Tabares Franco**。
+
+- Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).

@@ -240,3 +240,5 @@ Chase 0.47 publicado con instaladores para todas las plataformas (21 archivos en
 ## Licencia
 
 MIT. Autor: **Lucas Mateo Tabares Franco**.
+
+- Emparejamiento seguro GemBridge (0.53): `chase emparejar conectar <url>` aprueba en tu GemBridge, solo lectura por defecto, sin copiar tokens; `pausar`/`revocar` cortan local. Ver [docs/version-0.53.md](docs/version-0.53.md).
