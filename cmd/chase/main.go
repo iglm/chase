@@ -28,6 +28,7 @@ import (
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/campohibrido"
+	"github.com/iglm/chase/internal/compresion"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/devdiag"
@@ -41,10 +42,12 @@ import (
 	"github.com/iglm/chase/internal/potencia"
 	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/reinicio"
+	"github.com/iglm/chase/internal/rustyard"
 	"github.com/iglm/chase/internal/setup"
 	"github.com/iglm/chase/internal/swapadv"
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/termuxexpert"
+	"github.com/iglm/chase/internal/toon"
 	"github.com/iglm/chase/internal/ui"
 	"github.com/iglm/chase/internal/verificador"
 	"github.com/iglm/chase/internal/webui"
@@ -83,7 +86,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -115,7 +118,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -405,7 +408,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -723,6 +726,113 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(rep.Text)
+		return
+	}
+	if mode == "toon" || mode == "rustyard" || mode == "gain" || mode == "comprimir" {
+		// chase toon [archivo.json] | chase toon --json < archivo
+		// chase toon --desde-toon [archivo.toon] (vuelve a JSON)
+		// chase rustyard [estado|buscar <programa>|comparar <a> <b>]
+		// chase rustyard instalar <app> --confirmo "confirmo instalar <app> con rustyard"
+		// chase gain | chase comprimir [familia] < salida
+		args := os.Args[1:]
+		dirCompresion := filepath.Join(envfile.DefaultCerebro(), "compresion")
+		leerEntrada := func() string {
+			if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+				data, err := os.ReadFile(args[0])
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(2)
+				}
+				return string(data)
+			}
+			data, _ := os.ReadFile("/dev/stdin")
+			return string(data)
+		}
+		switch mode {
+		case "toon":
+			desdeTOON := len(args) > 0 && args[0] == "--desde-toon"
+			if desdeTOON {
+				args = args[1:]
+			}
+			entrada := leerEntrada()
+			if desdeTOON {
+				js, err := toon.DecodificarAJSON(entrada)
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				fmt.Println(string(js))
+				return
+			}
+			v, err := toon.DesdeJSON([]byte(strings.TrimSpace(entrada)))
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "uso: chase toon [archivo.json] (o JSON por stdin); chase toon --desde-toon [archivo.toon]")
+				os.Exit(2)
+			}
+			m, err := toon.Medir(v)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(m.TOON)
+			fmt.Fprintf(os.Stderr, "medido en casa: JSON compacto %d bytes, TOON %d bytes, ahorro %d bytes (%.1f%%)\n",
+				m.BytesJSON, m.BytesTOON, m.AhorroBytes, m.AhorroPct)
+		case "rustyard":
+			cliente := &rustyard.Cliente{}
+			cmd := "estado"
+			if len(args) > 0 {
+				cmd = strings.ToLower(args[0])
+			}
+			var out string
+			var err error
+			switch cmd {
+			case "estado", "status":
+				out = cliente.Estado() + "\n" + rustyard.DeclaracionMCP
+			case "buscar", "search":
+				if len(args) < 2 {
+					fmt.Fprintln(os.Stderr, "uso: chase rustyard buscar <programa>")
+					os.Exit(2)
+				}
+				out, err = cliente.Buscar(context.Background(), strings.Join(args[1:], " "))
+			case "comparar", "compare":
+				out, err = cliente.Comparar(context.Background(), args[1:]...)
+			case "instalar", "install":
+				// Instalar exige la frase exacta también en CLI:
+				// chase rustyard instalar <app> --confirmo "confirmo instalar <app> con rustyard"
+				frase := ""
+				for i, a := range args {
+					if a == "--confirmo" && i+1 < len(args) {
+						frase = args[i+1]
+					}
+				}
+				if len(args) < 2 {
+					fmt.Fprintln(os.Stderr, "uso: chase rustyard instalar <app> --confirmo \"confirmo instalar <app> con rustyard\"")
+					os.Exit(2)
+				}
+				out, err = cliente.Instalar(context.Background(), args[1], frase)
+			default:
+				fmt.Fprintln(os.Stderr, "uso: chase rustyard [estado|buscar <programa>|comparar <app> <app>|instalar <app> --confirmo \"...\"]")
+				os.Exit(2)
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(out)
+		case "gain":
+			fmt.Println(compresion.ResumenGain(dirCompresion))
+		case "comprimir":
+			familia := ""
+			if len(args) > 0 {
+				familia = args[0]
+				args = nil
+			}
+			entrada := leerEntrada()
+			r := compresion.ComprimirYGuardar(dirCompresion, entrada, familia, 0)
+			fmt.Println(r.Texto)
+			fmt.Fprintf(os.Stderr, "medido en casa: familia=%s %d -> %d bytes (%.1f%%), pérdida declarada=%v, puntero=%s\n",
+				r.Familia, r.BytesAntes, r.BytesDespues, r.AhorroPct, r.Perdida, r.Puntero)
+		}
 		return
 	}
 	if mode == "diff-audit" {

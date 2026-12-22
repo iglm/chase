@@ -1009,6 +1009,14 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.aprendizajeAnswer(msg); ok {
 		return rep, nil
 	}
+	// TOON, Rustyard y cosecha de rendimiento (Lucas, 2026-12-22):
+	// frases cerradas («busca alternativa rust para grep»,
+	// «confirmo instalar <app> con rustyard», «/toon {...}»,
+	// «ahorro de tokens», «recuperar <puntero>») antes del modelo;
+	// la conversación abierta no se secuestra.
+	if rep, ok := a.toonRustyardAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := deviceDiagAnswer(msg); ok {
 		return rep, nil
 	}

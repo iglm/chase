@@ -109,6 +109,10 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 
 2026-12-17，Chase 针对编译好的二进制文件通过了真实对抗测试：**付费模型 1,000/1,000 例，本地模型 1,000/1,000 例**（Qwen2.5-1.5B 配 llama.cpp，不用 Ollama），10 类 × 100，两个引擎的隐藏留出集均为 100/100，重任务 30/30。在 Go 计算、搜索或聚合的地方，本地模型与付费模型持平。诚实状态：Linux + Telegram 已由测试验证；ChaseOS 已在虚拟机中验证，真实硬件待测。
 
+## 🚀 What's new in 0.49 — TOON, Rustyard and the performance harvest
+
+Chase spends fewer tokens and gains Rust hands: tabular data passed to the model goes as TOON only when it measures smaller than compact JSON (home-measured: price table 539→288 bytes), large tool outputs are compressed per family keeping failures and evidence with the original recoverable, the "gain" board sums home measurements only, and concision is internal only, because with you it is always complete sentences. With Rustyard it searches and compares Rust alternatives read-only ("busca alternativa rust para grep") and installs only with your exact phrase naming the app ("confirmo instalar ripgrep con rustyard"), checksum verified. Try `/toon`, `/rustyard`, `/gain` or in the terminal `chase toon`, `chase rustyard`, `chase gain`. Honest: not yet tested on the real Reno7, Rustyard requires its CLI installed, ChaseOS remains at 0.39 until its front. Detail: [docs/version-0.49.en.md](docs/version-0.49.en.md).
+
 ## 🚀 What's new in 0.48 — scheduled autonomous learning
 
 Chase learns on its own, long-term: at 08:00 and 20:00 it searches for quality Muse content on X and its web mirror (Spanish, English, Chinese and Japanese, 12-hour window), filters duplicates, ads and already-mastered material, reads sources at destination, keeps a categorized knowledge base with real links, proposes skills in quarantine installing nothing, and delivers the 22:00 report with unverified items apart. Turn it on with «activa el aprendizaje autonomo», pause it with «pausa aprendizaje», change topics with «aprendizaje temas: …». Honest: without the X API, X itself may not be visible and some findings are web mirrors; not yet tested on the real Reno7, ChaseOS remains at 0.39. Detail: [docs/version-0.48.en.md](docs/version-0.48.en.md).

@@ -210,6 +210,15 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 			return rep, true
 		}
 		return det("📚 Uso: /aprendizaje [estado|ciclo|informe|activar|pausar], o en palabras ordinarias: «activa aprendizaje», «ejecuta ciclo de aprendizaje», «informe de aprendizaje», «aprendizaje temas: a; b; c».")
+	case "toon", "rustyard", "gain":
+		consulta := msg
+		if cmd.Nombre == "rustyard" && arg != "" {
+			consulta = "rustyard " + arg
+		}
+		if rep, ok := a.toonRustyardAnswer(consulta); ok {
+			return rep, true
+		}
+		return det(comandos.Ayuda("es"))
 	case "model", "provider", "api", "cli", "update", "goal":
 		// Unificados en el registro; ejecutan sus manejadores de
 		// siempre, que ya corren antes en la cascada. Si el turno

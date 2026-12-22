@@ -92,6 +92,7 @@ func Catalog() []Entry {
 		{ID: "mcp-github", Name: "MCP GitHub (plantilla)", Kind: KindMCP, Transport: "mcp-stdio", Platforms: desk, Command: "npx", Args: []string{"-y", "@modelcontextprotocol/server-github"}, EnvFrom: []string{"GITHUB_TOKEN"}, Enabled: boolp(false), Description: "Plantilla GitHub; token solo por entorno", Setup: "GITHUB_TOKEN + activa la plantilla en tu config"},
 		{ID: "mcp-memory", Name: "MCP Memory (plantilla)", Kind: KindMCP, Transport: "mcp-stdio", Platforms: desk, Command: "npx", Args: []string{"-y", "@modelcontextprotocol/server-memory"}, Enabled: boolp(false), Description: "Plantilla de memoria MCP local", Setup: "Actívala en tu config si la quieres"},
 		{ID: "mcp-fetch", Name: "MCP Fetch (plantilla)", Kind: KindMCP, Transport: "mcp-stdio", Platforms: desk, Command: "uvx", Args: []string{"mcp-server-fetch"}, Enabled: boolp(false), Description: "Plantilla de lectura web MCP", Setup: "Actívala en tu config si la quieres"},
+		{ID: "mcp-rustyard", Name: "MCP Rustyard (plantilla)", Kind: KindMCP, Transport: "mcp-stdio", Platforms: desk, Command: "rustyard", Args: []string{"mcp"}, Enabled: boolp(false), Description: "Tienda de apps Rust por MCP local: buscar/comparar lectura libre, instalar solo con aprobación del dueño y checksum verificado por Rustyard", Setup: "Instala la CLI de Rustyard y activa la plantilla en tu config; la vía principal es la capacidad rustyard de Chase con frase exacta"},
 		{ID: "mcp-sqlite", Name: "MCP SQLite (plantilla)", Kind: KindMCP, Transport: "mcp-stdio", Platforms: desk, Command: "uvx", Args: []string{"mcp-server-sqlite", "--db-path", "chase.db"}, Enabled: boolp(false), Description: "Plantilla de base SQLite local", Setup: "Cambia la ruta y actívala en tu config"},
 
 		cli("git", "Git", "Repos locales: status, log, diff (actuar con confirmación)"),
@@ -105,6 +106,7 @@ func Catalog() []Entry {
 		cli("soffice", "LibreOffice", "Office a PDF y conversiones"),
 		cli("sqlite3", "SQLite", "Bases locales"),
 		cli("jq", "jq", "JSON en terminal"),
+		cli("rustyard", "Rustyard", "Alternativas Rust: buscar/comparar lectura libre, instalar solo con frase exacta del dueño"),
 		cli("docker", "Docker", "Contenedores locales (confirmación siempre)"),
 		cli("adb", "ADB", "Android desde el computador"),
 		{ID: "termux-api", Name: "Termux:API", Kind: KindCLI, Transport: "cli", Platforms: []string{"termux"}, Command: "termux-notification", Description: "Notificaciones, portapapeles y sensores en Termux", Setup: "pkg install termux-api + app Termux:API"},

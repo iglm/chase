@@ -84,6 +84,12 @@ var Registro = []Comando{
 		Descripcion: "Automejora recursiva tipo Harness²: Propose–Probe–Compose sobre ocho componentes, lecciones con evidencia, candidato en cuarentena (solo dueño)", DescEN: "Harness²-style recursive self-improvement: Propose–Probe–Compose over eight components, evidence-backed lessons, quarantined candidate (owner only)", Dueno: true, Argumento: "[ciclo]"},
 	{Nombre: "aprendizaje", Frases: []string{"aprendizaje estado", "activa aprendizaje", "activa el aprendizaje autonomo", "pausa aprendizaje", "ejecuta ciclo de aprendizaje", "aprendizaje ciclo", "informe de aprendizaje"},
 		Descripcion: "Aprendizaje autónomo programado sobre Muse: búsqueda 08:00 y 20:00 en español, inglés, chino y japonés, skills en cuarentena, informe 22:00 con enlaces reales (solo dueño)", DescEN: "Scheduled autonomous learning about Muse: search at 08:00 and 20:00 in Spanish, English, Chinese and Japanese, quarantined skills, 22:00 report with real links (owner only)", Dueno: true, Argumento: "[estado|ciclo|informe|activar|pausar]"},
+	{Nombre: "toon", Frases: []string{"toon estado"},
+		Descripcion: "TOON capa de prompt: datos tabulares al modelo solo si miden menos que JSON, convertir y comparar con cifras medidas", DescEN: "TOON prompt layer: tabular data to the model only when smaller than JSON, convert and compare with measured figures", Argumento: "[{json}]"},
+	{Nombre: "rustyard", Frases: []string{"rustyard estado"},
+		Descripcion: "Alternativas Rust con Rustyard: buscar y comparar lectura libre, instalar solo con tu frase exacta y checksum verificado (solo dueño instala)", DescEN: "Rust alternatives with Rustyard: search and compare read-only, install only with your exact phrase and verified checksum (owner only installs)", Dueno: true, Argumento: "[estado|buscar <programa>|comparar <app> <app>]"},
+	{Nombre: "gain", Alias: []string{"ahorro"}, Frases: []string{"ahorro de tokens", "tablero de ahorro"},
+		Descripcion: "Tablero de ahorro de tokens medido en casa: compresión por familia y contexto aislado, sin porcentajes ajenos", DescEN: "Home-measured token savings board: per-family compression and isolated context, no borrowed percentages"},
 }
 
 // Normaliza: minúsculas, sin acentos ni signos de apertura/cierre,
