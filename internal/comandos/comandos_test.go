@@ -49,7 +49,7 @@ func TestRegistroCompletoYSalidas(t *testing.T) {
 	esperados := []string{"help", "commands", "status", "doctor", "restart", "new",
 		"compact", "sessions", "memory", "tools", "usage", "stop", "undo",
 		"export", "logs", "version", "whoami", "model", "provider", "api",
-		"cli", "update", "goal", "skills", "termux", "potencia", "verificar", "arnes"}
+		"cli", "update", "goal", "skills", "termux", "potencia", "verificar", "arnes", "aprendizaje"}
 	if len(Registro) != len(esperados) {
 		t.Fatalf("registro %d comandos, quiero %d", len(Registro), len(esperados))
 	}
@@ -61,6 +61,12 @@ func TestRegistroCompletoYSalidas(t *testing.T) {
 	}
 	if len(MenuTelegram()) != len(Registro) || len(TarjetasDesktop()) != len(Registro) {
 		t.Error("menú/tarjetas no salen completos del registro")
+	}
+	if !EsSoloDueno("/aprendizaje") || !EsSoloDueno("activa aprendizaje") {
+		t.Error("/aprendizaje debe ser solo dueño")
+	}
+	if cmd, arg, ok := Parse("/aprendizaje ciclo"); !ok || cmd.Nombre != "aprendizaje" || arg != "ciclo" {
+		t.Errorf("Parse /aprendizaje ciclo mal: %v %q %v", cmd, arg, ok)
 	}
 	if !EsSoloDueno("/restart") || EsSoloDueno("/status") {
 		t.Error("compuerta de dueño mal marcada")

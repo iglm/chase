@@ -29,7 +29,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"unicode"
 
 	"github.com/iglm/chase/internal/statefile"
 )
@@ -42,21 +44,32 @@ const (
 	ActionStatus    = "status"    // real status line, 0 tokens
 	ActionDelegate  = "delegate"  // leave a big task for Gemini (lease)
 	ActionHeartbeat = "heartbeat" // deterministic checklist check, 0 tokens
+	// ActionAprendizaje: aprendizaje autónomo programado (Lucas,
+	// 2026-12-22). Payload cerrado: solo «ciclo» o «informe»
+	// (ValidatePayload lo exige); corre por Answer como frase
+	// cerrada del dueño, con el mismo presupuesto.
+	ActionAprendizaje = "aprendizaje"
 )
 
 var allowedActions = map[string]bool{
 	ActionMessage: true, ActionWeb: true, ActionFetch: true,
 	ActionStatus: true, ActionDelegate: true, ActionHeartbeat: true,
+	ActionAprendizaje: true,
 }
 
 // Job is one scheduled allowlisted action.
 type Job struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name,omitempty"`
-	Spec     string    `json:"spec"` // canonical: every:<dur> | daily:<HH:MM> | cron:<expr>
-	Action   string    `json:"action"`
-	Payload  string    `json:"payload"`
-	Enabled  bool      `json:"enabled"`
+	ID      string `json:"id"`
+	Name    string `json:"name,omitempty"`
+	Spec    string `json:"spec"` // canonical: every:<dur> | daily:<HH:MM> | cron:<expr>
+	Action  string `json:"action"`
+	Payload string `json:"payload"`
+	Enabled bool   `json:"enabled"`
+	// Zona propia del trabajo (IANA, p. ej. la del aprendizaje
+	// autónomo): su NextRun se calcula en esa zona sin pisar la
+	// zona general del programador ni la de los demás trabajos.
+	// Vacía = zona general del programador (CHASE_TZ).
+	Zona     string    `json:"zona,omitempty"`
 	Created  time.Time `json:"created"`
 	LastRun  time.Time `json:"last_run,omitempty"`
 	NextRun  time.Time `json:"next_run"`
@@ -75,6 +88,29 @@ type Store struct {
 	Path    string
 	LogPath string
 	Loc     *time.Location
+	locMu   sync.RWMutex // SetLoc (zona del aprendizaje) vs Next
+}
+
+// SetLoc cambia la zona GENERAL del programador (la del dueño,
+// CHASE_TZ). El aprendizaje autónomo ya no la pisa: sus trabajos
+// llevan zona propia (Job.Zona) y los demás conservan esta.
+func (s *Store) SetLoc(loc *time.Location) {
+	if loc == nil {
+		return
+	}
+	s.locMu.Lock()
+	s.Loc = loc
+	s.locMu.Unlock()
+}
+
+// LocActual devuelve la zona vigente del programador.
+func (s *Store) LocActual() *time.Location {
+	s.locMu.RLock()
+	defer s.locMu.RUnlock()
+	if s.Loc != nil {
+		return s.Loc
+	}
+	return time.Local
 }
 
 const (
@@ -227,9 +263,14 @@ func ParseSpec(words string) (string, error) {
 
 // Next computes the next run strictly after `after`, in store timezone.
 func (s *Store) Next(spec string, after time.Time) (time.Time, error) {
-	loc := s.Loc
+	return s.NextEn(spec, after, s.LocActual())
+}
+
+// NextEn es Next en una zona dada (la propia del trabajo cuando
+// la trae; nil = zona general del programador).
+func (s *Store) NextEn(spec string, after time.Time, loc *time.Location) (time.Time, error) {
 	if loc == nil {
-		loc = time.Local
+		loc = s.LocActual()
 	}
 	after = after.In(loc)
 	switch {
@@ -270,7 +311,7 @@ func (s *Store) Next(spec string, after time.Time) (time.Time, error) {
 func (s *Store) Add(specWords, action, payload string, now time.Time) (Job, error) {
 	action = strings.ToLower(strings.TrimSpace(action))
 	if !allowedActions[action] {
-		return Job{}, fmt.Errorf("acción no permitida %q: solo message, web, fetch, status, delegate, heartbeat (sin shell, nunca)", action)
+		return Job{}, fmt.Errorf("acción no permitida %q: solo message, web, fetch, status, delegate, heartbeat, aprendizaje (sin shell, nunca)", action)
 	}
 	payload = strings.TrimSpace(payload)
 	if payload == "" && action != ActionStatus {
@@ -339,6 +380,156 @@ func (s *Store) Remove(id string) (bool, error) {
 		return kept, nil
 	})
 	return found, err
+}
+
+// DesiredJob es un trabajo deseado de una acción para
+// ReplaceActionJobs: spec canónica (daily:HH:MM) + payload cerrado.
+type DesiredJob struct {
+	Spec    string
+	Payload string
+	Enabled bool
+	// Zona propia deseada (IANA); vacía = zona general.
+	Zona string
+}
+
+// locDeZona carga una zona IANA; vacía o inválida = zona general.
+func (s *Store) locDeZona(zona string) *time.Location {
+	if strings.TrimSpace(zona) != "" {
+		if loc, err := time.LoadLocation(zona); err == nil {
+			return loc
+		}
+	}
+	return s.LocActual()
+}
+
+// ReplaceActionJobs reconcilia en UNA mutación atómica todos los
+// trabajos de una acción con el conjunto deseado: conserva el job
+// vigente que ya coincide (reactiva el deshabilitado en vez de
+// duplicar), retira duplicados y horarios viejos, y agrega los que
+// faltan actualizando la foto en el mismo movimiento. Si algo
+// falla, el archivo queda como estaba (sin estado parcial).
+func (s *Store) ReplaceActionJobs(action string, desired []DesiredJob, now time.Time) ([]Job, error) {
+	action = strings.ToLower(strings.TrimSpace(action))
+	if !allowedActions[action] {
+		return nil, fmt.Errorf("acción no permitida %q", action)
+	}
+	// Deduplicar el deseo (misma spec+payload una sola vez).
+	seen := map[string]bool{}
+	var want []DesiredJob
+	for _, d := range desired {
+		d.Payload = strings.TrimSpace(d.Payload)
+		if err := ValidatePayload(action, d.Payload); err != nil {
+			return nil, err
+		}
+		if _, err := s.NextEn(d.Spec, now, s.locDeZona(d.Zona)); err != nil {
+			return nil, err
+		}
+		key := d.Spec + "\x00" + d.Payload + "\x00" + d.Zona
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		want = append(want, d)
+	}
+	var out []Job
+	err := s.mutate(func(jobs []Job) ([]Job, error) {
+		otros := 0
+		for _, j := range jobs {
+			if j.Action != action {
+				otros++
+			}
+		}
+		if otros+len(want) > maxJobs {
+			return nil, fmt.Errorf("tope de %d trabajos alcanzado; cancela alguno con «cancela cron <ID>»", maxJobs)
+		}
+		kept := make([]Job, 0, otros+len(want))
+		for _, j := range jobs {
+			if j.Action != action {
+				kept = append(kept, j)
+			}
+		}
+		usados := map[string]bool{}
+		for _, d := range want {
+			var elegido *Job
+			for i := range jobs {
+				j := &jobs[i]
+				if j.Action != action || j.Spec != d.Spec || j.Payload != d.Payload || usados[j.ID] {
+					continue
+				}
+				if elegido == nil || (j.Enabled && !elegido.Enabled) {
+					elegido = j
+				}
+			}
+			next, err := s.NextEn(d.Spec, now, s.locDeZona(d.Zona))
+			if err != nil {
+				return nil, err
+			}
+			if elegido != nil {
+				usados[elegido.ID] = true
+				j := *elegido
+				j.Enabled = d.Enabled
+				j.LeaseToken, j.LeaseUntil = "", time.Time{}
+				if j.Zona != d.Zona {
+					// La zona propia cambió: el próximo se
+					// recalcula en la nueva, sin tocar la
+					// zona general ni los demás trabajos.
+					j.Zona = d.Zona
+					if d.Enabled {
+						j.NextRun = next
+					}
+				} else if d.Enabled && !j.NextRun.After(now) {
+					j.NextRun = next // vencido no se reproduce en ráfaga
+				}
+				kept = append(kept, j)
+				out = append(out, j)
+				continue
+			}
+			var job Job
+			for {
+				var raw [3]byte
+				if _, err := rand.Read(raw[:]); err != nil {
+					return nil, err
+				}
+				job = Job{ID: "CRON-" + strings.ToUpper(hex.EncodeToString(raw[:])),
+					Spec: d.Spec, Action: action, Payload: d.Payload,
+					Enabled: d.Enabled, Zona: d.Zona, Created: now, NextRun: next}
+				dupe := false
+				for _, j := range kept {
+					if j.ID == job.ID {
+						dupe = true
+					}
+				}
+				if !dupe {
+					break
+				}
+			}
+			kept = append(kept, job)
+			out = append(out, job)
+		}
+		return kept, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RemoveActionJobs retira en una mutación atómica todos los
+// trabajos de una acción. Devuelve cuántos retiró.
+func (s *Store) RemoveActionJobs(action string) (int, error) {
+	n := 0
+	err := s.mutate(func(jobs []Job) ([]Job, error) {
+		var kept []Job
+		for _, j := range jobs {
+			if j.Action == action {
+				n++
+				continue
+			}
+			kept = append(kept, j)
+		}
+		return kept, nil
+	})
+	return n, err
 }
 
 // Due returns enabled jobs whose time has come.
@@ -462,7 +653,7 @@ func (s *Store) markRunToken(id, token string, ranAt time.Time, route string, in
 				jobs[i].LastNote = note
 				if strings.HasPrefix(jobs[i].Spec, "once:") {
 					jobs[i].Enabled = false // one-shot reminder: done
-				} else if next, err := s.Next(jobs[i].Spec, ranAt); err != nil {
+				} else if next, err := s.NextEn(jobs[i].Spec, ranAt, s.locDeZona(jobs[i].Zona)); err != nil {
 					jobs[i].Enabled = false
 				} else {
 					jobs[i].NextRun = next
@@ -505,8 +696,12 @@ func Describe(j Job) string {
 	if len(payload) > 80 {
 		payload = payload[:80] + "…"
 	}
-	return fmt.Sprintf("%s · %s · %s: %s · próximo %s",
-		j.ID, j.Spec, j.Action, payload, j.NextRun.Format("2006-01-02 15:04"))
+	zona := ""
+	if j.Zona != "" {
+		zona = " (" + j.Zona + ")"
+	}
+	return fmt.Sprintf("%s · %s · %s: %s · próximo %s%s",
+		j.ID, j.Spec, j.Action, payload, j.NextRun.Format("2006-01-02 15:04"), zona)
 }
 
 // --- 5-field cron (min hour dom month dow) ---------------------------
@@ -596,8 +791,139 @@ func (c cronExpr) next(after time.Time) time.Time {
 // actions (second-opinion hardening): a job can never schedule
 // another job (no self-reprogramming loops), walk paths, or fetch
 // private/local URLs (SSRF). No shell was never the whole story.
+// EsFraseAprendizaje reconoce las frases cerradas del aprendizaje
+// autónomo (activa/pausa/ciclo/informe/temas/estado): son solo del
+// dueño en el chat y jamás pueden viajar como payload de un trabajo
+// programado a mano, porque al sonar correrían como frase del dueño
+// y saltarían esa compuerta. La vía programada legítima es la
+// acción cerrada ActionAprendizaje, que solo crea «activa
+// aprendizaje» del dueño.
+// normalizaFraseAprendizaje deja el texto comparable con las
+// frases cerradas tal como las acepta el clasificador del chat
+// (internal/agent): minúsculas, sin acentos, espacios múltiples
+// o tabulaciones colapsados, sin espacio antes de los dos puntos
+// («aprendizaje temas : …» es la misma frase que «aprendizaje
+// temas: …») y sin signos de apertura/cierre en los bordes. Sin
+// esto, una variante que el clasificador sí acepta escapaba del
+// detector y un no-dueño podía programarla para que al sonar
+// corriera como frase del dueño.
+func normalizaFraseAprendizaje(s string) string {
+	low := strings.ToLower(s)
+	low = strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n").Replace(low)
+	low = strings.Join(strings.Fields(low), " ")
+	low = strings.ReplaceAll(low, " :", ":")
+	return strings.Trim(low, "¿?¡!., ")
+}
+
+// frasesAprendizajeCerradas: todas las formas cerradas que el
+// clasificador del chat acepta (sin la de temas, que lleva
+// contenido, ni el «aprendizaje» pelado, que dentro de un texto
+// mayor es conversación abierta).
+var frasesAprendizajeCerradas = []string{
+	"aprendizaje estado", "estado de aprendizaje",
+	"/aprendizaje", "/aprendizaje estado",
+	"activa aprendizaje", "activa el aprendizaje",
+	"activa el aprendizaje autonomo", "activar aprendizaje",
+	"/aprendizaje activar",
+	"pausa aprendizaje", "pausa el aprendizaje",
+	"pausa el aprendizaje autonomo", "/aprendizaje pausar",
+	"ejecuta ciclo de aprendizaje", "aprendizaje ciclo",
+	"ciclo de aprendizaje", "/aprendizaje ciclo",
+	"informe de aprendizaje", "aprendizaje informe",
+	"/aprendizaje informe",
+}
+
+func EsFraseAprendizaje(payload string) bool {
+	low := normalizaFraseAprendizaje(payload)
+	if strings.HasPrefix(low, "aprendizaje temas:") ||
+		strings.HasPrefix(low, "/aprendizaje temas") {
+		return true
+	}
+	if low == "aprendizaje" {
+		return true
+	}
+	for _, frase := range frasesAprendizajeCerradas {
+		if low == frase {
+			return true
+		}
+	}
+	return false
+}
+
+// contieneFraseConBorde busca la frase con borde de palabra: el
+// carácter anterior y el siguiente no pueden ser letra ni dígito
+// («desactiva aprendizaje» o «aprendizaje ciclos» no cuentan; «¿…?»,
+// «:: frase» y «frase.» sí).
+func contieneFraseConBorde(low, frase string) bool {
+	for desde := 0; desde < len(low); {
+		i := strings.Index(low[desde:], frase)
+		if i < 0 {
+			return false
+		}
+		i += desde
+		antesOK := i == 0 || !esLetraODigito(runeAnterior(low, i))
+		despues := i + len(frase)
+		despuesOK := despues >= len(low) || !esLetraODigito(runeEn(low, despues))
+		if antesOK && despuesOK {
+			return true
+		}
+		desde = i + 1
+	}
+	return false
+}
+
+func esLetraODigito(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+
+func runeAnterior(s string, i int) rune {
+	r := []rune(s[:i])
+	if len(r) == 0 {
+		return 0
+	}
+	return r[len(r)-1]
+}
+
+func runeEn(s string, i int) rune {
+	for _, r := range s[i:] {
+		return r
+	}
+	return 0
+}
+
+// ContieneFraseAprendizaje detecta una frase cerrada de
+// aprendizaje dentro de un texto mayor (p. ej. la consulta que el
+// modelo pasa a programar_recordatorio: «cada día a las 8
+// aprendizaje ciclo»), con la misma normalización que
+// EsFraseAprendizaje: mayúsculas, acentos, espacios múltiples,
+// «¿» inicial y «temas :» con espacio antes de los dos puntos
+// no la esconden.
+func ContieneFraseAprendizaje(texto string) bool {
+	if EsFraseAprendizaje(texto) {
+		return true
+	}
+	if _, despues, ok := strings.Cut(texto, "::"); ok && EsFraseAprendizaje(despues) {
+		return true
+	}
+	low := normalizaFraseAprendizaje(texto)
+	if contieneFraseConBorde(low, "aprendizaje temas:") ||
+		contieneFraseConBorde(low, "/aprendizaje temas") {
+		return true
+	}
+	for _, frase := range frasesAprendizajeCerradas {
+		if contieneFraseConBorde(low, frase) {
+			return true
+		}
+	}
+	return false
+}
+
 func ValidatePayload(action, payload string) error {
 	low := strings.ToLower(strings.TrimSpace(payload))
+	if action == ActionAprendizaje && low != "ciclo" && low != "informe" {
+		return fmt.Errorf("aprendizaje solo acepta payload «ciclo» o «informe»")
+	}
+	if (action == ActionMessage || action == ActionDelegate) && EsFraseAprendizaje(payload) {
+		return fmt.Errorf("una frase de aprendizaje no se programa a mano: lo programa el dueño con «activa aprendizaje»")
+	}
 	for _, bad := range []string{"programa:", "schedule:", "recuérdame ", "recuerdame ", "cada día a las", "cada dia a las", "avísame cada", "avisame cada"} {
 		if strings.Contains(low, bad) {
 			return fmt.Errorf("un trabajo programado no puede programar otro trabajo")

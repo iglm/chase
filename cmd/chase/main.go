@@ -83,7 +83,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -115,7 +115,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -405,7 +405,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -670,6 +670,60 @@ func main() {
 		default:
 			os.Exit(1)
 		}
+	}
+	if mode == "aprendizaje" {
+		// chase aprendizaje [estado|ciclo|informe|activar|pausar|temas a; b]
+		// Aprendizaje autónomo programado (Lucas, 2026-12-22): reusa
+		// el agente con el cerebro y el ledger por defecto, frase
+		// cerrada del dueño, 0 tokens de modelo.
+		args := os.Args[1:]
+		cmd := "estado"
+		if len(args) > 0 {
+			cmd = strings.ToLower(args[0])
+		}
+		if cmd != "temas" && len(args) > 1 {
+			fmt.Fprintln(os.Stderr, "uso: chase aprendizaje [estado|ciclo|informe|activar|pausar] sin argumentos extra, o temas \"tema uno; tema dos\"")
+			os.Exit(2)
+		}
+		var msg string
+		switch cmd {
+		case "estado", "status":
+			msg = "aprendizaje estado"
+		case "ciclo":
+			msg = "ejecuta ciclo de aprendizaje"
+		case "informe":
+			msg = "informe de aprendizaje"
+		case "activar":
+			msg = "activa aprendizaje"
+		case "pausar":
+			msg = "pausa aprendizaje"
+		case "temas":
+			if len(args) < 2 {
+				fmt.Fprintln(os.Stderr, "uso: chase aprendizaje temas \"tema uno; tema dos\"")
+				os.Exit(2)
+			}
+			msg = "aprendizaje temas: " + strings.Join(args[1:], " ")
+		default:
+			fmt.Fprintln(os.Stderr, "uso: chase aprendizaje [estado|ciclo|informe|activar|pausar|temas]")
+			os.Exit(2)
+		}
+		cerebro := envfile.DefaultCerebro()
+		ledger := os.Getenv("CHASE_LEDGER")
+		if ledger == "" {
+			ledger = filepath.Join(cerebro, ".ledger.jsonl")
+		}
+		a, err := agent.New(cerebro, ledger)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		rep, err := a.Answer(msg, false)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(rep.Text)
+		return
 	}
 	if mode == "diff-audit" {
 		if len(os.Args) < 3 {

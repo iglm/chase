@@ -65,9 +65,10 @@ func (a *Agent) activeStore() *remind.ActiveStore {
 		return a.Active
 	}
 	dir := filepath.Dir(a.LedgerPath)
+	// Getter con cerrojo: SetLoc concurrente no es carrera.
 	loc := time.Local
-	if a.Schedule != nil && a.Schedule.Loc != nil {
-		loc = a.Schedule.Loc
+	if a.Schedule != nil {
+		loc = a.Schedule.LocActual()
 	}
 	a.Active = remind.NewActiveStore(filepath.Join(dir, "reminders-active.json"), loc)
 	return a.Active

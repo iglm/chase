@@ -518,6 +518,9 @@ func (a *Agent) scheduleAnswer(msg string) (Reply, bool) {
 			return Reply{Text: "⏰ Formato: «programa: diario 07:00 :: web: precio del café» o «programa: cada 2h :: ¿qué hora es?» " +
 				"o «programa: cron 0 7 * * 1-5 :: status».", Route: "schedule"}, true
 		}
+		if rep, ok := a.rechazoProgramarAprendizaje(payload); ok {
+			return rep, true
+		}
 		action, actPayload := classifyAction(strings.TrimSpace(payload))
 		job, err := a.Schedule.Add(strings.TrimSpace(specWords), action, actPayload, time.Now())
 		if err != nil {
@@ -537,6 +540,10 @@ func classifyAction(payload string) (action, rest string) {
 		return schedule.ActionHeartbeat, ""
 	case low == "status" || low == "/status" || low == "estado":
 		return schedule.ActionStatus, ""
+	// Aprendizaje NO se clasifica aquí: una frase cerrada del
+	// dueño programada a mano saltaría la compuerta de solo-dueño
+	// al sonar. Cae a ActionMessage y ValidatePayload la rechaza;
+	// la vía programada legítima es «activa aprendizaje».
 	case strings.HasPrefix(low, "web:"):
 		return schedule.ActionWeb, strings.TrimSpace(payload[4:])
 	case strings.HasPrefix(low, "lee:") || strings.HasPrefix(low, "fetch:"):
@@ -614,7 +621,16 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 				}
 			}
 		}(job.ID, job.LeaseToken)
-		rep, err := a.Answer(msg, false)
+		var rep Reply
+		var err error
+		if job.Action == schedule.ActionAprendizaje {
+			// Vía programada distinguida: comprueba cfg.Activo
+			// (pausado no busca ni quema consultas) y ninguna
+			// frase de chat puede falsificarla.
+			rep = a.aprendizajeProgramado(ctx, job.Payload, now)
+		} else {
+			rep, err = a.AnswerContext(ctx, msg, false)
+		}
 		close(stopRenew)
 		note := rep.Text
 		if err != nil {

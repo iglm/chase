@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSearchXOfficialShape(t *testing.T) {
@@ -22,6 +23,30 @@ func TestSearchXOfficialShape(t *testing.T) {
 	posts, err := c.SearchX(context.Background(), "café")
 	if err != nil || len(posts) != 1 || posts[0].URL != "https://x.com/lucas/status/123" {
 		t.Fatalf("posts=%+v err=%v", posts, err)
+	}
+}
+
+// Ventana real de 12 horas: SearchXDesde manda start_time.
+func TestSearchXDesdeMandaStartTime(t *testing.T) {
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		fmt.Fprint(w, `{"data":[],"includes":{"users":[]}}`)
+	}))
+	defer srv.Close()
+	c := &Client{XBearer: "test-token", XBase: srv.URL, MaxResults: 5, Timeout: 5e9}
+	desde := time.Date(2026, 12, 21, 20, 0, 0, 0, time.UTC)
+	if _, err := c.SearchXDesde(context.Background(), "Muse", desde); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "start_time=2026-12-21T20%3A00%3A00Z") {
+		t.Errorf("start_time ausente en la consulta X: %s", query)
+	}
+	if _, err := c.SearchX(context.Background(), "Muse"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(query, "start_time") {
+		t.Errorf("SearchX sin ventana no debe mandar start_time: %s", query)
 	}
 }
 

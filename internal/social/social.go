@@ -141,6 +141,16 @@ func (c *Client) getJSON(ctx context.Context, rawurl, auth string, out any) erro
 // Each returned post is a paid read on the owner's credits, so the
 // result count is capped small on purpose.
 func (c *Client) SearchX(ctx context.Context, query string) ([]Post, error) {
+	return c.SearchXDesde(ctx, query, time.Time{})
+}
+
+// SearchXDesde is SearchX with a real time window: a non-zero desde
+// travels as the API's start_time (UTC, RFC3339), so the 12-hour
+// window of the autonomous learning cycle is enforced by X itself,
+// not wished for after the fact. The API minimum is 10 results per
+// query, so each query reads (and bills) up to 10 posts even though
+// MaxResults trims what Chase keeps.
+func (c *Client) SearchXDesde(ctx context.Context, query string, desde time.Time) ([]Post, error) {
 	if !c.XEnabled() {
 		return nil, fmt.Errorf("X no conectado: crea tu app en console.x.com, compra créditos (pago por uso, sin nivel gratis) y pon CHASE_X_BEARER_TOKEN en el entorno / X not connected")
 	}
@@ -153,6 +163,9 @@ func (c *Client) SearchX(ctx context.Context, query string) ([]Post, error) {
 	u := c.XBase + "/tweets/search/recent?query=" + url.QueryEscape(query) +
 		"&max_results=" + strconv.Itoa(max) +
 		"&tweet.fields=created_at,author_id&expansions=author_id&user.fields=username"
+	if !desde.IsZero() {
+		u += "&start_time=" + url.QueryEscape(desde.UTC().Format(time.RFC3339))
+	}
 	var body struct {
 		Data []struct {
 			ID        string `json:"id"`

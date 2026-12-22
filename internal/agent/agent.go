@@ -1002,6 +1002,13 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	if rep, ok := a.potenciaAnswer(msg); ok {
 		return rep, nil
 	}
+	// Aprendizaje autónomo programado (Lucas, 2026-12-22): frases
+	// cerradas del dueño («activa aprendizaje», «ejecuta ciclo de
+	// aprendizaje», «aprendizaje temas: …») antes del modelo; la
+	// conversación abierta sobre el tema no se secuestra.
+	if rep, ok := a.aprendizajeAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := deviceDiagAnswer(msg); ok {
 		return rep, nil
 	}

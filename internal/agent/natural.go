@@ -307,9 +307,10 @@ func (a *Agent) naturalSchedule(msg string) (string, string, bool) {
 }
 
 func (a *Agent) scheduleNow() time.Time {
+	// Getter con cerrojo: SetLoc concurrente no es carrera.
 	loc := time.Local
-	if a.Schedule != nil && a.Schedule.Loc != nil {
-		loc = a.Schedule.Loc
+	if a.Schedule != nil {
+		loc = a.Schedule.LocActual()
 	}
 	return time.Now().In(loc)
 }
@@ -378,6 +379,9 @@ func (a *Agent) naturalScheduleAnswer(msg string) (Reply, bool) {
 		if payload == "" {
 			return Reply{Text: "⏰ ¿Qué quieres que te recuerde?", Route: "schedule"}, true
 		}
+		if rep, ok := a.rechazoProgramarAprendizaje(payload); ok {
+			return rep, true
+		}
 		action, actPayload := classifyAction(payload)
 		job, err := a.Schedule.Add(spec, action, actPayload, time.Now())
 		if err != nil {
@@ -392,6 +396,9 @@ func (a *Agent) naturalScheduleAnswer(msg string) (Reply, bool) {
 	}
 	if payload == "" {
 		return Reply{Text: "⏰ ¿Qué quieres que haga a esa hora? Ej.: «recuérdame mañana a las 7 buscar el precio del café».", Route: "schedule"}, true
+	}
+	if rep, ok := a.rechazoProgramarAprendizaje(payload); ok {
+		return rep, true
 	}
 	action, actPayload := classifyAction(payload)
 	job, err := a.Schedule.Add(spec, action, actPayload, time.Now())

@@ -82,6 +82,8 @@ var Registro = []Comando{
 		Descripcion: "Verificador independiente: nada se entrega como listo sin criterios deterministas con evidencia, productor distinto del verificador (solo dueño)", DescEN: "Independent verifier: nothing ships as done without deterministic criteria and evidence, producer different from verifier (owner only)", Dueno: true, Argumento: "[caso.json]"},
 	{Nombre: "arnes", Alias: []string{"harness"}, Frases: []string{"arnes recursivo", "ejecuta ciclo de arnes recursivo"},
 		Descripcion: "Automejora recursiva tipo Harness²: Propose–Probe–Compose sobre ocho componentes, lecciones con evidencia, candidato en cuarentena (solo dueño)", DescEN: "Harness²-style recursive self-improvement: Propose–Probe–Compose over eight components, evidence-backed lessons, quarantined candidate (owner only)", Dueno: true, Argumento: "[ciclo]"},
+	{Nombre: "aprendizaje", Frases: []string{"aprendizaje estado", "activa aprendizaje", "activa el aprendizaje autonomo", "pausa aprendizaje", "ejecuta ciclo de aprendizaje", "aprendizaje ciclo", "informe de aprendizaje"},
+		Descripcion: "Aprendizaje autónomo programado sobre Muse: búsqueda 08:00 y 20:00 en español, inglés, chino y japonés, skills en cuarentena, informe 22:00 con enlaces reales (solo dueño)", DescEN: "Scheduled autonomous learning about Muse: search at 08:00 and 20:00 in Spanish, English, Chinese and Japanese, quarantined skills, 22:00 report with real links (owner only)", Dueno: true, Argumento: "[estado|ciclo|informe|activar|pausar]"},
 }
 
 // Normaliza: minúsculas, sin acentos ni signos de apertura/cierre,
