@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.51 — Reparación: el modelo escogido manda en todos los canales
+
+Del reporte en vivo de Lucas (escribió «gpt-6.3-astra», Chase lo anunció guardado y activo, pero la respuesta siguiente llamó el modelo viejo del entorno): cada canal guardaba la elección en su propio chase.env relativo y al reiniciar mandaba el entorno de systemd. Ahora la elección vive en un estado compartido que todos los canales leen antes de cada turno y al arrancar, así el cambio en un canal manda en la llamada siguiente de todos sin reiniciar y sobrevive al reinicio; /model y /status muestran el modelo efectivo y su fuente, y el aviso de respaldo nombra el principal real escogido. Honesto: ChaseOS quedó en 0.49 y esta corrección entra en su siguiente pasada, sin probar aún en el Reno7 real. Detalle: [docs/version-0.51.md](docs/version-0.51.md).
+
 ## 🚀 Novedades 0.50 — Reparación: ya no gira en silencio
 
 Del reporte en vivo de Lucas («chase no está respondiendo»): un turno pidió la misma herramienta 19 veces variando argumentos en silencio. Ahora la misma herramienta corre máximo cuatro veces por turno en las de estado, tres errores duros seguidos cortan el bucle y Chase responde sintetizando la evidencia con el hueco declarado; ningún corte entrega JSON crudo y Telegram renueva «escribiendo…» mientras trabaja. Honesto: ChaseOS quedó en 0.49 y esta corrección entra en su siguiente pasada, sin probar aún en el Reno7 real. Detalle: [docs/version-0.50.md](docs/version-0.50.md).

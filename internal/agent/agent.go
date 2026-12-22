@@ -122,6 +122,7 @@ type Agent struct {
 	auditChain       *audit.Chain       // cadena SHA-256 perezosa junto al ledger
 	reserva          *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
 	docsFilita       *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
+	modeloEleccion   *modeloEstadoHolder // elección de modelo compartida entre canales (modelo_estado.go)
 	reservaBloqueada bool
 	modeloFalloLocal bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
 	qualityRetry     bool // puerta de calidad ya reencaminó este turno una vez
@@ -236,6 +237,11 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	}
 	a.wireRouterInfo()
 	a.ensureShared() // reserva sembrada desde el ledger, una sola vez
+	// La elección de modelo del dueño manda sobre el entorno de
+	// arranque (caso Lucas 2026-12-22): sin esto, reiniciar el
+	// servicio devolvía el motor al modelo de systemd aunque
+	// /model hubiera anunciado el cambio como guardado.
+	a.refrescarEleccionModelo()
 	return a, nil
 }
 
@@ -730,6 +736,9 @@ func (a *Agent) ensureShared() {
 		a.actividad = &actividadHolder{}
 		a.actividad.tocar()
 	}
+	if a.modeloEleccion == nil {
+		a.modeloEleccion = &modeloEstadoHolder{}
+	}
 	if a.docsFilita == nil {
 		// Una sola filita de documentos para todos los clones: el
 		// hash de idempotencia y el estado final se ven igual en
@@ -885,6 +894,10 @@ func (a *Agent) answerChatCtx(ctx context.Context, msg string, strong bool, sess
 		defer func() { a.confirmID = prevConfirmID }()
 	}
 	a.ensureShared()
+	// Cambio de modelo hecho en otro canal (o antes de un
+	// reinicio): manda en la llamada siguiente de este canal,
+	// sin reiniciar (modelo_estado.go).
+	a.refrescarEleccionModelo()
 	a.actividad.tocar()
 	a.actividad.enCurso.Add(1)
 	defer func() {

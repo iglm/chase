@@ -315,6 +315,7 @@ func (a *Agent) providerStatusText() string {
 func (a *Agent) providerListText() string {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
+		a.refrescarEleccionModeloForzada()
 	}
 	options := a.Client.ProviderOptions()
 	ids := []string{"local-recomendado", "auxiliares-locales"}
@@ -352,6 +353,7 @@ func (a *Agent) applyProviderByID(id string) string {
 	}
 	if a.Client == nil {
 		a.Client = model.FromEnv()
+		a.refrescarEleccionModeloForzada()
 	}
 	preset, ok := model.ProviderByID(id)
 	if !ok || preset.ID == "custom" {
@@ -379,6 +381,14 @@ func (a *Agent) applyProviderByID(id string) string {
 			persistErr = err
 		}
 	}
+	// La elección compartida pasa a nombrar los modelos del
+	// proveedor nuevo: en canales que sigan en el proveedor
+	// viejo se ignora declarada, nunca se aplica a ciegas.
+	_, _ = a.guardarEleccionModelo(func(e *eleccionModelo) {
+		e.Diario = a.Client.Snapshot().Cheap
+		e.Fuerte = a.Client.Snapshot().Strong
+		e.Auxiliares = nil
+	})
 	text := fmt.Sprintf("Listo ✅ Ahora trabajo con %s, modelo diario %s", preset.Name, a.Client.Snapshot().Cheap)
 	if a.Client.Snapshot().Strong != "" {
 		text += ", fuerte " + a.Client.Snapshot().Strong
@@ -436,8 +446,10 @@ type ProviderOption struct {
 
 // ProviderState returns the selector state for the desktop.
 func (a *Agent) ProviderState() ProviderState {
+	a.refrescarEleccionModelo()
 	if a.Client == nil {
 		a.Client = model.FromEnv()
+		a.refrescarEleccionModeloForzada()
 	}
 	last := a.Client.LastSnapshot()
 	st := ProviderState{
@@ -464,6 +476,7 @@ func (a *Agent) SwitchProvider(id string) string { return a.applyProviderByID(id
 func (a *Agent) SwitchModel(id string, strong bool) string {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
+		a.refrescarEleccionModeloForzada()
 	}
 	return a.applyModel(id, strong, model.ProviderName(a.Client.Snapshot().BaseURL))
 }
@@ -476,6 +489,7 @@ func (a *Agent) TestProvider() string { return a.testProviderText() }
 func (a *Agent) ListProviderModels() ([]string, error) {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
+		a.refrescarEleccionModeloForzada()
 	}
 	models, err := a.Client.ListModels(a.ctxTurno())
 	if err != nil {

@@ -133,6 +133,7 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 		if a.Client.Snapshot().Strong != "" {
 			s += "\n· Fuerte: " + a.Client.Snapshot().Strong
 		}
+		s += "\n· " + a.fuenteModeloLinea()
 		s += "\n" + a.auxList()
 		s += "\n\nDime /model para ver los disponibles en tu API y cambiar."
 		return det(s)
@@ -214,7 +215,7 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if a.Client.Snapshot().Strong != "" {
 		fmt.Fprintf(&b, " · Fuerte: %s", a.Client.Snapshot().Strong)
 	}
-	b.WriteString("\n\n")
+	fmt.Fprintf(&b, "\n%s\n\n", a.fuenteModeloLinea())
 	n := len(shown)
 	if n > modelListCap {
 		n = modelListCap
@@ -263,11 +264,28 @@ func (a *Agent) applyModel(id string, strong bool, provider string) string {
 		a.Client.SetDaily(id)
 	}
 	_ = os.Setenv(key, id)
+	// Estado compartido entre canales y reinicios
+	// (modelo_estado.go): es lo que manda en la llamada
+	// siguiente de Telegram, API, WhatsApp y scheduler. El
+	// chase.env de este proceso se sigue escribiendo como
+	// antes, pero ya no es la única memoria del cambio: en el
+	// servidor ese archivo era relativo al directorio de cada
+	// servicio y el entorno de systemd lo pisaba al reiniciar
+	// (caso Lucas 2026-12-22).
+	estado, errEstado := a.guardarEleccionModelo(func(e *eleccionModelo) {
+		if strong {
+			e.Fuerte = id
+		} else {
+			e.Diario = id
+		}
+	})
 	path := envfile.LoadedPath()
-	if err := envfile.Set(path, key, id); err != nil {
-		return fmt.Sprintf("Modelo %s cambiado en vivo a %s 🐶 (%s), pero no pude guardarlo en %s: %v. Al reiniciar volvería el anterior; dime y lo revisamos.", tier, id, provider, path, err)
+	errEnv := envfile.Set(path, key, id)
+	if errEstado != nil {
+		return fmt.Sprintf("Modelo %s cambiado en vivo a %s 🐶 (%s) en este canal, pero no pude guardarlo en el estado compartido %s: %v. En otros canales y al reiniciar podría volver el anterior; dime y lo revisamos.", tier, id, provider, estado, errEstado)
 	}
-	return fmt.Sprintf("Listo 🐶: modelo %s = %s (%s), guardado en %s y activo desde ya, sin reiniciar. Pregúntame algo y trabajo con ese. Con /model ves la lista otra vez; con status ves saldo y tokens.", tier, id, provider, path)
+	_ = errEnv // el estado compartido ya manda; chase.env es respaldo local
+	return fmt.Sprintf("Listo 🐶: modelo %s = %s (%s), guardado en %s y activo desde ya en todos los canales, sin reiniciar. Pregúntame algo y trabajo con ese. Con /model ves la lista otra vez; con status ves saldo y tokens.", tier, id, provider, estado)
 }
 
 // auxList renders the auxiliary slots by class. Local tools first:
@@ -345,11 +363,17 @@ func (a *Agent) applyAux(class model.AuxClass, id, provider string) string {
 	a.clearPendingChoice()
 	a.Client.SetAux(class, id)
 	env := "CHASE_MODEL_" + strings.ToUpper(string(class))
-	path := envfile.LoadedPath()
-	if err := envfile.Set(path, env, id); err != nil {
-		return fmt.Sprintf("Auxiliar de %s cambiado en vivo a %s 🐶 (%s), pero no pude guardarlo en %s: %v.", class, id, provider, path, err)
+	estado, errEstado := a.guardarEleccionModelo(func(e *eleccionModelo) {
+		if e.Auxiliares == nil {
+			e.Auxiliares = map[string]string{}
+		}
+		e.Auxiliares[string(class)] = id
+	})
+	_ = envfile.Set(envfile.LoadedPath(), env, id)
+	if errEstado != nil {
+		return fmt.Sprintf("Auxiliar de %s cambiado en vivo a %s 🐶 (%s) en este canal, pero no pude guardarlo en el estado compartido %s: %v.", class, id, provider, estado, errEstado)
 	}
-	return fmt.Sprintf("Listo 🐶: modelo auxiliar de %s = %s (%s), guardado en %s y activo desde ya. Lo local sigue primero; este entra solo cuando lo local no alcanza. Con /model auxiliares ves todas las clases.", class, id, provider, path)
+	return fmt.Sprintf("Listo 🐶: modelo auxiliar de %s = %s (%s), guardado en %s y activo desde ya en todos los canales. Lo local sigue primero; este entra solo cuando lo local no alcanza. Con /model auxiliares ves todas las clases.", class, id, provider, estado)
 }
 
 // listAuxClass lists only catalog models the API itself marks as

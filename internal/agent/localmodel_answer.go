@@ -322,6 +322,7 @@ func (a *Agent) doInstallLocalModel() string {
 	a.localEngineStop = stop
 	if a.Client == nil {
 		a.Client = model.FromEnv()
+	a.refrescarEleccionModeloForzada()
 	}
 	a.Client.ApplyLocalEngine("llamacpp", baseURL, m.ID) // dueño único: un solo movimiento con llave
 	a.wireRouterInfo()

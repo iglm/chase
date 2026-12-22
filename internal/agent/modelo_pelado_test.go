@@ -80,6 +80,10 @@ func TestModelNumeroPeladoTrasListar(t *testing.T) {
 	}
 
 	// «fuerte 42» tras listar pone el fuerte y no toca el diario.
+	// Estado compartido fresco: la elección anterior ya manda
+	// entre canales (modelo_estado.go) y este subcaso parte del
+	// entorno, como un dueño que aún no eligió.
+	t.Setenv("CHASE_MODEL_STATE", filepath.Join(dir, "estado-fuerte.json"))
 	a = newAgent()
 	if _, err := a.AnswerInSession("telegram:1", "/model", false); err != nil {
 		t.Fatal(err)
@@ -98,6 +102,7 @@ func TestModelNumeroPeladoTrasListar(t *testing.T) {
 	}
 
 	// ID exacto pelado tras listar.
+	t.Setenv("CHASE_MODEL_STATE", filepath.Join(dir, "estado-id.json"))
 	a = newAgent()
 	if _, err := a.AnswerInSession("telegram:1", "/model", false); err != nil {
 		t.Fatal(err)
@@ -112,6 +117,7 @@ func TestModelNumeroPeladoTrasListar(t *testing.T) {
 
 	// Fuera de rango: dice el rango, no cambia nada y la
 	// elección sigue viva para reintentar.
+	t.Setenv("CHASE_MODEL_STATE", filepath.Join(dir, "estado-rango.json"))
 	a = newAgent()
 	if _, err := a.AnswerInSession("telegram:1", "/model", false); err != nil {
 		t.Fatal(err)
@@ -132,6 +138,7 @@ func TestModelNumeroPeladoTrasListar(t *testing.T) {
 
 	// Sin lista pendiente, un número pelado no se secuestra; y
 	// la elección de una sesión no la reclama otra sesión.
+	t.Setenv("CHASE_MODEL_STATE", filepath.Join(dir, "estado-sesion.json"))
 	a = newAgent()
 	if a.esSeleccionPendiente("42") {
 		t.Fatal("número sin lista pendiente secuestrado")

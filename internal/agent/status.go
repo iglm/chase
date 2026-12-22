@@ -136,6 +136,11 @@ func (a *Agent) detailedStatus(lang string) string {
 				fmt.Fprintf(&b, "• Último modelo que respondió: %s\n", used)
 			}
 		}
+		if en {
+			fmt.Fprintf(&b, "• Model source: %s\n", a.fuenteModeloLinea())
+		} else {
+			fmt.Fprintf(&b, "• %s\n", a.fuenteModeloLinea())
+		}
 		// Último fallo real del principal (p. ej. el HTTP 400 de
 		// contexto del Qwen local): /status lo nombra, no lo
 		// esconde tras el respaldo que respondió.

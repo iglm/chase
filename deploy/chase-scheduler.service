@@ -7,6 +7,9 @@ Wants=network-online.target
 Type=simple
 WorkingDirectory=/opt/chase
 EnvironmentFile=/etc/chase/chase.env
+# Elección de modelo compartida entre canales y reinicios (0.51):
+# todos los servicios leen el mismo estado antes de cada turno.
+Environment=CHASE_MODEL_STATE=/var/lib/chase/modelo-actual.json
 ExecStart=/opt/chase/chase -scheduler -cerebro /opt/chase/cerebro -ledger /var/lib/chase/ledger.jsonl
 Restart=on-failure
 RestartSec=5

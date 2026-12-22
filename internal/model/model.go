@@ -942,6 +942,18 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 		ensure() // motor local perezoso: solo si se usa
 	}
 	c.resetLast()
+	// Principal real escogido (diario o fuerte según el turno):
+	// el aviso de respaldo lo nombra a él, no al primer intento
+	// que el orden de enfriamiento haya puesto delante. Si el
+	// principal está en enfriamiento y responde un respaldo sin
+	// que el principal haya fallado en este turno, el aviso lo
+	// declara igual: nunca se responde con otro modelo en
+	// silencio (caso Lucas 2026-12-22).
+	_, _, _, cheapName, strongName := c.config()
+	principal := cheapName
+	if strong && strongName != "" {
+		principal = strongName
+	}
 	attempts := c.attempts(strong)
 	if len(attempts) == 0 {
 		return "", 0, 0, fmt.Errorf("no model configured")
@@ -1013,8 +1025,12 @@ func (c *Client) askMessagesEffort(ctx context.Context, system, user string, str
 					used = ep.Model + "@" + host
 				}
 				fallback := ""
-				if len(errs) > 0 {
-					fallback = "⚠️ Tu API/modelo principal falló (" + cleanFallbackErr(errs[0]) +
+				if len(errs) > 0 || (principal != "" && ep.Model != principal) {
+					causa := "en enfriamiento tras un fallo reciente"
+					if len(errs) > 0 {
+						causa = cleanFallbackErr(errs[0])
+					}
+					fallback = "⚠️ Tu API/modelo principal " + principal + " falló (" + causa +
 						") y respondí automáticamente con el respaldo " + used +
 						", sin perder tu mensaje. Si quieres cambiar de proveedor o modelo, dime «cambia de proveedor» o «cambia de modelo» y te doy opciones numeradas."
 				}

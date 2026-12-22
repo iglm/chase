@@ -109,6 +109,10 @@ Detail je Plattform: [docs/instalacion.md](docs/instalacion.md) · Unter Linux e
 
 Am 2026-12-17 bestand Chase eine echte adversariale Batterie gegen die kompilierte Binärdatei: **1.000/1.000 Fälle im bezahlten Modell und 1.000/1.000 im lokalen Modell** (Qwen2.5-1.5B mit llama.cpp, ohne Ollama), 10 Kategorien × 100, versteckter Holdout 100/100 in beiden Engines und 30/30 schwere Aufgaben. Wo Go rechnet, sucht oder aggregiert, gleicht das lokale dem bezahlten. Ehrlicher Status: Linux + Telegram per Batterie getestet; ChaseOS in virtueller Maschine validiert, echte Hardware ausstehend.
 
+## 🚀 What's new in 0.51 — Fix: the chosen model governs every channel
+
+From Lucas's live report (he typed "gpt-6.3-astra", Chase announced it saved and active, yet the next answer called the old environment model): each channel saved the choice to its own relative chase.env and on restart the systemd environment won. Now the choice lives in one shared state every channel reads before each turn and at startup, so a switch in one channel governs the next call in all of them with no restart and survives restarts; /model and /status show the effective model and its source, and the fallback notice names the real chosen primary. Honest: ChaseOS reached 0.49 and this fix enters on its next pass, not yet tested on the real Reno7. Detail: [docs/version-0.51.en.md](docs/version-0.51.en.md).
+
 ## 🚀 What's new in 0.50 — Fix: no more spinning in silence
 
 From Lucas's live report ("chase is not answering"): one turn requested the same tool 19 times with varying arguments, in silence. Now the same tool runs at most four times per turn for status tools, three hard errors in a row cut the loop, and Chase answers synthesizing the evidence with the gap declared; no cut delivers raw JSON and Telegram renews "typing…" while it works. Honest: ChaseOS reached 0.49 and this fix enters on its next pass, not yet tested on the real Reno7. Detail: [docs/version-0.50.en.md](docs/version-0.50.en.md).
