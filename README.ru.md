@@ -109,6 +109,10 @@ Telegram необязателен, никогда не требование. П�
 
 2026-12-17 Chase прошёл настоящую состязательную батарею против скомпилированного бинарного файла: **1 000/1 000 случаев на платной модели и 1 000/1 000 на локальной модели** (Qwen2.5-1.5B с llama.cpp, без Ollama), 10 категорий × 100, скрытый holdout 100/100 на обоих движках и 30/30 тяжёлых задач. Где Go считает, ищет или агрегирует, локальная равна платной. Честное состояние: Linux + Telegram проверены батареей; ChaseOS валидирован в виртуальной машине, реальное железо в ожидании.
 
+## 🚀 0.46 — independent verifier
+
+Chase produces, another process verifies as an adversary and no delivery put through the gate ships as finished unless it passes deterministic criteria with evidence: producer different from verifier, local zero-token layer ruling over any model (it can block, never approve alone), claim without evidence and external effect without receipt block, secret blocked without showing the value, `pass`/`fail`/`needs_human` verdicts and at most two automatic rounds. Activation: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` and `herramienta_verificador`. Honest: PDF pages approximate, adversarial model off by default, ChaseOS remains at 0.39. Detail: [docs/version-0.46.en.md](docs/version-0.46.en.md) · [docs/verificador-independiente.en.md](docs/verificador-independiente.en.md).
+
 ## 🚀 0.45 — phone boost by offloading heavy work
 
 Heavy work (transcription, OCR, video, long PDFs, price spreadsheets, large models) offloads to your own server so the phone only captures and shows; offline it queues instead of choking the device. Storage relief previews what weighs most and only moves confirmed items to Chase's trash, never permanent deletion. ColorOS guide: 0.5× animations, fixed 90 Hz, unrestricted battery, verified. Honest: without a special permission Chase cannot sleep other apps; real Reno7 test still owed; ChaseOS remains 0.39. Detail: [docs/version-0.45.md](docs/version-0.45.md) · [docs/potencia-celular.md](docs/potencia-celular.md).

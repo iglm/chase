@@ -109,6 +109,10 @@ Telegram은 선택 사항이며 결코 필수가 아닙니다. 큰 로컬 모델
 
 2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 테스트를 통과했습니다: **유료 모델 1,000/1,000 케이스, 로컬 모델 1,000/1,000 케이스**(llama.cpp를 갖춘 Qwen2.5-1.5B, Ollama 없이), 10개 카테고리 × 100, 두 엔진 모두 숨겨진 홀드아웃 100/100, 무거운 작업 30/30. Go가 계산, 검색, 집계하는 곳에서는 로컬이 유료와 동등합니다. 정직한 상태: Linux + Telegram은 테스트로 검증됨. ChaseOS는 가상 머신에서 검증됨, 실제 하드웨어는 대기 중.
 
+## 🚀 0.46 — independent verifier
+
+Chase produces, another process verifies as an adversary and no delivery put through the gate ships as finished unless it passes deterministic criteria with evidence: producer different from verifier, local zero-token layer ruling over any model (it can block, never approve alone), claim without evidence and external effect without receipt block, secret blocked without showing the value, `pass`/`fail`/`needs_human` verdicts and at most two automatic rounds. Activation: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` and `herramienta_verificador`. Honest: PDF pages approximate, adversarial model off by default, ChaseOS remains at 0.39. Detail: [docs/version-0.46.en.md](docs/version-0.46.en.md) · [docs/verificador-independiente.en.md](docs/verificador-independiente.en.md).
+
 ## 🚀 0.45 — phone boost by offloading heavy work
 
 Heavy work (transcription, OCR, video, long PDFs, price spreadsheets, large models) offloads to your own server so the phone only captures and shows; offline it queues instead of choking the device. Storage relief previews what weighs most and only moves confirmed items to Chase's trash, never permanent deletion. ColorOS guide: 0.5× animations, fixed 90 Hz, unrestricted battery, verified. Honest: without a special permission Chase cannot sleep other apps; real Reno7 test still owed; ChaseOS remains 0.39. Detail: [docs/version-0.45.md](docs/version-0.45.md) · [docs/potencia-celular.md](docs/potencia-celular.md).

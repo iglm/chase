@@ -32,6 +32,7 @@ import (
 	"github.com/iglm/chase/internal/termuxbridge"
 	"github.com/iglm/chase/internal/tools"
 	"github.com/iglm/chase/internal/updater"
+	"github.com/iglm/chase/internal/verificador"
 )
 
 // arranqueProceso para el uptime probado de /status.
@@ -185,6 +186,15 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 			return rep, true
 		}
 		return det(comandos.Ayuda("es"))
+	case "verificar":
+		if arg == "" {
+			return det("🙋 Verificador independiente listo 🐶: productor distinto del verificador, capa determinista a 0 tokens que manda sobre cualquier modelo, evidencia por afirmación y recibo por efecto externo. Uso: /verificar <caso.json> o en terminal «chase verificar <caso.json>» y «chase verificar ejemplo» para la plantilla.")
+		}
+		caso, err := verificador.LoadCase(arg)
+		if err != nil {
+			return det("⛔ No pude leer el caso 🐶: " + err.Error())
+		}
+		return det(verificador.TextoReporte(verificador.Verify(caso, nil, nil)))
 	case "arnes":
 		consulta := "arnes recursivo"
 		if strings.Contains(normLow(arg), "ciclo") || strings.Contains(normLow(msg), "ciclo") {

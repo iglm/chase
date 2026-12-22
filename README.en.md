@@ -109,6 +109,10 @@ Detail by platform: [docs/instalacion.md](docs/instalacion.md) · On Linux the i
 
 On 2026-12-17 Chase passed a real adversarial battery against the compiled binary: **1,000/1,000 cases on a paid model and 1,000/1,000 on a local model** (Qwen2.5-1.5B with llama.cpp, without Ollama), 10 categories × 100, hidden holdout 100/100 on both engines and 30/30 heavy tasks. Where Go calculates, searches or aggregates, the local model matches the paid one. Honest status: Linux + Telegram tested by battery; ChaseOS validated in a virtual machine, real hardware pending.
 
+## 🚀 What's new in 0.46 — independent verifier
+
+Chase produces, another process verifies as an adversary and no delivery put through the gate ships as finished unless it passes deterministic criteria with evidence: producer different from verifier, local zero-token layer ruling over any model (it can block, never approve alone), claim without evidence and external effect without receipt block, secret blocked without showing the value, `pass`/`fail`/`needs_human` verdicts and at most two automatic rounds. Activation: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` and `herramienta_verificador`. Honest: PDF pages approximate, adversarial model off by default, ChaseOS remains at 0.39. Detail: [docs/version-0.46.en.md](docs/version-0.46.en.md) · [docs/verificador-independiente.en.md](docs/verificador-independiente.en.md).
+
 ## 🚀 What's new in 0.45 — boost the phone by taking load off it
 
 Your phone gets fast by asking less of it: heavy work —transcription, OCR, video, long PDFs, price Excel, large models— offloads to your own server and the phone only captures and shows; with no signal or no server it queues offline instead of choking the device. “desahoga mi celular” previews what weighs most and only moves to Chase's trash what you confirm with an exact phrase, never permanent deletion; “guía coloros” sets 0.5× animations, fixed 90 Hz and unrestricted battery with verification. Honest: without a special permission Chase does not sleep other apps, and your real Reno7 test is still owed; ChaseOS remains at 0.39. Detail: [docs/version-0.45.en.md](docs/version-0.45.en.md) · [docs/potencia-celular.en.md](docs/potencia-celular.en.md).
@@ -199,7 +203,7 @@ Chase detects your RAM, recommends the suitable local model and downloads it on 
 
 ## Honest status and limits
 
-Chase 0.45 published with installers for every platform (21 files in the [release](https://github.com/iglm/chase/releases/tag/v0.45)) and deployed on the owner's server, verified at destination. The APK and Termux are proven on the owner's OPPO Reno7: it imported his Termux configuration and entered with a model, confirmed by him on 2026-12-21. Declared limits: ChaseOS remains at 0.39 and its ISO is untested on real hardware; full OCR is still an interface without a signed engine; the owner's test on Linux and Telegram remains the gate. Full picture in [docs/ESTADO.en.md](docs/ESTADO.en.md).
+Chase 0.46 published with installers for every platform (21 files in the [release](https://github.com/iglm/chase/releases/tag/v0.46)) and deployed on the owner's server, verified at destination. The APK and Termux are proven on the owner's OPPO Reno7: it imported his Termux configuration and entered with a model, confirmed by him on 2026-12-21. Declared limits: ChaseOS remains at 0.39 and its ISO is untested on real hardware; full OCR is still an interface without a signed engine; the owner's test on Linux and Telegram remains the gate. Full picture in [docs/ESTADO.en.md](docs/ESTADO.en.md).
 
 ## Ecosystem
 

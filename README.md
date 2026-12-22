@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.46 — verificador independiente
+
+Chase produce, otro proceso verifica como adversario y ninguna entrega sometida a la puerta sale como terminada si no pasa criterios deterministas con evidencia: productor distinto del verificador, capa local a 0 tokens que manda sobre cualquier modelo (puede bloquear, nunca aprobar solo), afirmación sin evidencia y efecto externo sin recibo bloquean, secreto bloqueado sin mostrar el valor, veredictos `pass`/`fail`/`needs_human` y máximo dos rondas automáticas. Activación: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` y `herramienta_verificador`. Honesto: páginas PDF aproximadas, adversarial con modelo apagado por defecto, ChaseOS sigue en 0.39. Detalle: [docs/version-0.46.md](docs/version-0.46.md) · [docs/verificador-independiente.md](docs/verificador-independiente.md).
+
 ## 🚀 Novedades 0.45 — potenciar el celular quitándole carga
 
 Tu celular se vuelve rápido pidiéndole menos: lo pesado —transcribir, OCR, video, PDF largo, Excel de precios, modelo grande— se descarga a tu servidor propio y el teléfono solo captura y muestra; sin señal o sin servidor va a la cola offline en vez de ahogar el equipo. «Desahoga mi celular» muestra con vista previa lo que más pesa y solo mueve a la papelera de Chase lo que confirmes con frase exacta, nunca borrado definitivo; «guía coloros» ajusta animaciones 0,5×, 90 Hz fijos y batería sin restricción con verificación. Honesto: sin permiso especial Chase no duerme aplicaciones de otros, y falta tu prueba en el Reno7 real; ChaseOS sigue en 0.39. Detalle: [docs/version-0.45.md](docs/version-0.45.md) · [docs/potencia-celular.md](docs/potencia-celular.md).
@@ -159,7 +163,7 @@ Cierre conjunto declarado de las oleadas 5 a 9, integradas en secuencia y verifi
 - **Oleada 8, datos/GIS/editorial:** Parquet/Arrow, GeoTIFF/NDVI/DEM, SQL espacial propio, tablas PDF, plásmidos Typst/Graphviz/qpdf, pipeline editorial con compuertas, bibliografía con contradicciones, finanzas por centro libre, plugins Wasm revocables, espacios multiusuario, Vega-Lite/Mermaid.
 - **Oleada 9, autonomía con compuertas:** auto-mejora gobernada, GLMM, ARIMA/SARIMA, overlay GIS exacto, escenarios Monte Carlo con procedencia, puerta ONNX y contratos dron/sandbox/modelo local/riego solo simulación e interlocks: la actuación real es imposible por construcción.
 
-Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). En su momento los instaladores quedaron en espera; hoy la release vigente es la 0.45 con instaladores para todas las plataformas.
+Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). En su momento los instaladores quedaron en espera; hoy la release vigente es la 0.46 con instaladores para todas las plataformas.
 
 ## 🚀 Novedades 0.30 — oleadas 2, 3 y 4: 117 capacidades nuevas
 
@@ -207,7 +211,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.45 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.45)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS sigue en 0.39 y su ISO no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.46 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.46)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS sigue en 0.39 y su ISO no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 

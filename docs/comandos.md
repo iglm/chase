@@ -34,6 +34,7 @@ siendo conversación.
 | `/goal` | Meta activa: crear, ver, ejecutar al decir «sí» | |
 | `/termux` | Teléfono completo por Termux:API (foto, GPS, SMS/llamada con freno, trabajo persistente, cola offline) | ✓ |
 | `/potencia [estado\|desahogo\|coloros]` | Potenciar el celular: lo pesado a tu servidor, desahogo con vista previa y confirmación, guía ColorOS | ✓ |
+| `/verificar [caso.json]` | Verificador independiente: criterios deterministas con evidencia, productor distinto del verificador | ✓ |
 
 En canales con aprobados (Telegram/WhatsApp) los comandos de dueño
 solo responden al dueño; en grupo, silencio. En terminal/desktop

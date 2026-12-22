@@ -19,7 +19,7 @@ the same chat · `/new` `/compact` `/sessions` `/memory` `/tools`
 `/model` `/provider` `/api` `/cli` `/update` `/goal` · `/potencia
 [estado|desahogo|coloros]` phone boost: heavy work offloaded to your
 own server, storage relief with preview and exact-phrase confirmation,
-verified ColorOS speed guide.
+verified ColorOS speed guide · `/verificar [caso.json]` independent verifier: deterministic criteria with evidence, producer different from verifier.
 
 Owner-only commands (`/restart`, `/sessions`, `/stop`, `/logs`,
 `/provider`, `/api`, `/cli`, `/update`) answer only the owner on

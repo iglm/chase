@@ -46,6 +46,7 @@ import (
 	"github.com/iglm/chase/internal/telegram"
 	"github.com/iglm/chase/internal/termuxexpert"
 	"github.com/iglm/chase/internal/ui"
+	"github.com/iglm/chase/internal/verificador"
 	"github.com/iglm/chase/internal/webui"
 	"github.com/iglm/chase/internal/whatsapp"
 )
@@ -82,7 +83,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -114,7 +115,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -404,7 +405,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "efectos", "potencia", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -607,6 +608,68 @@ func main() {
 			os.Exit(2)
 		}
 		return
+	}
+	if mode == "verificar" {
+		// chase verificar <caso.json> [--json] | chase verificar ejemplo
+		// Verificador independiente: capa determinista 0 tokens manda;
+		// salida 0 pass, 1 fail, 3 needs_human.
+		args := os.Args[1:]
+		if len(args) == 0 {
+			fmt.Fprintln(os.Stderr, "uso: chase verificar <caso.json> [--json] | chase verificar ejemplo")
+			os.Exit(2)
+		}
+		if args[0] == "ejemplo" {
+			data, _ := json.MarshalIndent(verificador.Ejemplo(), "", "  ")
+			fmt.Println(string(data))
+			return
+		}
+		caso, err := verificador.LoadCase(args[0])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		// Ronda impuesta por los reportes ya guardados junto al
+		// caso, no declarada por el productor; y caché por hash:
+		// si un reporte previo tiene el mismo case_hash, se reusa.
+		dirCaso := filepath.Dir(args[0])
+		previos, _ := filepath.Glob(filepath.Join(dirCaso, "reporte-*-ronda*.json"))
+		for _, previo := range previos {
+			data, err := os.ReadFile(previo)
+			if err != nil {
+				continue
+			}
+			var r verificador.Report
+			if json.Unmarshal(data, &r) == nil && r.CaseID == caso.ID && r.CaseHash == verificador.CaseHash(caso) {
+				fmt.Println(verificador.TextoReporte(r) + "\n(caché por hash del caso: sin cambios, no se reverificó)")
+				if r.Verdict == "needs_human" {
+					os.Exit(3)
+				} else if r.Verdict != "pass" {
+					os.Exit(1)
+				}
+				return
+			}
+		}
+		caso.Round = len(previos) + 1
+		reporte := verificador.Verify(caso, nil, nil)
+		if dir := filepath.Dir(args[0]); dir != "" {
+			if _, err := verificador.SaveReport(dir, reporte); err != nil {
+				fmt.Fprintln(os.Stderr, "reporte no guardado:", err)
+			}
+		}
+		if len(args) > 1 && args[1] == "--json" {
+			data, _ := json.MarshalIndent(reporte, "", "  ")
+			fmt.Println(string(data))
+		} else {
+			fmt.Println(verificador.TextoReporte(reporte))
+		}
+		switch reporte.Verdict {
+		case "pass":
+			return
+		case "needs_human":
+			os.Exit(3)
+		default:
+			os.Exit(1)
+		}
 	}
 	if mode == "diff-audit" {
 		if len(os.Args) < 3 {
