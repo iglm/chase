@@ -36,6 +36,32 @@ import (
 const toolLoopMaxSteps = 20
 const toolObsMaxRunes = 6000 // salida compacta: evidencia suficiente sin volcado crudo
 
+// Guarda de progreso (Lucas, 2026-12-22: «chase no está
+// respondiendo»): la guarda anti-bucle solo cazaba la misma
+// llamada exacta, y el modelo giró 19 veces la misma herramienta
+// variando argumentos, en silencio y sumando ~90 mil tokens de
+// entrada en el turno. Variar argumentos no es progresar: la
+// misma herramienta se ejecuta máximo 4 veces por turno y tres
+// errores clasificados seguidos cortan el bucle; en ambos casos
+// se exige síntesis final con la evidencia ya obtenida.
+const toolLoopMaxErroresSeguidos = 3
+
+// topePorHerramienta: las de estado se cortan a las 4 (el caso
+// exacto), lectura de fuentes admite 8 y el resto 6, para no
+// truncar trabajo legítimo de varias fuentes u operaciones.
+func topePorHerramienta(nombre string) int {
+	switch nombre {
+	case "estado_chase", "meta_chase", "modelo_chase", "configuracion_chase",
+		"conectores_chase", "correo_chase", "memoria_chase", "equipo_chase",
+		"microbios_chase", "offline_chase", "informe_uso":
+		return 4
+	case "leer_url", "buscar_web", "buscar_memoria", "buscar_notas", "buscar_en_archivos":
+		return 8
+	default:
+		return 6
+	}
+}
+
 // toolCatalogHint is the compact read-only index riding the open
 // call's system prompt. Keep it short: token efficiency is law.
 func toolCatalogHint() string {
@@ -368,16 +394,23 @@ func (a *Agent) execParalelo(tc toolCall, modo modoAgente, confirmado bool) (str
 		}
 	}
 	var b strings.Builder
+	fallos := 0
 	for i, sub := range tc.Herramientas {
 		name := sub.Tool
 		if name == "" {
 			name = sub.Herramienta
 		}
 		if results[i].err != "" {
+			fallos++
 			fmt.Fprintf(&b, "[%s] %s\n", name, results[i].err)
 		} else {
 			fmt.Fprintf(&b, "[%s] %s\n", name, results[i].out)
 		}
+	}
+	if len(tc.Herramientas) > 0 && fallos == len(tc.Herramientas) {
+		// Lote entero en error: se clasifica como error para la
+		// guarda de progreso, con el detalle en la salida.
+		return b.String(), "NOT_FOUND: todas las herramientas del lote fallaron"
 	}
 	return b.String(), ""
 }
@@ -841,6 +874,68 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 	extraIn, extraOut := 0, 0
 	repaired := false
 	lastObs := ""
+	ejecuciones := map[string]int{}
+	erroresSeguidos := 0
+	// cerrarSinHerramientas exige la respuesta final con la
+	// evidencia ya obtenida: nunca entrega el JSON crudo de una
+	// llamada a herramienta ni la observación sin sintetizar.
+	cerrarSinHerramientas := func(motivo string) (string, int, int, string) {
+		evidencia := strings.TrimSpace(ledger.String())
+		if evidencia == "" {
+			evidencia = strings.TrimSpace(lastObs)
+		}
+		if evidencia != "" {
+			user := userPrompt + "\n\n" + packer.FenceUntrusted("observaciones de herramientas", evidencia) +
+				"\n\nResponde final ahora, sin pedir herramientas, sintetizando esa evidencia y declarando el hueco si falta algo. No entregues la observación cruda."
+			est := budget.EstimateTokens(systemPrompt + user)
+			timeout := deadline
+			if deadline > 0 {
+				timeout = deadline - time.Since(start)
+			}
+			if timeout > 0 && a.Ledger.Check(a.Limits, est) == nil {
+				ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), timeout, func(ctx context.Context) (string, int, int, error) {
+					return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
+				})
+				if in+out > 0 {
+					in, out = a.recordModel(route, est, ans, in, out)
+					extraIn += in
+					extraOut += out
+				}
+				if err == nil && strings.TrimSpace(ans) != "" {
+					if _, ok, looksTool := parseToolCall(ans); !ok && !looksTool {
+						return ans, extraIn, extraOut, ledger.String()
+					}
+				}
+			}
+			return "Modo degradado: " + motivo + " y el modelo no pudo sintetizar la evidencia; no entrego la observación cruda ni invento la respuesta.", extraIn, extraOut, ledger.String()
+		}
+		return "No pude cerrar la respuesta: " + motivo + " y no obtuve evidencia útil; queda declarado el hueco.", extraIn, extraOut, ledger.String()
+	}
+	// salidaSegura jamás entrega el JSON crudo de una llamada a
+	// herramienta como si fuera la respuesta (antes el corte por
+	// presupuesto, plazo o máximo de pasos lo pegaba tal cual).
+	salidaSegura := func(nota string) (string, int, int, string) {
+		if _, ok, looksTool := parseToolCall(answer); ok || looksTool {
+			return "No pude cerrar la respuesta con herramientas en este turno; queda declarado el hueco. " + nota, extraIn, extraOut, ledger.String()
+		}
+		return answer + "\n\n(" + nota + ")", extraIn, extraOut, ledger.String()
+	}
+	// nombresLlamada lista las herramientas que una llamada
+	// ejecutaría (la directa o las subllamadas de «paralelo»).
+	nombresLlamada := func(tc toolCall) []string {
+		if len(tc.Herramientas) > 0 {
+			nombres := make([]string, 0, len(tc.Herramientas))
+			for _, sub := range tc.Herramientas {
+				nombre := sub.Tool
+				if nombre == "" {
+					nombre = sub.Herramienta
+				}
+				nombres = append(nombres, nombre)
+			}
+			return nombres
+		}
+		return []string{tc.Tool}
+	}
 	for step := 0; step < toolLoopMaxSteps; step++ {
 		tc, ok, looksTool := parseToolCall(answer)
 		if !ok && !looksTool {
@@ -850,7 +945,7 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 		obsInLedger := false
 		if !ok {
 			if repaired {
-				return answer, extraIn, extraOut, ledger.String()
+				return salidaSegura("El modelo no logró pedir la herramienta en el formato cerrado; queda declarado.")
 			}
 			repaired = true
 			obs = "INVALID_ARGS: tu JSON de herramienta no validó. Responde SOLO {\"tool\":\"nombre\",\"args\":{...}} con el catálogo, o la respuesta final normal."
@@ -858,24 +953,31 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 			hash := toolCallHash(tc)
 			if intento := guarda.registrar(hash); intento > 1 {
 				if intento >= antiBucleMaxIntentos {
-					if strings.TrimSpace(lastObs) != "" {
-						user := userPrompt + "\n\n" + packer.FenceUntrusted("observación de herramienta", lastObs) +
-							"\n\nResponde final ahora, sin pedir herramientas, sintetizando esa evidencia y declarando el hueco si falta algo. No entregues la observación cruda."
-						ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
-							return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
-						})
-						if err == nil && strings.TrimSpace(ans) != "" {
-							if _, isTool, _ := parseToolCall(ans); !isTool {
-								in, out = a.recordModel(route, budget.EstimateTokens(systemPrompt+user), ans, in, out)
-								return ans, extraIn + in, extraOut + out, ledger.String()
-							}
-						}
-						return "Modo degradado: el modelo repitió la misma herramienta y no pudo sintetizar la evidencia; no entrego la observación cruda ni invento la respuesta.", extraIn, extraOut, ledger.String()
-					}
-					return "No pude cerrar la respuesta: el modelo repitió la misma herramienta dos veces y no obtuve evidencia útil; queda declarado el hueco.", extraIn, extraOut, ledger.String()
+					return cerrarSinHerramientas("el modelo repitió la misma herramienta")
 				}
 				obs = "INVALID_ARGS: llamada repetida bloqueada (misma herramienta y argumentos). Cambia la consulta o responde final con lo que tienes, declarando el hueco si falta."
+			} else if erroresSeguidos >= toolLoopMaxErroresSeguidos {
+				// Tres errores clasificados seguidos: seguir
+				// pidiendo herramientas es girar, no progresar.
+				return cerrarSinHerramientas("las herramientas devolvieron error tres veces seguidas")
+			} else if nombre, tope := func() (string, bool) {
+				enLote := map[string]int{}
+				for _, n := range nombresLlamada(tc) {
+					enLote[n]++
+					if ejecuciones[n]+enLote[n] > topePorHerramienta(n) {
+						return n, true
+					}
+				}
+				return "", false
+			}(); tope {
+				// Misma herramienta variando argumentos: el caso
+				// exacto de Lucas (19 vueltas en silencio). El
+				// lote paralelo cuenta entero, no salta el tope.
+				return cerrarSinHerramientas("el modelo pidió la herramienta «" + nombre + "» demasiadas veces en el mismo turno")
 			} else {
+				for _, n := range nombresLlamada(tc) {
+					ejecuciones[n]++
+				}
 				out, classErr := a.execToolModo(tc, modo, confirmado)
 				// Cierre de herramienta en la cadena de auditoría:
 				// nombre y resultado clasificado, nunca argumentos.
@@ -885,8 +987,19 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				}
 				a.appendAudit(audit.Herramienta, tc.Tool, auditSummary)
 				if classErr != "" {
+					// Solo errores duros cuentan para el corte:
+					// NOT_FOUND exploratorio (memoria, notas, web
+					// sin resultados) es trabajo normal y la
+					// siguiente fuente puede ser la correcta.
+					if strings.HasPrefix(classErr, "INVALID_ARGS") || strings.HasPrefix(classErr, "PERMISSION_DENIED") {
+						erroresSeguidos++
+					}
 					obs = classErr
+					if out != "" {
+						obs = out + "\n" + classErr
+					}
 				} else {
+					erroresSeguidos = 0
 					obs, _ = recortarYaVisto(pruneObs(memory.RedactSecrets(a.comprimirObservacion(out))), lineasVistas)
 					lastObs = obs
 					ledger.add(obs)
@@ -899,13 +1012,13 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 		user := ledger.prompt(userPrompt, obs, obsInLedger)
 		est := budget.EstimateTokens(systemPrompt + user)
 		if err := a.Ledger.Check(a.Limits, est); err != nil {
-			return answer + "\n\n(Paré el bucle de herramientas: la siguiente pasada no cabe en el presupuesto de hoy; queda declarado.)", extraIn, extraOut, ledger.String()
+			return salidaSegura("Paré el bucle de herramientas: la siguiente pasada no cabe en el presupuesto de hoy; queda declarado.")
 		}
 		timeout := deadline
 		if deadline > 0 {
 			timeout = deadline - time.Since(start)
 			if timeout <= 0 {
-				return answer + "\n\n(Paré el bucle de herramientas por plazo global del turno; queda declarado.)", extraIn, extraOut, ledger.String()
+				return salidaSegura("Paré el bucle de herramientas por plazo global del turno; queda declarado.")
 			}
 		}
 		ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), timeout, func(ctx context.Context) (string, int, int, error) {
@@ -917,15 +1030,15 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				extraIn += in
 				extraOut += out
 			}
-			return answer + "\n\n(La pasada tras la herramienta falló; te dejo la respuesta anterior con el hueco declarado.)", extraIn, extraOut, ledger.String()
+			return salidaSegura("La pasada tras la herramienta falló; queda el hueco declarado.")
 		}
 		in, out = a.recordModel(route, est, ans, in, out)
 		extraIn += in
 		extraOut += out
 		answer = ans
 	}
-	if _, ok, _ := parseToolCall(answer); ok {
-		answer += "\n\n(Alcancé el máximo de 20 pasos de herramienta; queda declarado lo que falte.)"
+	if _, ok, looksTool := parseToolCall(answer); ok || looksTool {
+		return cerrarSinHerramientas("se alcanzó el máximo de pasos de herramienta del turno")
 	}
 	return answer, extraIn, extraOut, ledger.String()
 }

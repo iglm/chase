@@ -159,6 +159,12 @@ type Bot struct {
 	// en vez de esperar el timeout del cliente HTTP.
 	ctxMu  sync.RWMutex
 	runCtx context.Context
+	// «Escribiendo…» renovado mientras el turno trabaja: la
+	// acción de Telegram vence en ~5 s y un turno largo sin
+	// señal se lee como «Chase no responde» (Lucas, 2026-12-22).
+	typingMu    sync.Mutex
+	typingStop  map[int64]chan struct{}
+	typingCount map[int64]int // trabajos en curso por chat
 }
 
 // lane es la cola ordenada de un chat. Se poda del mapa cuando
@@ -223,10 +229,85 @@ func New(cfg Config, a *agent.Agent) *Bot {
 		}
 		if rep.Route != "filita" {
 			b.log.Printf("chat=%d ruta=%s tokens=%d+%d", id, rep.Route, rep.Input, rep.Output)
+			b.stopTyping(id)
 		}
 		b.sendReply(id, rep)
 	})
 	return b
+}
+
+// startTyping renueva «escribiendo…» cada 4 s hasta que la
+// respuesta se entrega (stopTyping) o vence el tope de 3 min:
+// un turno con herramientas ya no se ve como silencio.
+func (b *Bot) startTyping(chatID int64) {
+	b.typingMu.Lock()
+	if b.typingStop == nil {
+		b.typingStop = map[int64]chan struct{}{}
+		b.typingCount = map[int64]int{}
+	}
+	b.typingCount[chatID]++
+	if _, activo := b.typingStop[chatID]; activo {
+		b.typingMu.Unlock()
+		return // ya hay renovador: el conteo manda al parar
+	}
+	stop := make(chan struct{})
+	b.typingStop[chatID] = stop
+	b.typingMu.Unlock()
+	go func() {
+		// Tope de seguridad amplio: la filita puede encolar y
+		// una misión larga sigue señalando hasta entregar.
+		deadline := time.NewTimer(30 * time.Minute)
+		defer deadline.Stop()
+		tick := time.NewTicker(4 * time.Second)
+		defer tick.Stop()
+		for {
+			_, _ = b.api("sendChatAction", map[string]any{"chat_id": chatID, "action": "typing"})
+			select {
+			case <-stop:
+				return
+			case <-deadline.C:
+				b.stopTypingGen(chatID, stop)
+				return
+			case <-b.ctx().Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+}
+
+// stopTyping descuenta un trabajo del chat y solo apaga el
+// renovador cuando no queda ninguno en curso o encolado.
+func (b *Bot) stopTyping(chatID int64) {
+	b.typingMu.Lock()
+	if b.typingCount[chatID] > 0 {
+		b.typingCount[chatID]--
+	}
+	if b.typingCount[chatID] > 0 {
+		b.typingMu.Unlock()
+		return
+	}
+	stop := b.typingStop[chatID]
+	delete(b.typingStop, chatID)
+	delete(b.typingCount, chatID)
+	b.typingMu.Unlock()
+	if stop != nil {
+		close(stop)
+	}
+}
+
+// stopTypingGen apaga solo si el renovador sigue siendo el suyo:
+// un startTyping nuevo no muere por el deadline del anterior.
+func (b *Bot) stopTypingGen(chatID int64, stop chan struct{}) {
+	b.typingMu.Lock()
+	if b.typingStop[chatID] != stop {
+		b.typingMu.Unlock()
+		return
+	}
+	delete(b.typingStop, chatID)
+	delete(b.typingCount, chatID)
+	b.typingMu.Unlock()
+	close(stop)
 }
 
 // state reloads persisted access so CLI approvals apply live,
@@ -513,6 +594,7 @@ func (b *Bot) handle(u update) {
 		if agent.IsOwnerOnlyCommand(u.Message.Text) && !b.isOwner(b.state(), u.Message.From.ID) {
 			return // /restart y demás de dueño: jamás en grupo ni a no-dueños
 		}
+		b.startTyping(u.Message.Chat.ID)
 		b.filita.Submit(fmt.Sprintf("telegram:%d", u.Message.Chat.ID),
 			voice.MemoryScope(voice.ChatGroup,
 				strconv.FormatInt(u.Message.Chat.ID, 10), strconv.FormatInt(u.Message.From.ID, 10)),
@@ -562,7 +644,7 @@ func (b *Bot) handle(u update) {
 		b.send(chatID, "Eso lo hace solo el dueño 🐶.")
 		return
 	}
-	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
+	b.startTyping(chatID)
 	if u.Message.Voice != nil {
 		v := *u.Message.Voice
 		b.filita.SubmitJobContext(fmt.Sprintf("telegram:%d", chatID), "tu nota de voz", func(ctx context.Context) (agent.Reply, error) {
@@ -595,12 +677,14 @@ func (b *Bot) handle(u update) {
 				"[foto recibida por Telegram] "+caption, false)
 			return
 		}
+		b.stopTyping(chatID)
 		b.send(chatID, "🖼️ Recibí la foto. ¿La guardo como nota, leo el texto que trae o te la describo? Dime en una frase.")
 		return
 	}
 	if text == "" {
 		// Sticker/location/contact/etc.: a short honest ack beats
 		// silence that reads as "Chase is dead".
+		b.stopTyping(chatID)
 		b.send(chatID, "Recibí eso, pero ese tipo de mensaje todavía no lo sé leer. Escríbemelo en una frase y lo hago 🐶")
 		return
 	}

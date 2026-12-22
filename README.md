@@ -109,6 +109,10 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 El 2026-12-17 Chase pasó una batería adversarial real contra el binario compilado: **1.000/1.000 casos en modelo pago y 1.000/1.000 en modelo local** (Qwen2.5-1.5B con llama.cpp, sin Ollama), 10 categorías × 100, holdout oculto 100/100 en ambos motores y 30/30 tareas pesadas. Donde Go calcula, busca o agrega, el local iguala al pago. Estado honesto: Linux + Telegram probados por batería; ChaseOS validado en máquina virtual, pendiente hardware real.
 
+## 🚀 Novedades 0.50 — Reparación: ya no gira en silencio
+
+Del reporte en vivo de Lucas («chase no está respondiendo»): un turno pidió la misma herramienta 19 veces variando argumentos en silencio. Ahora la misma herramienta corre máximo cuatro veces por turno en las de estado, tres errores duros seguidos cortan el bucle y Chase responde sintetizando la evidencia con el hueco declarado; ningún corte entrega JSON crudo y Telegram renueva «escribiendo…» mientras trabaja. Honesto: ChaseOS quedó en 0.49 y esta corrección entra en su siguiente pasada, sin probar aún en el Reno7 real. Detalle: [docs/version-0.50.md](docs/version-0.50.md).
+
 ## 🚀 Novedades 0.49 — TOON, Rustyard y cosecha de rendimiento
 
 Chase gasta menos tokens y gana manos Rust: los datos tabulares que pasan al modelo van en TOON solo si miden menos que el JSON compacto (medido en casa: tabla de precios 539→288 bytes), las salidas grandes de herramientas se comprimen por familia conservando fallos y evidencia con el original recuperable, el tablero «gain» suma solo mediciones propias y la concisión es solo interna, porque contigo siempre oraciones completas. Con Rustyard busca y compara alternativas Rust en lectura libre («busca alternativa rust para grep») e instala solo con tu frase exacta y la app nombrada («confirmo instalar ripgrep con rustyard»), con checksum verificado. Prueba `/toon`, `/rustyard`, `/gain` o en terminal `chase toon`, `chase rustyard`, `chase gain`. Honesto: sin probar aún en el Reno7 real, Rustyard exige su CLI instalada, ChaseOS sigue en 0.39 hasta su frente. Detalle: [docs/version-0.49.md](docs/version-0.49.md).
