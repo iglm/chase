@@ -38,15 +38,16 @@ func (o ProviderOption) KeyEnvName() string { return o.Preset.KeyEnv }
 // ready to use right now (its key variable is set, or it is a
 // local runtime) and which one is active.
 func (c *Client) ProviderOptions() []ProviderOption {
+	snap := c.Snapshot()
 	out := make([]ProviderOption, 0, len(ProviderPresets))
 	for _, p := range ProviderPresets {
 		configured := p.Local || (p.KeyEnv != "" && os.Getenv(p.KeyEnv) != "")
-		if c != nil && p.ID == c.Provider && c.APIKey != "" {
+		if c != nil && p.ID == snap.Provider && snap.HasKey {
 			configured = true
 		}
 		out = append(out, ProviderOption{
 			Preset:     p,
-			Current:    c != nil && p.ID == c.Provider,
+			Current:    c != nil && p.ID == snap.Provider,
 			Configured: configured,
 		})
 	}
@@ -59,10 +60,11 @@ func (c *Client) CurrentProviderName() string {
 	if c == nil {
 		return "sin proveedor"
 	}
-	if p, ok := ProviderByID(c.Provider); ok {
+	snap := c.Snapshot()
+	if p, ok := ProviderByID(snap.Provider); ok {
 		return p.Name
 	}
-	return ProviderName(c.BaseURL)
+	return ProviderName(snap.BaseURL)
 }
 
 // ApplyProvider switches the live client to preset p. It only
@@ -83,6 +85,10 @@ func (c *Client) ApplyProvider(p ProviderPreset) (string, bool) {
 	if p.KeyEnv != "" {
 		key = os.Getenv(p.KeyEnv)
 	}
+	// One locked movement: concurrent turns read either the whole
+	// old configuration or the whole new one, never a tear.
+	c.configMu.Lock()
+	defer c.configMu.Unlock()
 	if key == "" && p.ID == c.Provider {
 		key = c.APIKey // re-applying the current provider keeps its key
 	}
@@ -137,12 +143,13 @@ func sameHost(a, b string) bool {
 // (GET /models, 0 model tokens) and reports how many models it
 // offers. It never sends a chat completion.
 func (c *Client) TestConnection(ctx context.Context) (int, error) {
-	if c == nil || c.BaseURL == "" {
+	_, base, key, _, _ := c.config()
+	if c == nil || base == "" {
 		return 0, fmt.Errorf("no hay proveedor activo")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	models, err := ListCatalog(ctx, c.BaseURL, c.APIKey, c.HTTP)
+	models, err := ListCatalog(ctx, base, key, c.httpClient())
 	if err != nil {
 		return 0, err
 	}

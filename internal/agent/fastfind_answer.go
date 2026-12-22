@@ -89,7 +89,7 @@ func (a *Agent) fastFindAnswer(msg string) (Reply, bool) {
 	reply := func(text string) (Reply, bool) {
 		return Reply{Text: text, Route: "fastfind"}, true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), 60*time.Second)
 	defer cancel()
 	opts := ffOpts(trimmed)
 

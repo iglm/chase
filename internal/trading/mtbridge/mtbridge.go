@@ -29,6 +29,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"math"
 	"net"
@@ -39,6 +40,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/trading/broker"
 )
 
@@ -161,7 +163,7 @@ func (s *Server) ListenAndServe(addr string) error {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           s.Handler(),
+		Handler:           httpx.LimitConcurrency(16, s.Handler()),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -950,19 +952,41 @@ func (a *Adapter) PlaceOrder(ctx context.Context, req broker.OrderRequest) (brok
 	if typ == "" {
 		typ = "market"
 	}
-	cmd, _ := a.Server.enqueue(Command{
-		ID:         strings.TrimSpace(req.ClientID),
-		Action:     "open",
-		Platform:   platform,
-		Symbol:     strings.TrimSpace(req.Symbol),
-		Side:       strings.ToLower(normalizeSide(req.Side, "")), // EA wire format: buy/sell
-		Type:       typ,
-		Quantity:   req.Quantity,
-		Price:      req.Price,
-		StopLoss:   req.StopLoss,
-		TakeProfit: req.TakeProfit,
-		ClientID:   strings.TrimSpace(req.ClientID),
+	// Frente B: la orden al EA se asienta en el WAL antes de
+	// encolarla; el mismo ClientID no duplica ni en la cola ni
+	// en el registro.
+	pasoID := efectos.NuevoID("mtbridge-orden")
+	if strings.TrimSpace(req.ClientID) != "" {
+		pasoID = "mtbridge-orden-" + efectos.HashArgs(req.ClientID)[:16]
+	}
+	var cmd Command
+	_, err = efectos.EjecutarExterno(ctx, efectos.Ficha{
+		ID: pasoID, Herramienta: "mtbridge.placeOrder", Destino: platform,
+		Resumen:          "orden real al EA " + req.Side + " " + req.Symbol,
+		ArgsHash:         efectos.HashArgs(req.Symbol, req.Side, typ, fmt.Sprint(req.Quantity, req.Price)),
+		Irreversible:     true,
+		ManualConfirmado: true,
+	}, func(_ context.Context, _ string) (string, error) {
+		var encolado bool
+		cmd, encolado = a.Server.enqueue(Command{
+			ID:         strings.TrimSpace(req.ClientID),
+			Action:     "open",
+			Platform:   platform,
+			Symbol:     strings.TrimSpace(req.Symbol),
+			Side:       strings.ToLower(normalizeSide(req.Side, "")), // EA wire format: buy/sell
+			Type:       typ,
+			Quantity:   req.Quantity,
+			Price:      req.Price,
+			StopLoss:   req.StopLoss,
+			TakeProfit: req.TakeProfit,
+			ClientID:   strings.TrimSpace(req.ClientID),
+		})
+		_ = encolado
+		return "comando encolado " + cmd.ID, nil
 	})
+	if err != nil {
+		return broker.Order{}, err
+	}
 	status := "QUEUED"
 	if ack, ok := a.Server.AckResult(cmd.ID); ok {
 		if ack.OK {
@@ -998,11 +1022,21 @@ func (a *Adapter) CancelOrder(ctx context.Context, symbol, orderID string) error
 	if orderID == "" {
 		return errors.New("mtbridge: order id (ticket) is required to close a position")
 	}
-	a.Server.enqueue(Command{
-		Action:   "close",
-		Platform: platform,
-		Symbol:   symbol,
-		Ticket:   orderID,
+	_, err = efectos.EjecutarExterno(ctx, efectos.Ficha{
+		ID:          "mtbridge-cancel-" + efectos.HashArgs(platform, symbol, orderID)[:16],
+		Herramienta: "mtbridge.cancelOrder", Destino: platform,
+		Resumen:          "cerrar posición " + orderID + " " + symbol,
+		ArgsHash:         efectos.HashArgs(symbol, orderID),
+		Irreversible:     true,
+		ManualConfirmado: true,
+	}, func(_ context.Context, _ string) (string, error) {
+		cmd, _ := a.Server.enqueue(Command{
+			Action:   "close",
+			Platform: platform,
+			Symbol:   symbol,
+			Ticket:   orderID,
+		})
+		return "comando encolado " + cmd.ID, nil
 	})
-	return nil
+	return err
 }

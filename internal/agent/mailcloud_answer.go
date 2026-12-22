@@ -9,7 +9,6 @@ package agent
 // Todo solo lectura: Chase no envía correo ni escribe en la nube.
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -19,7 +18,7 @@ import (
 func (a *Agent) mailCloudAnswer(msg string) (Reply, bool) {
 	low := normLow(msg)
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
-	ctx := context.Background()
+	ctx := a.ctxTurno()
 
 	switch {
 	case strings.Contains(low, "conecta") && (strings.Contains(low, "correo") || strings.Contains(low, "nube") || strings.Contains(low, "tailscale") || strings.Contains(low, "drive")):

@@ -1,10 +1,13 @@
 package missionruntime
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/iglm/chase/internal/efectos"
 )
 
 // Runtime une las piezas en la API que usa la capa agent. Un Runtime es una
@@ -20,6 +23,13 @@ type Runtime struct {
 	Budget    *Budget
 	Memory    *MemoryStore
 	Evidence  *EvidenceStore
+	// Efectos es el WAL durable de efectos externos (Frente B).
+	// Toda herramienta cuya ficha declara EfectoExterno pasa por
+	// ahí antes de despachar; sin WAL, un efecto externo no corre
+	// (fallo cerrado, nunca despacho ciego).
+	Efectos *efectos.Store
+	// Sondas de solo lectura por id de herramienta.
+	Sondas map[string]efectos.Sonda
 }
 
 // NewRuntime crea el runtime de una misión a partir del texto crudo del
@@ -103,6 +113,15 @@ type ToolCall struct {
 	Args       json.RawMessage
 	Scope      string
 	ApprovalID string // obligatorio si el manifiesto exige aprobación
+	// PasoID es la identidad estable del paso para el registro de
+	// efectos: el mismo paso reintentado tras un reinicio trae el
+	// mismo PasoID y no se duplica. Vacío = se deriva de la clave
+	// de idempotencia (mismos argumentos, mismo paso).
+	PasoID string
+	// ErrorDefinitivo declara que si fn falla, el destino rechazó
+	// sin actuar (absent). Sin declarar, un fallo es incierto y
+	// pasa por sonda/cuarentena: nunca reintento ciego.
+	ErrorDefinitivo bool
 }
 
 // ExecuteTool ejecuta una herramienta respetando, en este orden, el
@@ -144,11 +163,65 @@ func (r *Runtime) ExecuteTool(call ToolCall, fn func() (string, error)) (string,
 	_ = r.Tracer.Record(StageToolExecution, manifest.ID, map[string]string{
 		"version": manifest.Version, "idempotency_key": key,
 	})
+	if manifest.EfectoExterno {
+		return r.executeExternal(manifest, call, key, fn)
+	}
 	if manifest.Idempotency == IdempotencyUnsafe {
 		result, err := fn()
 		return result, true, err
 	}
 	return r.Ledger.ExecuteOnce(key, manifest.ID, call.Args, fn)
+}
+
+// executeExternal es el cableado del punto de estrangulamiento
+// con el registro durable de efectos: la clave se persiste en
+// prepared antes de despachar, lo confirmado no se repite, lo
+// incierto pasa por la sonda o a cuarentena, y lo irreversible
+// sin sonda solo corre con la aprobación del dueño ya consumida.
+func (r *Runtime) executeExternal(manifest ToolManifest, call ToolCall, key string, fn func() (string, error)) (string, bool, error) {
+	if r.Efectos == nil {
+		return "", false, fmt.Errorf("missionruntime: %s declara efecto externo pero no hay registro de efectos (WAL); no se despacha a ciegas", manifest.ID)
+	}
+	argsHash, err := ArgsHash(call.Args)
+	if err != nil {
+		return "", false, err
+	}
+	pasoID := call.PasoID
+	if pasoID == "" {
+		pasoID = "mr-" + key[:16]
+	}
+	var sonda efectos.Sonda
+	if r.Sondas != nil {
+		sonda = r.Sondas[manifest.ID]
+	}
+	ficha := efectos.Ficha{
+		ID: pasoID, Herramienta: manifest.ID, Destino: call.Scope,
+		Resumen:           manifest.Summary,
+		ClaveIdempotencia: key, ClaveNativa: manifest.ClaveNativa,
+		ArgsHash: argsHash, Irreversible: manifest.Irreversible,
+		TieneSonda: manifest.TieneSonda && sonda != nil,
+		// La aprobación atada por hash ya se consumió arriba si la
+		// ficha la exigía: eso es la confirmación exacta del dueño.
+		ManualConfirmado: manifest.Permission != PermissionNone,
+	}
+	var crudo string
+	res, err := r.Efectos.Execute(context.Background(), ficha,
+		func(_ context.Context, _ string) (string, error) {
+			result, ferr := fn()
+			crudo = result
+			if ferr != nil && call.ErrorDefinitivo {
+				return "", efectos.Definitivo(ferr)
+			}
+			return result, ferr
+		}, sonda)
+	if err != nil {
+		return "", res.Ejecutado, err
+	}
+	if res.Ejecutado {
+		return crudo, true, nil
+	}
+	// Ya estaba confirmado: recibo guardado, sin repetir el efecto.
+	return res.Efecto.Resultado, false, nil
 }
 
 // RequestApproval emite la aprobación de una llamada y pausa la misión en

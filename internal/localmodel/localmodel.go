@@ -8,6 +8,7 @@
 package localmodel
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -205,6 +206,18 @@ func verifyModelFile(path string, m Model) error {
 // file is kept safely for the next attempt and never renamed
 // into place until it verifies.
 func Download(m Model, dir string, progress func(done, total int64)) (string, error) {
+	return DownloadContext(context.Background(), m, dir, progress)
+}
+
+// DownloadContext es Download con contexto real: cancelar el
+// contexto corta la petición en curso y la espera entre
+// reintentos, y el .part queda reanudable. Sin timeout total
+// (un GGUF por enlace lento tarda lo que tarda), pero con
+// timeout por estancamiento: si no llega un byte en
+// downloadStallTimeout el intento se corta y reanuda con Range.
+// El lock de destino serializa descargas del mismo archivo
+// entre goroutines y procesos.
+func DownloadContext(ctx context.Context, m Model, dir string, progress func(done, total int64)) (string, error) {
 	if err := ValidateDownloadSource(m); err != nil {
 		return "", err
 	}
@@ -216,10 +229,19 @@ func Download(m Model, dir string, progress func(done, total int64)) (string, er
 	if err := verifyModelFile(dst, m); err == nil {
 		return dst, nil
 	}
+	lock, err := acquireDestLock(ctx, dst)
+	if err != nil {
+		return "", err
+	}
+	defer lock.Release()
+	// Otro proceso pudo terminarla mientras esperábamos el lock.
+	if err := verifyModelFile(dst, m); err == nil {
+		return dst, nil
+	}
 	part := dst + ".part"
 	var lastErr error
 	for attempt := 1; attempt <= 4; attempt++ {
-		done, err := downloadAttempt(m, part, progress)
+		done, err := downloadAttempt(ctx, m, part, progress)
 		if err == nil {
 			if verr := verifyModelFile(part, m); verr != nil {
 				// A complete-but-corrupt partial cannot be repaired
@@ -235,14 +257,53 @@ func Download(m Model, dir string, progress func(done, total int64)) (string, er
 			return dst, nil
 		}
 		lastErr = err
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		if attempt < 4 {
-			time.Sleep(downloadRetryDelay(attempt))
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(downloadRetryDelay(attempt)):
+			}
 		}
 	}
 	return "", humanDownloadError(lastErr)
 }
 
-func downloadAttempt(m Model, part string, progress func(done, total int64)) (int64, error) {
+// downloadStallTimeout acota el silencio de red, no la descarga:
+// progreso continuo nunca lo dispara, un socket muerto sí.
+var downloadStallTimeout = 2 * time.Minute
+
+// copyDownload copia el cuerpo al .part con watchdog de
+// estancamiento: cada trozo reinicia el plazo; al vencer se
+// cancela la petición (cancel) y el intento reanuda con Range.
+func copyDownload(cancel context.CancelFunc, body io.Reader, f *os.File, done, total int64, progress func(done, total int64)) (int64, error) {
+	timer := time.AfterFunc(downloadStallTimeout, cancel)
+	defer timer.Stop()
+	buf := make([]byte, 1<<20)
+	for {
+		n, rerr := body.Read(buf)
+		if n > 0 {
+			if _, werr := f.Write(buf[:n]); werr != nil {
+				return done, werr
+			}
+			done += int64(n)
+			timer.Reset(downloadStallTimeout)
+			if progress != nil {
+				progress(done, total)
+			}
+		}
+		if rerr == io.EOF {
+			return done, nil
+		}
+		if rerr != nil {
+			return done, rerr
+		}
+	}
+}
+
+func downloadAttempt(ctx context.Context, m Model, part string, progress func(done, total int64)) (int64, error) {
 	var offset int64
 	if st, err := os.Stat(part); err == nil {
 		offset = st.Size()
@@ -251,7 +312,9 @@ func downloadAttempt(m Model, part string, progress func(done, total int64)) (in
 			offset = 0
 		}
 	}
-	req, err := http.NewRequest(http.MethodGet, m.URL, nil)
+	reqCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, m.URL, nil)
 	if err != nil {
 		return offset, err
 	}
@@ -283,27 +346,10 @@ func downloadAttempt(m Model, part string, progress func(done, total int64)) (in
 	if err != nil {
 		return offset, err
 	}
-	done := offset
-	buf := make([]byte, 1<<20)
-	for {
-		n, rerr := resp.Body.Read(buf)
-		if n > 0 {
-			if _, werr := f.Write(buf[:n]); werr != nil {
-				f.Close()
-				return done, werr
-			}
-			done += int64(n)
-			if progress != nil {
-				progress(done, m.SizeBytes)
-			}
-		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			f.Close()
-			return done, rerr
-		}
+	done, cerr := copyDownload(cancel, resp.Body, f, offset, m.SizeBytes, progress)
+	if cerr != nil {
+		f.Close()
+		return done, cerr
 	}
 	if err := f.Close(); err != nil {
 		return done, err

@@ -6,16 +6,19 @@ package telegram
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"net/textproto"
 	"os"
 	"path/filepath"
 	"strconv"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/efectos"
 )
 
 // sendReply entrega el texto y luego cada archivo adjunto como
@@ -66,18 +69,54 @@ func (b *Bot) sendDocument(chatID int64, f agent.ReplyFile) error {
 		return err
 	}
 	url := b.cfg.APIBase + "/bot" + b.cfg.Token + "/sendDocument"
-	resp, err := b.cfg.HTTP.Post(url, mw.FormDataContentType(), &body)
-	if err != nil {
-		return fmt.Errorf("red de Telegram")
+	enviar := func() error {
+		// Contexto real del canal (Frente C) dentro del cierre que
+		// el WAL de efectos (Frente B) despacha una sola vez.
+		req, err := http.NewRequestWithContext(b.ctx(), http.MethodPost, url, bytes.NewReader(body.Bytes()))
+		if err != nil {
+			return &errorTelegram{msg: "red de Telegram, desenlace desconocido"}
+		}
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		resp, err := b.cfg.HTTP.Do(req)
+		if err != nil {
+			return &errorTelegram{msg: "red de Telegram, desenlace desconocido"}
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		var env struct {
+			OK          bool   `json:"ok"`
+			Description string `json:"description"`
+		}
+		if err := json.Unmarshal(raw, &env); err != nil || !env.OK {
+			return &errorTelegram{
+				msg:        fmt.Sprintf("telegram rechazó el documento: %s", env.Description),
+				definitivo: resp.StatusCode < 500,
+			}
+		}
+		return nil
 	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	var env struct {
-		OK          bool   `json:"ok"`
-		Description string `json:"description"`
+	if b.efectos == nil {
+		return enviar()
 	}
-	if err := json.Unmarshal(raw, &env); err != nil || !env.OK {
-		return fmt.Errorf("telegram rechazó el documento: %s", env.Description)
+	// Por el WAL de efectos (Frente B): si la red cae tras subir
+	// el documento, queda incierto en cuarentena y nadie lo
+	// re-sube a ciegas; el archivo sigue guardado en disco.
+	ficha := efectos.Ficha{
+		ID:          efectos.NuevoID("telegram-doc"),
+		Herramienta: "telegram.sendDocument",
+		Destino:     strconv.FormatInt(chatID, 10),
+		Resumen:     "documento adjunto " + name,
+		ArgsHash:    efectos.HashArgs(strconv.FormatInt(chatID, 10), name, strconv.Itoa(len(data))),
 	}
-	return nil
+	_, err = b.efectos.Execute(context.Background(), ficha,
+		func(_ context.Context, _ string) (string, error) {
+			if err := enviar(); err != nil {
+				if esDefinitivo(err) {
+					return "", efectos.Definitivo(err)
+				}
+				return "", err
+			}
+			return "documento aceptado", nil
+		}, nil)
+	return err
 }

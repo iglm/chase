@@ -11,7 +11,6 @@ package agent
 // solo su validación /api/v3/order/test. Retiros: nunca.
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -33,7 +32,7 @@ func (a *Agent) binanceAnswer(msg string) (Reply, bool) {
 	if err != nil {
 		return det("🟡 Binance no está bien configurado: " + shortErr(err) + "\nGuía: docs/BINANCE.md (testnet y solo lectura por defecto).")
 	}
-	ctx := context.Background()
+	ctx := a.ctxTurno()
 	setupHint := "\nConfigura BINANCE_API_KEY/BINANCE_API_SECRET en tu entorno o archivo 0600 (docs/BINANCE.md). Nunca pegues la clave en el chat."
 
 	switch {

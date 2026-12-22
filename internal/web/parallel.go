@@ -91,6 +91,14 @@ func (c *Client) searchHedged(ctx context.Context, query string) ([]Result, stri
 	launch := func(idx int) {
 		launched++
 		go func() {
+			// Un pánico en el transporte de un motor no tumba el
+			// proceso: se declara como intento fallido (integrador
+			// 0.44, límite declarado por el Frente A).
+			defer func() {
+				if r := recover(); r != nil {
+					outcomes <- searchOutcome{idx: idx, provider: providers[idx], err: fmt.Errorf("pánico del motor contenido: %v", r)}
+				}
+			}()
 			res, err := c.runProvider(ctx, providers[idx], query)
 			outcomes <- searchOutcome{idx: idx, provider: providers[idx], res: res, err: err}
 		}()

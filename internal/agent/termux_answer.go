@@ -11,7 +11,6 @@ package agent
 // <número>» ejecuta. Conversación y opinión no reclaman.
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -45,7 +44,7 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 	det := func(s string) (Reply, bool) {
 		return Reply{Text: s, Route: "termux", Origin: origenSistema}, true
 	}
-	ctx := context.Background()
+	ctx := a.ctxTurno()
 	cliente := termuxCliente
 
 	// --- Estado y guía (siempre responde, esté donde esté) ---
@@ -88,10 +87,11 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !termuxapi.BinarioDisponible("sms-enviar") {
 			return det(termuxapi.Degradado("sms-enviar"))
 		}
-		if err := a.consumirAprobacion("sms", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
+		aprobacionID, err := a.consumirAprobacion("sms", strings.TrimSpace(m[1]), strings.TrimSpace(m[2]))
+		if err != nil {
 			return det("No salió el SMS: aprobación no consumible (" + err.Error() + ").")
 		}
-		if _, err := cliente.EjecutarConfirmado(ctx, true, "sms-enviar", "-n", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
+		if _, err := cliente.EjecutarConfirmadoConID(ctx, true, "aprobacion-"+aprobacionID, "sms-enviar", "-n", strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); err != nil {
 			return det("No salió el SMS: " + err.Error() + "\n" + termuxapi.Degradado("sms-enviar"))
 		}
 		return det("SMS enviado a " + strings.TrimSpace(m[1]) + " 🐶.")
@@ -103,10 +103,11 @@ func (a *Agent) termuxAnswer(msg string) (Reply, bool) {
 		if !termuxapi.BinarioDisponible("llamada") {
 			return det(termuxapi.Degradado("llamada"))
 		}
-		if err := a.consumirAprobacion("llamada", strings.TrimSpace(m[1]), ""); err != nil {
+		aprobacionID, err := a.consumirAprobacion("llamada", strings.TrimSpace(m[1]), "")
+		if err != nil {
 			return det("No salió la llamada: aprobación no consumible (" + err.Error() + ").")
 		}
-		if _, err := cliente.EjecutarConfirmado(ctx, true, "llamada", strings.TrimSpace(m[1])); err != nil {
+		if _, err := cliente.EjecutarConfirmadoConID(ctx, true, "aprobacion-"+aprobacionID, "llamada", strings.TrimSpace(m[1])); err != nil {
 			return det("No salió la llamada: " + err.Error())
 		}
 		return det("Llamando a " + strings.TrimSpace(m[1]) + " 🐶.")

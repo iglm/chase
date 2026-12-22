@@ -8,7 +8,6 @@ package agent
 // manifest shape (internal/wasmplasmid, docs/plasmidos-wasm.md).
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,7 +25,7 @@ func (a *Agent) wasmAnswer(msg string) (Reply, bool) {
 		return Reply{}, false
 	}
 	start := time.Now()
-	out, err := wasmplasmid.RunExport(context.Background(), wasmplasmid.DemoManifest(),
+	out, err := wasmplasmid.RunExport(a.ctxTurno(), wasmplasmid.DemoManifest(),
 		wasmplasmid.DemoModule, "add", 19, 23)
 	if err != nil {
 		return Reply{Text: "El plásmido Wasm de prueba fue cortado 🐶: " + err.Error(), Route: "deterministic"}, true
@@ -108,7 +107,7 @@ func (a *Agent) wasmRegistryAnswer(msg string) (Reply, bool) {
 		if reg.EsRevocado(m) {
 			return Reply{Text: fmt.Sprintf("El plásmido %s@%s está revocado y no corre 🐶.", m.Name, m.Version), Route: "deterministic"}, true
 		}
-		out, met, err := wasmplasmid.RunBytes(context.Background(), m, module, "procesar", []byte(texto), wasmplasmid.Opciones{
+		out, met, err := wasmplasmid.RunBytes(a.ctxTurno(), m, module, "procesar", []byte(texto), wasmplasmid.Opciones{
 			CacheCompilado: filepath.Join(base, "cache-compilado"),
 			CacheResultado: filepath.Join(base, "cache-resultado"),
 			TTLResultado:   24 * time.Hour,

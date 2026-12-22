@@ -96,11 +96,11 @@ func gitLocalAllow(args []string) bool {
 // shell y con entorno saneado. Nunca escribe: GIT_OPTIONAL_LOCKS=0
 // impide que status refresque el índice, y core.fsmonitor=false
 // impide que la config del repo lance un programa al leer.
-func gitLocalRun(dir string, args ...string) (string, error) {
+func gitLocalRun(ctx context.Context, dir string, args ...string) (string, error) {
 	if !gitLocalAllow(args) {
 		return "", fmt.Errorf("git %s fuera de la allowlist de lectura (status/log/diff/branch lista/rev-parse)", strings.Join(args, " "))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), gitLocalTimeout)
+	ctx, cancel := context.WithTimeout(ctx, gitLocalTimeout)
 	defer cancel()
 	full := append([]string{"-C", dir, "-c", "core.fsmonitor=false"}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...)
@@ -162,7 +162,7 @@ func gitLocalEnv() []string {
 
 // gitLocalWorkspace resuelve y valida dónde leer. Devuelve la raíz
 // del repo y de dónde salió el workspace, o un error honesto.
-func gitLocalWorkspace(msg string) (root, source string, err error) {
+func gitLocalWorkspace(ctx context.Context, msg string) (root, source string, err error) {
 	if _, lerr := exec.LookPath("git"); lerr != nil {
 		return "", "", fmt.Errorf("git no está instalado en este equipo, así que no puedo leer el repo local")
 	}
@@ -206,7 +206,7 @@ func gitLocalWorkspace(msg string) (root, source string, err error) {
 			return "", "", fmt.Errorf("la ruta %s queda fuera del workspace dado %s; no salgo de ahí. Da una ruta dentro del workspace o cambia CHASE_GIT_WORKSPACE", candAbs, boundAbs)
 		}
 	}
-	top, terr := gitLocalRun(candAbs, "rev-parse", "--show-toplevel")
+	top, terr := gitLocalRun(ctx, candAbs, "rev-parse", "--show-toplevel")
 	if terr != nil || top == "" {
 		return "", "", fmt.Errorf("%s (%s) no es un repo git (o git no pudo leerlo: %v). Dame la raíz del repo en el mensaje o fija CHASE_GIT_WORKSPACE", source, candAbs, terr)
 	}
@@ -278,17 +278,17 @@ type gitLocalState struct {
 	DiffStat, DiffCachedStat                       string
 }
 
-func gitLocalCollect(root, source string) gitLocalState {
+func gitLocalCollect(ctx context.Context, root, source string) gitLocalState {
 	st := gitLocalState{Root: root, Source: source}
-	st.Branch, _ = gitLocalRun(root, "rev-parse", "--abbrev-ref", "HEAD")
-	st.Head, _ = gitLocalRun(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	st.Branch, _ = gitLocalRun(ctx, root, "rev-parse", "--abbrev-ref", "HEAD")
+	st.Head, _ = gitLocalRun(ctx, root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
 	for _, name := range []string{"main", "master"} {
-		if h, err := gitLocalRun(root, "rev-parse", "--verify", "--quiet", "refs/heads/"+name+"^{commit}"); err == nil && h != "" {
+		if h, err := gitLocalRun(ctx, root, "rev-parse", "--verify", "--quiet", "refs/heads/"+name+"^{commit}"); err == nil && h != "" {
 			st.MainName, st.MainHash = name, h
 			break
 		}
 	}
-	if status, err := gitLocalRun(root, "status", "--porcelain=v1", "--branch"); err == nil {
+	if status, err := gitLocalRun(ctx, root, "status", "--porcelain=v1", "--branch"); err == nil {
 		for _, line := range strings.Split(status, "\n") {
 			if line == "" || strings.HasPrefix(line, "##") {
 				continue
@@ -296,16 +296,16 @@ func gitLocalCollect(root, source string) gitLocalState {
 			st.Changes = append(st.Changes, line)
 		}
 	}
-	if branches, err := gitLocalRun(root, "branch", "--list", "--format=%(refname:short)"); err == nil && branches != "" {
+	if branches, err := gitLocalRun(ctx, root, "branch", "--list", "--format=%(refname:short)"); err == nil && branches != "" {
 		st.Branches = strings.Split(branches, "\n")
 	}
 	if st.Head != "" {
-		if log, err := gitLocalRun(root, "log", "--oneline", "-n", "5", "--decorate=short"); err == nil && log != "" {
+		if log, err := gitLocalRun(ctx, root, "log", "--oneline", "-n", "5", "--decorate=short"); err == nil && log != "" {
 			st.Log = strings.Split(log, "\n")
 		}
 	}
-	st.DiffStat, _ = gitLocalRun(root, "diff", "--stat", "--no-ext-diff", "--no-textconv")
-	st.DiffCachedStat, _ = gitLocalRun(root, "diff", "--cached", "--stat", "--no-ext-diff", "--no-textconv")
+	st.DiffStat, _ = gitLocalRun(ctx, root, "diff", "--stat", "--no-ext-diff", "--no-textconv")
+	st.DiffCachedStat, _ = gitLocalRun(ctx, root, "diff", "--cached", "--stat", "--no-ext-diff", "--no-textconv")
 	return st
 }
 
@@ -437,11 +437,11 @@ func (a *Agent) gitLocalGitAnswer(msg, n string) (Reply, bool) {
 		return Reply{}, false
 	}
 
-	root, source, err := gitLocalWorkspace(msg)
+	root, source, err := gitLocalWorkspace(a.ctxTurno(), msg)
 	if err != nil {
 		return Reply{Text: "🐶 No leí ningún repo: " + err.Error() + ". No te invento un estado.", Route: "git-local"}, true
 	}
-	st := gitLocalCollect(root, source)
+	st := gitLocalCollect(a.ctxTurno(), root, source)
 
 	if write && !contract {
 		return Reply{Text: "Eso es escritura git y no la ejecuté 🐶: mi ruta git local es solo lectura " +

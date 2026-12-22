@@ -104,7 +104,7 @@ func (a *Agent) arnesAnswer(msg string, sess *session.Session) (Reply, bool) {
 				Razon: "guardarraíles solo los toca el dueño", Alcance: arnes.Invariante},
 		}}}, nil
 	}
-	comp, err := arnes.Ciclo(context.Background(), arnesBase(), proponente,
+	comp, err := arnes.Ciclo(a.ctxTurno(), arnesBase(), proponente,
 		sondaArnes, lecciones, arnes.Opciones{K: 1, Paralelo: true})
 	if err != nil {
 		return Reply{Text: "Ciclo de arnés falló sin tocar nada activo: " + err.Error(), Route: "arnes"}, true

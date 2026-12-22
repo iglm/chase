@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -26,11 +27,17 @@ type Muestra struct {
 type Telemetria struct {
 	ch   chan Muestra
 	ruta string
+	// Cierre limpio (P1): antes la goroutine escritora vivía
+	// para siempre sin forma de pararla ni de vaciar el búfer.
+	mu     sync.Mutex
+	closed bool
+	done   chan struct{}
 }
 
 func NuevaTelemetria(dir string) *Telemetria {
-	t := &Telemetria{ch: make(chan Muestra, 128), ruta: filepath.Join(dir, "telemetria.ndjson")}
+	t := &Telemetria{ch: make(chan Muestra, 128), ruta: filepath.Join(dir, "telemetria.ndjson"), done: make(chan struct{})}
 	go func() {
+		defer close(t.done)
 		_ = os.MkdirAll(dir, 0o700)
 		for m := range t.ch {
 			raw, _ := json.Marshal(m)
@@ -44,14 +51,36 @@ func NuevaTelemetria(dir string) *Telemetria {
 }
 
 // Registrar nunca bloquea: búfer lleno = muestra descartada.
+// Tras Close también descarta (nunca panic por canal cerrado:
+// el mutex serializa Registrar contra Close).
 func (t *Telemetria) Registrar(m Muestra) {
 	if m.TS == 0 {
 		m.TS = time.Now().Unix()
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closed {
+		return
 	}
 	select {
 	case t.ch <- m:
 	default:
 	}
+}
+
+// Close vacía el búfer, para la goroutine escritora y espera a
+// que termine. Idempotente y seguro en concurrencia.
+func (t *Telemetria) Close() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	if !t.closed {
+		t.closed = true
+		close(t.ch)
+	}
+	t.mu.Unlock()
+	<-t.done
 }
 
 // ResumenUsage lee la telemetría y resume con filtros opcionales.

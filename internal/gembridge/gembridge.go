@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/httpx"
 	"io"
 	"net/http"
@@ -373,6 +374,10 @@ func (c *Client) ListTools(ctx context.Context) ([]string, error) {
 // CallTool invokes one allowlisted read-only tool and returns its text
 // content truncated to MaxResultBytes, so a huge server reply can
 // never blow up Chase's context or the channel message.
+// Frente B: la llamada pasa por el registro durable de efectos
+// (una herramienta de escritura solo llega aquí con allowlist
+// explícita del dueño); si el desenlace es ambiguo queda en
+// cuarentena y nadie la reintenta a ciegas.
 func (c *Client) CallTool(ctx context.Context, name string, args map[string]any) (string, error) {
 	if !c.AllowedTool(name) {
 		return "", fmt.Errorf("%w: %s", ErrToolNotAllowed, name)
@@ -380,6 +385,18 @@ func (c *Client) CallTool(ctx context.Context, name string, args map[string]any)
 	if args == nil {
 		args = map[string]any{}
 	}
+	argsJSON, _ := json.Marshal(args)
+	return efectos.EjecutarExterno(ctx, efectos.Ficha{
+		ID: efectos.NuevoID("mcp"), Herramienta: "mcp." + name,
+		Destino: "gembridge", Resumen: "herramienta MCP " + name,
+		ArgsHash:         efectos.HashArgs(string(argsJSON)),
+		ManualConfirmado: true, // allowlist explícita del dueño
+	}, func(ctx context.Context, _ string) (string, error) {
+		return c.callToolRaw(ctx, name, args)
+	})
+}
+
+func (c *Client) callToolRaw(ctx context.Context, name string, args map[string]any) (string, error) {
 	raw, err := c.call(ctx, "tools/call", map[string]any{"name": name, "arguments": args})
 	if err != nil {
 		return "", err

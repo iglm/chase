@@ -339,7 +339,7 @@ func (a *Agent) toolContractAnswer(rest string) (Reply, bool) {
 		return Reply{Text: "Dime herramienta: nombre clave=valor.", Route: "toolcontract"}, true
 	}
 	in := toolcontract.ParsearClaveValor(strings.Join(fields[1:], " "))
-	out, err := reg.Execute(context.Background(), fields[0], in, toolcontract.Options{})
+	out, err := reg.Execute(a.ctxTurno(), fields[0], in, toolcontract.Options{})
 	if err != nil {
 		return Reply{Text: "Herramienta rechazada por contrato: " + err.Error(), Route: "toolcontract"}, true
 	}

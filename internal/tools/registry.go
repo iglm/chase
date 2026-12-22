@@ -71,6 +71,33 @@ type Spec struct {
 	Idempotent    bool     // repetirla no duplica efectos ni cobros
 	Positive      []string // corpus dorado: Try debe reclamarlos
 	Negative      []string // corpus dorado: Try no debe secuestrarlos
+	// Ficha de efecto externo (Frente B): declara si la
+	// herramienta produce un efecto fuera de la máquina y cómo
+	// se protege. Sin declarar = lectura/cálculo local, fuera
+	// del registro de efectos por declaración expresa.
+	EfectoExterno bool
+	ClaveNativa   bool // el destino deduplica por clave
+	TieneSonda    bool // sonda de solo lectura disponible
+	Irreversible  bool // no se puede deshacer
+}
+
+// ClasificacionSalida clasifica la ruta de salida de la
+// herramienta para el acta de efectos: cubierta por el WAL o
+// fuera declarado, y con qué protección.
+func (s Spec) ClasificacionSalida() string {
+	if !s.EfectoExterno {
+		return "fuera: lectura/cálculo local sin efecto externo"
+	}
+	switch {
+	case s.TieneSonda:
+		return "cubierta: WAL de efectos + sonda de solo lectura"
+	case s.ClaveNativa:
+		return "cubierta: WAL de efectos + clave nativa del destino"
+	case s.Irreversible:
+		return "cubierta: WAL de efectos + confirmación exacta del dueño y cuarentena manual (sin sonda)"
+	default:
+		return "cubierta: WAL de efectos, incierto a cuarentena sin reintento ciego"
+	}
 }
 
 // RequiredSlots devuelve los nombres de slots requeridos.
@@ -108,6 +135,11 @@ type specOverride struct {
 	// default conservador: riesgo medio, no idempotente.
 	safe     bool
 	negative []string
+	// ficha de efecto externo (Frente B)
+	efectoExterno bool
+	claveNativa   bool
+	tieneSonda    bool
+	irreversible  bool
 }
 
 func req(name, kind, desc string) Slot {
@@ -381,6 +413,10 @@ func buildRegistry() []Spec {
 			if len(ov.negative) > 0 {
 				s.Negative = ov.negative
 			}
+			s.EfectoExterno = ov.efectoExterno
+			s.ClaveNativa = ov.claveNativa
+			s.TieneSonda = ov.tieneSonda
+			s.Irreversible = ov.irreversible
 		}
 		if _, declared := specOverrides[t.Name]; !declared {
 			s.Preconditions = append(s.Preconditions,
@@ -456,6 +492,17 @@ func ValidateRegistry(specs []Spec) error {
 		}
 		if s.Risk == RiskConsequential && s.Idempotent {
 			return fmt.Errorf("%s: consecuente no puede declararse idempotente sin más", s.Name)
+		}
+		if s.Irreversible && !s.EfectoExterno {
+			return fmt.Errorf("%s: irreversible sin efecto externo declarado, ficha incoherente", s.Name)
+		}
+		if s.EfectoExterno && s.Irreversible && !s.TieneSonda && s.Risk != RiskConsequential {
+			// Irreversible sin sonda no corre en automático: la
+			// ficha debe marcarla consecuente (palabra del dueño).
+			return fmt.Errorf("%s: irreversible sin sonda debe declararse consecuente (confirmación exacta y cuarentena manual)", s.Name)
+		}
+		if s.EfectoExterno && s.Idempotent && !s.ClaveNativa && !s.TieneSonda {
+			return fmt.Errorf("%s: efecto externo idempotente sin clave nativa ni sonda es una afirmación sin respaldo", s.Name)
 		}
 		if len(s.Positive) == 0 || len(s.Negative) == 0 {
 			return fmt.Errorf("%s: corpus dorado incompleto (positivo %d, negativo %d)",

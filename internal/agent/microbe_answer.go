@@ -151,8 +151,8 @@ func (a *Agent) makeSpore() string {
 		"cerebro": filepath.Base(a.Cerebro),
 		"idioma":  "es",
 	}
-	if a.Client != nil && a.Client.Cheap != "" {
-		state["modelo"] = a.Client.Cheap
+	if a.Client != nil && a.Client.Snapshot().Cheap != "" {
+		state["modelo"] = a.Client.Snapshot().Cheap
 	}
 	if a.providerName() != "" {
 		state["proveedor"] = a.providerName()

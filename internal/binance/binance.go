@@ -33,6 +33,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/iglm/chase/internal/efectos"
 )
 
 const (
@@ -716,6 +718,11 @@ type OrderRequest struct {
 	Quantity    string
 	Price       string // LIMIT only
 	TimeInForce string // LIMIT only, default GTC
+	// ClientOrderID es la clave nativa de idempotencia
+	// (newClientOrderId). Vacío = PlaceOrder genera una estable
+	// y la asienta en el registro de efectos antes de despachar;
+	// el mismo ClientOrderID reintentado no duplica la orden.
+	ClientOrderID string
 }
 
 func (c *Client) orderParams(r OrderRequest) (url.Values, error) {
@@ -743,6 +750,12 @@ func (c *Client) orderParams(r OrderRequest) (url.Values, error) {
 		"side":     {side},
 		"type":     {typ},
 		"quantity": {strings.TrimSpace(r.Quantity)},
+	}
+	if r.ClientOrderID != "" {
+		if !validClientOrderID(r.ClientOrderID) {
+			return nil, fmt.Errorf("clientOrderId fuera del charset Binance [a-zA-Z0-9-_]{1,36}")
+		}
+		params.Set("newClientOrderId", r.ClientOrderID)
 	}
 	if typ == "LIMIT" {
 		price, err := strconv.ParseFloat(strings.TrimSpace(r.Price), 64)
@@ -781,13 +794,36 @@ func (c *Client) PlaceOrder(ctx context.Context, r OrderRequest, estimatedUSDT f
 	if _, err := c.checkLiveTrading(r.Symbol, estimatedUSDT); err != nil {
 		return placed, err
 	}
+	if r.ClientOrderID == "" {
+		r.ClientOrderID = nuevoClientOrderID()
+	}
 	params, err := c.orderParams(r)
 	if err != nil {
 		return placed, err
 	}
-	if err := c.do(ctx, http.MethodPost, "/api/v3/order", params, true, &placed); err != nil {
+	// Frente B: clave nativa persistida antes de despachar y
+	// sonda autoritativa si el desenlace se pierde.
+	ficha := efectos.Ficha{
+		ID: "binance-orden-" + r.ClientOrderID, Herramienta: "binance.placeOrder",
+		Destino: r.Symbol, Resumen: "orden real " + r.Side + " " + r.Symbol,
+		ClaveIdempotencia: r.ClientOrderID, ClaveNativa: true,
+		ArgsHash:            efectos.HashArgs(r.Symbol, r.Side, r.Type, r.Quantity, r.Price),
+		Irreversible:        true,
+		TieneSonda:          true,
+		VentanaConsistencia: ventanaConsistenciaBinance,
+		ManualConfirmado:    true, // guardarraíles del dueño ya verificados
+	}
+	res, err := conEfectos(ctx, ficha, c.sondaOrden(r.Symbol, r.ClientOrderID, &placed), func() (string, error) {
+		if err := c.do(ctx, http.MethodPost, "/api/v3/order", params, true, &placed); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("orden %d %s", placed.OrderID, placed.Status), nil
+	})
+	if err != nil {
 		return placed, err
 	}
-	c.recordDailySpend(estimatedUSDT)
+	if res.Ejecutado {
+		c.recordDailySpend(estimatedUSDT)
+	}
 	return placed, nil
 }

@@ -10,6 +10,7 @@ package agent
 // text stays in the session so follow-ups resolve alone.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -32,8 +33,18 @@ import (
 // final antes de responder; reenviar el mismo archivo no
 // reprocesa, devuelve lo ya leído y restaura el hilo.
 func (a *Agent) AnswerDocumentInSession(sessionID, name string, data []byte, caption string) (Reply, error) {
+	return a.AnswerDocumentInSessionContext(nil, sessionID, name, data, caption)
+}
+
+// AnswerDocumentInSessionContext is AnswerDocumentInSession with
+// the turn context: the document filita drains under it (plus its
+// own Plazo), so a mission deadline cancels the extraction too.
+func (a *Agent) AnswerDocumentInSessionContext(ctx context.Context, sessionID, name string, data []byte, caption string) (Reply, error) {
+	if ctx == nil {
+		ctx = a.ctxTurno()
+	}
 	name = filepath.Base(strings.TrimSpace(name))
-	leido, declaracion, err := a.documentosHolder().recibirYDrenar(name, data, caption)
+	leido, declaracion, err := a.documentosHolder().recibirYDrenar(ctx, name, data, caption)
 	if err != nil {
 		if declaracion != "" {
 			return Reply{Text: "📄 " + declaracion + " 🐶", Route: "document"}, nil

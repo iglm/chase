@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -96,7 +97,7 @@ func TestFase3AuditFalloDeclarado(t *testing.T) {
 func TestFase3FieldAntesDeDegradar(t *testing.T) {
 	old := fieldAnswerFunc
 	t.Cleanup(func() { fieldAnswerFunc = old })
-	fieldAnswerFunc = func(msg string) localmodel.FieldReply {
+	fieldAnswerFunc = func(_ context.Context, msg string) localmodel.FieldReply {
 		return localmodel.FieldReply{Text: "Respuesta del modelo local offline.",
 			Route: "modelo-local", Input: 10, Output: 5}
 	}
@@ -111,7 +112,7 @@ func TestFase3FieldAntesDeDegradar(t *testing.T) {
 	if rep.Route != "modelo-local" || !strings.Contains(rep.Text, "modelo local offline") {
 		t.Fatalf("rep=%+v", rep)
 	}
-	fieldAnswerFunc = func(msg string) localmodel.FieldReply {
+	fieldAnswerFunc = func(_ context.Context, msg string) localmodel.FieldReply {
 		return localmodel.FieldReply{Route: "sin-modelo", Degraded: true}
 	}
 	rep, err = a.Answer("¿qué opinas del clima de mañana en la finca?", false)

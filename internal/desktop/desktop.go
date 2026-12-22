@@ -36,6 +36,7 @@ import (
 	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/graph"
+	"github.com/iglm/chase/internal/procgroup"
 	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/ui"
@@ -623,7 +624,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	s.sessions().Ensure(chatID, "", kind)
 	// Real parallelism: own agent clone per chat request, so a slow
 	// model answer in one chat never blocks or crosses another.
-	rep, err := s.Agent.CloneForParallelChat().AnswerInSession(chatID, req.Message, req.Strong)
+	rep, err := s.Agent.CloneForParallelChat().AnswerInSessionContext(r.Context(), chatID, req.Message, req.Strong)
 	if err == nil && kind == "paralelo" {
 		// First message names the chat, unless the user named it.
 		s.sessions().SetTitle(chatID, req.Message, true)
@@ -673,14 +674,22 @@ func (s *Server) RunContext(ctx context.Context, openBrowser bool) error {
 }
 
 func OpenBrowser(url string) {
+	// Abridor con contexto y reap: sin Wait el hijo quedaba zombi;
+	// el plazo mata solo al abridor si se cuelga, nunca al
+	// navegador que abrió (nieto, debe sobrevivir).
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		cmd = exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", url)
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.CommandContext(ctx, "open", url)
 	default:
-		cmd = exec.Command("xdg-open", url)
+		cmd = exec.CommandContext(ctx, "xdg-open", url)
 	}
-	_ = cmd.Start()
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return
+	}
+	go func() { <-procgroup.Reap(cmd, 0); cancel() }()
 }

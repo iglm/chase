@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -123,16 +122,16 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if a.Client == nil || !a.Client.Available() {
 		return det("Todavía no hay API con clave configurada 🐶, así que no tengo catálogo que leer. Corre «chase setup», elige tu proveedor (OpenRouter viene listo, solo pegas la clave) y luego dime /model.")
 	}
-	provider := model.ProviderName(a.Client.BaseURL)
+	provider := model.ProviderName(a.Client.Snapshot().BaseURL)
 
 	if normLow(arg) == "actual" {
-		base := a.Client.BaseURL
+		base := a.Client.Snapshot().BaseURL
 		if model.IsLegacyBase(base) {
 			base = "configuración existente; recomendado migrar a OpenRouter u oficial/local"
 		}
-		s := fmt.Sprintf("Modelo actual 🐶\n· Proveedor: %s (%s)\n· Diario: %s", provider, base, a.Client.Cheap)
-		if a.Client.Strong != "" {
-			s += "\n· Fuerte: " + a.Client.Strong
+		s := fmt.Sprintf("Modelo actual 🐶\n· Proveedor: %s (%s)\n· Diario: %s", provider, base, a.Client.Snapshot().Cheap)
+		if a.Client.Snapshot().Strong != "" {
+			s += "\n· Fuerte: " + a.Client.Snapshot().Strong
 		}
 		s += "\n" + a.auxList()
 		s += "\n\nDime /model para ver los disponibles en tu API y cambiar."
@@ -170,9 +169,9 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	}
 
 	// Listar desde la API en vivo.
-	models, err := a.Client.ListModels(context.Background())
+	models, err := a.Client.ListModels(a.ctxTurno())
 	if err != nil {
-		return det("No pude leer los modelos de tu API 🐶: " + err.Error() + "\nSigues con " + a.Client.Cheap + ", sin cambios.")
+		return det("No pude leer los modelos de tu API 🐶: " + err.Error() + "\nSigues con " + a.Client.Snapshot().Cheap + ", sin cambios.")
 	}
 	byPrice := normLow(sel) == "baratos" || normLow(sel) == "precios" || normLow(sel) == "precio"
 	filter := normLow(sel)
@@ -211,9 +210,9 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 	if byPrice {
 		b.WriteString(", ordenados del más barato al más caro según el precio de tu API")
 	}
-	fmt.Fprintf(&b, "\nDiario actual: %s", a.Client.Cheap)
-	if a.Client.Strong != "" {
-		fmt.Fprintf(&b, " · Fuerte: %s", a.Client.Strong)
+	fmt.Fprintf(&b, "\nDiario actual: %s", a.Client.Snapshot().Cheap)
+	if a.Client.Snapshot().Strong != "" {
+		fmt.Fprintf(&b, " · Fuerte: %s", a.Client.Snapshot().Strong)
 	}
 	b.WriteString("\n\n")
 	n := len(shown)
@@ -221,7 +220,7 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 		n = modelListCap
 	}
 	for i := 0; i < n; i++ {
-		b.WriteString(modelLine(i, shown[i], a.Client.Cheap) + "\n")
+		b.WriteString(modelLine(i, shown[i], a.Client.Snapshot().Cheap) + "\n")
 	}
 	if len(shown) > n {
 		fmt.Fprintf(&b, "… y %d más. Filtra con /model <palabra> (ej.: /model flash, /model deepseek, /model free).\n", len(shown)-n)
@@ -308,7 +307,7 @@ func (a *Agent) auxListWithRecommendations() string {
 	if a.Client == nil || !a.Client.Available() {
 		return base + "\n\nSin API configurada no puedo recomendarte modelos con precio 🐶: corre «chase setup» (OpenRouter recomendado, solo pegas la clave) y vuelve a pedirme /model auxiliares."
 	}
-	catalog, err := a.Client.ListModels(context.Background())
+	catalog, err := a.Client.ListModels(a.ctxTurno())
 	if err != nil {
 		return base + "\n\nNo pude leer el catálogo de tu API para recomendarte con precio 🐶: " + err.Error()
 	}
@@ -360,7 +359,7 @@ func (a *Agent) applyAux(class model.AuxClass, id, provider string) string {
 // pricing per model). Numbering follows this order, so
 // /model vision 1 puts Chase's top recommendation.
 func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) string {
-	models, err := a.Client.ListModels(context.Background())
+	models, err := a.Client.ListModels(a.ctxTurno())
 	if err != nil {
 		return "No pude leer los modelos de tu API 🐶: " + err.Error()
 	}

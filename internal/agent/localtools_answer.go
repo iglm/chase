@@ -45,7 +45,7 @@ func (a *Agent) resolveLocalPath(p string) (string, error) {
 // http/https only, no credentials, and every resolved IP must be
 // public unless the owner opted into private targets with
 // CHASE_WEB_ALLOW_PRIVATE=1 (same switch as internal/web).
-func validateWatchURL(raw string) error {
+func validateWatchURL(ctx context.Context, raw string) error {
 	u, err := url.Parse(tools.TrimURLPunctuation(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("solo vigilo URLs http/https completas")
@@ -57,7 +57,7 @@ func validateWatchURL(raw string) error {
 		return nil
 	}
 	host := u.Hostname()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if err != nil || len(ips) == 0 {
@@ -230,7 +230,7 @@ func (a *Agent) localToolsAnswer(msg string) (Reply, bool) {
 		return reply(text)
 	case strings.HasPrefix(low, "vigila url "):
 		url := localToolsArg(trimmed, trimmed[:len("vigila url ")])
-		if verr := validateWatchURL(url); verr != nil {
+		if verr := validateWatchURL(a.ctxTurno(), url); verr != nil {
 			return reply("Vigía de red: " + verr.Error() + " (0 tokens).")
 		}
 		check := localtools.NetWatchCheck(url, 10*time.Second)

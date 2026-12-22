@@ -256,7 +256,7 @@ func (a *Agent) sintetizarResultadosWeb(pregunta, query string, res []web.Result
 				"El presupuesto de tokens de hoy no dejó sintetizar con el modelo, así que te dejé el análisis local de las fuentes, citado y filtrado.", adulto)
 		}
 	}
-	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+	answer, inTok, outTok, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 		return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, userPrompt, strong, a.Limits.MaxOutputPerTurn)
 	})
 	route := "web+cheap"

@@ -5,6 +5,7 @@ package agent
 // la suite corre en CI con go test ./internal/agent/ -run Golden.
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -240,7 +241,7 @@ func TestGoldenEvals(t *testing.T) {
 		f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 		release := make(chan struct{})
 		started := make(chan string, 8)
-		f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
+		f.runText = func(_ context.Context, a *Agent, session, msg string, strong bool) (Reply, error) {
 			started <- msg
 			if strings.Contains(msg, "larga") {
 				<-release

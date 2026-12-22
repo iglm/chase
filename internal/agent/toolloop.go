@@ -251,44 +251,139 @@ func (a *Agent) execToolModo(tc toolCall, modo modoAgente, confirmado bool) (str
 	return out, classErr
 }
 
-func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
-	if tc.Tool == "paralelo" {
-		// Lecturas independientes en paralelo acotado; cualquier
-		// escritura (programar) sale del lote y va en serie tras.
-		type res struct{ out, err string }
-		results := make([]res, len(tc.Herramientas))
+// execParalelo runs independent read sub-tools in parallel
+// (Frente A, 2026-12-21): each sub-tool gets its OWN clone (the
+// shared Agent was raced by every goroutine), the turn context
+// (semaphore acquisition is cancellable and a closed turn starts
+// nothing), a recover per sub-tool (one panic never kills the
+// process or its siblings) and a nesting guard (paralelo inside
+// paralelo runs serially, no fan-out explosion). Writes stay
+// serial in declared order, as before. Workers are bounded (4)
+// however many sub-tools arrive: no goroutine avalanche.
+// execSubSeguro aísla el pánico de una sub-herramienta: se
+// declara como TRANSIENT y ni el proceso ni las hermanas caen.
+func execSubSeguro(fn func() (string, string)) (out, clase string) {
+	defer func() {
+		if r := recover(); r != nil {
+			out, clase = "", fmt.Sprintf("TRANSIENT: la sub-herramienta se cayó y fue aislada: %v", r)
+		}
+	}()
+	return fn()
+}
+
+func (a *Agent) execParalelo(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
+	type res struct{ out, err string }
+	results := make([]res, len(tc.Herramientas))
+	esEscritura := func(name string) bool {
+		switch name {
+		case "programar_recordatorio", "manos_locales", "guardar_skill", "crear_excel",
+			"herramienta_gestion", "analizar_tabla", "geo_finca", "graficar_datos":
+			return true
+		}
+		return false
+	}
+	clones := make([]*Agent, len(tc.Herramientas))
+	runSub := func(i int, sub toolCall) {
+		if err := a.ctxTurno().Err(); err != nil {
+			results[i] = res{"", "CANCELLED: el turno ya cerró declarado (" + err.Error() + "); no ejecuto herramientas tras el cierre"}
+			return
+		}
+		clone := a.CloneForParallelChat()
+		clone.turnCtx = a.ctxTurno()
+		clone.swarmDepth = a.swarmDepth
+		clone.paraleloDepth = a.paraleloDepth + 1
+		clones[i] = clone
+		results[i].out, results[i].err = execSubSeguro(func() (string, string) {
+			return clone.execToolModo(sub, modo, confirmado)
+		})
+	}
+	// runSerial corre escrituras (y el anidado) sobre el propio
+	// agente, en serie: adjuntos (pendingFiles) y estado del
+	// turno quedan donde el turno los entrega, sin carrera
+	// porque nada más corre a la vez en esta vía.
+	runSerial := func(i int, sub toolCall) {
+		if err := a.ctxTurno().Err(); err != nil {
+			results[i] = res{"", "CANCELLED: el turno ya cerró declarado (" + err.Error() + "); no ejecuto herramientas tras el cierre"}
+			return
+		}
+		a.paraleloDepth++
+		results[i].out, results[i].err = execSubSeguro(func() (string, string) {
+			return a.execToolModo(sub, modo, confirmado)
+		})
+		a.paraleloDepth--
+	}
+	var lecturas []int
+	for i, sub := range tc.Herramientas {
+		if sub.Tool == "" {
+			sub.Tool = sub.Herramienta
+			tc.Herramientas[i] = sub
+		}
+		if esEscritura(sub.Tool) || a.paraleloDepth > 0 {
+			// Escrituras en serie; anidado también en serie
+			// (guarda de anidamiento sin perder capacidad).
+			runSerial(i, sub)
+			continue
+		}
+		lecturas = append(lecturas, i)
+	}
+	if len(lecturas) > 0 {
+		workers := 4
+		if workers > len(lecturas) {
+			workers = len(lecturas)
+		}
+		idx := make(chan int)
 		var wg sync.WaitGroup
-		sem := make(chan struct{}, 4)
-		for i, sub := range tc.Herramientas {
-			if sub.Tool == "" {
-				sub.Tool = sub.Herramienta
-			}
-			if sub.Tool == "programar_recordatorio" || sub.Tool == "manos_locales" || sub.Tool == "guardar_skill" || sub.Tool == "crear_excel" || sub.Tool == "herramienta_gestion" || sub.Tool == "analizar_tabla" || sub.Tool == "geo_finca" || sub.Tool == "graficar_datos" {
-				results[i].out, results[i].err = a.execToolModo(sub, modo, confirmado)
-				continue
-			}
+		for w := 0; w < workers; w++ {
 			wg.Add(1)
-			go func(i int, sub toolCall) {
+			go func() {
 				defer wg.Done()
-				sem <- struct{}{}
-				defer func() { <-sem }()
-				results[i].out, results[i].err = a.execToolModo(sub, modo, confirmado)
-			}(i, sub)
+				for i := range idx {
+					runSub(i, tc.Herramientas[i])
+				}
+			}()
 		}
+		for _, i := range lecturas {
+			select {
+			case idx <- i:
+			case <-a.ctxTurno().Done():
+				results[i] = res{"", "CANCELLED: el turno ya cerró declarado; no ejecuto herramientas tras el cierre"}
+			}
+		}
+		close(idx)
 		wg.Wait()
-		var b strings.Builder
-		for i, sub := range tc.Herramientas {
-			name := sub.Tool
-			if name == "" {
-				name = sub.Herramienta
-			}
-			if results[i].err != "" {
-				fmt.Fprintf(&b, "[%s] %s\n", name, results[i].err)
-			} else {
-				fmt.Fprintf(&b, "[%s] %s\n", name, results[i].out)
+		// Adjuntos y pensamientos de los clones vuelven al
+		// turno en orden declarado, sin carrera (ya salieron).
+		for _, i := range lecturas {
+			if clones[i] != nil {
+				a.pendingFiles = append(a.pendingFiles, clones[i].pendingFiles...)
+				a.pendingThoughts = append(a.pendingThoughts, clones[i].pendingThoughts...)
 			}
 		}
-		return b.String(), ""
+	}
+	var b strings.Builder
+	for i, sub := range tc.Herramientas {
+		name := sub.Tool
+		if name == "" {
+			name = sub.Herramienta
+		}
+		if results[i].err != "" {
+			fmt.Fprintf(&b, "[%s] %s\n", name, results[i].err)
+		} else {
+			fmt.Fprintf(&b, "[%s] %s\n", name, results[i].out)
+		}
+	}
+	return b.String(), ""
+}
+
+func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
+	// Tras el cierre declarado del turno no se ejecuta ninguna
+	// herramienta: el plazo cancela de verdad, no solo deja de
+	// esperar (Frente A, 2026-12-21).
+	if err := a.ctxTurno().Err(); err != nil {
+		return "", "CANCELLED: el turno ya cerró declarado (" + err.Error() + "); no ejecuto herramientas tras el cierre"
+	}
+	if tc.Tool == "paralelo" {
+		return a.execParalelo(tc, modo, confirmado)
 	}
 	argName, known := toolArgSchema[tc.Tool]
 	if !known {
@@ -335,7 +430,7 @@ func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool)
 		}
 		return b.String(), ""
 	case "buscar_web":
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(a.ctxTurno(), 15*time.Second)
 		defer cancel()
 		res, _, err := a.webClient().Search(ctx, cleanSearchQuery(val))
 		res = filtrarRelevantesWeb(res, cleanSearchQuery(val))
@@ -358,7 +453,7 @@ func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool)
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
 			return "", "INVALID_ARGS: url http(s) pública sin credenciales"
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		ctx, cancel := context.WithTimeout(a.ctxTurno(), 20*time.Second)
 		defer cancel()
 		page, err := a.webClient().Fetch(ctx, val) // anti-SSRF inside
 		if err != nil {
@@ -722,7 +817,7 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 					if strings.TrimSpace(lastObs) != "" {
 						user := userPrompt + "\n\n" + packer.FenceUntrusted("observación de herramienta", lastObs) +
 							"\n\nResponde final ahora, sin pedir herramientas, sintetizando esa evidencia y declarando el hueco si falta algo. No entregues la observación cruda."
-						ans, in, out, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+						ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 							return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
 						})
 						if err == nil && strings.TrimSpace(ans) != "" {
@@ -769,7 +864,7 @@ func (a *Agent) toolLoop(msg, answer, systemPrompt, userPrompt string, strong bo
 				return answer + "\n\n(Paré el bucle de herramientas por plazo global del turno; queda declarado.)", extraIn, extraOut, ledger.String()
 			}
 		}
-		ans, in, out, err := boundedModelCall(timeout, func(ctx context.Context) (string, int, int, error) {
+		ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), timeout, func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
 		})
 		if err != nil || strings.TrimSpace(ans) == "" {

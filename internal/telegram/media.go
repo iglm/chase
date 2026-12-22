@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -28,7 +29,7 @@ type tgFile struct {
 
 // download fetches a Telegram file with a hard size cap, validating
 // declared size before any byte moves.
-func (b *Bot) download(fileID string, declaredSize, max int64) ([]byte, error) {
+func (b *Bot) download(ctx context.Context, fileID string, declaredSize, max int64) ([]byte, error) {
 	if declaredSize > max {
 		return nil, fmt.Errorf("archivo demasiado grande (%d bytes, máximo %d)", declaredSize, max)
 	}
@@ -46,7 +47,11 @@ func (b *Bot) download(fileID string, declaredSize, max int64) ([]byte, error) {
 	if f.FileSize > max {
 		return nil, fmt.Errorf("archivo demasiado grande")
 	}
-	resp, err := b.cfg.HTTP.Get(b.cfg.APIBase + "/file/bot" + b.cfg.Token + "/" + f.FilePath)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.cfg.APIBase+"/file/bot"+b.cfg.Token+"/"+f.FilePath, nil)
+	if err != nil {
+		return nil, fmt.Errorf("descarga falló")
+	}
+	resp, err := b.cfg.HTTP.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("descarga falló")
 	}
@@ -68,20 +73,20 @@ func (b *Bot) download(fileID string, declaredSize, max int64) ([]byte, error) {
 
 // handleVoice: validate duration/size first, transcribe cheap, echo
 // what was understood, then the transcript runs the natural flow.
-func (b *Bot) handleVoice(chatID int64, v tgFile) {
+func (b *Bot) handleVoice(ctx context.Context, chatID int64, v tgFile) {
 	note := voice.Note{Filename: "nota.ogg", ContentType: "audio/ogg",
 		DeclaredDuration: time.Duration(v.Duration) * time.Second}
 	if err := voice.Validate(voice.Note{Audio: []byte{1}, DeclaredDuration: note.DeclaredDuration}); err != nil && v.Duration > 0 {
 		b.send(chatID, "🎙️ "+err.Error())
 		return
 	}
-	data, err := b.download(v.FileID, v.FileSize, voice.MaxBytes)
+	data, err := b.download(ctx, v.FileID, v.FileSize, voice.MaxBytes)
 	if err != nil {
 		b.send(chatID, "🎙️ No pude bajar la nota de voz: "+err.Error())
 		return
 	}
 	note.Audio = data
-	rep, err := b.agent.AnswerVoice(context.Background(), fmt.Sprintf("telegram:%d", chatID), note)
+	rep, err := b.agent.AnswerVoice(ctx, fmt.Sprintf("telegram:%d", chatID), note)
 	if err != nil {
 		b.send(chatID, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
 		return
@@ -90,7 +95,7 @@ func (b *Bot) handleVoice(chatID int64, v tgFile) {
 }
 
 // handleDocument: office/PDF files get ficha-first reading at 0 tokens.
-func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
+func (b *Bot) handleDocument(ctx context.Context, chatID int64, d tgFile, caption string) {
 	name := filepath.Base(d.FileName)
 	ext := strings.ToLower(filepath.Ext(name))
 	switch ext {
@@ -102,7 +107,7 @@ func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
 	// 20 MiB is Telegram Bot API's own getFile ceiling, not ours:
 	// anything the platform hands over, Chase reads (streaming
 	// office parser, aggregates over every row).
-	data, err := b.download(d.FileID, d.FileSize, 20<<20)
+	data, err := b.download(ctx, d.FileID, d.FileSize, 20<<20)
 	if err != nil {
 		b.send(chatID, "📄 No pude bajar el archivo: "+err.Error())
 		return
@@ -110,7 +115,7 @@ func (b *Bot) handleDocument(chatID int64, d tgFile, caption string) {
 	// Bytes go straight to the agent (M-318): a temp path in the
 	// chat text was read as a slash command and the content was
 	// lost before the follow-up question.
-	rep, err := b.agent.AnswerDocumentInSession(fmt.Sprintf("telegram:%d", chatID), name, data, caption)
+	rep, err := b.agent.AnswerDocumentInSessionContext(ctx, fmt.Sprintf("telegram:%d", chatID), name, data, caption)
 	if err != nil {
 		b.send(chatID, "📄 No pude leerlo: "+err.Error())
 		return

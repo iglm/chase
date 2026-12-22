@@ -238,6 +238,15 @@ type Options struct {
 	// does not guarantee that order: goroutines race for the
 	// single semaphore slot.
 	Sequential bool
+	// GlobalTimeout bounds the whole Run: when it expires Run
+	// returns with every unfinished job declared as plazo
+	// agotado/cancelada instead of hanging on a job that ignores
+	// its context (auditoría de goroutines 2026-12-20: wg.Wait()
+	// sin plazo global era el cuelgue). Zero = derived from
+	// Timeout × waves (+grace), so Run never waits forever even
+	// when the caller forgets it. The parent ctx still rules:
+	// cancelling it closes the swarm the same declared way.
+	GlobalTimeout time.Duration
 }
 
 func (o Options) normalized() Options {
@@ -262,74 +271,196 @@ func (o Options) normalized() Options {
 // Run executes jobs concurrently with bounded workers and returns
 // one Result per job, in job order. Jobs beyond MaxJobs are not
 // run and come back with an explicit error, never silently dropped.
+//
+// Deadlines really close (Frente A, 2026-12-21): every job runs
+// under a context derived from the caller's ctx with the per-job
+// Timeout, and the whole Run under GlobalTimeout (derived when
+// zero). A job that ignores its context cannot hang Run: at its
+// plazo (or the global one, or parent cancellation) its result is
+// declared plazo agotado/cancelada, Run returns, and the late
+// output is discarded — first write wins under a mutex and the
+// caller receives a snapshot copy, so an orphan finishing later
+// can neither race the caller nor deliver twice. Orphans are
+// bounded by the accepted jobs (MaxJobs) and their context is
+// already cancelled, so cooperative work (model HTTP, tools)
+// stops at once; only code that ignores ctx entirely lingers,
+// counted by that same bound, never unbounded.
 func Run(ctx context.Context, jobs []Job, opts Options) []Result {
 	opts = opts.normalized()
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	results := make([]Result, len(jobs))
-	// runOne executes one accepted job and stamps its result. A
-	// job that blows its plazo and returns nothing usable gets
-	// the deadline as its error, so the cause is plazo, not a
-	// mysterious empty output with a nil error.
-	runOne := func(i int, job Job) {
-		start := time.Now()
-		jctx, cancel := context.WithTimeout(ctx, opts.Timeout)
-		defer cancel()
-		out, err := runSafe(jctx, job)
-		if err == nil && classifyOutput(out) != outOK && jctx.Err() != nil {
-			err = jctx.Err()
-		}
-		results[i].Output = out
-		results[i].Err = err
-		results[i].Duration = time.Since(start)
-	}
-	accept := func(i int, job Job) bool {
+	accepted := 0
+	for i, job := range jobs {
 		results[i] = Result{Index: i, ID: job.ID, Title: job.Title, Role: job.Role}
-		if i >= opts.MaxJobs {
+		switch {
+		case i >= opts.MaxJobs:
 			results[i].Err = fmt.Errorf("fuera del tope de %d trabajos del enjambre; no se ejecutó", opts.MaxJobs)
-			return false
-		}
-		if job.Run == nil {
+		case job.Run == nil:
 			results[i].Err = fmt.Errorf("trabajo sin función que ejecutar")
-			return false
+		default:
+			accepted++
 		}
-		return true
 	}
-	if opts.Sequential {
-		// Declared order, one at a time, inline: job i+1 only
-		// starts after i finished, so a dependent subtask can
-		// read its predecessors' real results.
-		for i, job := range jobs {
-			if !accept(i, job) {
-				continue
-			}
-			if ctx.Err() != nil {
-				results[i].Err = ctx.Err()
-				continue
-			}
-			runOne(i, job)
-		}
+	if accepted == 0 {
 		return results
 	}
-	sem := make(chan struct{}, opts.Workers)
-	var wg sync.WaitGroup
-	for i, job := range jobs {
-		if !accept(i, job) {
-			continue
+	global := opts.GlobalTimeout
+	if global <= 0 {
+		waves := accepted
+		if !opts.Sequential {
+			waves = (accepted + opts.Workers - 1) / opts.Workers
 		}
-		wg.Add(1)
-		go func(i int, job Job) {
-			defer wg.Done()
-			select {
-			case sem <- struct{}{}:
-				defer func() { <-sem }()
-			case <-ctx.Done():
-				results[i].Err = ctx.Err()
-				return
+		global = opts.Timeout*time.Duration(waves) + 5*time.Second
+	}
+	gctx, cancel := context.WithTimeout(ctx, global)
+	defer cancel() // al cerrar, todo huérfano recibe la cancelación
+
+	var mu sync.Mutex
+	done := make([]bool, len(jobs))
+	for i := range jobs {
+		if results[i].Err != nil {
+			done[i] = true
+		}
+	}
+	finished := make(chan struct{}, len(jobs))
+	// finish stamps a result exactly once: a late orphan write
+	// after the declared closure is discarded, never delivered.
+	finish := func(i int, out string, err error, dur time.Duration) {
+		mu.Lock()
+		if done[i] {
+			mu.Unlock()
+			return
+		}
+		done[i] = true
+		results[i].Output = out
+		results[i].Err = err
+		results[i].Duration = dur
+		mu.Unlock()
+		finished <- struct{}{}
+	}
+	// runOne executes one accepted job under its per-job plazo.
+	// The job itself runs in its own goroutine so a job ignoring
+	// ctx still closes declared at the plazo; its late result
+	// lands in a buffered channel nobody reads.
+	runOne := func(i int, job Job) {
+		if err := gctx.Err(); err != nil {
+			finish(i, "", err, 0) // tras el cierre no arranca nada
+			return
+		}
+		start := time.Now()
+		jctx, jcancel := context.WithTimeout(gctx, opts.Timeout)
+		defer jcancel()
+		type outcome struct {
+			out string
+			err error
+		}
+		ch := make(chan outcome, 1)
+		go func() {
+			out, err := runSafe(jctx, job)
+			ch <- outcome{out, err}
+		}()
+		select {
+		case r := <-ch:
+			err := r.err
+			if err == nil && classifyOutput(r.out) != outOK && jctx.Err() != nil {
+				err = jctx.Err()
+			}
+			finish(i, r.out, err, time.Since(start))
+		case <-jctx.Done():
+			finish(i, "", jctx.Err(), time.Since(start))
+		}
+	}
+	pending := accepted
+	if opts.Sequential {
+		// Declared order, one at a time: job i+1 only starts
+		// after i finished, so a dependent subtask can read its
+		// predecessors' real results. If the plazo/cancelación
+		// closes a job, the rest of the chain is declared not
+		// run (its predecessor result does not exist) instead
+		// of running blind.
+		chainBroken := false
+		for i, job := range jobs {
+			mu.Lock()
+			already := done[i]
+			mu.Unlock()
+			if already {
+				continue
+			}
+			if chainBroken || gctx.Err() != nil {
+				err := gctx.Err()
+				if err == nil {
+					err = context.DeadlineExceeded
+				}
+				finish(i, "", fmt.Errorf("no se ejecutó: la cadena dependiente se cerró antes (%w)", err), 0)
+				pending--
+				continue
 			}
 			runOne(i, job)
-		}(i, job)
+			pending--
+			mu.Lock()
+			if results[i].Err != nil && (errors.Is(results[i].Err, context.DeadlineExceeded) || errors.Is(results[i].Err, context.Canceled)) {
+				chainBroken = true
+			}
+			mu.Unlock()
+		}
+	} else {
+		// Bounded worker pool: at most Workers job goroutines
+		// wait/run at once, however many jobs were accepted.
+		idx := make(chan int)
+		workers := opts.Workers
+		if workers > accepted {
+			workers = accepted
+		}
+		for w := 0; w < workers; w++ {
+			go func() {
+				for i := range idx {
+					if gctx.Err() != nil {
+						finish(i, "", gctx.Err(), 0)
+						continue
+					}
+					runOne(i, jobs[i])
+				}
+			}()
+		}
+		go func() {
+			for i := range jobs {
+				mu.Lock()
+				already := done[i]
+				mu.Unlock()
+				if already {
+					continue
+				}
+				select {
+				case idx <- i:
+				case <-gctx.Done():
+					finish(i, "", gctx.Err(), 0)
+				}
+			}
+			close(idx)
+		}()
+		// Collector: wait for every accepted job or the global
+		// plazo, whichever first. wg.Wait() alone was the hang.
+		for pending > 0 {
+			select {
+			case <-finished:
+				pending--
+			case <-gctx.Done():
+				for i := range jobs {
+					finish(i, "", gctx.Err(), 0)
+				}
+				pending = 0
+			}
+		}
+		// Workers exit on their own once idx closes and their
+		// current job closes declared; waiting for them here
+		// would let a ctx-ignoring job hang Run past its plazo.
 	}
-	wg.Wait()
-	return results
+	mu.Lock()
+	out := append([]Result(nil), results...)
+	mu.Unlock()
+	return out
 }
 
 // runSafe isolates panics: a worker that panics reports its panic

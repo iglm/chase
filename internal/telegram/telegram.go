@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
 	"io"
@@ -27,6 +28,7 @@ import (
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/canal"
 	"github.com/iglm/chase/internal/comandos"
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/inbox"
 	"github.com/iglm/chase/internal/reinicio"
@@ -134,22 +136,70 @@ type Bot struct {
 	store  *AccessStore
 	filita *agent.Filita
 	box    *inbox.Store
+	// efectos es el WAL de efectos externos (Frente B): cada
+	// trozo del outbox se asienta antes de enviarse; un error
+	// ambiguo (red/timeout) no se reintenta a ciegas.
+	efectos *efectos.Store
 	// Carriles por chat: chats distintos se atienden en paralelo
 	// con tope global; el mismo chat conserva su orden. Un envío
 	// lento a un chat ya no frena el sondeo de los demás.
-	lanesMu sync.Mutex
-	lanes   map[int64]*sync.Mutex
-	laneSem chan struct{}
-	laneWG  sync.WaitGroup
+	// Backpressure real (P1): el cupo de pendientes se adquiere
+	// ANTES de encolar/lanzar goroutine; saturado, el sondeo se
+	// frena y Telegram guarda los updates, en vez de acumular
+	// goroutines sin cota esperando un semáforo interno.
+	lanesMu     sync.Mutex
+	lanes       map[int64]*lane
+	laneSem     chan struct{} // ejecución simultánea (8)
+	lanePending chan struct{} // pendientes+en curso (64)
+	laneWG      sync.WaitGroup
+	laneCap     int // cupo de pendientes; 0 = 64 (pruebas lo bajan)
+	laneSemCap  int // cupo de ejecución; 0 = 8
+	// Contexto real del Run en curso: api, descargas y voz lo
+	// usan, así cancelar el canal corta el long-poll y los envíos
+	// en vez de esperar el timeout del cliente HTTP.
+	ctxMu  sync.RWMutex
+	runCtx context.Context
+}
+
+// lane es la cola ordenada de un chat. Se poda del mapa cuando
+// se vacía: antes cada chat que alguna vez escribió dejaba su
+// mutex en el mapa para siempre.
+type lane struct {
+	queue   []func()
+	running bool
+}
+
+func (b *Bot) ctx() context.Context {
+	b.ctxMu.RLock()
+	defer b.ctxMu.RUnlock()
+	if b.runCtx != nil {
+		return b.runCtx
+	}
+	return context.Background()
+}
+
+// ctxMision compone el contexto de la misión de la filita (plazo
+// que cancela de verdad, Frente A) con el del canal (Run, Frente
+// C): cualquiera de los dos que se cierre corta el trabajo.
+func (b *Bot) ctxMision(mision context.Context) context.Context {
+	ctx, cancel := context.WithCancel(mision)
+	stop := context.AfterFunc(b.ctx(), cancel)
+	context.AfterFunc(ctx, func() { stop() })
+	return ctx
+}
+
+func (b *Bot) setCtx(ctx context.Context) {
+	b.ctxMu.Lock()
+	b.runCtx = ctx
+	b.ctxMu.Unlock()
 }
 
 func New(cfg Config, a *agent.Agent) *Bot {
 	b := &Bot{
 		cfg: cfg, agent: a,
-		log:     log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
-		store:   &AccessStore{Path: cfg.StorePath},
-		lanes:   map[int64]*sync.Mutex{},
-		laneSem: make(chan struct{}, 8),
+		log:   log.New(os.Stderr, "chase-telegram ", log.LstdFlags),
+		store: &AccessStore{Path: cfg.StorePath},
+		lanes: map[int64]*lane{},
 	}
 	b.openInbox()
 	// Filita tipo persona (Lucas 2026-12-16): una misión larga ya
@@ -161,6 +211,11 @@ func New(cfg Config, a *agent.Agent) *Bot {
 		filitaPath = filepath.Join(filepath.Dir(cfg.OffsetPath), "telegram-filita.json")
 	}
 	b.filita = agent.NewFilita(a, filitaPath, func(chat string, rep agent.Reply) {
+		defer func() {
+			if r := recover(); r != nil {
+				b.log.Printf("panic entregando respuesta a %s: %v", chat, r)
+			}
+		}()
 		id, err := strconv.ParseInt(strings.TrimPrefix(chat, "telegram:"), 10, 64)
 		if err != nil {
 			b.log.Printf("filita: chat inválido %q", chat)
@@ -213,12 +268,33 @@ func (b *Bot) ownerChats(st AccessState) []int64 {
 	return out
 }
 
+// errorTelegram clasifica el fallo para el registro de efectos:
+// definitivo = Telegram rechazó y el mensaje NO salió (4xx);
+// ambiguo = red/timeout/5xx, pudo haber salido y no se reintenta
+// a ciegas.
+type errorTelegram struct {
+	msg        string
+	definitivo bool
+}
+
+func (e *errorTelegram) Error() string { return e.msg }
+
+func esDefinitivo(err error) bool {
+	var et *errorTelegram
+	return err != nil && errors.As(err, &et) && et.definitivo
+}
+
 func (b *Bot) api(method string, payload any) (json.RawMessage, error) {
 	body, _ := json.Marshal(payload)
 	url := b.cfg.APIBase + "/bot" + b.cfg.Token + "/" + method
-	resp, err := b.cfg.HTTP.Post(url, "application/json", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(b.ctx(), http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := b.cfg.HTTP.Do(req)
+	if err != nil {
+		return nil, &errorTelegram{msg: "telegram " + method + ": red caída, desenlace desconocido"}
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
@@ -228,11 +304,14 @@ func (b *Bot) api(method string, payload any) (json.RawMessage, error) {
 		Description string          `json:"description"`
 	}
 	if err := json.Unmarshal(data, &env); err != nil {
-		return nil, fmt.Errorf("telegram %s: respuesta ilegible", method)
+		return nil, &errorTelegram{msg: fmt.Sprintf("telegram %s: respuesta ilegible", method)}
 	}
 	if !env.OK {
 		// Never include the URL: it carries the token.
-		return nil, fmt.Errorf("telegram %s: %d %s", method, resp.StatusCode, env.Description)
+		return nil, &errorTelegram{
+			msg:        fmt.Sprintf("telegram %s: %d %s", method, resp.StatusCode, env.Description),
+			definitivo: resp.StatusCode < 500,
+		}
 	}
 	return env.Result, nil
 }
@@ -486,24 +565,24 @@ func (b *Bot) handle(u update) {
 	_, _ = b.api("sendChatAction", map[string]any{"chat_id": u.Message.Chat.ID, "action": "typing"})
 	if u.Message.Voice != nil {
 		v := *u.Message.Voice
-		b.filita.SubmitJob(fmt.Sprintf("telegram:%d", chatID), "tu nota de voz", func() (agent.Reply, error) {
-			b.handleVoice(chatID, v)
+		b.filita.SubmitJobContext(fmt.Sprintf("telegram:%d", chatID), "tu nota de voz", func(ctx context.Context) (agent.Reply, error) {
+			b.handleVoice(b.ctxMision(ctx), chatID, v)
 			return agent.Reply{}, nil
 		})
 		return
 	}
 	if u.Message.Audio != nil {
 		v := *u.Message.Audio
-		b.filita.SubmitJob(fmt.Sprintf("telegram:%d", chatID), "tu audio", func() (agent.Reply, error) {
-			b.handleVoice(chatID, v)
+		b.filita.SubmitJobContext(fmt.Sprintf("telegram:%d", chatID), "tu audio", func(ctx context.Context) (agent.Reply, error) {
+			b.handleVoice(b.ctxMision(ctx), chatID, v)
 			return agent.Reply{}, nil
 		})
 		return
 	}
 	if u.Message.Document != nil {
 		d, caption := *u.Message.Document, u.Message.Caption
-		b.filita.SubmitJob(fmt.Sprintf("telegram:%d", chatID), "tu documento", func() (agent.Reply, error) {
-			b.handleDocument(chatID, d, caption)
+		b.filita.SubmitJobContext(fmt.Sprintf("telegram:%d", chatID), "tu documento", func(ctx context.Context) (agent.Reply, error) {
+			b.handleDocument(b.ctxMision(ctx), chatID, d, caption)
 			return agent.Reply{}, nil
 		})
 		return
@@ -564,6 +643,10 @@ func (b *Bot) saveOffset(n int64) {
 // Run long-polls until ctx is cancelled. Without a token it refuses
 // to start (fail closed) instead of crash-looping under systemd.
 func (b *Bot) Run(ctx context.Context) error {
+	b.setCtx(ctx)
+	// Run no vuelve hasta que los carriles en curso terminan:
+	// antes el proceso podía salir a mitad de un envío/respuesta.
+	defer b.waitLanes()
 	if role := envfile.TelegramRole(); role != "active" {
 		// Universal wiring: USB/Termux/server copies may share the
 		// cerebro, but only one may poll a bot token. Standby waits
@@ -615,8 +698,17 @@ func (b *Bot) Run(ctx context.Context) error {
 		}
 		for _, u := range updates {
 			// Fase 2: encolar durable en el inbox ANTES de guardar
-			// el offset y de procesar; dedup por update_id.
-			b.processUpdate(u)
+			// el offset y de procesar; dedup por update_id. Si no
+			// quedó aceptado (inbox caído o apagado en curso) el
+			// offset NO avanza: Telegram lo re-entrega.
+			if !b.processUpdate(u) {
+				select {
+				case <-ctx.Done():
+					return nil
+				case <-time.After(backoff):
+				}
+				break
+			}
 			offset = u.UpdateID + 1
 		}
 	}

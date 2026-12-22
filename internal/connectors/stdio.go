@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/gembridge"
 )
 
@@ -137,6 +138,20 @@ func (c *stdioClient) CallTool(ctx context.Context, name string, args map[string
 	if args == nil {
 		args = map[string]any{}
 	}
+	// Frente B: por el registro durable de efectos; lo incierto
+	// va a cuarentena, nunca reintento ciego.
+	argsJSON, _ := json.Marshal(args)
+	return efectos.EjecutarExterno(ctx, efectos.Ficha{
+		ID: efectos.NuevoID("mcp-stdio"), Herramienta: "mcp." + name,
+		Destino: c.entry.ID, Resumen: "herramienta MCP stdio " + name,
+		ArgsHash:         efectos.HashArgs(string(argsJSON)),
+		ManualConfirmado: true, // allowlist/confirmación del dueño
+	}, func(ctx context.Context, _ string) (string, error) {
+		return c.callToolRaw(ctx, name, args)
+	})
+}
+
+func (c *stdioClient) callToolRaw(ctx context.Context, name string, args map[string]any) (string, error) {
 	raw, err := c.call(ctx, "tools/call", map[string]any{"name": name, "arguments": args})
 	if err != nil {
 		return "", err

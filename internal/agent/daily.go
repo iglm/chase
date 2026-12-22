@@ -336,7 +336,7 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 	// Morning summary / agenda (template, 0 tokens).
 	if morningRe.MatchString(trimmed) && !regexp.MustCompile(`(?i)\ben (descargas|documentos|escritorio|la lista|mi carpeta)\b`).MatchString(trimmed) {
 		weather := ""
-		if w, err := a.dailyClient().Weather(context.Background(), a.city()); err == nil {
+		if w, err := a.dailyClient().Weather(a.ctxTurno(), a.city()); err == nil {
 			weather = daily.FormatWeather(w)
 		}
 		var jobs []schedule.Job
@@ -355,21 +355,21 @@ func (a *Agent) dailyAnswer(msg string, sess *session.Session) (Reply, bool) {
 		if i := strings.LastIndex(low, " en "); i >= 0 {
 			city = strings.Trim(strings.TrimSpace(trimmed[i+4:]), " ?¿")
 		}
-		w, err := a.dailyClient().Weather(context.Background(), city)
+		w, err := a.dailyClient().Weather(a.ctxTurno(), city)
 		if err != nil {
 			return det("🌦️ No pude consultar el clima ahora ("+err.Error()+"). Lo demás sigue funcionando a 0 tokens.", "daily")
 		}
 		return det(daily.FormatWeather(w), "daily")
 	}
 	if headlinesRe.MatchString(trimmed) && len(strings.Fields(trimmed)) <= 6 && !regexp.MustCompile(`(?i)^(noticias|titulares) (del|de la|de) \S`).MatchString(trimmed) {
-		res, err := a.dailyClient().FetchHeadlines(context.Background(), 5)
+		res, err := a.dailyClient().FetchHeadlines(a.ctxTurno(), 5)
 		if err != nil || len(res.Headlines) == 0 {
 			return det("📰 No pude traer titulares ahora. Prueba «busca noticias de hoy» y lo busco en la web.", "daily")
 		}
 		return det(daily.FormatHeadlines(res.Headlines), "daily")
 	}
 	if rateRe.MatchString(trimmed) && !regexp.MustCompile(`(?i)^(que es|qué es|por que|por qué)`).MatchString(trimmed) && !strings.Contains(low, "canadiense") && !strings.Contains(low, "en euros") && !regexp.MustCompile(`(?i)\b(historia|coleccionable|de plata|de oro)\b`).MatchString(low) && len(strings.Fields(trimmed)) <= 10 && (strings.Contains(low, "precio") || strings.Contains(low, "trm") || strings.Contains(low, "cuanto") || strings.Contains(low, "hoy") || strings.Contains(low, "vale") || len(strings.Fields(trimmed)) <= 3) {
-		r, err := a.dailyClient().USDToCOP(context.Background())
+		r, err := a.dailyClient().USDToCOP(a.ctxTurno())
 		if err != nil {
 			return det("💵 No pude consultar la TRM ahora. Prueba «busca precio del dólar».", "daily")
 		}
@@ -781,7 +781,7 @@ func (a *Agent) AnswerVoice(ctx context.Context, sessionID string, note voice.No
 	if err != nil {
 		return Reply{Text: "🎙️ " + err.Error() + " Escríbemelo y lo hago igual.", Route: "voice"}, nil
 	}
-	rep, err := a.AnswerInSession(sessionID, text, false)
+	rep, err := a.AnswerInSessionContext(ctx, sessionID, text, false)
 	if err != nil {
 		return rep, err
 	}

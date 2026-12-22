@@ -74,9 +74,10 @@ func (c *Client) Balance() Balance {
 	if c == nil || !c.Available() {
 		return Balance{Supported: false, NoteES: "sin modelo configurado", NoteEN: "no model configured"}
 	}
-	provider := c.Provider
+	snap := c.Snapshot()
+	provider := snap.Provider
 	if provider == "" {
-		if p, ok := ProviderForBase(c.BaseURL); ok {
+		if p, ok := ProviderForBase(snap.BaseURL); ok {
 			provider = p.ID
 		}
 	}
@@ -86,13 +87,13 @@ func (c *Client) Balance() Balance {
 		bal.NoteEN = "balance query disabled (CHASE_STATUS_BALANCE=off)"
 		return bal
 	}
-	if c.HTTP == nil {
+	if c.httpClient() == nil {
 		// Hand-built client (tests): never touch the network.
 		bal.NoteES = "saldo no consultado en este cliente"
 		bal.NoteEN = "balance not queried in this client"
 		return bal
 	}
-	cacheKey := provider + "|" + c.BaseURL + "|" + c.Cheap
+	cacheKey := provider + "|" + snap.BaseURL + "|" + snap.Cheap
 	c.mu.Lock()
 	if c.balCache.key == cacheKey && c.now().Sub(c.balCache.at) < balanceCacheTTL {
 		cached := c.balCache.bal
@@ -110,7 +111,8 @@ func (c *Client) Balance() Balance {
 }
 
 func (c *Client) fetchBalance(provider string, bal Balance) Balance {
-	base := strings.TrimRight(c.BaseURL, "/")
+	snap := c.Snapshot()
+	base := strings.TrimRight(snap.BaseURL, "/")
 	switch provider {
 	case legacyProviderID:
 		var resp struct {
@@ -125,7 +127,7 @@ func (c *Client) fetchBalance(provider string, bal Balance) Balance {
 		}
 		bal.Supported = true
 		bal.RemainingUSD = resp.BalanceUSD
-		if r, ok := resp.ModelRates[c.Cheap]; ok && r.PriceUSDPerMTok > 0 {
+		if r, ok := resp.ModelRates[snap.Cheap]; ok && r.PriceUSDPerMTok > 0 {
 			rate := r.PriceUSDPerMTok
 			bal.RateUSDPerMTok = &rate
 		}
@@ -187,7 +189,7 @@ func (c *Client) fetchBalance(provider string, bal Balance) Balance {
 		bal.NoteES, bal.NoteEN = "saldo de la cuenta DeepSeek", "DeepSeek account balance"
 		return bal
 	case "ollama", "lmstudio", "9router", "omniroute", "litellm", "freellm", "freelm", "llamacpp", "localai", "vllm", "jan", "gpt4all":
-		if isLoopbackBase(c.BaseURL) {
+		if isLoopbackBase(base) {
 			bal.NoteES = "proveedor local en tu equipo: no hay saldo que consultar"
 			bal.NoteEN = "local provider on your machine: no balance to query"
 			return bal
@@ -238,13 +240,14 @@ func (c *Client) getJSON(url string, out any) error {
 	if err != nil {
 		return err
 	}
-	if c.APIKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	_, base, key, _, _ := c.config()
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	for k, v := range headersFor(c.BaseURL) {
+	for k, v := range headersFor(base) {
 		req.Header.Set(k, v)
 	}
-	resp, err := c.HTTP.Do(req)
+	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return fmt.Errorf("sin respuesta del proveedor")
 	}

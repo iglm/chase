@@ -24,6 +24,10 @@ type TypedNode struct {
 	Ruta        Ruta              `json:"ruta,omitempty"`
 	Optional    bool              `json:"optional,omitempty"`
 	Weight      int               `json:"weight,omitempty"`
+	// EfectoExterno/EfectoID: ver Step. Un nodo externo se
+	// registra en internal/efectos antes de despachar.
+	EfectoExterno bool   `json:"efecto_externo,omitempty"`
+	EfectoID      string `json:"efecto_id,omitempty"`
 }
 
 func rutaDeHerramienta(h string, r Ruta) Ruta {
@@ -141,6 +145,7 @@ func nodesToSteps(nodes []TypedNode, startNum int, idToNum map[string]int) []Ste
 			Num: startNum + i, ID: n.ID, Herramienta: n.Herramienta, Args: args,
 			Accion: accion, Ruta: rutaDeHerramienta(n.Herramienta, n.Ruta),
 			Estado: estado, Optional: n.Optional, Weight: n.Weight,
+			EfectoExterno: n.EfectoExterno, EfectoID: n.EfectoID,
 		}
 		for _, d := range n.DependsOn {
 			st.DependeDe = append(st.DependeDe, idToNum[strings.TrimSpace(d)])
@@ -194,39 +199,16 @@ func (s *Store) CreateTyped(objetivo string, nodes []TypedNode, presupuestoToken
 
 // Resume reanuda exacta tras reinicio: los pasos en_curso (corte a
 // mitad de ejecución) vuelven a pendiente y los hechos NO se tocan,
-// así nada ya pagado se repaga. Devuelve el plan y el siguiente paso.
+// así nada ya pagado se repaga. Excepción Frente B: un paso con
+// efecto externo despachado sin confirmar NO vuelve a pendiente
+// (eso sería el reintento ciego que duplica el efecto): queda
+// bloqueado en cuarentena hasta que el registro de efectos o el
+// dueño lo resuelvan. Sin consulta al WAL, todo paso externo
+// en_curso se trata como incierto. Devuelve el plan y el
+// siguiente paso elegible (los dependientes del bloqueado no son
+// elegibles; las ramas independientes sí avanzan).
 func (s *Store) Resume() (Plan, *Step, error) {
-	var out Plan
-	err := s.mutate(func(f *file) error {
-		p := activo(f)
-		if p == nil {
-			return ErrNotFound
-		}
-		for i := range p.Pasos {
-			if p.Pasos[i].Estado == PasoEnCurso {
-				p.transition(&p.Pasos[i], PasoPendiente, "reanudación tras reinicio: paso interrumpido", s.now())
-			}
-		}
-		if p.Estado == PlanBloqueado {
-			// Solo se reactiva si ya no queda ningún paso bloqueado.
-			bloqueado := false
-			for _, st := range p.Pasos {
-				if st.Estado == PasoBloqueado {
-					bloqueado = true
-				}
-			}
-			if !bloqueado {
-				p.Estado = PlanActivo
-			}
-		}
-		p.Actualizado = s.now()
-		out = *p
-		return nil
-	})
-	if err != nil {
-		return Plan{}, nil, err
-	}
-	return out, out.Next(), nil
+	return s.resume(nil)
 }
 
 // ReplanSubgraph replantea localmente el subgrafo fallido: el nodo

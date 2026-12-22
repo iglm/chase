@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/efectos"
+	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/offlinesync"
 )
 
@@ -21,10 +23,14 @@ import (
 // ejecuta el binario; en la APK va por el puente Java (intent
 // RUN_COMMAND oficial de Termux).
 func ClienteReal() Cliente {
+	// WAL de efectos perezoso junto al cerebro (Frente B): el
+	// primer SMS/llamada lo abre; construir el cliente no toca
+	// disco. CHASE_EFECTOS_DIR manda si está.
+	holder := &efectosHolder{dir: efectos.DirPorDefecto(envfile.DefaultCerebro())}
 	if PuenteAPKURL() != "" && !EnTermux() {
-		return Cliente{Runner: RunnerPuenteAPK{}}
+		return Cliente{Runner: RunnerPuenteAPK{}, holder: holder}
 	}
-	return Cliente{Runner: RunnerExec{}}
+	return Cliente{Runner: RunnerExec{}, holder: holder}
 }
 
 func (c Cliente) Foto(ctx context.Context, camara int, ruta string) error {

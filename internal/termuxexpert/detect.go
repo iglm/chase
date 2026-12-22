@@ -1,12 +1,15 @@
 package termuxexpert
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/procgroup"
 )
 
 // ParseMeminfoRAMGB extracts physical RAM (rounded GB) from
@@ -68,21 +71,18 @@ func getprop(key string) string {
 	if err != nil {
 		return ""
 	}
-	done := make(chan string, 1)
-	go func() {
-		out, err := exec.Command(path, key).Output()
-		if err != nil {
-			done <- ""
-			return
-		}
-		done <- strings.TrimSpace(string(out))
-	}()
-	select {
-	case v := <-done:
-		return v
-	case <-time.After(2 * time.Second):
+	// Antes: goroutine abandonada al vencer los 2s y getprop
+	// colgado seguía vivo. Ahora el plazo cancela de verdad y
+	// mata el grupo entero.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, key)
+	procgroup.Configurar(cmd)
+	out, err := cmd.Output()
+	if err != nil {
 		return ""
 	}
+	return strings.TrimSpace(string(out))
 }
 
 // InTermux reports whether Chase is running inside Termux.

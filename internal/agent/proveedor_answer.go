@@ -20,7 +20,6 @@ package agent
 // tarea ni pide pegar la clave aquí.
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -176,7 +175,7 @@ func (a *Agent) pendingChoiceAnswer(trim, plain string) (Reply, bool) {
 	}
 	provider := ""
 	if a.Client != nil {
-		provider = model.ProviderName(a.Client.BaseURL)
+		provider = model.ProviderName(a.Client.Snapshot().BaseURL)
 	}
 	if strings.HasPrefix(p.Kind, "aux:") && !strong {
 		if class, ok := model.ParseAuxClass(strings.TrimPrefix(p.Kind, "aux:")); ok {
@@ -298,9 +297,9 @@ func (a *Agent) providerStatusText() string {
 		return "Ahora mismo no tengo API activa 🐶. Dime «cambia de proveedor» y te muestro opciones numeradas con cuáles ya tienen clave configurada; lo local sigue a 0 tokens mientras tanto."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Proveedor activo: %s\nModelo diario: %s", a.Client.CurrentProviderName(), a.Client.Cheap)
-	if a.Client.Strong != "" {
-		fmt.Fprintf(&b, "\nModelo fuerte: %s", a.Client.Strong)
+	fmt.Fprintf(&b, "Proveedor activo: %s\nModelo diario: %s", a.Client.CurrentProviderName(), a.Client.Snapshot().Cheap)
+	if a.Client.Snapshot().Strong != "" {
+		fmt.Fprintf(&b, "\nModelo fuerte: %s", a.Client.Snapshot().Strong)
 	}
 	if chain := a.Client.ChainNames(); len(chain) > 1 {
 		fmt.Fprintf(&b, "\nRespaldo automático si falla: %s", strings.Join(chain[1:], " → "))
@@ -364,14 +363,14 @@ func (a *Agent) applyProviderByID(id string) string {
 		return "Elegiste " + preset.Name + " 🐶. Falta su clave API (" + reason + ").\n" +
 			"No la pegues aquí en el chat. Ponla así, en tu equipo: corre «chase setup», elige " + preset.Name + " y pégala ahí donde no se ve; queda guardada en tu chase.env como " + preset.KeyEnv + ".\n" +
 			"Modelo que usaré por defecto: " + preset.DefaultCheap + " (luego «cambia de modelo» si quieres otro).\n" +
-			"Cuando la pongas, dime /provider, responde el número de " + preset.Name + " y cambio en vivo sin reiniciar. Mientras tanto sigues en " + a.Client.CurrentProviderName() + " (" + a.Client.Cheap + ")."
+			"Cuando la pongas, dime /provider, responde el número de " + preset.Name + " y cambio en vivo sin reiniciar. Mientras tanto sigues en " + a.Client.CurrentProviderName() + " (" + a.Client.Snapshot().Cheap + ")."
 	}
 	path := envfile.LoadedPath()
 	persist := []struct{ k, v string }{
 		{"CHASE_PROVIDER", preset.ID},
-		{"CHASE_API_BASE", a.Client.BaseURL},
-		{"CHASE_MODEL_CHEAP", a.Client.Cheap},
-		{"CHASE_MODEL_STRONG", a.Client.Strong},
+		{"CHASE_API_BASE", a.Client.Snapshot().BaseURL},
+		{"CHASE_MODEL_CHEAP", a.Client.Snapshot().Cheap},
+		{"CHASE_MODEL_STRONG", a.Client.Snapshot().Strong},
 	}
 	var persistErr error
 	for _, kv := range persist {
@@ -380,9 +379,9 @@ func (a *Agent) applyProviderByID(id string) string {
 			persistErr = err
 		}
 	}
-	text := fmt.Sprintf("Listo ✅ Ahora trabajo con %s, modelo diario %s", preset.Name, a.Client.Cheap)
-	if a.Client.Strong != "" {
-		text += ", fuerte " + a.Client.Strong
+	text := fmt.Sprintf("Listo ✅ Ahora trabajo con %s, modelo diario %s", preset.Name, a.Client.Snapshot().Cheap)
+	if a.Client.Snapshot().Strong != "" {
+		text += ", fuerte " + a.Client.Snapshot().Strong
 	}
 	text += ", activo desde ya sin reiniciar"
 	if persistErr != nil {
@@ -400,13 +399,13 @@ func (a *Agent) testProviderText() string {
 	if a.Client == nil || !a.Client.Available() {
 		return "No hay proveedor activo para probar 🐶. Dime «cambia de proveedor» y elige uno listo."
 	}
-	n, err := a.Client.TestConnection(context.Background())
+	n, err := a.Client.TestConnection(a.ctxTurno())
 	if err != nil {
 		return fmt.Sprintf("❌ %s (%s) no respondió la prueba: %s\nDime «cambia de proveedor» y responde el número de otro listo; tu mensaje no se pierde, lo local sigue a 0 tokens.",
-			a.Client.CurrentProviderName(), a.Client.Cheap, err.Error())
+			a.Client.CurrentProviderName(), a.Client.Snapshot().Cheap, err.Error())
 	}
 	return fmt.Sprintf("✅ Conexión buena con %s: catálogo vivo con %d modelos, diario %s (prueba a 0 tokens).",
-		a.Client.CurrentProviderName(), n, a.Client.Cheap)
+		a.Client.CurrentProviderName(), n, a.Client.Snapshot().Cheap)
 }
 
 // --- Superficie para el desktop (selector visible) ---
@@ -442,8 +441,8 @@ func (a *Agent) ProviderState() ProviderState {
 	}
 	last := a.Client.LastSnapshot()
 	st := ProviderState{
-		Provider: a.Client.CurrentProviderName(), ProviderID: a.Client.Provider,
-		ModelDaily: a.Client.Cheap, ModelStrong: a.Client.Strong,
+		Provider: a.Client.CurrentProviderName(), ProviderID: a.Client.Snapshot().Provider,
+		ModelDaily: a.Client.Snapshot().Cheap, ModelStrong: a.Client.Snapshot().Strong,
 		LastUsed: last.Used, LastFallback: last.Fallback,
 		Chain: a.Client.ChainNames(),
 	}
@@ -466,7 +465,7 @@ func (a *Agent) SwitchModel(id string, strong bool) string {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
 	}
-	return a.applyModel(id, strong, model.ProviderName(a.Client.BaseURL))
+	return a.applyModel(id, strong, model.ProviderName(a.Client.Snapshot().BaseURL))
 }
 
 // TestProvider probes the active connection from the desktop.
@@ -478,7 +477,7 @@ func (a *Agent) ListProviderModels() ([]string, error) {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
 	}
-	models, err := a.Client.ListModels(context.Background())
+	models, err := a.Client.ListModels(a.ctxTurno())
 	if err != nil {
 		return nil, err
 	}

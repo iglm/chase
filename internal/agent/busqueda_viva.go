@@ -108,7 +108,7 @@ func (a *Agent) busquedaVivaAnswer(msg string) (Reply, bool) {
 		intentos := []web.SearchAttempt{{Provider: "caché negativa", Query: query, Results: 0}}
 		return Reply{Text: "Busqué en vivo hace poco «" + query + "» y no hubo resultados verificables; ese «no sé» cuesta 0 tokens y no te invento el dato. Lo reintento cuando pase la espera o cambies la consulta." + registroRuta(intentos), Route: "web"}, true
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), 25*time.Second)
 	defer cancel()
 	res, provider, intentos, err := a.webClient().SearchWithAttempts(ctx, query)
 	// Reformulación una sola vez si la primera búsqueda vino
@@ -543,7 +543,7 @@ func celdaTabla(s string, maxRunes int) string {
 }
 
 func (a *Agent) webStatusLive() Reply {
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), 25*time.Second)
 	defer cancel()
 	res, provider, intentos, err := a.webClient().SearchWithAttempts(ctx, "cafe Colombia hoy")
 	if err == nil && len(res) > 0 {

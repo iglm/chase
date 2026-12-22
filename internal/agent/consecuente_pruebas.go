@@ -398,7 +398,7 @@ func (a *Agent) corredorPruebasAnswer(msg string) (Reply, bool) {
 	if orden.workspace != "" {
 		wsMsg = "workspace " + orden.workspace
 	}
-	root, source, werr := gitLocalWorkspace(wsMsg)
+	root, source, werr := gitLocalWorkspace(a.ctxTurno(), wsMsg)
 	if werr != nil {
 		return Reply{Text: "🐶 No corrí nada: " + werr.Error() + ". El corredor requiere un workspace repo dado y válido.",
 			Route: "pruebas"}, true
@@ -419,7 +419,7 @@ func (a *Agent) corredorPruebasAnswer(msg string) (Reply, bool) {
 			orden.argv[0], orden.display, root), Route: "pruebas"}, true
 	}
 	timeout := corredorTimeout()
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), timeout)
 	defer cancel()
 	c := exec.CommandContext(ctx, bin, orden.argv[1:]...)
 	c.WaitDelay = 5 * time.Second // un nieto con el pipe abierto no cuelga el turno

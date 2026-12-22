@@ -28,16 +28,17 @@ const ProbeToken = "OK-CHASE"
 func (c *Client) ProbeModel(id string, timeout time.Duration) ProbeResult {
 	start := time.Now()
 	res := ProbeResult{Model: id}
-	if c == nil || c.BaseURL == "" || strings.TrimSpace(id) == "" {
+	_, base, key, cheap, strong := c.config()
+	if c == nil || base == "" || strings.TrimSpace(id) == "" {
 		res.Reason = "sin API o sin modelo"
 		return res
 	}
 	if timeout <= 0 {
 		timeout = 20 * time.Second
 	}
-	clone := &Client{BaseURL: c.BaseURL, APIKey: c.APIKey, Cheap: c.Cheap, Strong: c.Strong,
+	clone := &Client{BaseURL: base, APIKey: key, Cheap: cheap, Strong: strong,
 		HTTP: &http.Client{Timeout: timeout}}
-	ep := Endpoint{BaseURL: c.BaseURL, Model: id, APIKey: c.APIKey}
+	ep := Endpoint{BaseURL: base, Model: id, APIKey: key}
 	answer, in, out, err := clone.askOne(context.Background(), ep,
 		"Eres una prueba de compatibilidad. Responde solo el token exacto que te pidan, sin explicación.",
 		"Responde solo: "+ProbeToken, 16, "low")

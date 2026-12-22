@@ -323,11 +323,7 @@ func (a *Agent) doInstallLocalModel() string {
 	if a.Client == nil {
 		a.Client = model.FromEnv()
 	}
-	a.Client.Provider = "llamacpp"
-	a.Client.BaseURL = baseURL
-	a.Client.APIKey = ""
-	a.Client.Cheap = m.ID
-	a.Client.Strong = ""
+	a.Client.ApplyLocalEngine("llamacpp", baseURL, m.ID) // dueño único: un solo movimiento con llave
 	a.wireRouterInfo()
 	if persistErr != nil {
 		return fmt.Sprintf("Listo y probado 🐶: ya trabajo con %s en este equipo, sin instalar nada tú. Solo no pude guardarlo en %s (%v): al reiniciar volvería tu API.", m.Name, path, persistErr)
@@ -364,8 +360,6 @@ func (a *Agent) doInstallOfflineReserve() string {
 		_ = os.Setenv(k, v)
 		_ = envfile.Set(path, k, v)
 	}
-	if a.Client != nil {
-		a.Client.Fallbacks = append(a.Client.Fallbacks, model.Endpoint{BaseURL: baseURL, Model: m.ID, Offline: true})
-	}
+	a.Client.AddOfflineFallback(baseURL, m.ID) // nil-safe, con llave y sin duplicar
 	return fmt.Sprintf("Listo y probado 🐶: %s quedó como reserva offline. Con internet uso tu API de siempre; en campo sin señal sigo respondiendo con el modelo local, sin instalar nada tú y sin costo por uso.\n%s", m.Name, a.offlineManifestText(dst))
 }

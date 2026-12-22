@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/campohibrido"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/graph"
 	langpkg "github.com/iglm/chase/internal/lang"
@@ -79,7 +80,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -111,7 +112,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -345,6 +346,12 @@ func main() {
 	// Load chase.env automatically: a Windows/desktop user must
 	// never source env files by hand.
 	envfile.LoadDefault()
+	// Registro durable de efectos (Frente B): junto al cerebro
+	// salvo que el dueño fije CHASE_EFECTOS_DIR. Las rutas de
+	// salida cableadas (conectores MCP/CLI) lo abren por ahí.
+	if os.Getenv("CHASE_EFECTOS_DIR") == "" {
+		_ = os.Setenv("CHASE_EFECTOS_DIR", efectos.DirPorDefecto(envfile.DefaultCerebro()))
+	}
 	if termuxexpert.InTermux() {
 		home, _ := os.UserHomeDir()
 		if asegurarPuenteTermux(home) {
@@ -395,7 +402,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "approvals", "aprobaciones", "efectos", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -467,6 +474,75 @@ func main() {
 			fmt.Printf("prune seguro: %d terminal(es) vieja(s) borrada(s); pendientes intactas\n", n)
 		default:
 			fmt.Fprintln(os.Stderr, "uso: chase approvals list|approve|reject|inspect <id>|prune")
+			os.Exit(2)
+		}
+		return
+	}
+	if mode == "efectos" {
+		// chase efectos list|cuarentena|resolver <id> confirmado|ausente --confirmo "RESOLVER <id> CONFIRMADO|AUSENTE"|poda
+		ef, err := efectos.Open(efectos.DirPorDefecto(envfile.DefaultCerebro()), efectos.Options{})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		args := os.Args[1:]
+		cmd := "cuarentena"
+		if len(args) > 0 {
+			cmd = args[0]
+		}
+		switch cmd {
+		case "list", "lista":
+			todos, err := ef.List()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			if len(todos) == 0 {
+				fmt.Println("Sin efectos externos registrados todavía 🐶.")
+			}
+			for _, e := range todos {
+				fmt.Printf("%s [%s] %s → %s (intentos %d) %s\n", e.ID, e.Estado, e.Herramienta, e.Destino, e.Intentos, e.Evidencia)
+			}
+		case "cuarentena", "quarantine":
+			lista, err := ef.Cuarentena()
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(efectos.TextoCuarentena(lista))
+			if bloqueados, err := ef.BloqueadosPor(); err == nil && len(bloqueados) > 0 {
+				for raiz, deps := range bloqueados {
+					fmt.Printf("  %s bloquea a: %s\n", raiz, strings.Join(deps, ", "))
+				}
+			}
+		case "resolver", "resolve":
+			// resolver <id> confirmado|ausente --confirmo "RESOLVER <id> CONFIRMADO|AUSENTE"
+			if len(args) < 3 {
+				fmt.Fprintln(os.Stderr, "uso: chase efectos resolver <id> confirmado|ausente --confirmo \"RESOLVER <id> CONFIRMADO|AUSENTE\"")
+				os.Exit(2)
+			}
+			confirmado := args[2] == "confirmado" || args[2] == "confirmed"
+			frase := ""
+			for i := 3; i+1 < len(args); i++ {
+				if args[i] == "--confirmo" {
+					frase = args[i+1]
+				}
+			}
+			e, err := ef.ResolverManual(args[1], confirmado, frase)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Printf("%s -> %s 🐶\n", e.ID, e.Estado)
+		case "poda", "prune":
+			n, err := ef.Prune(time.Now().Add(-30 * 24 * time.Hour))
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Printf("poda segura: %d terminal(es) vieja(s) borrada(s); inciertos y cuarentena intactos\n", n)
+		default:
+			fmt.Fprintln(os.Stderr, "uso: chase efectos list|cuarentena|resolver <id> confirmado|ausente --confirmo \"RESOLVER <id> CONFIRMADO|AUSENTE\"|poda")
 			os.Exit(2)
 		}
 		return
@@ -846,7 +922,11 @@ func main() {
 		if err != nil {
 			return desktop.StartAgentAPI(a, token, addr)
 		}
-		cmd := exec.Command(exe, "api", "-cerebro", *cerebro, "-ledger", *ledgerPath)
+		// Desprendido a propósito: debe sobrevivir a este proceso,
+		// así que su contexto nunca se cancela (cancelarlo mataría
+		// la API que Lucas acaba de pedir). Grupo propio vía
+		// detachProcess; el sondeo evita duplicados.
+		cmd := exec.CommandContext(context.Background(), exe, "api", "-cerebro", *cerebro, "-ledger", *ledgerPath)
 		cmd.Env = append(os.Environ(),
 			"CHASE_AGENT_API_TOKEN="+token, "CHASE_API_ADDR="+addr)
 		detachProcess(cmd)

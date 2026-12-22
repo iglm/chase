@@ -106,21 +106,30 @@ type Agent struct {
 	pendingOffline    bool   // oferta de reserva offline esperando sí/no (M-315)
 	localEngineStop   func() // motor local propio arrancado desde el chat
 	turnDepth         int
-	swarmDepth        int                // >0 inside a subagent: no nested swarm
-	reasoningPref     *bool              // visible-thoughts toggle, nil = persisted/default
-	lastVerifyFailed  bool               // señal de escalación: el verificador rechazó el turno previo
-	auditMu           *sync.Mutex        // puntero: CloneForParallelChat comparte la cadena
-	auditChain        *audit.Chain       // cadena SHA-256 perezosa junto al ledger
-	reserva           *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
-	docsFilita        *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
-	reservaBloqueada  bool
-	modeloFalloLocal  bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
-	qualityRetry      bool // puerta de calidad ya reencaminó este turno una vez
-	currentSession    *session.Session
-	prefijoCache      *prefijoHolder   // cosecha jcode: prefijo estable entre turnos
-	actividad         *actividadHolder // actividad/idle compartida por clones (ram.go)
-	pendingThoughts   []string         // líneas para el bloque Pensamientos de este turno
-	pendingFiles      []ReplyFile      // archivos generados en el turno (Excel real) para adjuntar
+	// turnCtx is the current turn's context (Frente A,
+	// 2026-12-21): set by AnswerContext/AnswerInSessionContext
+	// (the filita passes its mission plazo here), inherited by
+	// in-turn recursion, cleared on clones. Model calls, tools,
+	// swarm and filita derive from it via ctxTurno(), so a
+	// deadline/cancellation really stops the work instead of
+	// only stopping the wait. Per-clone state: never shared.
+	turnCtx          context.Context
+	paraleloDepth    int                // >0 inside herramienta paralelo: no nested fan-out
+	swarmDepth       int                // >0 inside a subagent: no nested swarm
+	reasoningPref    *bool              // visible-thoughts toggle, nil = persisted/default
+	lastVerifyFailed bool               // señal de escalación: el verificador rechazó el turno previo
+	auditMu          *sync.Mutex        // puntero: CloneForParallelChat comparte la cadena
+	auditChain       *audit.Chain       // cadena SHA-256 perezosa junto al ledger
+	reserva          *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
+	docsFilita       *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
+	reservaBloqueada bool
+	modeloFalloLocal bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
+	qualityRetry     bool // puerta de calidad ya reencaminó este turno una vez
+	currentSession   *session.Session
+	prefijoCache     *prefijoHolder   // cosecha jcode: prefijo estable entre turnos
+	actividad        *actividadHolder // actividad/idle compartida por clones (ram.go)
+	pendingThoughts  []string         // líneas para el bloque Pensamientos de este turno
+	pendingFiles     []ReplyFile      // archivos generados en el turno (Excel real) para adjuntar
 	// StartAgentAPI arranca la API OpenAI-compatible (/api) si no
 	// corre; lo cablea cmd/chase (desktop importa agent, no al
 	// revés). already=true si ya respondía en esa dirección.
@@ -131,8 +140,21 @@ type Agent struct {
 // API, Chase intenta un modelo local en loopback antes de degradar.
 // Variable para que los tests no sondeen puertos reales. Nunca
 // descarga nada: eso sigue necesitando la orden «descárgalo».
-var fieldAnswerFunc = func(msg string) localmodel.FieldReply {
-	return localmodel.FieldManager{}.Answer(context.Background(), msg)
+var fieldAnswerFunc = func(ctx context.Context, msg string) localmodel.FieldReply {
+	return localmodel.FieldManager{}.Answer(ctx, msg)
+}
+
+// ctxTurno returns the current turn's context, or Background
+// outside a turn (construction, status probes). It is the ONE
+// place in internal/agent where Background is born for turn work:
+// everything else derives from the turn so deadlines cancel for
+// real (auditoría de goroutines 2026-12-20: 46 Background sueltos
+// hacían que los plazos solo dejaran de esperar).
+func (a *Agent) ctxTurno() context.Context {
+	if a != nil && a.turnCtx != nil {
+		return a.turnCtx
+	}
+	return context.Background()
 }
 
 // appendAudit encadena un cierre de turno o herramienta. Un fallo
@@ -199,7 +221,7 @@ func New(cerebro, ledgerPath string) (*Agent, error) {
 	if a.Client != nil {
 		// Motor local perezoso (0.38): arranca en la primera
 		// llamada real al modelo, no residente desde el boot.
-		a.Client.EnsureLocal = a.ensureLocalEngines
+		a.Client.SetEnsureLocal(a.ensureLocalEngines)
 	}
 	// Pack de skills de la casa + cosecha google/skills (25): se
 	// instala sin pisar ediciones del dueño y luego se carga.
@@ -240,19 +262,20 @@ type Reply struct {
 // providerName names the configured provider from its base URL host,
 // without ever exposing the key.
 func (a *Agent) providerName() string {
-	if a.Client == nil || a.Client.BaseURL == "" {
+	snap := a.Client.Snapshot() // dueño único: sin lectura desgarrada
+	if a.Client == nil || snap.BaseURL == "" {
 		return ""
 	}
-	if model.IsLegacyBase(a.Client.BaseURL) {
-		return model.ProviderName(a.Client.BaseURL)
+	if model.IsLegacyBase(snap.BaseURL) {
+		return model.ProviderName(snap.BaseURL)
 	}
-	if a.Client.Provider != "" {
-		if preset, ok := model.ProviderByID(a.Client.Provider); ok {
+	if snap.Provider != "" {
+		if preset, ok := model.ProviderByID(snap.Provider); ok {
 			name := preset.Name
 			if i := strings.Index(name, " ("); i >= 0 {
 				name = name[:i]
 			}
-			host := a.Client.BaseURL
+			host := snap.BaseURL
 			if u, err := url.Parse(host); err == nil && u.Host != "" {
 				host = u.Host
 			}
@@ -262,7 +285,7 @@ func (a *Agent) providerName() string {
 			return name
 		}
 	}
-	return model.ProviderName(a.Client.BaseURL)
+	return model.ProviderName(snap.BaseURL)
 }
 
 // identityLine is the one truthful identity/model sentence, shared
@@ -278,6 +301,7 @@ func (a *Agent) identityLine(lang string) string {
 			"Ahora mismo no tengo modelo configurado, así que respondo determinista y desde la memoria, con 0 tokens. " +
 			"Con `chase setup` me conectas una API (OpenRouter recomendado, u otra plataforma oficial/local)."
 	}
+	snap := a.Client.Snapshot()
 	strong := ""
 	if names := a.Client.ChainNames(); len(names) > 1 {
 		if lang != "" && lang != "es" {
@@ -286,23 +310,23 @@ func (a *Agent) identityLine(lang string) string {
 			strong += ", cadena de respaldo automática: " + strings.Join(names[1:], " → ")
 		}
 	}
-	if a.Client.Strong != "" {
+	if snap.Strong != "" {
 		if lang != "" && lang != "es" {
-			strong = fmt.Sprintf(", strong tier %s only when asked", a.Client.Strong)
+			strong = fmt.Sprintf(", strong tier %s only when asked", snap.Strong)
 		} else {
-			strong = fmt.Sprintf(", nivel fuerte %s solo si se pide", a.Client.Strong)
+			strong = fmt.Sprintf(", nivel fuerte %s solo si se pide", snap.Strong)
 		}
 	}
 	if lang != "" && lang != "es" {
 		return fmt.Sprintf("I'm Chase 🐶, a lightweight Go agent with cerebro memory and a hard token budget. "+
 			"For open questions I use %s via %s%s.",
-			a.Client.Cheap, a.providerName(), strong)
+			snap.Cheap, a.providerName(), strong)
 	}
 	return fmt.Sprintf("Soy Chase 🐶, un agente liviano en Go con memoria cerebro y presupuesto cerrado de tokens. "+
 		"Para preguntas abiertas uso %s vía %s%s. "+
 		"Si me piden un modelo local, lo hago yo: miro la RAM, recomiendo el probado y, si el dueño ordena, descargo el modelo y mi propio motor y cambio en vivo; nunca mando a instalar Ollama ni runtimes externos. "+
 		"Sí navego internet, sí uso este equipo con manos locales seguras (leer tus carpetas; escribir/abrir/ejecutar con tu confirmación; nunca borro ni toco claves) y no necesitas comandos: dime «lista archivos en Descargas», «busca quién es…» o «recuérdame mañana a las 7…» y yo ejecuto.",
-		a.Client.Cheap, a.providerName(), strong)
+		snap.Cheap, a.providerName(), strong)
 }
 
 // identityLineShort is the one-line identity that rides every model
@@ -313,7 +337,7 @@ func (a *Agent) identityLineShort() string {
 	if a.Client == nil || !a.Client.Available() {
 		return "Soy Chase, agente liviano en Go; sin modelo configurado respondo determinista y desde la memoria."
 	}
-	return fmt.Sprintf("Soy Chase, el agente de %s, tu dueño y quien te habla; agente liviano en Go con memoria cerebro y presupuesto cerrado; en preguntas abiertas uso %s vía %s. Nunca digas que no tienes contexto sobre tu dueño ni que no tienes herramientas o memoria.", ownerName(), a.Client.Cheap, a.providerName())
+	return fmt.Sprintf("Soy Chase, el agente de %s, tu dueño y quien te habla; agente liviano en Go con memoria cerebro y presupuesto cerrado; en preguntas abiertas uso %s vía %s. Nunca digas que no tienes contexto sobre tu dueño ni que no tienes herramientas o memoria.", ownerName(), a.Client.Snapshot().Cheap, a.providerName())
 }
 
 // routerHijackGuard (audit M6): identity/model/status phrases inside
@@ -375,13 +399,42 @@ type modelCallResult struct {
 // sin goroutine ni cobro huérfanos en segundo plano. La llamada
 // sigue siendo una sola: jamás modelos en paralelo por impaciencia.
 func boundedModelCall(timeout time.Duration, fn func(ctx context.Context) (string, int, int, error)) (string, int, int, error) {
-	if timeout <= 0 {
-		return fn(context.Background())
+	return boundedModelCallCtx(nil, timeout, fn)
+}
+
+// boundedModelCallCtx is boundedModelCall with the turn's parent
+// context (Frente A, 2026-12-21): cancelling the turn (filita
+// plazo, channel shutdown) cancels the model call for real, a
+// panic inside fn is recovered as a declared error instead of
+// killing the process from a goroutine, and timeout<=0 falls
+// back to the default turn plazo (turnTimeout: 90s unless the
+// owner configured otherwise) instead of waiting forever. If the
+// parent is already cancelled the model is not called at all —
+// after a declared closure nothing spends tokens. A late result
+// lands in a buffered channel and is discarded.
+func boundedModelCallCtx(parent context.Context, timeout time.Duration, fn func(ctx context.Context) (string, int, int, error)) (string, int, int, error) {
+	if parent == nil {
+		parent = context.Background()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	if err := parent.Err(); err != nil {
+		return "", 0, 0, fmt.Errorf("turno ya cerrado (%w): no llamo al modelo tras el cierre declarado", err)
+	}
+	if timeout <= 0 {
+		timeout = turnTimeout()
+	}
+	ctx := parent
+	cancel := context.CancelFunc(func() {})
+	if timeout > 0 {
+		ctx, cancel = context.WithTimeout(parent, timeout)
+	}
 	defer cancel()
 	ch := make(chan modelCallResult, 1)
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				ch <- modelCallResult{err: fmt.Errorf("fallo interno recuperado en la llamada al modelo: %v", r)}
+			}
+		}()
 		ans, in, out, err := fn(ctx)
 		ch <- modelCallResult{ans, in, out, err}
 	}()
@@ -389,6 +442,9 @@ func boundedModelCall(timeout time.Duration, fn func(ctx context.Context) (strin
 	case r := <-ch:
 		return r.answer, r.inTok, r.outTok, r.err
 	case <-ctx.Done():
+		if parent.Err() != nil {
+			return "", 0, 0, fmt.Errorf("turno cancelado (%w): la llamada al modelo se cortó con el cierre", parent.Err())
+		}
 		return "", 0, 0, fmt.Errorf("plazo del turno vencido (%s): el proveedor no respondió a tiempo; lo local sigue a 0 tokens", timeout)
 	}
 }
@@ -470,7 +526,7 @@ func (a *Agent) bridgeAnswer(rest string) (Reply, bool) {
 			"GemBridge no está configurado (CHASE_GEMBRIDGE_URL); sigo en local, sin depender del servidor."+
 				" / GemBridge is not configured; answering locally."), true
 	}
-	ctx := context.Background()
+	ctx := a.ctxTurno()
 	if rest == "" || rest == "estado" || rest == "status" ||
 		rest == "herramientas" || rest == "tools" {
 		tools, err := a.Bridge.ListTools(ctx)
@@ -711,6 +767,8 @@ func (a *Agent) CloneForParallelChat() *Agent {
 	a.gestionStore()
 	cp := *a
 	cp.turnDepth = 0
+	cp.turnCtx = nil // cada chat/misión pone el suyo; nunca hereda el plazo ajeno
+	cp.paraleloDepth = 0
 	cp.confirmedOnce = false
 	// Identidad y ofertas son del chat que las armó: un clon nunca
 	// hereda el principal+canal+sesión ni el «descárgalo»/«sí» que
@@ -731,13 +789,29 @@ func (a *Agent) CloneForParallelChat() *Agent {
 
 // Answer runs the full flow for one message, no thread (CLI/cron).
 func (a *Agent) Answer(msg string, strong bool) (Reply, error) {
-	return a.answer(msg, strong, nil)
+	return a.AnswerContext(nil, msg, strong)
+}
+
+// AnswerContext is Answer with the caller's context as the turn
+// context: cancelling it (filita plazo, channel shutdown, swarm
+// deadline) propagates to model calls, tools and subagents for
+// real. A nil ctx inherits the in-flight turn context when
+// recursing, or Background at the top level.
+func (a *Agent) AnswerContext(ctx context.Context, msg string, strong bool) (Reply, error) {
+	return a.answerCtx(ctx, msg, strong, nil)
 }
 
 // AnswerInSession runs the flow inside one chat's short thread:
 // references resolve, the model sees the compact context, and the
 // exchange is recorded (compacted deterministically, 0 tokens).
 func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, error) {
+	return a.AnswerInSessionContext(nil, sessionID, msg, strong)
+}
+
+// AnswerInSessionContext is AnswerInSession with the turn context
+// (the filita mission plazo travels here). Same nil rule as
+// AnswerContext.
+func (a *Agent) AnswerInSessionContext(ctx context.Context, sessionID, msg string, strong bool) (Reply, error) {
 	a.ensureShared()
 	low := strings.ToLower(strings.TrimSpace(msg))
 	switch low {
@@ -750,7 +824,7 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 		return Reply{Text: a.Sessions.Get(sessionID).Describe(), Route: "deterministic", Origin: origenSistema}, nil
 	}
 	sess := a.Sessions.Get(sessionID)
-	rep, err := a.answerChat(msg, strong, sess, sessionID)
+	rep, err := a.answerChatCtx(ctx, msg, strong, sess, sessionID)
 	if err == nil && rep.Text != "" {
 		recorded := stripReasoning(rep.Text)
 		if rep.Route == "api-connect" {
@@ -769,7 +843,11 @@ func (a *Agent) AnswerInSession(sessionID, msg string, strong bool) (Reply, erro
 }
 
 func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, error) {
-	return a.answerChat(msg, strong, sess, "")
+	return a.answerCtx(nil, msg, strong, sess)
+}
+
+func (a *Agent) answerCtx(ctx context.Context, msg string, strong bool, sess *session.Session) (Reply, error) {
+	return a.answerChatCtx(ctx, msg, strong, sess, "")
 }
 
 // answerChat is the single funnel every answered turn passes
@@ -778,6 +856,24 @@ func (a *Agent) answer(msg string, strong bool, sess *session.Session) (Reply, e
 // confirmed-permission recursion (answerConfirmed -> Answer) from
 // counting one user turn twice.
 func (a *Agent) answerChat(msg string, strong bool, sess *session.Session, chat string) (Reply, error) {
+	return a.answerChatCtx(nil, msg, strong, sess, chat)
+}
+
+func (a *Agent) answerChatCtx(ctx context.Context, msg string, strong bool, sess *session.Session, chat string) (Reply, error) {
+	// Contexto del turno punta a punta: el nivel superior lo fija
+	// (nil = Background), la recursión en el mismo turno lo
+	// hereda salvo que traiga uno explícito (enjambre/filita), y
+	// al salir se restaura el anterior. Sin esto cada plazo era
+	// decorativo: solo dejaba de esperar.
+	if ctx != nil || a.turnDepth == 0 {
+		prevCtx := a.turnCtx
+		if ctx != nil {
+			a.turnCtx = ctx
+		} else {
+			a.turnCtx = context.Background()
+		}
+		defer func() { a.turnCtx = prevCtx }()
+	}
 	if a.turnDepth > 0 {
 		return a.answerInnerConCerebroFluido(msg, strong, sess)
 	}
@@ -1481,7 +1577,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		}
 	}
 	if a.Client == nil || !a.Client.Available() {
-		if fr := fieldAnswerFunc(promptCampoConContexto(msg, sess, snips)); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
+		if fr := fieldAnswerFunc(a.ctxTurno(), promptCampoConContexto(msg, sess, snips)); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
 			return Reply{Text: fr.Text, Route: "modelo-local", Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace, Input: fr.Input, Output: fr.Output}, nil
 		}
 		return degradedReply("no tengo modelo configurado; con `chase setup` me conectas la API (OpenRouter recomendado, u otra plataforma oficial/local) y respondo abierto con presupuesto cerrado"), nil
@@ -1530,7 +1626,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	sig := model.DifficultySignals{Text: msg, VerifyFailed: verifyFailed,
 		BudgetRemaining: remaining, EstimatedCost: est + maxOut, ExplicitStrong: strong}
 	dec := model.ClassifyDifficulty(sig)
-	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+	answer, inTok, outTok, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 		if !strong && dec.Strong && dec.Allowed {
 			ans, in, out, _, terr := a.Client.AskMessagesTierContext(ctx, systemPrompt, userPrompt, sig, maxOut)
 			return model.CleanManagedAnswer(ans), in, out, terr
@@ -1546,7 +1642,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
 		}
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		ans2, in2, out2, err2 := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
 		})
 		if err2 == nil && strings.TrimSpace(ans2) != "" {
@@ -1567,7 +1663,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		// Híbrido (Lucas, 2026-12-21): si la nube falla, cae al
 		// campo local CON contexto de sesión y fragmentos RAG,
 		// en vez de degradar sin hilo.
-		if fr := fieldAnswerFunc(promptCampoConContexto(msg, sess, snips)); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
+		if fr := fieldAnswerFunc(a.ctxTurno(), promptCampoConContexto(msg, sess, snips)); fr.Route == "modelo-local" && strings.TrimSpace(fr.Text) != "" {
 			return Reply{Text: fr.Text, Route: "modelo-local", Origin: origenModelo, ModelCalled: true, ContextTrace: contextTrace + "; hibrido=caida-campo-con-contexto", Input: fr.Input, Output: fr.Output}, nil
 		}
 		rep := degradedReply("el modelo falló en este turno (" + shortErr(err) + ")")
@@ -1582,7 +1678,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		if inTok+outTok > 0 {
 			a.recordModel("cheap", est, "", inTok, outTok)
 		}
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		ans2, in2, out2, err2 := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, userPrompt+"\n\nResponde directo y completo en español; si te falta un dato, dilo literal «me falta X».", !strong, maxOut)
 		})
 		inTok, outTok = in2, out2
@@ -1619,7 +1715,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 		if inTok+outTok > 0 {
 			a.recordModel(route, est, "", inTok, outTok)
 		}
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		ans2, in2, out2, err2 := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.AskUncensoredMessagesContext(ctx, systemPrompt, userPrompt, maxOut)
 		})
 		if err2 == nil && strings.TrimSpace(ans2) != "" && !model.EsRechazo(ans2) {
@@ -1640,7 +1736,7 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	// solo una frase del protocolo interno. Un reintento natural;
 	// si insiste, fallback conversacional propio.
 	if protocolOnlyAnswer(answer) || evasiveSelfAnswer(answer) {
-		ans2, in2, out2, err2 := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		ans2, in2, out2, err2 := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt,
 				"Responde natural, directo y con personalidad a esto, sin protocolos, sin verificaciones y sin plantillas: "+msg,
 				strong, maxOut)
@@ -1748,7 +1844,7 @@ func (a *Agent) answerHugePromptByChunks(msg string, strong bool, sess *session.
 			end = len(runes)
 		}
 		user := fmt.Sprintf("Prompt largo recibido completo, bloque %d de %d. Resume solo este bloque con fidelidad, sin inventar:\n\n%s", i+1, chunks, string(runes[start:end]))
-		ans, in, out, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, packer.SystemLine, user, strong, 800)
 		})
 		if err != nil || strings.TrimSpace(ans) == "" {
@@ -1764,7 +1860,7 @@ func (a *Agent) answerHugePromptByChunks(msg string, strong bool, sess *session.
 		summaries = append(summaries, ans)
 	}
 	finalUser := "Prompt largo recibido completo. Con estos resúmenes de bloque, responde la petición inicial del usuario sin inventar:\n\n" + strings.Join(summaries, "\n\n")
-	ans, in, out, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+	ans, in, out, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 		return a.Client.ManagedAskMessagesContext(ctx, packer.SystemLine, finalUser, strong, 1200)
 	})
 	if err != nil || strings.TrimSpace(ans) == "" {

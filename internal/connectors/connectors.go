@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/gembridge"
 )
 
@@ -428,7 +429,30 @@ func RunCLI(id string, args []string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s no está instalado en este equipo", e.Command)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// Frente B: el CLI puede escribir fuera; se asienta en el
+	// registro durable antes de correr (el llamador ya confirmó)
+	// y un desenlace ambiguo queda en cuarentena.
+	var texto string
+	out, err := efectos.EjecutarExterno(context.Background(), efectos.Ficha{
+		ID: efectos.NuevoID("cli"), Herramienta: "cli." + id,
+		Destino: e.Command, Resumen: "CLI catalogado " + id,
+		ArgsHash:         efectos.HashArgs(args...),
+		ManualConfirmado: true, // el llamador confirma antes
+	}, func(ctx context.Context, _ string) (string, error) {
+		t, err := runCLIRaw(ctx, e, path, args)
+		texto = t
+		return t, err
+	})
+	if err != nil && texto != "" {
+		// Superficie de siempre (⚠️ con la salida); el WAL ya
+		// asentó el desenlace incierto en cuarentena.
+		return texto, nil
+	}
+	return out, err
+}
+
+func runCLIRaw(ctx context.Context, e Entry, path string, args []string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
 	if home, err := os.UserHomeDir(); err == nil {
@@ -446,7 +470,9 @@ func RunCLI(id string, args []string) (string, error) {
 	if runErr != nil {
 		status = "⚠️ terminó con error: " + runErr.Error()
 	}
-	return fmt.Sprintf("%s `%s %s`\n%s", status, e.Command, strings.Join(args, " "), text), nil
+	// runErr sube como error para el WAL: un CLI que salió con
+	// error pudo actuar a medias, desenlace incierto.
+	return fmt.Sprintf("%s `%s %s`\n%s", status, e.Command, strings.Join(args, " "), text), runErr
 }
 
 // SortedIDs helps tests/docs stay honest about catalog size.

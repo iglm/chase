@@ -15,10 +15,11 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.43** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.43.en.md](version-0.43.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.43"`); this page must match that value, and
+- **Code version 0.44** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.44.en.md](version-0.44.en.md). The version lives in `internal/buildinfo`
+  (`Version = "0.44"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
+- **Hardening: deadlines that cancel and uncertain effects (0.44)**: the turn context travels end to end and the mission queue really cancels on expiry (slot not recycled until confirmed exit, counted orphans with a hard cap; `context.Background` in `internal/agent` 46→4); swarm with a global deadline, `paralelo` with its own clone and panic recovery, `boundedModelCall` with a parent and a single-owner model client. Durable registry of uncertain effects (`internal/efectos`, WAL with fsync): every SMS, call, Telegram/WhatsApp message, scriptlet, MCP/CLI call or order (Binance with native key and authoritative probe) is recorded before dispatch; ambiguous outcomes are not blindly repeated, they go to visible quarantine the owner resolves with an exact phrase (`chase efectos`); `Store.Resume()` no longer returns external steps to pending without consulting the registry. Channels with backpressure and per-message recovery, context-free subprocesses 15→0, HTTP timeouts/semaphore, downloads with context and lock, scheduler lease and inbox WAL pruning. Honest limits: cancellation is cooperative (whatever ignores its context stays as a counted orphan), without a probe at the destination ambiguous outcomes wait for the owner's exact phrase, nothing validated on real hardware yet (Reno7 with no signal, Xbox, Linux+Telegram) and ChaseOS remains at 0.39. Notes: [version-0.44.en.md](version-0.44.en.md) · [efectos-inciertos.en.md](efectos-inciertos.en.md).
 - **APK↔Termux proven on a real phone (0.43)**: Lucas installed the 0.43 APK on his OPPO Reno7 on 2026-12-21 and confirmed it worked: it imported his Gemini configuration from Termux and entered with a model. The APK works with and without Termux; granting RUN_COMMAND imports and restarts; "Importar configuración de Termux" button with a declared result. Notes: [version-0.43.en.md](version-0.43.en.md) · guide [apk-termux.en.md](apk-termux.en.md).
 - **Termux update and phone care (0.40)**: `/update` on Termux installs to
   the writable `$PREFIX/bin/chase` path, never next to `linker64` or into

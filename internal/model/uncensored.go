@@ -77,6 +77,7 @@ func precioCatalogo(m ModelInfo) float64 {
 // que discoveredFallbacks) y devuelve los modelos de texto
 // uncensored/abliterated ordenados por precio ascendente.
 func (c *Client) uncensoredEndpoints(exclude map[string]bool) []Endpoint {
+	_, cfgBase, cfgKey, _, _ := c.config()
 	c.mu.Lock()
 	cached, at := c.catalogCache, c.catalogAt
 	c.mu.Unlock()
@@ -104,7 +105,7 @@ func (c *Client) uncensoredEndpoints(exclude map[string]bool) []Endpoint {
 		if id == "" || !EsUncensored(m) {
 			continue
 		}
-		if exclude[endpointKey(Endpoint{BaseURL: c.BaseURL, Model: id})] {
+		if exclude[endpointKey(Endpoint{BaseURL: cfgBase, Model: id})] {
 			continue
 		}
 		bad := false
@@ -128,7 +129,7 @@ func (c *Client) uncensoredEndpoints(exclude map[string]bool) []Endpoint {
 				continue
 			}
 		}
-		cands = append(cands, cand{Endpoint{BaseURL: c.BaseURL, Model: id, APIKey: c.APIKey}, precioCatalogo(m)})
+		cands = append(cands, cand{Endpoint{BaseURL: cfgBase, Model: id, APIKey: cfgKey}, precioCatalogo(m)})
 	}
 	sort.Slice(cands, func(i, j int) bool {
 		if cands[i].price != cands[j].price {

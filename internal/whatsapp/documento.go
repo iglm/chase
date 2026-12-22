@@ -82,7 +82,7 @@ func (s cloudSender) SendDocument(number string, f agent.ReplyFile) error {
 	if err := mw.Close(); err != nil {
 		return err
 	}
-	req, err := http.NewRequest("POST", s.cfg.GraphBase+"/"+s.cfg.PhoneNumberID+"/media", &body)
+	req, err := http.NewRequestWithContext(s.context(), "POST", s.cfg.GraphBase+"/"+s.cfg.PhoneNumberID+"/media", &body)
 	if err != nil {
 		return err
 	}
@@ -104,7 +104,7 @@ func (s cloudSender) SendDocument(number string, f agent.ReplyFile) error {
 		"messaging_product": "whatsapp", "to": Digits(number), "type": "document",
 		"document": map[string]any{"id": media.ID, "filename": filepath.Base(f.Name), "caption": f.Caption},
 	})
-	req2, err := http.NewRequest("POST", s.cfg.GraphBase+"/"+s.cfg.PhoneNumberID+"/messages", bytes.NewReader(msg))
+	req2, err := http.NewRequestWithContext(s.context(), "POST", s.cfg.GraphBase+"/"+s.cfg.PhoneNumberID+"/messages", bytes.NewReader(msg))
 	if err != nil {
 		return err
 	}
@@ -132,7 +132,7 @@ func (s evolutionSender) SendDocument(number string, f agent.ReplyFile) error {
 		"media":    base64.StdEncoding.EncodeToString(data),
 		"fileName": filepath.Base(f.Name), "caption": f.Caption,
 	})
-	req, err := http.NewRequest("POST", s.cfg.EvolutionURL+"/message/sendMedia/"+s.cfg.EvolutionInst, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(s.context(), "POST", s.cfg.EvolutionURL+"/message/sendMedia/"+s.cfg.EvolutionInst, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

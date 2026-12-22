@@ -14,7 +14,6 @@ package localmodel
 import (
 	"archive/tar"
 	"archive/zip"
-	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -107,10 +106,17 @@ func findEngineBinary(dir, goos string) string {
 // into modelDir/motor-<version>, verifying exact size and SHA-256
 // before extraction. Returns the llama-server path.
 func EnsureEngine(modelDir string, progress func(done, total int64)) (string, error) {
-	return ensureEngine(modelDir, runtime.GOOS, runtime.GOARCH, progress)
+	return EnsureEngineContext(context.Background(), modelDir, progress)
 }
 
-func ensureEngine(modelDir, goos, goarch string, progress func(done, total int64)) (string, error) {
+// EnsureEngineContext es EnsureEngine con contexto real para la
+// descarga del motor (cancelable, con lock de destino y timeout
+// por estancamiento, igual que la del modelo).
+func EnsureEngineContext(ctx context.Context, modelDir string, progress func(done, total int64)) (string, error) {
+	return ensureEngine(ctx, modelDir, runtime.GOOS, runtime.GOARCH, progress)
+}
+
+func ensureEngine(ctx context.Context, modelDir, goos, goarch string, progress func(done, total int64)) (string, error) {
 	dir := EngineDir(modelDir)
 	if bin := findEngineBinary(dir, goos); bin != "" {
 		_ = os.Chmod(bin, 0o755) // repair a lost exec bit
@@ -125,7 +131,7 @@ func ensureEngine(modelDir, goos, goarch string, progress func(done, total int64
 	}
 	url := "https://github.com/ggml-org/llama.cpp/releases/download/" + EngineVersion + "/" + asset.File
 	archivePath := filepath.Join(dir, asset.File)
-	if err := downloadVerified(url, archivePath, asset.Size, asset.SHA256, progress); err != nil {
+	if err := downloadVerified(ctx, url, archivePath, asset.Size, asset.SHA256, progress); err != nil {
 		return "", err
 	}
 	if err := extractArchive(archivePath, dir); err != nil {
@@ -139,7 +145,17 @@ func ensureEngine(modelDir, goos, goarch string, progress func(done, total int64
 	return absPath(bin), nil
 }
 
-func downloadVerified(url, dst string, size int64, sha string, progress func(done, total int64)) error {
+func downloadVerified(ctx context.Context, url, dst string, size int64, sha string, progress func(done, total int64)) error {
+	if st, err := os.Stat(dst); err == nil && st.Size() == size {
+		if sum, err := fileSHA256(dst); err == nil && sum == sha {
+			return nil
+		}
+	}
+	lock, err := acquireDestLock(ctx, dst)
+	if err != nil {
+		return err
+	}
+	defer lock.Release()
 	if st, err := os.Stat(dst); err == nil && st.Size() == size {
 		if sum, err := fileSHA256(dst); err == nil && sum == sha {
 			return nil
@@ -148,19 +164,26 @@ func downloadVerified(url, dst string, size int64, sha string, progress func(don
 	part := dst + ".part"
 	var lastErr error
 	for attempt := 1; attempt <= 4; attempt++ {
-		err := downloadVerifiedAttempt(url, part, size, sha, progress)
+		err := downloadVerifiedAttempt(ctx, url, part, size, sha, progress)
 		if err == nil {
 			return os.Rename(part, dst)
 		}
 		lastErr = err
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if attempt < 4 {
-			time.Sleep(downloadRetryDelay(attempt))
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(downloadRetryDelay(attempt)):
+			}
 		}
 	}
 	return fmt.Errorf("descarga del motor: %w. Revisa tu conexión y vuelve a intentarlo; Chase reanudará lo que ya haya bajado", lastErr)
 }
 
-func downloadVerifiedAttempt(url, part string, size int64, sha string, progress func(done, total int64)) error {
+func downloadVerifiedAttempt(ctx context.Context, url, part string, size int64, sha string, progress func(done, total int64)) error {
 	var offset int64
 	if st, err := os.Stat(part); err == nil {
 		offset = st.Size()
@@ -169,7 +192,9 @@ func downloadVerifiedAttempt(url, part string, size int64, sha string, progress 
 			offset = 0
 		}
 	}
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+	reqCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
@@ -202,27 +227,10 @@ func downloadVerifiedAttempt(url, part string, size int64, sha string, progress 
 		if err != nil {
 			return err
 		}
-		done := offset
-		buf := make([]byte, 1<<20)
-		for {
-			n, rerr := resp.Body.Read(buf)
-			if n > 0 {
-				if _, werr := f.Write(buf[:n]); werr != nil {
-					f.Close()
-					return werr
-				}
-				done += int64(n)
-				if progress != nil {
-					progress(done, size)
-				}
-			}
-			if rerr == io.EOF {
-				break
-			}
-			if rerr != nil {
-				f.Close()
-				return rerr
-			}
+		done, cerr := copyDownload(cancel, resp.Body, f, offset, size, progress)
+		if cerr != nil {
+			f.Close()
+			return cerr
 		}
 		if err := f.Close(); err != nil {
 			return err
@@ -344,12 +352,44 @@ func extractArchive(archivePath, dir string) error {
 	}
 }
 
+// ringBuffer es el log del motor: acotado y seguro entre
+// goroutines. Antes era un bytes.Buffer pelado compartido por
+// stdout y stderr (dos goroutines de copia de os/exec escribiendo
+// a la vez = carrera) leído sin lock al fallar el arranque, y
+// crecía sin cota mientras el motor viviera.
+type ringBuffer struct {
+	mu  sync.Mutex
+	buf []byte
+	cap int
+}
+
+func newRingBuffer(capacity int) *ringBuffer { return &ringBuffer{cap: capacity} }
+
+func (r *ringBuffer) Write(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.buf = append(r.buf, p...)
+	if len(r.buf) > r.cap {
+		// Conservar la cola: es lo que explica un fallo.
+		r.buf = append(r.buf[:0], r.buf[len(r.buf)-r.cap:]...)
+	}
+	return len(p), nil
+}
+
+func (r *ringBuffer) String() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return string(r.buf)
+}
+
 // RunningEngine is Chase's own engine subprocess.
 type RunningEngine struct {
-	BaseURL string // http://127.0.0.1:<port>/v1
-	cmd     *exec.Cmd
-	exited  chan struct{}
-	log     *bytes.Buffer
+	BaseURL  string // http://127.0.0.1:<port>/v1
+	cmd      *exec.Cmd
+	exited   chan struct{}
+	log      *ringBuffer
+	cancel   context.CancelFunc
+	stopOnce sync.Once
 }
 
 // Every live engine is registered so shutdown paths (API,
@@ -391,22 +431,28 @@ func StopAllEngines() {
 // child it spawned), never just the direct process: a surviving
 // grandchild kept the port/RAM and held the stdout pipe open,
 // which also hung Wait. Safe to call twice.
+// Stop es seguro llamarlo en concurrencia y repetido: el cuerpo
+// corre una sola vez (sync.Once); los demás llamadores esperan a
+// que ese único cierre termine. Antes dos Stop simultáneos
+// leían/escribían e.cmd en carrera y podían matar dos veces.
 func (e *RunningEngine) Stop() {
 	if e == nil {
 		return
 	}
-	unregisterEngine(e)
-	if e.cmd == nil || e.cmd.Process == nil {
-		return
-	}
-	killEngineTree(e.cmd)
-	if e.exited != nil {
-		select {
-		case <-e.exited:
-		case <-time.After(5 * time.Second):
+	e.stopOnce.Do(func() {
+		unregisterEngine(e)
+		if e.cancel != nil {
+			e.cancel() // CommandContext: Cancel mata el grupo entero
+		} else if e.cmd != nil && e.cmd.Process != nil {
+			killEngineTree(e.cmd)
 		}
-	}
-	e.cmd = nil
+		if e.exited != nil {
+			select {
+			case <-e.exited:
+			case <-time.After(5 * time.Second):
+			}
+		}
+	})
 }
 
 // engineContextTokens es la ventana real con la que arranca
@@ -435,6 +481,14 @@ func engineContextTokens() int {
 // a free loopback port and waits until it answers. The user never
 // sees or types this.
 func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
+	return StartEngineContext(context.Background(), engineBin, modelFile)
+}
+
+// StartEngineContext acota la ESPERA de arranque con ctx; el
+// motor ya arrancado vive con contexto propio y muere solo con
+// Stop/StopAllEngines (cancelar el turno que lo pidió no debe
+// matar el motor que los demás turnos usan).
+func StartEngineContext(ctx context.Context, engineBin, modelFile string) (*RunningEngine, error) {
 	engineBin = absPath(engineBin)
 	modelFile = absPath(modelFile)
 	if st, err := os.Stat(engineBin); err != nil || st.IsDir() {
@@ -447,8 +501,9 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	ln.Close()
-	logBuf := &bytes.Buffer{}
-	cmd := exec.Command(engineBin,
+	logBuf := newRingBuffer(64 << 10)
+	engCtx, engCancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(engCtx, engineBin,
 		"-m", modelFile,
 		"--host", "127.0.0.1",
 		"--port", fmt.Sprint(port),
@@ -468,14 +523,15 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 	cmd.Env = append(os.Environ(),
 		"LD_LIBRARY_PATH="+filepath.Dir(engineBin),
 		"DYLD_LIBRARY_PATH="+filepath.Dir(engineBin))
-	prepareEngineCmd(cmd) // own process group: shutdown kills the tree
+	prepareEngineCmd(cmd)                                         // own process group: shutdown kills the tree
+	cmd.Cancel = func() error { killEngineTree(cmd); return nil } // cancelar = matar el grupo entero
 	if err := cmd.Start(); err != nil {
+		engCancel()
 		return nil, fmt.Errorf("arrancar el motor local: %w", err)
 	}
-	eng := &RunningEngine{BaseURL: fmt.Sprintf("http://127.0.0.1:%d/v1", port), cmd: cmd, log: logBuf}
 	exited := make(chan struct{})
+	eng := &RunningEngine{BaseURL: fmt.Sprintf("http://127.0.0.1:%d/v1", port), cmd: cmd, log: logBuf, cancel: engCancel, exited: exited}
 	go func() { _ = cmd.Wait(); close(exited) }()
-	eng.exited = exited
 	registerEngine(eng)
 	deadline := time.Now().Add(3 * time.Minute) // old PCs load slowly
 	client := &http.Client{Timeout: 2 * time.Second}
@@ -488,9 +544,12 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 			}
 		}
 		select {
+		case <-ctx.Done():
+			eng.Stop()
+			return nil, ctx.Err()
 		case <-exited:
 			unregisterEngine(eng)
-			eng.cmd = nil
+			engCancel()
 			tail := logBuf.String()
 			if len(tail) > 600 {
 				tail = tail[len(tail)-600:]
@@ -498,7 +557,12 @@ func StartEngine(engineBin, modelFile string) (*RunningEngine, error) {
 			return nil, fmt.Errorf("el motor local se detuvo al arrancar. Detalle: %s", strings.TrimSpace(tail))
 		default:
 		}
-		time.Sleep(300 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			eng.Stop()
+			return nil, ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
 	}
 	eng.Stop()
 	tail := logBuf.String()

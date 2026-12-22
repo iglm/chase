@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +45,7 @@ func TestVigilaURLAntiSSRF(t *testing.T) {
 		"https://usuario:clave@example.com/",
 		"file:///etc/passwd",
 	} {
-		if err := validateWatchURL(raw); err == nil {
+		if err := validateWatchURL(context.Background(), raw); err == nil {
 			t.Fatalf("%s debió rechazarse", raw)
 		}
 	}

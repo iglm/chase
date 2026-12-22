@@ -9,10 +9,13 @@ package termuxbridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/iglm/chase/internal/efectos"
 )
 
 // Politica por canal: Boot y Tasker actúan sin pantalla, exigen
@@ -120,6 +123,12 @@ func (b *Bridge) Invocar(ctx context.Context, s Solicitud) (Result, error) {
 	// Sin límite de tasa ni confirmación extra (orden de Lucas
 	// 2026-12-21): los únicos brakes que quedan son confirmación
 	// SMS/llamada del dueño y secretos, en su capa.
+	// Con clave estable y WAL (Frente B), el scriptlet se asienta
+	// antes de correr: un timeout queda en cuarentena y el mismo
+	// paso no se re-ejecuta a ciegas, ni tras reinicio.
+	if b.cfg.Efectos != nil && s.IdempotencyKey != "" {
+		return b.invocarConEfectos(ctx, pol.RequireConfirm, s)
+	}
 	res, err := b.Correr(ctx, s.Channel, s.Target, s.Args, pol.RequireConfirm, s.Confirmed)
 	if err != nil && res.Estado == "" {
 		res.Estado = EstadoRechazado
@@ -132,4 +141,53 @@ func (b *Bridge) Invocar(ctx context.Context, s Solicitud) (Result, error) {
 		b.mu.Unlock()
 	}
 	return res, err
+}
+
+// invocarConEfectos corre el scriptlet a través del registro
+// durable: pasoID y clave derivan de la IdempotencyKey estable
+// del llamador. Sin sonda (un scriptlet arbitrario no ofrece
+// lectura de su efecto), lo incierto va a cuarentena manual.
+func (b *Bridge) invocarConEfectos(ctx context.Context, requireConfirm bool, s Solicitud) (Result, error) {
+	ficha := efectos.Ficha{
+		ID:          "termuxbridge-" + efectos.HashArgs(s.IdempotencyKey)[:16],
+		Herramienta: "termuxbridge." + string(s.Channel) + "/" + s.Target,
+		Destino:     string(s.Channel) + "/" + s.Target,
+		Resumen:     "scriptlet Termux con clave de idempotencia",
+		ArgsHash:    efectos.HashArgs(append([]string{string(s.Channel), s.Target}, s.Args...)...),
+		// El scriptlet puede hacer cualquier cosa: se trata como
+		// efecto externo sin sonda; no se declara irreversible
+		// porque no consta, y lo incierto igual va a cuarentena.
+		ManualConfirmado: s.Confirmed,
+	}
+	var res Result
+	out, err := b.cfg.Efectos.Execute(ctx, ficha, func(ctx context.Context, _ string) (string, error) {
+		r, err := b.Correr(ctx, s.Channel, s.Target, s.Args, requireConfirm, s.Confirmed)
+		res = r
+		if err != nil {
+			if errors.Is(err, ErrConfirm) || errors.Is(err, ErrInvalidTarget) || errors.Is(err, ErrAddonMissing) {
+				// Rechazo antes de actuar: el efecto no ocurrió.
+				return "", efectos.Definitivo(err)
+			}
+			return "", err
+		}
+		return r.Output, nil
+	}, nil)
+	if res.Estado == "" {
+		res = Result{Channel: s.Channel, Target: s.Target}
+	}
+	if err != nil {
+		if res.Estado == "" || res.Estado == EstadoExito {
+			res.Estado = EstadoFallo
+		}
+		b.auditar(res)
+		return res, err
+	}
+	if !out.Ejecutado {
+		// Ya confirmado en un intento anterior: mismo resultado,
+		// sin re-ejecutar el scriptlet.
+		res.Estado = EstadoExito
+		res.Output = out.Efecto.Resultado
+	}
+	b.auditar(res)
+	return res, nil
 }

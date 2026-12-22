@@ -9,7 +9,8 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"time"
+
+	"github.com/iglm/chase/internal/httpx"
 )
 
 const DefaultListenAddr = "127.0.0.1:8080"
@@ -151,11 +152,11 @@ func loopbackOnly(next http.Handler) http.Handler {
 }
 
 func (s *Server) ListenAndServe() error {
-	srv := &http.Server{
-		Addr:              s.cfg.Addr,
-		Handler:           s.Handler(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
+	// Timeouts de cabecera/idle + semáforo de concurrencia: el
+	// panel es residente y un cliente lento no debe acumular
+	// goroutines. Sin WriteTimeout: el chat del panel puede
+	// tardar lo que tarde el modelo.
+	srv := httpx.Server(s.cfg.Addr, s.Handler(), 32)
 	return srv.ListenAndServe()
 }
 

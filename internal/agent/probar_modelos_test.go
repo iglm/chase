@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -64,7 +65,7 @@ func TestFilitaPlazoFinalYSigue(t *testing.T) {
 			done <- struct{}{}
 		}
 	})
-	f.runText = func(cl *Agent, session, msg string, strong bool) (Reply, error) {
+	f.runText = func(_ context.Context, cl *Agent, session, msg string, strong bool) (Reply, error) {
 		if strings.Contains(msg, "eterna") {
 			time.Sleep(10 * time.Second)
 			return Reply{Text: "tarde"}, nil
@@ -93,7 +94,7 @@ func TestFilitaParaleloNoSecuestra(t *testing.T) {
 	done := make(chan string, 8)
 	f := NewFilita(&Agent{}, "", func(chat string, rep Reply) { done <- rep.Text })
 	release := make(chan struct{})
-	f.runText = func(cl *Agent, session, msg string, strong bool) (Reply, error) {
+	f.runText = func(_ context.Context, cl *Agent, session, msg string, strong bool) (Reply, error) {
 		if strings.Contains(msg, "atascada") {
 			<-release
 		}

@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/iglm/chase/internal/efectos"
 )
 
 // OCO (one-cancels-the-other) orders: POST /api/v3/order/oco places
@@ -270,13 +272,36 @@ func (c *Client) PlaceOCO(ctx context.Context, r OCORequest, estimatedUSDT float
 	if _, err := c.checkLiveTrading(r.Symbol, estimatedUSDT); err != nil {
 		return placed, err
 	}
+	if r.ListClientOrderID == "" {
+		r.ListClientOrderID = nuevoClientOrderID()
+	}
 	params, err := ocoParams(r)
 	if err != nil {
 		return placed, err
 	}
-	if err := c.do(ctx, http.MethodPost, "/api/v3/order/oco", params, true, &placed); err != nil {
+	// Frente B: clave nativa de lista persistida antes de
+	// despachar y sonda autoritativa si el desenlace se pierde.
+	ficha := efectos.Ficha{
+		ID: "binance-oco-" + r.ListClientOrderID, Herramienta: "binance.placeOCO",
+		Destino: r.Symbol, Resumen: "orden OCO real " + r.Side + " " + r.Symbol,
+		ClaveIdempotencia: r.ListClientOrderID, ClaveNativa: true,
+		ArgsHash:            efectos.HashArgs(r.Symbol, r.Side, r.Quantity, r.Price, r.StopPrice),
+		Irreversible:        true,
+		TieneSonda:          true,
+		VentanaConsistencia: ventanaConsistenciaBinance,
+		ManualConfirmado:    true,
+	}
+	res, err := conEfectos(ctx, ficha, c.sondaOCO(r.ListClientOrderID, &placed), func() (string, error) {
+		if err := c.do(ctx, http.MethodPost, "/api/v3/order/oco", params, true, &placed); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("lista OCO %d %s", placed.OrderListID, placed.ListOrderStatus), nil
+	})
+	if err != nil {
 		return placed, err
 	}
-	c.recordDailySpend(estimatedUSDT)
+	if res.Ejecutado {
+		c.recordDailySpend(estimatedUSDT)
+	}
 	return placed, nil
 }

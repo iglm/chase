@@ -122,7 +122,7 @@ func (a *Agent) ensureLocalEngines() {
 		return
 	}
 	if base := os.Getenv("CHASE_API_BASE"); base != "" &&
-		(a.Client.Provider == "llamacpp" || a.Client.Provider == "") {
+		(a.Client.Snapshot().Provider == "llamacpp" || a.Client.Snapshot().Provider == "") {
 		a.Client.SetBaseURL(base)
 	}
 	if ob, om := os.Getenv("CHASE_OFFLINE_BASE_URL"), os.Getenv("CHASE_OFFLINE_MODEL_ID"); ob != "" && om != "" {

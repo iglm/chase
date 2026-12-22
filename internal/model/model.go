@@ -125,8 +125,17 @@ type Client struct {
 	// chain is built and may publish the engine endpoint via
 	// SetBaseURL/AddOfflineFallback. Nil = nothing to start.
 	EnsureLocal func()
-	// configMu guards BaseURL/Fallbacks against the one-time
-	// lazy-engine publication racing concurrent turns.
+	// configMu is the single owner lock for the live
+	// configuration (Provider, BaseURL, APIKey, Cheap, Strong,
+	// Fallbacks, HTTP, EnsureLocal): one Client is shared by the
+	// filita, the swarm, paralelo tools and every channel, and
+	// /provider, /model or the lazy local engine can republish it
+	// mid-turn (Frente A, 2026-12-21). Outside this package read
+	// it only via Snapshot and write it only via the setters
+	// (SetDaily/SetStrong/ApplyProvider/ApplyLocalEngine/
+	// SetBaseURL/AddOfflineFallback/SetEnsureLocal); direct field
+	// access outside construction races. Last* has its own
+	// lastMu below; breaker/catalog/balance caches use mu.
 	configMu sync.RWMutex
 
 	mu sync.Mutex
@@ -522,19 +531,103 @@ func (c *Client) AddOfflineFallback(base, modelID string) {
 	c.Fallbacks = append(c.Fallbacks, Endpoint{BaseURL: base, Model: modelID, Offline: true})
 }
 
+// ConfigSnapshot is one consistent, key-free view of the live
+// configuration. It is the only race-free way to read Provider/
+// BaseURL/Cheap/Strong from outside this package while other
+// turns may be calling the model or the owner switches provider.
+type ConfigSnapshot struct {
+	Provider  string
+	BaseURL   string
+	Cheap     string
+	Strong    string
+	HasKey    bool
+	Fallbacks int
+}
+
+// Snapshot reads the live configuration under its lock.
+func (c *Client) Snapshot() ConfigSnapshot {
+	if c == nil {
+		return ConfigSnapshot{}
+	}
+	c.configMu.RLock()
+	defer c.configMu.RUnlock()
+	return ConfigSnapshot{Provider: c.Provider, BaseURL: c.BaseURL,
+		Cheap: c.Cheap, Strong: c.Strong, HasKey: c.APIKey != "",
+		Fallbacks: len(c.Fallbacks)}
+}
+
+// config is Snapshot plus the key, for inside the package only:
+// one locked read so base/key/models can never tear mid-switch.
+func (c *Client) config() (provider, base, key, cheap, strong string) {
+	if c == nil {
+		return "", "", "", "", ""
+	}
+	c.configMu.RLock()
+	defer c.configMu.RUnlock()
+	return c.Provider, c.BaseURL, c.APIKey, c.Cheap, c.Strong
+}
+
+// ApplyLocalEngine publishes the owner's downloaded local engine
+// as the live client in one locked movement (no key, no strong
+// tier): the five fields can never be observed half-switched.
+func (c *Client) ApplyLocalEngine(provider, base, cheap string) {
+	if c == nil {
+		return
+	}
+	c.configMu.Lock()
+	defer c.configMu.Unlock()
+	c.Provider = provider
+	c.BaseURL = strings.TrimRight(base, "/")
+	c.APIKey = ""
+	c.Cheap = cheap
+	c.Strong = ""
+}
+
+// SetEnsureLocal wires the lazy local-engine starter under the
+// owner lock; ensureLocal reads it the same way.
+func (c *Client) SetEnsureLocal(fn func()) {
+	if c == nil {
+		return
+	}
+	c.configMu.Lock()
+	c.EnsureLocal = fn
+	c.configMu.Unlock()
+}
+
+func (c *Client) ensureLocal() func() {
+	if c == nil {
+		return nil
+	}
+	c.configMu.RLock()
+	defer c.configMu.RUnlock()
+	return c.EnsureLocal
+}
+
+// httpClient reads the shared HTTP client under the owner lock.
+// It is set at construction and never mutated afterwards; the
+// lock keeps that guarantee honest against a late republish.
+func (c *Client) httpClient() *http.Client {
+	if c == nil {
+		return nil
+	}
+	c.configMu.RLock()
+	defer c.configMu.RUnlock()
+	return c.HTTP
+}
+
 // ChainNames lists primary + fallback models for status/identity,
 // without keys: "glm-5.3-flash → modelo-b → otro@api.example.com".
 func (c *Client) ChainNames() []string {
 	if c == nil {
 		return nil
 	}
-	var out []string
-	if c.Cheap != "" {
-		out = append(out, c.Cheap)
-	}
 	c.configMu.RLock()
-	baseURL, fallbacks := c.BaseURL, append([]Endpoint(nil), c.Fallbacks...)
+	cheap, baseURL, fallbacks := c.Cheap, c.BaseURL, append([]Endpoint(nil), c.Fallbacks...)
 	c.configMu.RUnlock()
+	var out []string
+	if cheap != "" {
+		out = append(out, cheap)
+	}
 	for _, f := range fallbacks {
 		name := f.Model
 		if f.BaseURL != baseURL && !IsLegacyBase(f.BaseURL) {
@@ -696,15 +789,17 @@ func (c *Client) attempts(strong bool) []Endpoint {
 		out = append(out, e)
 	}
 	c.configMu.RLock()
-	baseURL, fallbacks := c.BaseURL, append([]Endpoint(nil), c.Fallbacks...)
+	baseURL, apiKey := c.BaseURL, c.APIKey
+	cheap, strongName := c.Cheap, c.Strong
+	fallbacks := append([]Endpoint(nil), c.Fallbacks...)
 	c.configMu.RUnlock()
-	name := c.Cheap
-	if strong && c.Strong != "" {
-		name = c.Strong
+	name := cheap
+	if strong && strongName != "" {
+		name = strongName
 	}
-	add(Endpoint{BaseURL: baseURL, Model: name, APIKey: c.APIKey})
-	if strong && c.Cheap != "" {
-		add(Endpoint{BaseURL: baseURL, Model: c.Cheap, APIKey: c.APIKey})
+	add(Endpoint{BaseURL: baseURL, Model: name, APIKey: apiKey})
+	if strong && cheap != "" {
+		add(Endpoint{BaseURL: baseURL, Model: cheap, APIKey: apiKey})
 	}
 	for _, f := range fallbacks {
 		add(f)
@@ -843,8 +938,8 @@ func es400(err error) bool {
 
 func (c *Client) askMessagesEffort(ctx context.Context, system, user string, strong bool, maxOutput int, effort string) (answer string, inTok, outTok int, err error) {
 	user = seguridad.Redactar(user) // ningún secreto pegado viaja a la nube
-	if c.EnsureLocal != nil {
-		c.EnsureLocal() // motor local perezoso: solo si se usa
+	if ensure := c.ensureLocal(); ensure != nil {
+		ensure() // motor local perezoso: solo si se usa
 	}
 	c.resetLast()
 	attempts := c.attempts(strong)
@@ -1048,7 +1143,7 @@ func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string
 	for k, v := range headersFor(ep.BaseURL) {
 		httpReq.Header.Set(k, v)
 	}
-	httpClient := c.HTTP
+	httpClient := c.httpClient()
 	if httpClient == nil {
 		httpClient = httpx.Client(60 * time.Second)
 	}

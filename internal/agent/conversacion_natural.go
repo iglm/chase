@@ -229,7 +229,7 @@ func (a *Agent) selfConfigContext() string {
 	prov, cheap, strong, base := "sin API activa", "", "", ""
 	if a.Client != nil {
 		prov = a.Client.CurrentProviderName()
-		cheap, strong, base = a.Client.Cheap, a.Client.Strong, a.Client.BaseURL
+		cheap, strong, base = a.Client.Snapshot().Cheap, a.Client.Snapshot().Strong, a.Client.Snapshot().BaseURL
 	}
 	return "\nTu propia configuración (la conoces y la puedes cambiar tú mismo hablando, sin reiniciar): " +
 		"proveedor activo " + prov + ", modelo diario " + cheap + ", modelo fuerte " + strong +

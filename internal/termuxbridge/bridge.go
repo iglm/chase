@@ -28,6 +28,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/procgroup"
 )
 
@@ -87,6 +88,11 @@ type Config struct {
 	Timeout   time.Duration
 	MaxOutput int
 	Runner    Runner
+	// Efectos es el WAL durable (Frente B): una Invocar con
+	// IdempotencyKey estable pasa por ahí y un timeout no se
+	// re-ejecuta a ciegas tras reinicio. Sin store, la
+	// idempotencia en memoria de 10 min sigue como antes.
+	Efectos *efectos.Store
 }
 
 type Bridge struct {

@@ -3,6 +3,7 @@
 package reinicio
 
 import (
+	"context"
 	"os"
 	"os/exec"
 )
@@ -14,7 +15,9 @@ func Reejecutar(nonce string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(exe, os.Args[1:]...)
+	// Desprendido a propósito: es el reemplazo de este proceso;
+	// su contexto nunca se cancela.
+	cmd := exec.CommandContext(context.Background(), exe, os.Args[1:]...)
 	cmd.Env = append(os.Environ(), EnvNonce+"="+nonce)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Start(); err != nil {

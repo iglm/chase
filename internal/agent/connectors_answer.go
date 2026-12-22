@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -58,7 +57,7 @@ func (a *Agent) connectorsAnswer(msg string) (Reply, bool) {
 		if err != nil {
 			return Reply{Text: "🐶 No pude: " + err.Error(), Route: "tool"}, true
 		}
-		ctx := context.Background()
+		ctx := a.ctxTurno()
 		if tool == "" {
 			tools, err := client.ListTools(ctx)
 			if err != nil {

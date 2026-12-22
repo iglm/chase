@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/iglm/chase/internal/procgroup"
 )
 
 // Hands operates inside authorized roots only.
@@ -514,9 +516,14 @@ func (h *Hands) Open(target string) (string, error) {
 		if len(argv) == 0 {
 			argv = byOS["linux"]
 		}
-		if err := exec.Command(argv[0], argv[1:]...).Start(); err != nil {
+		// Aplicación legítima de vida larga: contexto sin plazo
+		// (cancelarla sería cerrarle la calculadora a Lucas) pero
+		// con reap, para que al cerrarla no quede zombi.
+		cmd := exec.CommandContext(context.Background(), argv[0], argv[1:]...)
+		if err := cmd.Start(); err != nil {
 			return "", fmt.Errorf("no pude abrir %s en %s: %w", target, runtime.GOOS, err)
 		}
+		procgroup.Reap(cmd, 0)
 		return "🚀 Abierto: " + target, nil
 	}
 	if strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") {
@@ -534,25 +541,30 @@ func (h *Hands) Open(target string) (string, error) {
 }
 
 func (h *Hands) openWithOS(target string) (string, error) {
+	// Abridor del sistema con plazo: debe salir tras entregar el
+	// destino; si se cuelga se mata solo él, no lo que abrió.
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	var cmd *exec.Cmd
 	if os.Getenv("TERMUX_VERSION") != "" || strings.Contains(os.Getenv("PREFIX"), "com.termux") {
 		// Termux binary is linux/arm64; xdg-open does not exist there.
-		cmd = exec.Command("termux-open", target)
+		cmd = exec.CommandContext(ctx, "termux-open", target)
 	} else {
 		switch runtime.GOOS {
 		case "windows":
-			cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
+			cmd = exec.CommandContext(ctx, "rundll32", "url.dll,FileProtocolHandler", target)
 		case "darwin":
-			cmd = exec.Command("open", target)
+			cmd = exec.CommandContext(ctx, "open", target)
 		case "android":
-			cmd = exec.Command("am", "start", "-a", "android.intent.action.VIEW", "-d", target)
+			cmd = exec.CommandContext(ctx, "am", "start", "-a", "android.intent.action.VIEW", "-d", target)
 		default:
-			cmd = exec.Command("xdg-open", target)
+			cmd = exec.CommandContext(ctx, "xdg-open", target)
 		}
 	}
 	if err := cmd.Start(); err != nil {
+		cancel()
 		return "", err
 	}
+	go func() { <-procgroup.Reap(cmd, 0); cancel() }()
 	return "🚀 Abierto: " + target, nil
 }
 

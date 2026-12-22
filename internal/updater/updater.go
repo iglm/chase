@@ -1033,7 +1033,9 @@ func stageForHelper(tmpName, target string) (string, error) {
 // reemplaza target. Sin shell, argumentos fijos y validados en
 // ApplyStagedUpdate.
 func spawnHelperReal(staged, target string, parentPID int) error {
-	cmd := exec.Command(staged, "-apply-staged-update", target, strconv.Itoa(parentPID))
+	// Desprendido a propósito: espera a que este proceso salga
+	// para reemplazar el binario; su contexto nunca se cancela.
+	cmd := exec.CommandContext(context.Background(), staged, "-apply-staged-update", target, strconv.Itoa(parentPID))
 	cmd.Dir = filepath.Dir(target)
 	cmd.SysProcAttr = detachAttr()
 	if err := cmd.Start(); err != nil {

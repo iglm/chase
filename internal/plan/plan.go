@@ -96,6 +96,13 @@ type Step struct {
 	BlockKind     FailureKind       `json:"block_kind,omitempty"`
 	MissingField  string            `json:"missing_field,omitempty"`
 	TokensUsed    int               `json:"tokens_used,omitempty"`
+	// EfectoExterno declara que el paso produce un efecto fuera
+	// de la máquina registrado en internal/efectos (EfectoID es
+	// su identidad en el WAL). Un paso así en_curso al reiniciar
+	// NO vuelve a pendiente: pudo haber salido ya y reintentarlo
+	// a ciegas duplicaría el efecto (Frente B).
+	EfectoExterno bool   `json:"efecto_externo,omitempty"`
+	EfectoID      string `json:"efecto_id,omitempty"`
 }
 
 // Plan es el esquema fijo de 5 campos más identidad y estado.

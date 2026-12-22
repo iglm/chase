@@ -141,7 +141,7 @@ func (a *Agent) executePlanBatch(store *plan.Store) (plan.Plan, string, error) {
 				return p, strings.Join(reportes, "\n"), nil
 			}
 		}
-		answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		answer, inTok, outTok, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, system, user, false, maxOut)
 		})
 		inTok, outTok = a.recordModel("cheap", est, answer, inTok, outTok)
@@ -243,7 +243,7 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 	// dejarlo»). Solo las preguntas («hay actualización»)
 	// consultan sin aplicar y sin informe.
 	if low == "busca actualizaciones" || low == "hay actualizacion" || low == "hay actualización" {
-		rel, newer, err := updater.Check(context.Background())
+		rel, newer, err := updater.Check(a.ctxTurno())
 		_ = updater.RecordCheck(a.updateStatePath(), rel.Version)
 		if err != nil {
 			return det("No pude buscar actualización 🐶: " + err.Error() + "\nSigues en Chase " + buildinfo.Version + ", sin cambios.")
@@ -257,12 +257,12 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 	if low == "/update informe" || low == "informe de mejoras" || low == "que cambio" || low == "qué cambió" ||
 		low == "que cambio en esta version" || low == "qué cambió en esta versión" ||
 		low == "notas de la version" || low == "notas de la versión" || low == "que trae la version" || low == "qué trae la versión" {
-		rel, _, err := updater.Check(context.Background())
+		rel, _, err := updater.Check(a.ctxTurno())
 		_ = updater.RecordCheck(a.updateStatePath(), rel.Version)
 		if err != nil {
 			return det("No pude buscar las notas 🐶: " + err.Error())
 		}
-		if informe := updater.FetchImprovements(context.Background(), rel); informe != "" {
+		if informe := updater.FetchImprovements(a.ctxTurno(), rel); informe != "" {
 			return det(informe)
 		}
 		if rel.URL != "" {
@@ -271,13 +271,13 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 		return det("Sin notas de mejoras para " + rel.Tag + " 🐶.")
 	}
 	if low == "/update" || low == "/update aplicar" || low == "actualizate" || low == "actualízate" || low == "aplica la actualizacion" || low == "actualiza chase" {
-		rel, newer, err := updater.Check(context.Background())
+		rel, newer, err := updater.Check(a.ctxTurno())
 		_ = updater.RecordCheck(a.updateStatePath(), rel.Version)
 		if err != nil {
 			return det("No pude buscar actualización 🐶: " + err.Error() + "\nSigues en Chase " + buildinfo.Version + ", sin cambios.")
 		}
 		// Informe de mejoras: se queda (orden Lucas 2026-12-16).
-		informe := updater.FetchImprovements(context.Background(), rel)
+		informe := updater.FetchImprovements(a.ctxTurno(), rel)
 		if informe != "" {
 			informe = "\n\n" + informe
 		} else if rel.URL != "" {
@@ -286,7 +286,7 @@ func (a *Agent) metaAnswerSess(msg string, sess *session.Session) (Reply, bool) 
 		if !newer {
 			return det("Ya estás al día 🐶: Chase " + buildinfo.Version + "." + informe)
 		}
-		if err := updater.Apply(context.Background(), rel); err != nil {
+		if err := updater.Apply(a.ctxTurno(), rel); err != nil {
 			if errors.Is(err, updater.ErrStagedUpdate) {
 				return det("Actualización a " + rel.Tag + " lista ✅. Sal de Chase (escribe salir), espera unos segundos y vuelve a abrirlo: se aplica sola al salir." + informe)
 			}
@@ -660,7 +660,7 @@ func (a *Agent) executeGoal() (Reply, bool) {
 		if strings.Contains(ql, "github") && !strings.Contains(normLow(q), "github") {
 			q += " github"
 		}
-		rep = a.naturalSearchAnswer(context.Background(), strings.TrimSpace(q), false, false)
+		rep = a.naturalSearchAnswer(a.ctxTurno(), strings.TrimSpace(q), false, false)
 	} else {
 		a.executingGoal = true
 		r, err := a.answerInner(text, false, nil)

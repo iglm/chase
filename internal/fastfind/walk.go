@@ -246,15 +246,25 @@ func Walk(ctx context.Context, root string, opts Options) (WalkResult, error) {
 		defer mu.Unlock()
 		return res.Truncated
 	}
+	// Enqueue acotado con backpressure (P1): antes cada
+	// directorio lanzaba una goroutine que esperaba cupo en el
+	// canal — un árbol grande acumulaba miles de goroutines
+	// esperando. Ahora, si la cola está llena, el propio worker
+	// procesa el subdirectorio en línea (recursión acotada por
+	// la profundidad del árbol): cero goroutines extra y la
+	// presión la absorbe quien produce, sin deadlock porque
+	// procesar en línea siempre avanza.
+	var processJob func(j job)
 	enqueue := func(j job) {
+		if ctx.Err() != nil {
+			return
+		}
 		wg.Add(1)
-		go func() {
-			select {
-			case jobs <- j:
-			case <-ctx.Done():
-				wg.Done()
-			}
-		}()
+		select {
+		case jobs <- j:
+		default:
+			processJob(j)
+		}
 	}
 
 	rootIgnore := &ignoreSet{}
@@ -262,121 +272,123 @@ func Walk(ctx context.Context, root string, opts Options) (WalkResult, error) {
 		rootIgnore = rootIgnore.extend("", abs)
 	}
 
-	worker := func() {
-		for j := range jobs {
-			func() {
-				defer wg.Done()
-				if ctx.Err() != nil || stop() {
-					return
+	processJob = func(j job) {
+		func() {
+			defer wg.Done()
+			if ctx.Err() != nil || stop() {
+				return
+			}
+			entries, err := os.ReadDir(j.dir)
+			if err != nil {
+				mu.Lock()
+				res.Skipped++
+				mu.Unlock()
+				return
+			}
+			ig := j.ig
+			if !opts.NoIgnore && j.rel != "" {
+				// Only pay for ignore files that exist:
+				// the directory listing already told us.
+				for _, e := range entries {
+					if e.Name() == ".gitignore" || e.Name() == ".ignore" || e.Name() == ".chaseignore" {
+						ig = ig.extend(j.rel, j.dir)
+						break
+					}
 				}
-				entries, err := os.ReadDir(j.dir)
-				if err != nil {
+			}
+			for _, e := range entries {
+				name := e.Name()
+				rel := name
+				if j.rel != "" {
+					rel = j.rel + "/" + name
+				}
+				isDir := e.IsDir()
+				if e.Type()&os.ModeSymlink != 0 {
+					if !opts.FollowSymlink {
+						// Symlinked files are listed (search
+						// reads through them once); symlinked
+						// dirs are not descended by default,
+						// like ripgrep and fd.
+						if st, err := os.Stat(filepath.Join(j.dir, name)); err == nil && !st.IsDir() {
+							isDir = false
+						} else {
+							mu.Lock()
+							res.Skipped++
+							mu.Unlock()
+							continue
+						}
+					} else if st, err := os.Stat(filepath.Join(j.dir, name)); err == nil {
+						isDir = st.IsDir()
+					}
+				}
+				if vcsDirs[name] && isDir {
 					mu.Lock()
 					res.Skipped++
 					mu.Unlock()
-					return
+					continue
 				}
-				ig := j.ig
-				if !opts.NoIgnore && j.rel != "" {
-					// Only pay for ignore files that exist:
-					// the directory listing already told us.
-					for _, e := range entries {
-						if e.Name() == ".gitignore" || e.Name() == ".ignore" || e.Name() == ".chaseignore" {
-							ig = ig.extend(j.rel, j.dir)
-							break
-						}
-					}
+				if !opts.IncludeHidden && strings.HasPrefix(name, ".") && name != "." {
+					mu.Lock()
+					res.Skipped++
+					mu.Unlock()
+					continue
 				}
-				for _, e := range entries {
-					name := e.Name()
-					rel := name
-					if j.rel != "" {
-						rel = j.rel + "/" + name
+				if !opts.NoIgnore && ig.ignored(rel, isDir) {
+					mu.Lock()
+					res.Skipped++
+					mu.Unlock()
+					continue
+				}
+				full := filepath.Join(j.dir, name)
+				if isDir {
+					mu.Lock()
+					res.Dirs = append(res.Dirs, Entry{Path: full, Rel: rel, IsDir: true})
+					mu.Unlock()
+					if opts.MaxDepth > 0 && j.depth+1 >= opts.MaxDepth {
+						continue
 					}
-					isDir := e.IsDir()
-					if e.Type()&os.ModeSymlink != 0 {
-						if !opts.FollowSymlink {
-							// Symlinked files are listed (search
-							// reads through them once); symlinked
-							// dirs are not descended by default,
-							// like ripgrep and fd.
-							if st, err := os.Stat(filepath.Join(j.dir, name)); err == nil && !st.IsDir() {
-								isDir = false
-							} else {
-								mu.Lock()
+					if opts.FollowSymlink {
+						if real, err := filepath.EvalSymlinks(full); err == nil {
+							mu.Lock()
+							if seenReal[real] {
 								res.Skipped++
 								mu.Unlock()
 								continue
 							}
-						} else if st, err := os.Stat(filepath.Join(j.dir, name)); err == nil {
-							isDir = st.IsDir()
+							seenReal[real] = true
+							mu.Unlock()
 						}
 					}
-					if vcsDirs[name] && isDir {
-						mu.Lock()
-						res.Skipped++
-						mu.Unlock()
-						continue
-					}
-					if !opts.IncludeHidden && strings.HasPrefix(name, ".") && name != "." {
-						mu.Lock()
-						res.Skipped++
-						mu.Unlock()
-						continue
-					}
-					if !opts.NoIgnore && ig.ignored(rel, isDir) {
-						mu.Lock()
-						res.Skipped++
-						mu.Unlock()
-						continue
-					}
-					full := filepath.Join(j.dir, name)
-					if isDir {
-						mu.Lock()
-						res.Dirs = append(res.Dirs, Entry{Path: full, Rel: rel, IsDir: true})
-						mu.Unlock()
-						if opts.MaxDepth > 0 && j.depth+1 >= opts.MaxDepth {
-							continue
-						}
-						if opts.FollowSymlink {
-							if real, err := filepath.EvalSymlinks(full); err == nil {
-								mu.Lock()
-								if seenReal[real] {
-									res.Skipped++
-									mu.Unlock()
-									continue
-								}
-								seenReal[real] = true
-								mu.Unlock()
-							}
-						}
-						enqueue(job{dir: full, rel: rel, depth: j.depth + 1, ig: ig})
-						continue
-					}
-					fi, err := e.Info()
-					if err != nil {
-						mu.Lock()
-						res.Skipped++
-						mu.Unlock()
-						continue
-					}
-					mu.Lock()
-					if len(res.Files) >= opts.maxFiles() {
-						res.Truncated = true
-						mu.Unlock()
-						continue
-					}
-					res.Files = append(res.Files, Entry{
-						Path: full, Rel: rel, Size: fi.Size(),
-						ModUnix: fi.ModTime().Unix(),
-					})
-					mu.Unlock()
+					enqueue(job{dir: full, rel: rel, depth: j.depth + 1, ig: ig})
+					continue
 				}
-			}()
-		}
+				fi, err := e.Info()
+				if err != nil {
+					mu.Lock()
+					res.Skipped++
+					mu.Unlock()
+					continue
+				}
+				mu.Lock()
+				if len(res.Files) >= opts.maxFiles() {
+					res.Truncated = true
+					mu.Unlock()
+					continue
+				}
+				res.Files = append(res.Files, Entry{
+					Path: full, Rel: rel, Size: fi.Size(),
+					ModUnix: fi.ModTime().Unix(),
+				})
+				mu.Unlock()
+			}
+		}()
 	}
 	for i := 0; i < res.Workers; i++ {
-		go worker()
+		go func() {
+			for j := range jobs {
+				processJob(j)
+			}
+		}()
 	}
 	enqueue(job{dir: abs, rel: "", depth: 0, ig: rootIgnore})
 	wg.Wait()

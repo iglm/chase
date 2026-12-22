@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -53,7 +54,7 @@ func TestFilitaAckQueueQuickLocalAndFIFO(t *testing.T) {
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 	release := make(chan struct{})
 	started := make(chan string, 8)
-	f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
+	f.runText = func(_ context.Context, a *Agent, session, msg string, strong bool) (Reply, error) {
 		started <- msg
 		if strings.Contains(msg, "misión larga") {
 			<-release
@@ -130,7 +131,7 @@ func TestFilitaCancelPendingKeepsRunning(t *testing.T) {
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
 	release := make(chan struct{})
 	started := make(chan struct{}, 8)
-	f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
+	f.runText = func(_ context.Context, a *Agent, session, msg string, strong bool) (Reply, error) {
 		started <- struct{}{}
 		<-release
 		return Reply{Text: "hecho: " + msg, Route: "test"}, nil
@@ -153,7 +154,7 @@ func TestFilitaCancelPendingKeepsRunning(t *testing.T) {
 func TestFilitaPanicAndErrorDoNotKillQueue(t *testing.T) {
 	sink := newFilitaSink()
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, "", sink.deliver)
-	f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
+	f.runText = func(_ context.Context, a *Agent, session, msg string, strong bool) (Reply, error) {
 		if strings.Contains(msg, "explota") {
 			panic("boom")
 		}
@@ -182,7 +183,7 @@ func TestFilitaPersistsAndResumesAfterRestart(t *testing.T) {
 	f := NewFilita(&Agent{Cerebro: t.TempDir()}, path, sink.deliver)
 	release := make(chan struct{})
 	started := make(chan struct{}, 8)
-	f.runText = func(a *Agent, session, msg string, strong bool) (Reply, error) {
+	f.runText = func(_ context.Context, a *Agent, session, msg string, strong bool) (Reply, error) {
 		started <- struct{}{}
 		<-release
 		return Reply{Text: "hecho: " + msg, Route: "test"}, nil

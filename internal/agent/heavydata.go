@@ -227,7 +227,7 @@ func (a *Agent) heavyDataAnswer(msg string, strong bool) (Reply, bool) {
 	if maxOut < 1600 {
 		maxOut = 1600
 	}
-	answer, inTok, outTok, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+	answer, inTok, outTok, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 		return a.Client.ManagedAskMessagesContext(ctx, system, user, strong, maxOut)
 	})
 	if err != nil || strings.TrimSpace(answer) == "" {

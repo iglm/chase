@@ -372,7 +372,7 @@ func (a *Agent) adultoLegalAnswer(msg string) (Reply, bool) {
 		return Reply{Text: respuestaSaludSexual(msg), Route: "deterministic"}, true
 	}
 	query := consultaAdultaLimpia(msg, clase)
-	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), 25*time.Second)
 	defer cancel()
 	res, provider, intentos, err := a.webClient().SearchWithAttempts(ctx, query)
 	utiles := filtrarRelevantesAdulto(res, query, clase)

@@ -34,20 +34,25 @@ func (a *Agent) colaAprobaciones() (*campohibrido.QueueStore, error) {
 
 // consumirAprobacion crea+aprueba+consume atómico para la frase
 // exacta de confirmación del dueño: anti-replay por digest.
-func (a *Agent) consumirAprobacion(kind, target, cuerpo string) error {
+// Devuelve el id de la aprobación consumida, que es la identidad
+// estable del paso en el registro de efectos (Frente B): un
+// reintento con la misma aprobación no duplica el SMS/llamada.
+func (a *Agent) consumirAprobacion(kind, target, cuerpo string) (string, error) {
 	q, err := a.colaAprobaciones()
 	if err != nil {
-		return err
+		return "", err
 	}
 	req, err := q.Crear(kind, target, cuerpo, "confirmación exacta del dueño")
 	if err != nil {
-		return err
+		return "", err
 	}
 	if _, err := q.Aprobar(req.ID, "dueno"); err != nil {
-		return err
+		return "", err
 	}
-	_, err = q.Consumir(req.ID, kind, target, cuerpo)
-	return err
+	if _, err := q.Consumir(req.ID, kind, target, cuerpo); err != nil {
+		return "", err
+	}
+	return req.ID, nil
 }
 
 func (a *Agent) destinoSync() string {

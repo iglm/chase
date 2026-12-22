@@ -77,7 +77,7 @@ func (a *Agent) gatherEvidence(x string) string {
 	// nunca de archivos locales viejos; si la web falla, hueco
 	// declarado, sin desvío local.
 	if regexp.MustCompile(`\b(hoy|actual|ahora|precio|clima|noticias|cotizacion|dolar|trm)\b`).MatchString(normLow(x)) {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(a.ctxTurno(), 15*time.Second)
 		defer cancel()
 		var b strings.Builder
 		if res, _, err := a.webClient().Search(ctx, cleanSearchQuery(x)); err == nil {
@@ -99,7 +99,7 @@ func (a *Agent) gatherEvidence(x string) string {
 		fmt.Fprintf(&b, "%s %s\n", s.Citation(), s.Text)
 	}
 	if b.Len() == 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(a.ctxTurno(), 15*time.Second)
 		defer cancel()
 		if res, _, err := a.webClient().Search(ctx, cleanSearchQuery(x)); err == nil {
 			res = filtrarRelevantesWeb(res, cleanSearchQuery(x))
@@ -144,7 +144,7 @@ func (a *Agent) evidenceLoop(msg, answer, systemPrompt string, strong bool, maxO
 			answer += "\n\nEncontré evidencia de «" + x + "» pero la segunda pasada no cabe en el presupuesto de hoy; queda declarado el hueco."
 			break
 		}
-		ans2, in2, out2, err := boundedModelCall(turnTimeout(), func(ctx context.Context) (string, int, int, error) {
+		ans2, in2, out2, err := boundedModelCallCtx(a.ctxTurno(), turnTimeout(), func(ctx context.Context) (string, int, int, error) {
 			return a.Client.ManagedAskMessagesContext(ctx, systemPrompt, user, strong, maxOut)
 		})
 		if err != nil || strings.TrimSpace(ans2) == "" {

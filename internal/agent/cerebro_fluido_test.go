@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -115,7 +116,7 @@ func TestFluidoNegacionMandaSinBloquear(t *testing.T) {
 	a.Client = nil
 	old := fieldAnswerFunc
 	t.Cleanup(func() { fieldAnswerFunc = old })
-	fieldAnswerFunc = func(string) localmodel.FieldReply { return localmodel.FieldReply{} }
+	fieldAnswerFunc = func(_ context.Context, _ string) localmodel.FieldReply { return localmodel.FieldReply{} }
 	rep, err := a.answerInnerConCerebroFluido(msg, false, fluidoSessCafe())
 	if err != nil || strings.TrimSpace(rep.Text) == "" {
 		t.Fatalf("envoltura bloqueó el turno: rep=%+v err=%v", rep, err)
@@ -246,7 +247,7 @@ func TestFluidoSeguimientoSinHiloDeclarado(t *testing.T) {
 	a.Client = nil
 	old := fieldAnswerFunc
 	t.Cleanup(func() { fieldAnswerFunc = old })
-	fieldAnswerFunc = func(string) localmodel.FieldReply { return localmodel.FieldReply{} }
+	fieldAnswerFunc = func(_ context.Context, _ string) localmodel.FieldReply { return localmodel.FieldReply{} }
 	rep, err := a.answerInnerConCerebroFluido("¿y eso por qué?", false, nil)
 	if err != nil || strings.TrimSpace(rep.Text) == "" {
 		t.Fatalf("envoltura con sesión nil: rep=%+v err=%v", rep, err)

@@ -13,6 +13,7 @@ import (
 // model that actually exists for this key instead of dying.
 // Cached 5 minutes; failures return nil, never mask the answer.
 func (c *Client) discoveredFallbacks(ctx context.Context, exclude map[string]bool) []Endpoint {
+	_, cfgBase, cfgKey, _, _ := c.config()
 	c.mu.Lock()
 	cached, at := c.catalogCache, c.catalogAt
 	c.mu.Unlock()
@@ -38,7 +39,7 @@ func (c *Client) discoveredFallbacks(ctx context.Context, exclude map[string]boo
 	for _, m := range infos {
 		id := strings.TrimSpace(m.ID)
 		low := strings.ToLower(id)
-		if id == "" || exclude[endpointKey(Endpoint{BaseURL: c.BaseURL, Model: id})] {
+		if id == "" || exclude[endpointKey(Endpoint{BaseURL: cfgBase, Model: id})] {
 			continue
 		}
 		bad := false
@@ -81,7 +82,7 @@ func (c *Client) discoveredFallbacks(ctx context.Context, exclude map[string]boo
 				break
 			}
 		}
-		cands = append(cands, cand{Endpoint{BaseURL: c.BaseURL, Model: id, APIKey: c.APIKey}, price, rank})
+		cands = append(cands, cand{Endpoint{BaseURL: cfgBase, Model: id, APIKey: cfgKey}, price, rank})
 	}
 	sort.Slice(cands, func(i, j int) bool {
 		if cands[i].price != cands[j].price {

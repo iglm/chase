@@ -61,6 +61,13 @@ type Job struct {
 	LastRun  time.Time `json:"last_run,omitempty"`
 	NextRun  time.Time `json:"next_run"`
 	LastNote string    `json:"last_note,omitempty"`
+	// Lease del reclamo en curso (P1): quien reclama un job
+	// vencido lo marca atómicamente bajo el lock de archivo;
+	// otro proceso Chase no lo ejecuta duplicado mientras el
+	// lease viva. Si el dueño muere, el lease vence y el job
+	// vuelve a ser reclamable (nunca se pierde).
+	LeaseToken string    `json:"lease_token,omitempty"`
+	LeaseUntil time.Time `json:"lease_until,omitempty"`
 }
 
 // Store persists jobs as JSON (0600) next to the ledger.
@@ -335,6 +342,8 @@ func (s *Store) Remove(id string) (bool, error) {
 }
 
 // Due returns enabled jobs whose time has come.
+// Due lista los vencidos SIN reclamar: solo lectura (listados,
+// estado). Para ejecutar se usa ClaimDue, que reclama atómico.
 func (s *Store) Due(now time.Time) ([]Job, error) {
 	jobs, err := s.load()
 	if err != nil {
@@ -349,12 +358,106 @@ func (s *Store) Due(now time.Time) ([]Job, error) {
 	return due, nil
 }
 
+// ClaimDue reclama atómicamente los jobs vencidos sin lease
+// vivo: bajo el mismo lock de archivo de mutate, marca cada uno
+// con token y vencimiento y devuelve solo los reclamados por
+// este llamador. Dos procesos a la vez: uno reclama, el otro
+// recibe lista vacía — sin duplicados. lease<=0 usa 30 minutos;
+// el ejecutor renueva con RenewLease mientras corre.
+func (s *Store) ClaimDue(now time.Time, lease time.Duration) ([]Job, error) {
+	if lease <= 0 {
+		lease = 30 * time.Minute
+	}
+	var claimed []Job
+	err := s.mutate(func(jobs []Job) ([]Job, error) {
+		for i := range jobs {
+			j := &jobs[i]
+			if !j.Enabled || j.NextRun.After(now) {
+				continue
+			}
+			if j.LeaseToken != "" && j.LeaseUntil.After(now) {
+				continue // otro proceso lo está ejecutando
+			}
+			token, err := newLeaseToken()
+			if err != nil {
+				return nil, err
+			}
+			j.LeaseToken = token
+			j.LeaseUntil = now.Add(lease)
+			claimed = append(claimed, *j)
+		}
+		return jobs, nil
+	})
+	return claimed, err
+}
+
+func newLeaseToken() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// RenewLease extiende el lease si el token sigue siendo el
+// dueño. false = el lease se perdió (venció y otro reclamó):
+// el ejecutor debe saberlo, no seguir creyéndose dueño.
+func (s *Store) RenewLease(id, token string, until time.Time) (bool, error) {
+	ok := false
+	err := s.mutate(func(jobs []Job) ([]Job, error) {
+		for i := range jobs {
+			if jobs[i].ID == id && token != "" && jobs[i].LeaseToken == token {
+				jobs[i].LeaseUntil = until
+				ok = true
+			}
+		}
+		return jobs, nil
+	})
+	return ok, err
+}
+
+// ReleaseLease suelta el reclamo sin marcar corrida (el job
+// vuelve a ser reclamable de inmediato).
+func (s *Store) ReleaseLease(id, token string) error {
+	return s.mutate(func(jobs []Job) ([]Job, error) {
+		for i := range jobs {
+			if jobs[i].ID == id && token != "" && jobs[i].LeaseToken == token {
+				jobs[i].LeaseToken = ""
+				jobs[i].LeaseUntil = time.Time{}
+			}
+		}
+		return jobs, nil
+	})
+}
+
 // MarkRun records a run, advances NextRun from NOW (missed runs are
 // skipped, never burst-replayed) and appends the JSONL log.
 func (s *Store) MarkRun(id string, ranAt time.Time, route string, inTok, outTok int, note string) error {
+	return s.markRun(id, "", ranAt, route, inTok, outTok, note)
+}
+
+// MarkRunClaimed es MarkRun solo si el token sigue siendo dueño
+// del lease: un ejecutor cuyo lease venció y fue reclamado por
+// otro no pisa el estado del nuevo dueño (su corrida queda en
+// el log igual, declarada). Devuelve si aplicó.
+func (s *Store) MarkRunClaimed(id, token string, ranAt time.Time, route string, inTok, outTok int, note string) (bool, error) {
+	applied := false
+	err := s.markRunToken(id, token, ranAt, route, inTok, outTok, note, &applied)
+	return applied, err
+}
+
+func (s *Store) markRun(id, token string, ranAt time.Time, route string, inTok, outTok int, note string) error {
+	applied := false
+	return s.markRunToken(id, token, ranAt, route, inTok, outTok, note, &applied)
+}
+
+func (s *Store) markRunToken(id, token string, ranAt time.Time, route string, inTok, outTok int, note string, applied *bool) error {
 	err := s.mutate(func(jobs []Job) ([]Job, error) {
 		for i := range jobs {
-			if jobs[i].ID == id {
+			if jobs[i].ID == id && (token == "" || jobs[i].LeaseToken == token) {
+				*applied = true
+				jobs[i].LeaseToken = ""
+				jobs[i].LeaseUntil = time.Time{}
 				jobs[i].LastRun = ranAt
 				jobs[i].LastNote = note
 				if strings.HasPrefix(jobs[i].Spec, "once:") {

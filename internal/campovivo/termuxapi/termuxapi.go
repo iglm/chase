@@ -10,12 +10,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/procgroup"
 )
 
@@ -147,6 +149,41 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 type Cliente struct {
 	Runner  Runner
 	Timeout time.Duration
+	// Efectos es el WAL durable de efectos externos (Frente B):
+	// SMS, llamada, NFC y USB pasan por ahí antes de despachar.
+	// ClienteReal lo abre perezoso en el directorio por defecto;
+	// un Cliente de pruebas sin Efectos ni holder corre directo
+	// (declarado: sin WAL no hay protección contra duplicado).
+	Efectos *efectos.Store
+	holder  *efectosHolder
+}
+
+// efectosHolder abre el WAL una sola vez, al primer uso, para
+// que construir el cliente de producción no toque disco.
+type efectosHolder struct {
+	once  sync.Once
+	dir   string
+	store *efectos.Store
+	err   error
+}
+
+func (h *efectosHolder) abrir() (*efectos.Store, error) {
+	h.once.Do(func() { h.store, h.err = efectos.Open(h.dir, efectos.Options{}) })
+	return h.store, h.err
+}
+
+// storeEfectos devuelve el WAL del cliente, si tiene uno.
+func (c Cliente) storeEfectos() (*efectos.Store, error) {
+	if c.Efectos != nil {
+		return c.Efectos, nil
+	}
+	if c.holder != nil {
+		return c.holder.abrir()
+	}
+	if dir := os.Getenv("CHASE_EFECTOS_DIR"); dir != "" {
+		return efectos.Open(dir, efectos.Options{})
+	}
+	return nil, nil
 }
 
 // Ejecutar valida contra la allowlist y corre el subproceso declarado.

@@ -13,6 +13,7 @@ package agent
 // imagen se declara en el preflight, sin encolarse.
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -127,7 +128,10 @@ func acotarTextoLeido(text string) string {
 // chat que casualmente drena. La extracción local es determinista,
 // así que su fallo es permanente: reintentar lo mismo no lo arregla
 // y la misión cierra fallida con el motivo, en estado final.
-func (h *documentosHolder) ejecutar(m *filita.Mision) (string, error) {
+func (h *documentosHolder) ejecutar(ctx context.Context, m *filita.Mision) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err // turno cerrado: no extraigo tras el cierre declarado
+	}
 	ruta := documentos.Ruta(m.Tarea)
 	if ruta == documentos.RutaOCR {
 		// Inalcanzable sin motor (el preflight rechaza la imagen);
@@ -159,7 +163,7 @@ func (h *documentosHolder) ejecutar(m *filita.Mision) (string, error) {
 // para el usuario (rechazo de preflight o reenvío ya fallido con
 // su «ya lo intenté» y la evidencia); si viene vacía, el llamador
 // compone el «no pude leer» con el motivo del error.
-func (h *documentosHolder) recibirYDrenar(name string, data []byte, caption string) (leido docLeido, declaracion string, err error) {
+func (h *documentosHolder) recibirYDrenar(ctx context.Context, name string, data []byte, caption string) (leido docLeido, declaracion string, err error) {
 	ruta, _ := h.flujo.Preflight(name, data)
 	if ruta == documentos.RutaRechazo {
 		// Recibir revalida y declara sin encolar: la filita ni se toca.
@@ -174,7 +178,7 @@ func (h *documentosHolder) recibirYDrenar(name string, data []byte, caption stri
 
 	m, ok := h.flujo.Cola.Buscar(id)
 	if ok && (m.Estado == filita.Pendiente || m.Estado == filita.Corriendo) {
-		h.flujo.Cola.Drenar(h.ejecutar)
+		h.flujo.Cola.DrenarContext(ctx, h.ejecutar)
 		m, ok = h.flujo.Cola.Buscar(id)
 	}
 	if !ok {

@@ -109,6 +109,10 @@ Détail par plateforme : [docs/instalacion.md](docs/instalacion.md) · Sur Linux
 
 Le 2026-12-17 Chase a passé une vraie batterie adversariale contre le binaire compilé : **1 000/1 000 cas en modèle payant et 1 000/1 000 en modèle local** (Qwen2.5-1.5B avec llama.cpp, sans Ollama), 10 catégories × 100, holdout caché 100/100 sur les deux moteurs et 30/30 tâches lourdes. Là où Go calcule, cherche ou agrège, le local égale le payant. État honnête : Linux + Telegram testés par batterie ; ChaseOS validé en machine virtuelle, matériel réel en attente.
 
+## 🚀 Nouveautés 0.44 — les délais annulent vraiment et aucun effet incertain n'est répété à l'aveugle
+
+Durcissement interne en langage simple : quand le délai d'une mission expire, Chase annule maintenant vraiment le travail (avant, il cessait seulement d'attendre et l'orphelin continuait de dépenser), l'essaim de sous-agents a un délai global et ne se bloque pas, et les canaux encaissent les rafales sans accumuler de travail sans limite. De plus, chaque effet vers l'extérieur —un SMS, un appel, un message Telegram ou WhatsApp, un ordre— est consigné dans un registre durable avant de partir : si le réseau tombe sans confirmation, Chase ne le répète pas à l'aveugle ; il le laisse en quarantaine visible pour que le propriétaire le résolve avec une phrase exacte (`chase efectos`), et là où il y a une sonde (Binance), il vérifie seul. Honnête : l'annulation est coopérative, sans sonde l'ambigu attend ta phrase, et cette version n'est pas encore validée sur du matériel réel (Reno7 sans signal, Xbox, Linux+Telegram) ; ChaseOS reste en 0.39. Détails : [docs/version-0.44.md](docs/version-0.44.md) · [docs/efectos-inciertos.md](docs/efectos-inciertos.md).
+
 ## 🚀 Nouveautés 0.40–0.43 — l'APK et Termux, testés sur un vrai téléphone
 
 Testé par le propriétaire sur son OPPO Reno7 (2026-12-21) : l'APK détecte Termux tout seul, importe la configuration que vous aviez déjà dans Termux (n'importe quel fournisseur du catalogue, chiffrée dans le Keystore, sans écraser votre propre configuration) et fonctionne avec ou sans Termux. Accorder l'autorisation de commandes de Termux déclenche l'import et le redémarrage ; le bouton « Importer la configuration de Termux » indique ce qui a été importé ou quel maillon manquait, sans afficher de secrets. `/update` dans Termux installe dans le bon chemin accessible en écriture, « améliore mon téléphone » diagnostique le téléphone avec zéro token, et l'APK intègre un bouton pour rechercher et appliquer les mises à jour en vérifiant le SHA-256. Détails : [docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md).
@@ -163,7 +167,7 @@ Chase détecte votre RAM, recommande le modèle local adapté et le télécharge
 
 ## État et limites honnêtes
 
-Chase 0.43 publié avec des installateurs pour toutes les plateformes (21 fichiers dans la release) et déployé sur le serveur du propriétaire, vérifié à destination. L'APK et Termux ont été testés sur l'OPPO Reno7 du propriétaire : il a importé sa configuration Termux et démarré avec un modèle. Limites déclarées : ChaseOS reste en 0.39 et son ISO n'a pas été testée sur du matériel réel ; l'OCR complet reste une interface sans moteur signé ; le test du propriétaire sous Linux et Telegram reste le critère de passage. Vue complète dans [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.44 publié avec des installateurs pour toutes les plateformes (21 fichiers dans la release) et déployé sur le serveur du propriétaire, vérifié à destination. L'APK et Termux ont été testés sur l'OPPO Reno7 du propriétaire : il a importé sa configuration Termux et démarré avec un modèle. Limites déclarées : ChaseOS reste en 0.39 et son ISO n'a pas été testée sur du matériel réel ; l'OCR complet reste une interface sans moteur signé ; le test du propriétaire sous Linux et Telegram reste le critère de passage. Vue complète dans [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Écosystème
 

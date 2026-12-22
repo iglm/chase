@@ -7,6 +7,7 @@ package agent
 // local o declaración honesta.
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -187,11 +188,11 @@ func TestGitLocalAllowlistYSinRepo(t *testing.T) {
 		{"rev-parse", "--verify", "--quiet", "refs/heads/main"},
 		{"rev-parse", "--verify", "--quiet", "refs/heads/../main^{commit}"},
 	} {
-		if _, err := gitLocalRun(repo, args...); err == nil {
+		if _, err := gitLocalRun(context.Background(), repo, args...); err == nil {
 			t.Errorf("allowlist dejó pasar git %v", args)
 		}
 	}
-	if out, err := gitLocalRun(repo, "status", "--porcelain=v1", "--branch"); err != nil ||
+	if out, err := gitLocalRun(context.Background(), repo, "status", "--porcelain=v1", "--branch"); err != nil ||
 		!strings.Contains(out, "suma.go") {
 		t.Fatalf("status de la allowlist falló: %v %q", err, out)
 	}

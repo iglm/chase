@@ -33,6 +33,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/iglm/chase/internal/buildinfo"
@@ -138,6 +139,7 @@ func (c *Client) cachePut(raw string, p Page) {
 type hostGate struct {
 	sem  chan struct{}
 	last time.Time
+	refs int // en vuelo + esperando; 0 = podable
 }
 
 // acquireHost espera el turno del dominio: una petición en vuelo
@@ -153,16 +155,34 @@ func (c *Client) acquireHost(ctx context.Context, raw string) (func(), error) {
 	if c.gates == nil {
 		c.gates = map[string]*hostGate{}
 	}
+	// Poda (P1): las compuertas por host crecían sin cota en un
+	// residente que lee sitios variados. Al pasar de 256 se
+	// borran las libres cuya pausa ya venció.
+	if len(c.gates) > 256 {
+		now := time.Now()
+		for h, og := range c.gates {
+			if og.refs == 0 && now.After(og.last.Add(c.hostPause())) {
+				delete(c.gates, h)
+			}
+		}
+	}
 	g, ok := c.gates[host]
 	if !ok {
 		g = &hostGate{sem: make(chan struct{}, 1)}
 		c.gates[host] = g
 	}
+	g.refs++
 	c.mu.Unlock()
+	releaseRef := func() {
+		c.mu.Lock()
+		g.refs--
+		c.mu.Unlock()
+	}
 
 	select {
 	case g.sem <- struct{}{}:
 	case <-ctx.Done():
+		releaseRef()
 		return nil, ctx.Err()
 	}
 	// Pausa cortés entre inicios contra el mismo sitio.
@@ -177,10 +197,17 @@ func (c *Client) acquireHost(ctx context.Context, raw string) (func(), error) {
 		case <-ctx.Done():
 			t.Stop()
 			<-g.sem
+			releaseRef()
 			return nil, ctx.Err()
 		}
 	}
-	return func() { <-g.sem }, nil
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			<-g.sem
+			releaseRef()
+		})
+	}, nil
 }
 
 func (c *Client) hostPause() time.Duration {

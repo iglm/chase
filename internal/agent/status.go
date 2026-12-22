@@ -112,9 +112,9 @@ func (a *Agent) detailedStatus(lang string) string {
 	var bal model.Balance
 	if a.Client != nil && a.Client.Available() {
 		if en {
-			fmt.Fprintf(&b, "• Provider: %s\n• Daily model: %s", a.providerName(), a.Client.Cheap)
-			if a.Client.Strong != "" {
-				fmt.Fprintf(&b, " · Strong model: %s (only when asked)", a.Client.Strong)
+			fmt.Fprintf(&b, "• Provider: %s\n• Daily model: %s", a.providerName(), a.Client.Snapshot().Cheap)
+			if a.Client.Snapshot().Strong != "" {
+				fmt.Fprintf(&b, " · Strong model: %s (only when asked)", a.Client.Snapshot().Strong)
 			}
 			b.WriteString("\n")
 			if names := a.Client.ChainNames(); len(names) > 1 {
@@ -124,9 +124,9 @@ func (a *Agent) detailedStatus(lang string) string {
 				fmt.Fprintf(&b, "• Last model that answered: %s\n", used)
 			}
 		} else {
-			fmt.Fprintf(&b, "• Proveedor: %s\n• Modelo diario: %s vía %s", a.providerName(), a.Client.Cheap, a.providerName())
-			if a.Client.Strong != "" {
-				fmt.Fprintf(&b, " · Modelo fuerte: %s (solo si se pide)", a.Client.Strong)
+			fmt.Fprintf(&b, "• Proveedor: %s\n• Modelo diario: %s vía %s", a.providerName(), a.Client.Snapshot().Cheap, a.providerName())
+			if a.Client.Snapshot().Strong != "" {
+				fmt.Fprintf(&b, " · Modelo fuerte: %s (solo si se pide)", a.Client.Snapshot().Strong)
 			}
 			b.WriteString("\n")
 			if names := a.Client.ChainNames(); len(names) > 1 {
@@ -227,9 +227,9 @@ func (a *Agent) detailedStatus(lang string) string {
 		if bal.RateUSDPerMTok != nil {
 			cost := float64(used) / 1e6 * *bal.RateUSDPerMTok
 			if en {
-				fmt.Fprintf(&b, "• Estimated cost today: US$%.6f (provider rate US$%.4f/Mtok for %s)\n", cost, *bal.RateUSDPerMTok, a.Client.Cheap)
+				fmt.Fprintf(&b, "• Estimated cost today: US$%.6f (provider rate US$%.4f/Mtok for %s)\n", cost, *bal.RateUSDPerMTok, a.Client.Snapshot().Cheap)
 			} else {
-				fmt.Fprintf(&b, "• Costo estimado hoy: US$%.6f (tarifa del proveedor US$%.4f/Mtok para %s)\n", cost, *bal.RateUSDPerMTok, a.Client.Cheap)
+				fmt.Fprintf(&b, "• Costo estimado hoy: US$%.6f (tarifa del proveedor US$%.4f/Mtok para %s)\n", cost, *bal.RateUSDPerMTok, a.Client.Snapshot().Cheap)
 			}
 		} else if in, out, ok := budget.PricesFromEnv(); ok {
 			cost := float64(d.TodayInput)/1e6*in + float64(d.TodayOutput)/1e6*out

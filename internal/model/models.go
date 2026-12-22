@@ -82,10 +82,11 @@ type modelsResp struct {
 // /model always offers what the owner's key can actually use —
 // never a hardcoded list that rots. 0 model tokens: a plain GET.
 func (c *Client) ListModels(ctx context.Context) ([]ModelInfo, error) {
-	if c == nil || c.BaseURL == "" {
+	_, base, key, _, _ := c.config()
+	if c == nil || base == "" {
 		return nil, fmt.Errorf("no hay API configurada; corre chase setup")
 	}
-	return ListCatalog(ctx, c.BaseURL, c.APIKey, c.HTTP)
+	return ListCatalog(ctx, base, key, c.httpClient())
 }
 
 // ListCatalog reads GET {base}/models with an optional key. Setup
@@ -167,8 +168,22 @@ func ListCatalog(ctx context.Context, base, apiKey string, httpc *http.Client) (
 // SetDaily / SetStrong switch the live client immediately (no
 // restart to keep working with the new model). Persistence in
 // chase.env is the caller's job (envfile.Set).
-func (c *Client) SetDaily(id string)  { c.Cheap = id }
-func (c *Client) SetStrong(id string) { c.Strong = id }
+func (c *Client) SetDaily(id string) {
+	if c == nil {
+		return
+	}
+	c.configMu.Lock()
+	c.Cheap = id
+	c.configMu.Unlock()
+}
+func (c *Client) SetStrong(id string) {
+	if c == nil {
+		return
+	}
+	c.configMu.Lock()
+	c.Strong = id
+	c.configMu.Unlock()
+}
 
 // flexPrice reads a pricing value that may arrive as a JSON
 // number or as a numeric string (both shapes exist in the wild).

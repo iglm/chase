@@ -376,7 +376,7 @@ func (a *Agent) doctorProbado() string {
 		b.WriteString("• Disco de estado: no probado (directorio no legible)\n")
 	}
 	// Red/DNS acotado.
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), 2*time.Second)
 	if _, err := net.DefaultResolver.LookupHost(ctx, "github.com"); err == nil {
 		b.WriteString("• Red/DNS: resuelve github.com ✅\n")
 	} else {
@@ -400,7 +400,7 @@ func (a *Agent) doctorProbado() string {
 	}
 	fmt.Fprintf(&b, "• Reloj/zona: %s (%s)\n", time.Now().Format("2006-01-02 15:04:05 -07:00"), tz)
 	// Versión vs última publicada, acotado.
-	ctx2, cancel2 := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx2, cancel2 := context.WithTimeout(a.ctxTurno(), 3*time.Second)
 	rel, newer, err := updater.Check(ctx2)
 	cancel2()
 	switch {

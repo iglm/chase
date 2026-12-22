@@ -127,7 +127,7 @@ var urlInMsgRe = regexp.MustCompile(`https?://[^\s<>"')\]]+`)
 
 func (a *Agent) webSocialAnswer(msg string, strong bool) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
-	ctx := context.Background()
+	ctx := a.ctxTurno()
 	if regexp.MustCompile(`(?i)^(no|nunca|sin)\s+(busques|buscar|investigues|leas|abras|navegues)\b`).MatchString(trimmed) {
 		return Reply{Text: "Listo, no busco ni leo nada en internet 🐶. Pregúntame abierto o dime «busca…» cuando sí quieras que busque.", Route: "deterministic"}, true
 	}
@@ -576,7 +576,12 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 	if line := a.PeriodicUpdateCheck(ctx); line != "" {
 		out = append(out, line)
 	}
-	due, err := a.Schedule.Due(now)
+	// Reclamo atómico con lease (Frente C, P1): dos procesos
+	// Chase con el mismo schedule.json ya no ejecutan el mismo
+	// job duplicado; el lease se renueva mientras corre y vence
+	// solo si el dueño muere. Cambio mínimo en zona del Frente A,
+	// declarado en el acta para reconciliar.
+	due, err := a.Schedule.ClaimDue(now, 30*time.Minute)
 	if err != nil {
 		return []string{"schedule: " + err.Error()}
 	}
@@ -596,13 +601,27 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 		default:
 			msg = job.Payload
 		}
+		stopRenew := make(chan struct{})
+		go func(id, token string) {
+			t := time.NewTicker(10 * time.Minute)
+			defer t.Stop()
+			for {
+				select {
+				case <-stopRenew:
+					return
+				case <-t.C:
+					_, _ = a.Schedule.RenewLease(id, token, time.Now().Add(30*time.Minute))
+				}
+			}
+		}(job.ID, job.LeaseToken)
 		rep, err := a.Answer(msg, false)
+		close(stopRenew)
 		note := rep.Text
 		if err != nil {
 			note = "error: " + err.Error()
 			rep.Route = "schedule-error"
 		}
-		_ = a.Schedule.MarkRun(job.ID, now, rep.Route, rep.Input, rep.Output, note)
+		_, _ = a.Schedule.MarkRunClaimed(job.ID, job.LeaseToken, now, rep.Route, rep.Input, rep.Output, note)
 		// Last fired reminder stays "active" per chat so the owner can
 		// answer "en media hora" / "listo" at 0 tokens (round 2).
 		_ = a.activeStore().SetActive(remind.Reminder{ID: job.ID, ChatID: "cli",

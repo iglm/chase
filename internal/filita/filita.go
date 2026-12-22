@@ -1,6 +1,7 @@
 package filita
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -45,7 +46,27 @@ type Cola struct {
 	drenMu sync.Mutex // un solo Drenar a la vez; el segundo espera y ve el estado final
 	orden  []string
 	porID  map[string]*Mision
-	Plazo  time.Duration
+	// Plazo bounds ONE mission attempt (Frente A, 2026-12-21:
+	// antes era un campo muerto que nadie leía). At expiry the
+	// attempt context is cancelled, the mission closes Cancelada
+	// declared and a late result is discarded. Zero disables the
+	// per-attempt plazo (the caller's ctx still rules).
+	Plazo     time.Duration
+	huerfanos int // ejecutores que ignoraron la cancelación y siguen vivos
+}
+
+// maxHuerfanos is the hard cap on executors that ignored their
+// cancellation and are still running after their mission closed
+// declared. At the cap Drenar stops starting new missions (they
+// stay Pendiente, visible in Resumen) instead of piling up
+// unbounded orphan work behind a declared closure.
+const maxHuerfanos = 4
+
+// Huerfanos reports how many cancelled executors are still alive.
+func (c *Cola) Huerfanos() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.huerfanos
 }
 
 func Nueva() *Cola { return &Cola{porID: map[string]*Mision{}, Plazo: 10 * time.Minute} }
@@ -121,6 +142,12 @@ func (c *Cola) Buscar(id string) (Mision, bool) {
 }
 
 type Ejecutor func(m *Mision) (string, error)
+
+// EjecutorContext is the cancellable executor: ctx carries the
+// caller's context plus the per-attempt Plazo. Cooperative work
+// (model, tools, subprocesses) must stop when ctx closes; work
+// that ignores it becomes a counted orphan under maxHuerfanos.
+type EjecutorContext func(ctx context.Context, m *Mision) (string, error)
 type ErrorPermanente struct{ Msg string }
 
 func (e ErrorPermanente) Error() string { return e.Msg }
@@ -135,18 +162,42 @@ func (e ErrorPermanente) Error() string { return e.Msg }
 // El ejecutor no debe llamar Drenar sobre la misma cola.
 func (c *Cola) Drenar(ej Ejecutor) {
 	if ej == nil {
-		ej = func(m *Mision) (string, error) {
+		c.DrenarContext(context.Background(), nil)
+		return
+	}
+	c.DrenarContext(context.Background(), func(_ context.Context, m *Mision) (string, error) {
+		return ej(m)
+	})
+}
+
+// DrenarContext is Drenar with the turn's context and the
+// per-attempt Plazo really enforced: cancelling ctx (or Plazo
+// expiring) cancels the attempt, closes the mission Cancelada
+// declared and discards any late result — no double delivery, no
+// silent orphan. An executor that ignores the cancellation is
+// counted as huérfano; at maxHuerfanos Drenar stops starting new
+// missions (they stay Pendiente, declared in Resumen) until an
+// orphan actually exits.
+func (c *Cola) DrenarContext(ctx context.Context, ej EjecutorContext) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ej == nil {
+		ej = func(_ context.Context, m *Mision) (string, error) {
 			return "", ErrorPermanente{Msg: "sin ejecutor para esta misión"}
 		}
 	}
 	c.drenMu.Lock()
 	defer c.drenMu.Unlock()
 	for {
+		if c.Huerfanos() >= maxHuerfanos {
+			return // cota dura de huérfanos: no arranca trabajo nuevo
+		}
 		m := c.siguientePendiente()
 		if m == nil {
 			return
 		}
-		c.correr(m, ej)
+		c.correr(ctx, m, ej)
 	}
 }
 
@@ -162,7 +213,7 @@ func (c *Cola) siguientePendiente() *Mision {
 	return nil
 }
 
-func (c *Cola) correr(m *Mision, ej Ejecutor) {
+func (c *Cola) correr(ctx context.Context, m *Mision, ej EjecutorContext) {
 	cerrar := func(estado Estado, resultado, motivo string) {
 		c.mu.Lock()
 		m.Estado = estado
@@ -182,7 +233,14 @@ func (c *Cola) correr(m *Mision, ej Ejecutor) {
 		m.Intentos++
 		c.mu.Unlock()
 
-		res, err := ejecutarSeguro(ej, m)
+		res, err, vencida := c.ejecutarConPlazo(ctx, ej, m)
+		if vencida {
+			// Cierre declarado por plazo/cancelación: el
+			// resultado tardío se descarta y no hay reintento
+			// tras el cierre (ni modelo ni herramienta de nuevo).
+			cerrar(Cancelada, "", err.Error())
+			return
+		}
 		switch {
 		case err == nil && strings.TrimSpace(res) != "":
 			cerrar(Completada, res, "")
@@ -210,13 +268,72 @@ func (c *Cola) correr(m *Mision, ej Ejecutor) {
 	}
 }
 
-func ejecutarSeguro(ej Ejecutor, m *Mision) (res string, err error) {
+func ejecutarSeguro(ej EjecutorContext, ctx context.Context, m *Mision) (res string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			res, err = "", ErrorPermanente{Msg: fmt.Sprintf("fallo interno al procesarlo: %v", r)}
 		}
 	}()
-	return ej(m)
+	return ej(ctx, m)
+}
+
+// ejecutarConPlazo runs one attempt under ctx+Plazo. vencida=true
+// means the plazo or the parent cancellation closed the attempt
+// declared; the executor goroutine, if it ignores ctx, becomes a
+// counted orphan whose late result lands in a buffered channel
+// nobody reads.
+func (c *Cola) ejecutarConPlazo(ctx context.Context, ej EjecutorContext, m *Mision) (string, error, bool) {
+	if err := ctx.Err(); err != nil {
+		return "", fmt.Errorf("cancelada antes de ejecutar: %w", err), true
+	}
+	actx := ctx
+	cancel := context.CancelFunc(func() {})
+	if c.Plazo > 0 {
+		actx, cancel = context.WithTimeout(ctx, c.Plazo)
+	}
+	defer cancel()
+	type outcome struct {
+		res string
+		err error
+	}
+	// El ejecutor recibe una copia: si vence el plazo y queda
+	// huérfano, cerrar la misión viva (Estado/Contenido) no corre
+	// en carrera con su lectura tardía.
+	c.mu.Lock()
+	copia := *m
+	c.mu.Unlock()
+	ch := make(chan outcome, 1)
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		res, err := ejecutarSeguro(ej, actx, &copia)
+		ch <- outcome{res, err}
+	}()
+	select {
+	case r := <-ch:
+		return r.res, r.err, false
+	case <-actx.Done():
+		// ¿Salió justo al vencer? Si ya entregó, manda su
+		// resultado; si no, es huérfano contado hasta que salga.
+		select {
+		case r := <-ch:
+			return r.res, r.err, false
+		default:
+		}
+		c.mu.Lock()
+		c.huerfanos++
+		c.mu.Unlock()
+		go func() {
+			<-exited
+			c.mu.Lock()
+			c.huerfanos--
+			c.mu.Unlock()
+		}()
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("cancelada por el contexto del turno: %w", ctx.Err()), true
+		}
+		return "", fmt.Errorf("venció su plazo de %s sin terminar; la cierro declarada y descarto el resultado tardío", c.Plazo), true
+	}
 }
 
 func (c *Cola) Resumen() string {
@@ -232,6 +349,9 @@ func (c *Cola) Resumen() string {
 		case Fallida, Cancelada:
 			f++
 		}
+	}
+	if c.huerfanos > 0 {
+		return fmt.Sprintf("pendientes %d, listas %d, fallidas %d, huérfanos %d (cancelados que aún no salen; cota %d)", p, ok, f, c.huerfanos, maxHuerfanos)
 	}
 	return fmt.Sprintf("pendientes %d, listas %d, fallidas %d", p, ok, f)
 }

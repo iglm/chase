@@ -158,6 +158,7 @@ func ParseAuxClass(s string) (AuxClass, bool) {
 // auxEndpoint resolves one slot: explicit model/base/key win;
 // chat-shaped slots inherit the daily model (auto) when unset.
 func (c *Client) auxEndpoint(class AuxClass) (Endpoint, AuxSlot) {
+	_, cfgBase, cfgKey, cfgCheap, _ := c.config()
 	var slot AuxSlot
 	for _, d := range auxDefs {
 		if d.class == class {
@@ -176,9 +177,9 @@ func (c *Client) auxEndpoint(class AuxClass) (Endpoint, AuxSlot) {
 				key = os.Getenv("CHASE_STT_KEY")
 			}
 			if base == "" {
-				base = c.BaseURL
+				base = cfgBase
 				if key == "" {
-					key = c.APIKey // same API as primary: same key
+					key = cfgKey // same API as primary: same key
 				}
 			}
 			slot.Local = isLoopbackBase(base)
@@ -193,16 +194,16 @@ func (c *Client) auxEndpoint(class AuxClass) (Endpoint, AuxSlot) {
 				// unconfigured until the owner points the slot
 				// at a real vision model (local or API).
 				if !(slot.Local && (class == AuxVision || class == AuxVideo)) {
-					modelID, slot.Auto = c.Cheap, true
+					modelID, slot.Auto = cfgCheap, true
 				}
 			}
-			if modelID == "" && class == AuxEmbeddings && slot.Local && c.Cheap != "" {
+			if modelID == "" && class == AuxEmbeddings && slot.Local && cfgCheap != "" {
 				// Embeddings on the managed engine: llama.cpp
 				// serves /v1/embeddings for the same GGUF when
 				// started with --embedding (StartEngine does).
 				// Local vectors, 0 API tokens; BM25/semantic
 				// local memory still runs first.
-				modelID, slot.Auto = c.Cheap, true
+				modelID, slot.Auto = cfgCheap, true
 			}
 			slot.Model, slot.BaseURL = modelID, base
 			slot.Enabled, slot.Timeout, slot.MaxInputRunes, slot.MaxOutputTokens, slot.ConfigError = auxGuardrails(slot.Env)
@@ -425,7 +426,7 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 	for k, v := range headersFor(ep.BaseURL) {
 		req.Header.Set(k, v)
 	}
-	httpc := c.HTTP
+	httpc := c.httpClient()
 	if httpc == nil {
 		httpc = httpx.Client(slot.Timeout)
 	}

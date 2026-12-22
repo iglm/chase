@@ -15,10 +15,11 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.43** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.43.md](version-0.43.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.43"`); esta página debe
+- **Versión del código 0.44** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.44.md](version-0.44.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.44"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
+- **Fortalecimiento: plazos que cancelan y efectos inciertos (0.44)**: el contexto del turno viaja punta a punta y la filita cancela de verdad al vencer (cupo no reciclado hasta la salida confirmada, huérfanos contados con cota dura; `context.Background` en `internal/agent` 46→4); enjambre con plazo global, `paralelo` con clon propio y recuperación de pánico, `boundedModelCall` con padre y cliente de modelo de dueño único. Registro durable de efectos inciertos (`internal/efectos`, WAL con fsync): cada SMS, llamada, mensaje de Telegram/WhatsApp, scriptlet, llamada MCP/CLI u orden (Binance con clave nativa y sonda autoritativa) se asienta antes de despacharse; lo ambiguo no se repite a ciegas, va a cuarentena visible que el dueño resuelve con frase exacta (`chase efectos`); `Store.Resume()` ya no devuelve pasos externos a pendiente sin consultar el registro. Canales con backpressure y recuperación por mensaje, subprocesos sin contexto 15→0, HTTP con timeouts/semáforo, descargas con contexto y llave, scheduler con lease e inbox WAL con poda. Límites honestos: la cancelación es cooperativa (lo que ignora su contexto queda huérfano contado), sin sonda en el destino lo ambiguo espera la frase exacta del dueño, nada validado aún en equipo real (Reno7 sin señal, Xbox, Linux+Telegram) y ChaseOS sigue en 0.39. Notas: [version-0.44.md](version-0.44.md) · [efectos-inciertos.md](efectos-inciertos.md).
 - **APK↔Termux probado en teléfono real (0.43)**: Lucas instaló el APK 0.43 en su OPPO Reno7 el 2026-12-21 y confirmó que sirvió: importó su configuración Gemini de Termux y entró con modelo. La APK sirve con y sin Termux; conceder RUN_COMMAND importa y reinicia; botón «Importar configuración de Termux» con resultado declarado. Notas: [version-0.43.md](version-0.43.md) · guía [apk-termux.md](apk-termux.md).
 - **Actualización en Termux y cuidado del celular (0.40)**: `/update` en
   Termux instala en la ruta escribible `$PREFIX/bin/chase`, jamás junto a

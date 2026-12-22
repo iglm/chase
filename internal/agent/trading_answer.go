@@ -10,7 +10,6 @@ package agent
 // código. No es asesoría financiera.
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -43,7 +42,7 @@ func (a *Agent) tradingCandles(symbol, tf string, limit int) ([]broker.Candle, e
 	if err != nil {
 		return nil, err
 	}
-	return adapter.GetCandles(context.Background(), symbol, tf, limit)
+	return adapter.GetCandles(a.ctxTurno(), symbol, tf, limit)
 }
 
 func (a *Agent) tradingAnswer(msg string) (Reply, bool) {

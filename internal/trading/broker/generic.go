@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/iglm/chase/internal/efectos"
 )
 
 // GenericRESTAdapter talks to any venue (or local bridge) that
@@ -284,7 +286,27 @@ func (a *GenericRESTAdapter) PlaceOrder(ctx context.Context, req OrderRequest) (
 		return Order{}, err
 	}
 	var out Order
-	if err := a.do(ctx, http.MethodPost, "/orders", nil, req, &out); err != nil {
+	// Frente B: orden real por el registro durable; sin sonda
+	// conocida del venue genérico, lo ambiguo va a cuarentena
+	// manual y nadie reintenta a ciegas. ClientID es la
+	// identidad estable del paso si el llamador lo trae.
+	pasoID := efectos.NuevoID("broker-orden")
+	if req.ClientID != "" {
+		pasoID = "broker-orden-" + efectos.HashArgs(req.ClientID)[:16]
+	}
+	_, err = efectos.EjecutarExterno(ctx, efectos.Ficha{
+		ID: pasoID, Herramienta: "broker.placeOrder", Destino: a.Name(),
+		Resumen:          "orden real " + req.Side + " " + req.Symbol,
+		ArgsHash:         efectos.HashArgs(req.Symbol, req.Side, req.Type, fmt.Sprint(req.Quantity, req.Price)),
+		Irreversible:     true,
+		ManualConfirmado: true, // trading habilitado explícitamente
+	}, func(ctx context.Context, _ string) (string, error) {
+		if err := a.do(ctx, http.MethodPost, "/orders", nil, req, &out); err != nil {
+			return "", err
+		}
+		return "orden " + out.ID + " " + out.Status, nil
+	})
+	if err != nil {
 		return Order{}, err
 	}
 	return out, nil
@@ -304,7 +326,20 @@ func (a *GenericRESTAdapter) CancelOrder(ctx context.Context, symbol, orderID st
 		return errors.New("orderID vacío")
 	}
 	path := "/orders/" + url.PathEscape(id)
-	return a.do(ctx, http.MethodDelete, path, url.Values{"symbol": {sym}}, nil, nil)
+	_, err := efectos.EjecutarExterno(ctx, efectos.Ficha{
+		ID:          "broker-cancel-" + efectos.HashArgs(a.Name(), sym, id)[:16],
+		Herramienta: "broker.cancelOrder", Destino: a.Name(),
+		Resumen:          "cancelar orden " + id + " " + sym,
+		ArgsHash:         efectos.HashArgs(sym, id),
+		Irreversible:     true,
+		ManualConfirmado: true,
+	}, func(ctx context.Context, _ string) (string, error) {
+		if err := a.do(ctx, http.MethodDelete, path, url.Values{"symbol": {sym}}, nil, nil); err != nil {
+			return "", err
+		}
+		return "orden cancelada", nil
+	})
+	return err
 }
 
 // OrderTest posts to /orders/test: validation only, allowed

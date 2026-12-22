@@ -101,10 +101,11 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		budgetSnapshot(st.TokensToday, st.DailyLimit)
 	s.modeloMu.Lock()
 	if a.Client != nil {
-		st.Provider = a.Client.Provider
-		st.ModelDaily = a.Client.Cheap
-		st.ModelStrong = a.Client.Strong
-		st.ModelReady = strings.TrimSpace(a.Client.APIKey) != "" || isLocalProvider(a.Client.Provider)
+		snap := a.Client.Snapshot() // dueño único del cliente compartido
+		st.Provider = snap.Provider
+		st.ModelDaily = snap.Cheap
+		st.ModelStrong = snap.Strong
+		st.ModelReady = snap.HasKey || isLocalProvider(snap.Provider)
 		st.LastUsed = a.Client.LastSnapshot().Used
 	}
 	s.modeloMu.Unlock()

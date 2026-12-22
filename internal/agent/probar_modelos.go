@@ -10,7 +10,6 @@ package agent
 // probados declarados si el plazo total corta.
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"sort"
@@ -44,7 +43,7 @@ func (a *Agent) probarModelosAnswer(msg string) (Reply, bool) {
 	if a.Client == nil || !a.Client.Available() {
 		return det("No hay API con clave configurada 🐶, así que no puedo probar modelos de verdad. Corre «chase setup» y repítemelo: los pruebo uno por uno con llamada real, no te devuelvo una lista.")
 	}
-	models, err := a.Client.ListModels(context.Background())
+	models, err := a.Client.ListModels(a.ctxTurno())
 	if err != nil {
 		return det("No pude leer el catálogo de tu API para probarlos 🐶: " + err.Error() + "\nNo te devuelvo una lista inventada; cuando la API responda, repítemelo y ejecuto las pruebas.")
 	}
@@ -119,7 +118,7 @@ func (a *Agent) probarModelosAnswer(msg string) (Reply, bool) {
 		fmt.Fprintf(&b, "⏱️ No probados por plazo total (%s): %d. Dime «prueba los modelos» otra vez y sigo con esos; no los doy por compatibles ni por fallados.\n", total, untested)
 	}
 	if len(ok) > 0 {
-		fmt.Fprintf(&b, "El compatible más rápido fue %s (%.1fs). Diario actual: %s. Si quieres, dime «cambia el modelo a %s» y lo dejo puesto.", ok[0].Model, ok[0].Latency.Seconds(), a.Client.Cheap, ok[0].Model)
+		fmt.Fprintf(&b, "El compatible más rápido fue %s (%.1fs). Diario actual: %s. Si quieres, dime «cambia el modelo a %s» y lo dejo puesto.", ok[0].Model, ok[0].Latency.Seconds(), a.Client.Snapshot().Cheap, ok[0].Model)
 	}
 	rep, _ := det(b.String())
 	rep.Input, rep.Output = inTok, outTok

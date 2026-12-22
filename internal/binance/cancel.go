@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/iglm/chase/internal/efectos"
 )
 
 // CancelOrder cancels one open Spot order via DELETE /api/v3/order,
@@ -47,5 +49,36 @@ func (c *Client) CancelOrder(ctx context.Context, symbol, orderID string) error 
 		"orderId": {strconv.FormatInt(id, 10)},
 	}
 	var cancelled Order
-	return c.do(ctx, http.MethodDelete, "/api/v3/order", params, true, &cancelled)
+	// Frente B: cancelar la misma orden es el mismo paso; la
+	// sonda lee su estado. Positivo autoritativo si ya no está
+	// abierta; si sigue abierta tras un desenlace ambiguo, el
+	// negativo no se declara absent: cuarentena manual.
+	ficha := efectos.Ficha{
+		ID:          "binance-cancel-" + syms[0] + "-" + strconv.FormatInt(id, 10),
+		Herramienta: "binance.cancelOrder", Destino: syms[0],
+		Resumen:          "cancelar orden " + strconv.FormatInt(id, 10),
+		ArgsHash:         efectos.HashArgs(syms[0], strconv.FormatInt(id, 10)),
+		Irreversible:     true,
+		TieneSonda:       true,
+		ManualConfirmado: true,
+	}
+	sonda := func(ctx context.Context, _ efectos.Efecto) (efectos.SondaResultado, error) {
+		q := url.Values{"symbol": {syms[0]}, "orderId": {strconv.FormatInt(id, 10)}}
+		var orden Order
+		if err := c.do(ctx, http.MethodGet, "/api/v3/order", q, true, &orden); err != nil {
+			return efectos.SondaResultado{}, err
+		}
+		abierta := orden.Status == "NEW" || orden.Status == "PARTIALLY_FILLED"
+		return efectos.SondaResultado{
+			Presente: !abierta, Autitativo: false,
+			Evidencia: "GET /api/v3/order: estado " + orden.Status,
+		}, nil
+	}
+	_, err = conEfectos(ctx, ficha, sonda, func() (string, error) {
+		if err := c.do(ctx, http.MethodDelete, "/api/v3/order", params, true, &cancelled); err != nil {
+			return "", err
+		}
+		return "orden cancelada " + cancelled.Status, nil
+	})
+	return err
 }

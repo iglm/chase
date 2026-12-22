@@ -20,10 +20,12 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/httpx"
 	"github.com/iglm/chase/internal/ramguard"
 )
 
@@ -241,7 +243,7 @@ func (s *Server) openAIChat(w http.ResponseWriter, r *http.Request) {
 	if model == "" {
 		model = "chase"
 	}
-	rep, err := s.Agent.CloneForParallelChat().AnswerInSession(chatID, prompt, strong)
+	rep, err := s.Agent.CloneForParallelChat().AnswerInSessionContext(r.Context(), chatID, prompt, strong)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, err.Error(), "server_error")
 		return
@@ -352,8 +354,11 @@ func (s *Server) RunAPIContext(ctx context.Context, addr string) error {
 
 // newHTTPServer bounds idle connections (0.38): a resident
 // server must not accumulate dead keep-alive sockets forever.
+// P1: además semáforo de concurrencia (64 en vuelo, 503 al
+// saturar) — una avalancha no acumula goroutines sin cota.
+// Sin WriteTimeout: chat/stream legítimos tardan minutos.
 func newHTTPServer(h http.Handler) *http.Server {
-	return &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 120 * time.Second}
+	return httpx.Server("", h, 64)
 }
 
 // serveGraceful serves until SIGINT/SIGTERM, then shuts down and
@@ -388,6 +393,30 @@ func serveGracefulCtx(parent context.Context, srv *http.Server, ln net.Listener)
 // (comando /api del dueño). Si otro proceso Chase ya la sirve
 // (p. ej. el servicio chase-api), el sondeo con el token lo
 // detecta y no se duplica. El token nunca se imprime.
+// agentAPIServers registra las API arrancadas en este proceso
+// para poder pararlas: antes StartAgentAPI lanzaba Serve en una
+// goroutine huérfana sin forma de cerrarla.
+var (
+	agentAPIMu      sync.Mutex
+	agentAPIServers = map[string]*http.Server{}
+)
+
+// StopAgentAPI cierra la API arrancada en proceso en addr, si la
+// hay. Devuelve si había una.
+func StopAgentAPI(addr string) bool {
+	agentAPIMu.Lock()
+	srv := agentAPIServers[addr]
+	delete(agentAPIServers, addr)
+	agentAPIMu.Unlock()
+	if srv == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
+	return true
+}
+
 func StartAgentAPI(a *agent.Agent, token, addr string) (bool, error) {
 	if ProbeAgentAPI(addr, token) {
 		return true, nil
@@ -403,7 +432,17 @@ func StartAgentAPI(a *agent.Agent, token, addr string) (bool, error) {
 		return false, err
 	}
 	srv := newHTTPServer(s.Handler())
-	go func() { _ = srv.Serve(ln) }()
+	agentAPIMu.Lock()
+	agentAPIServers[addr] = srv
+	agentAPIMu.Unlock()
+	go func() {
+		_ = srv.Serve(ln)
+		agentAPIMu.Lock()
+		if agentAPIServers[addr] == srv {
+			delete(agentAPIServers, addr)
+		}
+		agentAPIMu.Unlock()
+	}()
 	for i := 0; i < 30; i++ {
 		if ProbeAgentAPI(addr, token) {
 			return false, nil
@@ -422,7 +461,9 @@ func ProbeAgentAPI(addr, token string) bool {
 	if host == "" || host == "0.0.0.0" || host == "::" {
 		host = "127.0.0.1"
 	}
-	req, err := http.NewRequest(http.MethodGet,
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		"http://"+net.JoinHostPort(host, port)+"/v1/models", nil)
 	if err != nil {
 		return false

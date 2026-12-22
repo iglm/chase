@@ -127,6 +127,18 @@ type ToolManifest struct {
 	Parallelism  ParallelismKind `json:"parallelism"`
 	Cache        CachePolicy     `json:"cache"`
 	Validation   ValidationSpec  `json:"validation"`
+	// Ficha de efecto externo (Frente B): si la herramienta
+	// produce un efecto fuera de la máquina, ExecuteTool lo
+	// registra en internal/efectos antes de despachar. Sin
+	// declarar, se presume que no sale nada (lectura/cálculo).
+	EfectoExterno bool `json:"efecto_externo,omitempty"`
+	// ClaveNativa: el destino deduplica por clave de idempotencia.
+	ClaveNativa bool `json:"clave_nativa,omitempty"`
+	// TieneSonda: hay sonda de solo lectura registrada para el
+	// destino (Runtime.Sondas); sin sonda, lo irreversible exige
+	// aprobación del dueño y lo incierto va a cuarentena manual.
+	TieneSonda   bool `json:"tiene_sonda,omitempty"`
+	Irreversible bool `json:"irreversible,omitempty"`
 }
 
 var (
@@ -191,6 +203,14 @@ func (m ToolManifest) Validate() error {
 	}
 	if m.Cache.TTL < 0 {
 		return fmt.Errorf("missionruntime: TTL negativo en %s", m.ID)
+	}
+	if m.Irreversible && !m.EfectoExterno {
+		return fmt.Errorf("missionruntime: %s se declara irreversible sin efecto externo; la ficha es incoherente", m.ID)
+	}
+	if m.EfectoExterno && m.Irreversible && !m.TieneSonda && m.Permission == PermissionNone {
+		// Irreversible sin sonda no corre en automático: la ficha
+		// debe exigir aprobación del dueño para poder registrarse.
+		return fmt.Errorf("missionruntime: %s es irreversible sin sonda y sin aprobación: no puede correr en automático", m.ID)
 	}
 	return nil
 }

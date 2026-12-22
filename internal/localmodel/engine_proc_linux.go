@@ -5,6 +5,7 @@ package localmodel
 import (
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 // prepareEngineCmd puts the engine in its own process group so
@@ -16,6 +17,10 @@ func prepareEngineCmd(cmd *exec.Cmd) {
 		Setpgid:   true,
 		Pdeathsig: syscall.SIGKILL,
 	}
+	// WaitDelay acota la espera de las tuberías al matar el
+	// grupo. El Cancel lo pone StartEngine: ponerlo aquí
+	// rompería a quien prepare un exec.Command sin contexto.
+	cmd.WaitDelay = 5 * time.Second
 }
 
 // killEngineTree kills the engine's whole process group.

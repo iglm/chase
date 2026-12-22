@@ -22,6 +22,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/iglm/chase/internal/httpx"
 	"io"
@@ -38,6 +39,7 @@ import (
 
 	"github.com/iglm/chase/internal/agent"
 	"github.com/iglm/chase/internal/canal"
+	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/voice"
 )
@@ -153,6 +155,79 @@ type Channel struct {
 	seen   map[string]bool
 	order  []string
 	filita *agent.Filita
+	// efectos es el WAL de efectos externos (Frente B): cada
+	// trozo se asienta antes de enviarse; un error ambiguo no
+	// se reintenta a ciegas y queda en cuarentena visible.
+	efectos *efectos.Store
+	// Backpressure del webhook (P1): cupo adquirido ANTES de
+	// atender cada mensaje; saturado, el webhook responde 503 y
+	// el transporte reintenta, en vez de acumular goroutines.
+	handleMu  sync.Mutex
+	handleSem chan struct{}
+	handleCap int // 0 = 16 (pruebas lo bajan)
+	handleWG  sync.WaitGroup
+	// Contexto real del Run: envíos, documentos y voz lo usan.
+	ctxMu  sync.RWMutex
+	runCtx context.Context
+}
+
+func (ch *Channel) ctx() context.Context {
+	ch.ctxMu.RLock()
+	defer ch.ctxMu.RUnlock()
+	if ch.runCtx != nil {
+		return ch.runCtx
+	}
+	return context.Background()
+}
+
+// ctxMision compone misión (Frente A) + canal (Frente C).
+func (ch *Channel) ctxMision(mision context.Context) context.Context {
+	ctx, cancel := context.WithCancel(mision)
+	stop := context.AfterFunc(ch.ctx(), cancel)
+	context.AfterFunc(ctx, func() { stop() })
+	return ctx
+}
+
+func (ch *Channel) setCtx(ctx context.Context) {
+	ch.ctxMu.Lock()
+	ch.runCtx = ctx
+	ch.ctxMu.Unlock()
+}
+
+func (ch *Channel) sem() chan struct{} {
+	ch.handleMu.Lock()
+	defer ch.handleMu.Unlock()
+	if ch.handleSem == nil {
+		n := ch.handleCap
+		if n <= 0 {
+			n = 16
+		}
+		ch.handleSem = make(chan struct{}, n)
+	}
+	return ch.handleSem
+}
+
+// handleOne atiende un mensaje con cupo, recover y contabilidad
+// para que Run espere a los que estén en curso. false = sin cupo
+// (el webhook responde 503 y el transporte reintenta).
+func (ch *Channel) handleOne(ctx context.Context, m Message) (ok bool) {
+	sem := ch.sem()
+	select {
+	case sem <- struct{}{}:
+		ok = true // aceptado: un panic contenido no es «sin cupo»
+	case <-ctx.Done():
+		return false
+	}
+	ch.handleWG.Add(1)
+	defer ch.handleWG.Done()
+	defer func() { <-sem }()
+	defer func() {
+		if r := recover(); r != nil {
+			ch.log.Printf("panic atendiendo numero=%s: %v", m.From, r)
+		}
+	}()
+	ch.Handle(m)
+	return ok
 }
 
 func (ch *Channel) now() time.Time {
@@ -185,6 +260,17 @@ func New(cfg Config, a *agent.Agent) *Channel {
 		cfg.FilitaPath = filepath.Join(filepath.Dir(a.LedgerPath), "whatsapp-filita.json")
 	}
 	ch := &Channel{cfg: cfg, agent: a, log: log.New(os.Stderr, "chase-whatsapp ", log.LstdFlags), seen: map[string]bool{}}
+	// WAL de efectos junto a la filita (mismo directorio durable).
+	if cfg.FilitaPath != "" {
+		if ef, err := efectos.Open(filepath.Join(filepath.Dir(cfg.FilitaPath), "whatsapp-efectos"), efectos.Options{}); err == nil {
+			ch.efectos = ef
+			if cuarentena, err := ef.Cuarentena(); err == nil && len(cuarentena) > 0 {
+				ch.log.Printf("efectos inciertos en cuarentena al arrancar: %d (chase efectos cuarentena)", len(cuarentena))
+			}
+		} else {
+			ch.log.Printf("registro de efectos no disponible (%v): envío sin protección contra duplicado", err)
+		}
+	}
 	// Filita tipo persona (Lucas 2026-12-16): una misión larga no
 	// bloquea el webhook ni deja la siguiente petición sin acuse.
 	ch.filita = agent.NewFilita(a, cfg.FilitaPath, func(chat string, rep agent.Reply) {
@@ -203,10 +289,10 @@ func (ch *Channel) sender() Sender {
 		return ch.Sender
 	}
 	if ch.cfg.AccessToken != "" && ch.cfg.PhoneNumberID != "" {
-		return cloudSender{cfg: ch.cfg}
+		return cloudSender{cfg: ch.cfg, ctx: ch.ctx()}
 	}
 	if ch.cfg.EvolutionURL != "" && ch.cfg.EvolutionInst != "" {
-		return evolutionSender{cfg: ch.cfg}
+		return evolutionSender{cfg: ch.cfg, ctx: ch.ctx()}
 	}
 	return logSender{ch.log}
 }
@@ -249,25 +335,78 @@ func chunkWhatsApp(text string) []string {
 	return chunks
 }
 
+// errorEnvio clasifica el fallo de transporte para el registro
+// de efectos: definitivo = el proveedor rechazó y el mensaje no
+// salió (4xx); ambiguo = red/timeout/5xx, pudo haber salido.
+type errorEnvio struct {
+	msg        string
+	definitivo bool
+}
+
+func (e *errorEnvio) Error() string { return e.msg }
+
+func esDefinitivo(err error) bool {
+	var ee *errorEnvio
+	return err != nil && errors.As(err, &ee) && ee.definitivo
+}
+
 // sendReply delivers every chunk in order; one failed chunk stops
 // the rest and reports, instead of silently losing the tail.
+// Cada trozo pasa por el WAL de efectos (Frente B) con identidad
+// de esta respuesta: si el desenlace es ambiguo queda en
+// cuarentena y el llamador no debe reenviar la respuesta entera
+// a ciegas (duplicaría los trozos ya aceptados).
 func (ch *Channel) sendReply(number, text string) error {
-	for _, chunk := range chunkWhatsApp(text) {
-		if err := ch.sender().Send(number, chunk); err != nil {
+	respuestaID := efectos.NuevoID("whatsapp")
+	for i, chunk := range chunkWhatsApp(text) {
+		if ch.efectos == nil {
+			if err := ch.sender().Send(number, chunk); err != nil {
+				return err
+			}
+			continue
+		}
+		ficha := efectos.Ficha{
+			ID:          respuestaID + "-" + strconv.Itoa(i),
+			Herramienta: "whatsapp.sendText",
+			Destino:     Digits(number),
+			Resumen:     "trozo de respuesta por WhatsApp",
+			ArgsHash:    efectos.HashArgs(Digits(number), chunk),
+		}
+		_, err := ch.efectos.Execute(context.Background(), ficha,
+			func(_ context.Context, _ string) (string, error) {
+				if err := ch.sender().Send(number, chunk); err != nil {
+					if esDefinitivo(err) {
+						return "", efectos.Definitivo(err)
+					}
+					return "", err
+				}
+				return "aceptado por el transporte", nil
+			}, nil)
+		if err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-type cloudSender struct{ cfg Config }
+type cloudSender struct {
+	cfg Config
+	ctx context.Context
+}
+
+func (s cloudSender) context() context.Context {
+	if s.ctx != nil {
+		return s.ctx
+	}
+	return context.Background()
+}
 
 func (s cloudSender) Send(number, text string) error {
 	body, _ := json.Marshal(map[string]any{
 		"messaging_product": "whatsapp", "to": Digits(number),
 		"type": "text", "text": map[string]any{"body": text},
 	})
-	req, err := http.NewRequest("POST", s.cfg.GraphBase+"/"+s.cfg.PhoneNumberID+"/messages", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(s.context(), "POST", s.cfg.GraphBase+"/"+s.cfg.PhoneNumberID+"/messages", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -275,21 +414,34 @@ func (s cloudSender) Send(number, text string) error {
 	req.Header.Set("Authorization", "Bearer "+s.cfg.AccessToken)
 	resp, err := s.cfg.HTTP.Do(req)
 	if err != nil {
-		return err
+		return &errorEnvio{msg: "cloud api: red caída, desenlace desconocido"}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("cloud api %d: %s", resp.StatusCode, data)
+		return &errorEnvio{
+			msg:        fmt.Sprintf("cloud api %d: %s", resp.StatusCode, data),
+			definitivo: resp.StatusCode < 500,
+		}
 	}
 	return nil
 }
 
-type evolutionSender struct{ cfg Config }
+type evolutionSender struct {
+	cfg Config
+	ctx context.Context
+}
+
+func (s evolutionSender) context() context.Context {
+	if s.ctx != nil {
+		return s.ctx
+	}
+	return context.Background()
+}
 
 func (s evolutionSender) Send(number, text string) error {
 	body, _ := json.Marshal(map[string]any{"number": Digits(number), "text": text})
-	req, err := http.NewRequest("POST", s.cfg.EvolutionURL+"/message/sendText/"+s.cfg.EvolutionInst, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(s.context(), "POST", s.cfg.EvolutionURL+"/message/sendText/"+s.cfg.EvolutionInst, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -299,12 +451,15 @@ func (s evolutionSender) Send(number, text string) error {
 	}
 	resp, err := s.cfg.HTTP.Do(req)
 	if err != nil {
-		return err
+		return &errorEnvio{msg: "evolution: red caída, desenlace desconocido"}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("evolution %d: %s", resp.StatusCode, data)
+		return &errorEnvio{
+			msg:        fmt.Sprintf("evolution %d: %s", resp.StatusCode, data),
+			definitivo: resp.StatusCode < 500,
+		}
 	}
 	return nil
 }
@@ -499,8 +654,8 @@ func (ch *Channel) Handle(m Message) {
 		return
 	}
 	if m.Text == "" && (m.AudioURL != "" || m.AudioID != "") {
-		ch.filita.SubmitJob(m.From, "tu nota de voz", func() (agent.Reply, error) {
-			ch.handleVoice(m)
+		ch.filita.SubmitJobContext(m.From, "tu nota de voz", func(ctx context.Context) (agent.Reply, error) {
+			ch.handleVoice(ch.ctxMision(ctx), m)
 			return agent.Reply{}, nil
 		})
 		return
@@ -580,7 +735,14 @@ func (ch *Channel) Handler() http.Handler {
 			// never promises work that does not exist yet, and
 			// "anota esto" + "bórralo" cannot swap order.
 			for _, m := range msgs {
-				ch.Handle(m)
+				if !ch.handleOne(r.Context(), m) {
+					// Sin cupo o cliente ido: 503 para que el
+					// transporte reintente; nada se promete
+					// que no quedó encolado.
+					w.Header().Set("Retry-After", "1")
+					http.Error(w, "ocupado", http.StatusServiceUnavailable)
+					return
+				}
 			}
 			w.WriteHeader(http.StatusOK)
 		default:
@@ -593,11 +755,25 @@ func (ch *Channel) Handler() http.Handler {
 // Run serves until ctx is cancelled. It binds localhost by default:
 // public exposure is a deliberate reverse-proxy step, never a default.
 func (ch *Channel) Run(ctx context.Context) error {
+	ch.setCtx(ctx)
 	ch.avisarReinicio()
-	srv := &http.Server{Addr: ch.cfg.Addr, Handler: ch.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 120 * time.Second}
-	go func() { <-ctx.Done(); _ = srv.Close() }()
+	// Webhook de peticiones cortas: timeouts completos y semáforo
+	// de concurrencia; apagado con Shutdown (espera a los handlers
+	// en curso) en vez de Close, y Run espera además los mensajes
+	// que estén atendiéndose.
+	srv := httpx.Server(ch.cfg.Addr, ch.Handler(), 32)
+	srv.ReadTimeout = 15 * time.Second
+	srv.WriteTimeout = 30 * time.Second
+	go func() {
+		<-ctx.Done()
+		shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutCtx)
+	}()
 	ch.log.Printf("escuchando en %s, allowlist=%d numeros", ch.cfg.Addr, len(ch.cfg.AllowedNumbers))
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	err := srv.ListenAndServe()
+	ch.handleWG.Wait()
+	if err != nil && err != http.ErrServerClosed {
 		return err
 	}
 	return nil
@@ -605,14 +781,14 @@ func (ch *Channel) Run(ctx context.Context) error {
 
 // handleVoice downloads a WhatsApp voice note (hard caps first) and
 // runs it through transcription + the natural 0-token router.
-func (ch *Channel) handleVoice(m Message) {
+func (ch *Channel) handleVoice(ctx context.Context, m Message) {
 	if m.AudioSeconds > 180 {
 		_ = ch.sendReply(m.From, "🎙️ Esa nota pasa de 3 minutos; mándame una más corta o escríbemelo.")
 		return
 	}
 	url := m.AudioURL
 	if url == "" && m.AudioID != "" && ch.cfg.AccessToken != "" {
-		req, _ := http.NewRequest("GET", ch.cfg.GraphBase+"/"+m.AudioID, nil)
+		req, _ := http.NewRequestWithContext(ctx, "GET", ch.cfg.GraphBase+"/"+m.AudioID, nil)
 		req.Header.Set("Authorization", "Bearer "+ch.cfg.AccessToken)
 		resp, err := ch.cfg.HTTP.Do(req)
 		if err == nil {
@@ -632,7 +808,7 @@ func (ch *Channel) handleVoice(m Message) {
 		_ = ch.sendReply(m.From, "🎙️ No pude bajar la nota de voz. Escríbemelo y lo hago igual.")
 		return
 	}
-	req, _ := http.NewRequest("GET", url, nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
 	// The Meta token travels ONLY to Meta hosts. An Evolution
 	// payload pointing audioMessage.url elsewhere gets a plain
 	// download with no Cloud credential attached.
@@ -650,7 +826,7 @@ func (ch *Channel) handleVoice(m Message) {
 		_ = ch.sendReply(m.From, "🎙️ "+err.Error())
 		return
 	}
-	rep, err := ch.agent.AnswerVoice(context.Background(), "whatsapp:"+m.From, voice.Note{
+	rep, err := ch.agent.AnswerVoice(ctx, "whatsapp:"+m.From, voice.Note{
 		Audio: data, Filename: "nota.ogg", ContentType: "audio/ogg",
 		DeclaredDuration: time.Duration(m.AudioSeconds) * time.Second})
 	if err != nil {

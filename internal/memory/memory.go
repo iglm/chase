@@ -24,6 +24,7 @@
 package memory
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -435,6 +436,14 @@ func provenanceOf(rel, para string) string {
 // loaded too: they are small by design and point to the detail.
 // Hidden/backup directories and symlinks are never indexed.
 func Load(dir string) (*Store, error) {
+	return LoadContext(context.Background(), dir)
+}
+
+// LoadContext es Load con contexto real (P1): cancelar corta el
+// inventario y la cuadrilla de lectura en vez de seguir leyendo
+// el cerebro entero tras el apagado/plazo. Devuelve el Store
+// (posiblemente parcial) y ctx.Err().
+func LoadContext(ctx context.Context, dir string) (*Store, error) {
 	s := &Store{dir: dir}
 	snap := &snapshot{df: map[string]int{}, loadedAt: time.Now()}
 	// Primero el inventario (barato, en orden), después la
@@ -448,6 +457,9 @@ func Load(dir string) (*Store, error) {
 	}
 	var notas []nota
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err != nil {
 			return err
 		}
@@ -501,6 +513,9 @@ func Load(dir string) (*Store, error) {
 		go func() {
 			defer wg.Done()
 			for i := range jobs {
+				if ctx.Err() != nil {
+					continue // drena sin leer: el llamador ya canceló
+				}
 				n := notas[i]
 				r := resultado{df: map[string]int{}}
 				b, truncated, rerr := readCapped(n.path)
@@ -549,10 +564,19 @@ func Load(dir string) (*Store, error) {
 		}()
 	}
 	for i := range notas {
-		jobs <- i
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			close(jobs)
+			wg.Wait()
+			return s, ctx.Err()
+		}
 	}
 	close(jobs)
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return s, err
+	}
 	for _, r := range resultados {
 		if r.truncated != "" {
 			snap.truncated = append(snap.truncated, r.truncated)

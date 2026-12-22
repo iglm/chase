@@ -92,6 +92,12 @@ type Options struct {
 	LockTTL     time.Duration // processing lock; default 5m
 	MaxAttempts int           // failures before dead_letter; default 5
 	Now         func() time.Time
+	// Poda automática del WAL (P1): al superar AutoPruneAt
+	// registros se reescribe conservando AutoPruneKeep
+	// terminales recientes. 0 = 4000/500; negativo desactiva.
+	// Antes Prune existía sin llamador y el WAL crecía siempre.
+	AutoPruneAt   int
+	AutoPruneKeep int
 }
 
 // Store is a WAL-backed inbox/outbox in one directory. Safe for
@@ -108,6 +114,17 @@ type Store struct {
 	outbox   map[string]*Outbound
 	maxSeq   uint64
 	loadedOK bool
+	// Caché de replay (P1): cada operación re-parseaba el WAL
+	// entero bajo lock — O(N) por mensaje, O(N²) en la vida del
+	// canal. Con el sello del archivo (mismo inode, tamaño y
+	// mtime) se salta el replay; cualquier escritura ajena
+	// cambia el sello y fuerza recarga. Todo bajo el file lock,
+	// así que el archivo no cambia entre stat y lectura.
+	walInfo    os.FileInfo
+	walRecords int
+	autoAt     int
+	autoKeep   int
+	pruneFloor int
 }
 
 type record struct {
@@ -128,6 +145,12 @@ func Open(dir string, opts Options) (*Store, error) {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	if opts.AutoPruneAt == 0 {
+		opts.AutoPruneAt = 4000
+	}
+	if opts.AutoPruneKeep == 0 {
+		opts.AutoPruneKeep = 500
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -135,6 +158,7 @@ func Open(dir string, opts Options) (*Store, error) {
 		dir: dir, wal: filepath.Join(dir, "inbox-outbox.wal.jsonl"),
 		lockTTL: opts.LockTTL, maxAtt: opts.MaxAttempts, now: opts.Now,
 		inbox: map[string]*Message{}, outbox: map[string]*Outbound{},
+		autoAt: opts.AutoPruneAt, autoKeep: opts.AutoPruneKeep,
 	}
 	err := s.withLock(func() error {
 		if err := s.reloadLocked(); err != nil {
@@ -197,44 +221,70 @@ func redact(text string) string {
 func (s *Store) withLock(fn func() error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return statefile.WithFileLock(s.wal, 10*time.Second, 30*time.Second, fn)
+	return statefile.WithFileLock(s.wal, 10*time.Second, 30*time.Second, func() error {
+		if err := fn(); err != nil {
+			return err
+		}
+		s.maybeAutoPruneLocked()
+		return nil
+	})
+}
+
+// maybeAutoPruneLocked poda el WAL cuando supera el umbral. Un
+// fallo de poda no tumba la operación ya durable: se reintenta
+// en la siguiente. Si no había nada podable (todo pendiente),
+// no se reescribe en cada operación: piso hasta +1000 registros.
+func (s *Store) maybeAutoPruneLocked() {
+	if s.autoAt <= 0 || s.walRecords <= s.autoAt || s.walRecords <= s.pruneFloor {
+		return
+	}
+	removed, err := s.pruneLocked(s.autoKeep)
+	if err == nil && removed == 0 {
+		s.pruneFloor = s.walRecords + 1000
+	}
 }
 
 // reloadLocked replays the WAL. A torn final line (power cut
 // mid-append) is ignored; corruption anywhere else fails closed.
 func (s *Store) reloadLocked() error {
-	s.inbox = map[string]*Message{}
-	s.outbox = map[string]*Outbound{}
-	s.maxSeq = 0
-	f, err := os.Open(s.wal)
+	info, err := os.Stat(s.wal)
 	if errors.Is(err, os.ErrNotExist) {
+		if s.loadedOK && s.walInfo == nil {
+			return nil
+		}
+		s.inbox = map[string]*Message{}
+		s.outbox = map[string]*Outbound{}
+		s.maxSeq = 0
+		s.walInfo = nil
+		s.walRecords = 0
 		s.loadedOK = true
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	var lines [][]byte
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := bytes.TrimSpace(sc.Bytes())
-		if len(line) > 0 {
-			lines = append(lines, append([]byte(nil), line...))
-		}
+	if s.loadedOK && s.walInfo != nil && os.SameFile(info, s.walInfo) &&
+		info.Size() == s.walInfo.Size() && info.ModTime().Equal(s.walInfo.ModTime()) {
+		return nil // sin cambios desde el último replay
 	}
-	if err := sc.Err(); err != nil {
+	s.inbox = map[string]*Message{}
+	s.outbox = map[string]*Outbound{}
+	s.maxSeq = 0
+	s.walRecords = 0
+	f, err := os.Open(s.wal)
+	if err != nil {
 		return err
 	}
-	for i, line := range lines {
+	defer f.Close()
+	// Replay en streaming (sin cargar todas las líneas): se
+	// procesa cada línea al llegar la siguiente; la última se
+	// tolera rota (corte de energía), el resto falla cerrado.
+	apply := func(line []byte) error {
 		var r record
 		if err := json.Unmarshal(line, &r); err != nil {
-			if i == len(lines)-1 {
-				break // torn tail from a crash: never acknowledged
-			}
-			return fmt.Errorf("inbox: WAL corrupto en línea %d: %w", i+1, err)
+			return err
 		}
+		s.walRecords++
 		if r.In != nil {
 			s.inbox[r.In.ID] = r.In
 			if r.In.Seq > s.maxSeq {
@@ -247,7 +297,32 @@ func (s *Store) reloadLocked() error {
 				s.maxSeq = r.Out.Seq
 			}
 		}
+		return nil
 	}
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	var prev []byte
+	lineNo := 0
+	for sc.Scan() {
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		lineNo++
+		if prev != nil {
+			if err := apply(prev); err != nil {
+				return fmt.Errorf("inbox: WAL corrupto en línea %d: %w", lineNo-1, err)
+			}
+		}
+		prev = append(prev[:0], line...)
+	}
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	if prev != nil {
+		_ = apply(prev) // cola rota de un corte: nunca se confirmó
+	}
+	s.walInfo = info
 	s.loadedOK = true
 	return nil
 }
@@ -278,6 +353,10 @@ func (s *Store) appendLocked(r record) error {
 	if d, err := os.Open(s.dir); err == nil {
 		_ = d.Sync()
 		_ = d.Close()
+	}
+	s.walRecords++
+	if info, err := os.Stat(s.wal); err == nil {
+		s.walInfo = info
 	}
 	return nil
 }
@@ -544,6 +623,20 @@ func (s *Store) Prune(keepDone int) (removed int, err error) {
 		if err := s.reloadLocked(); err != nil {
 			return err
 		}
+		var perr error
+		removed, perr = s.pruneLocked(keepDone)
+		return perr
+	})
+	return removed, err
+}
+
+// pruneLocked reescribe el WAL con el lock ya tomado y los
+// mapas en memoria al día.
+func (s *Store) pruneLocked(keepDone int) (removed int, err error) {
+	if keepDone < 0 {
+		keepDone = 0
+	}
+	{
 		var keepIn []*Message
 		var doneIn []*Message
 		for _, m := range s.sortedInbox() {
@@ -583,17 +676,32 @@ func (s *Store) Prune(keepDone int) (removed int, err error) {
 		for i < len(keepIn) || j < len(keepOut) {
 			if j >= len(keepOut) || (i < len(keepIn) && keepIn[i].Seq < keepOut[j].Seq) {
 				if err := enc.Encode(record{V: 1, In: keepIn[i]}); err != nil {
-					return err
+					return removed, err
 				}
 				i++
 			} else {
 				if err := enc.Encode(record{V: 1, Out: keepOut[j]}); err != nil {
-					return err
+					return removed, err
 				}
 				j++
 			}
 		}
-		return statefile.WriteAtomic(s.wal, buf.Bytes())
-	})
-	return removed, err
+		if err := statefile.WriteAtomic(s.wal, buf.Bytes()); err != nil {
+			return removed, err
+		}
+		// Mapas y sello quedan como el WAL reescrito.
+		s.inbox = map[string]*Message{}
+		for _, m := range keepIn {
+			s.inbox[m.ID] = m
+		}
+		s.outbox = map[string]*Outbound{}
+		for _, o := range keepOut {
+			s.outbox[o.ID] = o
+		}
+		s.walRecords = len(keepIn) + len(keepOut)
+		if info, serr := os.Stat(s.wal); serr == nil {
+			s.walInfo = info
+		}
+		return removed, nil
+	}
 }

@@ -109,6 +109,10 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 
 2026-12-17，Chase 针对编译好的二进制文件通过了真实对抗测试：**付费模型 1,000/1,000 例，本地模型 1,000/1,000 例**（Qwen2.5-1.5B 配 llama.cpp，不用 Ollama），10 类 × 100，两个引擎的隐藏留出集均为 100/100，重任务 30/30。在 Go 计算、搜索或聚合的地方，本地模型与付费模型持平。诚实状态：Linux + Telegram 已由测试验证；ChaseOS 已在虚拟机中验证，真实硬件待测。
 
+## 🚀 0.44 新功能 — 期限真正取消，不确定的效果绝不盲目重复
+
+用通俗的话说内部强化：当任务期限到期时，Chase 现在真正取消工作（以前只是停止等待，孤儿仍在继续消耗），子代理群有全局期限且不会挂起，通道能承受突发而不会无限制堆积工作。此外，每一个向外的效果——一条短信、一次通话、一条 Telegram 或 WhatsApp 消息、一个订单——在发出之前都会记录在一个持久登记册中：如果网络在没有确认的情况下中断，Chase 不会盲目重复它；它会将其留在可见的隔离区，让机主用一句确切的话（`chase efectos`）来解决，而在有探针的地方（Binance），它会自行核查。诚实地说：取消是协作式的，没有探针时，含糊的情况会等待你的那句话，而且此版本尚未在真实硬件上验证（无信号的 Reno7、Xbox、Linux+Telegram）；ChaseOS 仍为 0.39。详情：[docs/version-0.44.md](docs/version-0.44.md) · [docs/efectos-inciertos.md](docs/efectos-inciertos.md)。
+
 ## 🚀 0.40–0.43 新功能 — APK 与 Termux，已在真机上测试
 
 由机主于其 OPPO Reno7 上测试（2026-12-21）：APK 会自动找到 Termux，导入你已在 Termux 中保存的配置（目录中的任一提供商，加密存储于 Keystore，且不会覆盖你自己的配置），无论有没有 Termux 都能使用。授予 Termux 命令权限后即会导入并重启；“从 Termux 导入配置”按钮会说明导入了什么或缺少哪个环节，且不显示任何密钥。Termux 中的 `/update` 会安装到正确的可写路径，“优化我的手机”可零 token 诊断手机，APK 还带有查找并应用更新的按钮，并会校验 SHA-256。详情：[docs/version-0.43.md](docs/version-0.43.md) · [docs/apk-termux.md](docs/apk-termux.md)。
@@ -163,7 +167,7 @@ Chase 检测你的 RAM，推荐合适的本地模型，并在所有者的封闭�
 
 ## 诚实的状态与限制
 
-Chase 0.43 已发布，提供适用于所有平台的安装程序（release 中共 21 个文件），并已部署到机主的服务器上，经目标端验证。APK 与 Termux 已在机主的 OPPO Reno7 上测试：它导入了其 Termux 配置并以模型成功启动。已声明的限制：ChaseOS 仍为 0.39，其 ISO 尚未在真实硬件上测试；完整的 OCR 仍只是没有已签名引擎的界面；机主在 Linux 和 Telegram 上的测试仍是把关环节。完整情况见 [docs/ESTADO.md](docs/ESTADO.md)。
+Chase 0.44 已发布，提供适用于所有平台的安装程序（release 中共 21 个文件），并已部署到机主的服务器上，经目标端验证。APK 与 Termux 已在机主的 OPPO Reno7 上测试：它导入了其 Termux 配置并以模型成功启动。已声明的限制：ChaseOS 仍为 0.39，其 ISO 尚未在真实硬件上测试；完整的 OCR 仍只是没有已签名引擎的界面；机主在 Linux 和 Telegram 上的测试仍是把关环节。完整情况见 [docs/ESTADO.md](docs/ESTADO.md)。
 
 ## 生态系统
 

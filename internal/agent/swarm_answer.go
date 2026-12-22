@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -62,6 +63,21 @@ var (
 	swarmGitRe           = regexp.MustCompile(`\b(git|github|repo|repositorio|commit|branch|merge|pull request|diff)\b`)
 	swarmConsequentialRe = regexp.MustCompile(`\b(borra|borrar|elimina|eliminar|envia|enviar|manda|mandar|paga|pagar|compra|comprar|publica|publicar|vende|vender|transfiere|transferir|apaga|apagar|reinicia|instala|instalar|ejecuta|ejecutar|firma|firmar|radica|radicar)\b`)
 )
+
+// swarmGlobalTimeout bounds the whole swarm (all waves of one
+// tanda): CHASE_SWARM_TIMEOUT_SECONDS overrides; 0 lets swarm.Run
+// derive it from the per-subtask plazo × waves. Either way the
+// swarm closes declared instead of hanging on a subtask that
+// ignores its context, and the turn context (filita plazo) caps
+// it from above.
+func swarmGlobalTimeout() time.Duration {
+	if v := os.Getenv("CHASE_SWARM_TIMEOUT_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return time.Duration(n) * time.Second
+		}
+	}
+	return 0
+}
 
 func swarmWorkers() int {
 	if v := os.Getenv("CHASE_SWARM_WORKERS"); v != "" {
@@ -281,7 +297,17 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 		route      string
 		input, out int
 	}
+	// outcomes se escribe desde las goroutines del enjambre y
+	// una subtarea huérfana (plazo vencido, cierre declarado)
+	// puede escribir tarde: todo acceso va bajo outcomesMu y al
+	// cerrar se lee una copia, nunca la tajada viva.
 	outcomes := make([]outcome, len(subtasks))
+	var outcomesMu sync.Mutex
+	setOutcome := func(i int, oc outcome) {
+		outcomesMu.Lock()
+		outcomes[i] = oc
+		outcomesMu.Unlock()
+	}
 	jobs := make([]swarm.Job, len(subtasks))
 	for i, sub := range subtasks {
 		i, sub := i, sub
@@ -292,7 +318,7 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 			Role:  role,
 			Run: func(ctx context.Context) (string, error) {
 				guard := func(msg string) (string, error) {
-					outcomes[i] = outcome{text: msg, route: "swarm-guard"}
+					setOutcome(i, outcome{text: msg, route: "swarm-guard"})
 					return msg, nil
 				}
 				if swarmConsequentialRe.MatchString(normLow(sub)) {
@@ -300,7 +326,7 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 				}
 				// Parallel local tools first: 0 tokens, no model.
 				if out, ok := tools.TryIn(sub, a.Cerebro); ok {
-					outcomes[i] = outcome{text: out, route: "tool"}
+					setOutcome(i, outcome{text: out, route: "tool"})
 					return out, nil
 				}
 				// Code/git without a model: deterministic helpful
@@ -308,17 +334,24 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 				// execution) instead of a dead no-model swarm.
 				if noModel && swarmCodeRe.MatchString(normLow(sub)) {
 					deg := codeGitDegradation(sub)
-					outcomes[i] = outcome{text: deg, route: "swarm-degraded"}
+					setOutcome(i, outcome{text: deg, route: "swarm-degraded"})
 					return deg, nil
 				}
 				if len([]rune(sub)) > 2000 {
 					return guard("⏸️ Subtarea demasiado larga para el enjambre (tope 2000 caracteres): pártela o pídemela sola.")
 				}
+				if err := ctx.Err(); err != nil {
+					return guard("⏸️ No la ejecuté: el enjambre ya cerró declarado (" + err.Error() + "); tras el cierre no llamo al modelo ni a herramientas.")
+				}
 				if int(modelUsed.Add(1)) > modelSlots {
 					return guard("⏸️ Retenida por presupuesto: el presupuesto diario no cubre otro subagente con modelo por adelantado. Pídemela sola o mañana.")
 				}
-				modelSem <- struct{}{}
-				defer func() { <-modelSem }()
+				select {
+				case modelSem <- struct{}{}:
+					defer func() { <-modelSem }()
+				case <-ctx.Done():
+					return guard("⏸️ No la ejecuté: el enjambre ya cerró declarado (" + ctx.Err().Error() + "); tras el cierre no llamo al modelo ni a herramientas.")
+				}
 				// Subagent: a clone with its own per-turn state,
 				// shared stores/ledger, role hint riding the task.
 				// In a dependent chain (sequential, declared
@@ -328,8 +361,14 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 				task := swarm.RoleHint(role) + "\nSubtarea: " + sub
 				if dependent && i > 0 {
 					var prev []string
+					outcomesMu.Lock()
+					prevTexts := make([]string, i)
 					for j := 0; j < i; j++ {
-						if t := strings.TrimSpace(outcomes[j].text); t != "" {
+						prevTexts[j] = outcomes[j].text
+					}
+					outcomesMu.Unlock()
+					for j := 0; j < i; j++ {
+						if t := strings.TrimSpace(prevTexts[j]); t != "" {
 							prev = append(prev, fmt.Sprintf("%d. %s\nResultado: %s", j+1, subtasks[j], truncateRunesAgent(t, 1200)))
 						}
 					}
@@ -340,8 +379,8 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 				}
 				clone := a.CloneForParallelChat()
 				clone.swarmDepth = a.swarmDepth + 1
-				rep, err := clone.Answer(task, strong)
-				outcomes[i] = outcome{text: rep.Text, route: rep.Route, input: rep.Input, out: rep.Output}
+				rep, err := clone.AnswerContext(ctx, task, strong)
+				setOutcome(i, outcome{text: rep.Text, route: rep.Route, input: rep.Input, out: rep.Output})
 				if err != nil {
 					return rep.Text, err
 				}
@@ -353,10 +392,13 @@ func (a *Agent) swarmAnswer(msg string, strong bool) (Reply, bool) {
 	// (Options.Sequential guarantees it; Workers:1 alone would
 	// race for the slot), each receiving its predecessors'
 	// results. Independents fan out in parallel as before.
-	results := swarm.Run(context.Background(), jobs, swarm.Options{
+	results := swarm.Run(a.ctxTurno(), jobs, swarm.Options{
 		Workers: swarmWorkers(), Timeout: swarmTimeout, MaxJobs: swarmMaxSubtasks,
-		Sequential: dependent,
+		Sequential: dependent, GlobalTimeout: swarmGlobalTimeout(),
 	})
+	outcomesMu.Lock()
+	outcomes = append([]outcome(nil), outcomes...)
+	outcomesMu.Unlock()
 	text := swarm.RenderOrdered("Enjambre Chase", results, dependent)
 	if dependent {
 		order := make([]string, len(subtasks))

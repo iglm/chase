@@ -131,10 +131,10 @@ func consultasExcelPrecios(tema string) []string {
 }
 
 type filaPrecio struct {
-	producto string
-	precio   float64 // 0 = no consta
-	fuente   string
-	enlace   string
+	producto  string
+	precio    float64 // 0 = no consta
+	fuente    string
+	enlace    string
 	evidencia string
 }
 
@@ -189,7 +189,7 @@ func (a *Agent) excelPreciosAnswer(msg string) (Reply, bool) {
 	}
 	tema := temaExcelPrecios(msg)
 	consultas := consultasExcelPrecios(tema)
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctxTurno(), 90*time.Second)
 	defer cancel()
 
 	var filas []filaPrecio
