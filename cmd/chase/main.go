@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/iglm/chase/internal/agent"
+	"github.com/iglm/chase/internal/archivos"
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/campohibrido"
@@ -86,7 +87,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -118,7 +119,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -408,10 +409,19 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
+	}
+	if mode == "archivos" || mode == "files" {
+		out, err := archivos.Run(context.Background(), os.Args[1:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(out)
+		return
 	}
 	if mode == "exportar-config-apk" {
 		exportarConfigAPK()
