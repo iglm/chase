@@ -109,6 +109,10 @@ Telegram は任意で、決して必須ではありません。大きなロー�
 
 2026-12-17、Chase はコンパイル済みバイナリに対する実際の敵対的テストに合格しました：**有料モデルで 1,000/1,000 ケース、ローカルモデルで 1,000/1,000 ケース**（llama.cpp 付き Qwen2.5-1.5B、Ollama なし）、10 カテゴリ × 100、両エンジンで隠しホールドアウト 100/100、重いタスク 30/30。Go が計算、検索、集計する場面では、ローカルは有料に並びます。正直な状態：Linux + Telegram はテストで検証済み。ChaseOS は仮想マシンで検証済み、実ハードウェアは未検証。
 
+## 🚀 What's new in 0.47 — button pruning: six controls and a single menu
+
+From the owner's screenshot: the app was full of duplicated buttons (139 + 15 cards, the same action up to six times). The main screen now has six controls (☰, New chat, Panel, Dictate, Photo/Attach, Send) and everything else lives in a single list inside ☰, with the Ctrl+K palette on desktop; misleading buttons are gone (📊 Status that opened Budget, Restart as an unconfirmed card) and no capability is lost. The “Start now, no key” welcome no longer reappears with a provider configured (the “already seen” flag lives on the server) and a network failure shows “Chase is restarting…” with retry, never the raw “Failed to fetch” error. Honest: not yet tested on the real Reno7, ChaseOS remains at 0.39. Detail: [docs/version-0.47.en.md](docs/version-0.47.en.md).
+
 ## 🚀 0.46 — independent verifier
 
 Chase produces, another process verifies as an adversary and no delivery put through the gate ships as finished unless it passes deterministic criteria with evidence: producer different from verifier, local zero-token layer ruling over any model (it can block, never approve alone), claim without evidence and external effect without receipt block, secret blocked without showing the value, `pass`/`fail`/`needs_human` verdicts and at most two automatic rounds. Activation: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` and `herramienta_verificador`. Honest: PDF pages approximate, adversarial model off by default, ChaseOS remains at 0.39. Detail: [docs/version-0.46.en.md](docs/version-0.46.en.md) · [docs/verificador-independiente.en.md](docs/verificador-independiente.en.md).

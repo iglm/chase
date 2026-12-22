@@ -1,14 +1,19 @@
 package desktop
 
-// page is the embedded desktop UI: a real app shell, not a bare
-// chat box. Top bar with actions (new chat, graph, tools,
-// connectors, status, theme, font size, help), sidebar (search,
-// main chat, view-only channels, parallel chats with rename and
-// delete wired to the API), quick-action cards that send real
-// deterministic prompts, a composer with dictation (browser speech
-// recognition when available), strong-model toggle, copy buttons,
-// session token meter and the local knowledge graph. Everything is
-// embedded: no CDN, no external fonts, works offline on loopback.
+// page is the embedded desktop UI (same page in the Android APK
+// WebView). Poda de botones 2026-12-22, aprobada por Lucas: la
+// pantalla principal es el chat y sus únicos controles son ☰,
+// ＋ Nuevo chat, 📌 Panel, Dictar, Foto/Adjuntar y Enviar; la
+// tira de estado vivo es texto informativo sin botón. Todo lo
+// demás vive dentro de ☰ en UNA sola lista (Centro, Notas y
+// memoria, Dosis, Cuentas, el interruptor Modelo fuerte, Termux,
+// Campo híbrido, Aprobaciones, Configurar, Ajustes, Ayuda) y el
+// acceso a Grafo/Conectores/Herramientas/Archivos/Presupuesto
+// queda en
+// Centro/Ajustes y la paleta Ctrl+K, nunca en navegación
+// principal duplicada. Ninguna capacidad se pierde: todo sigue
+// alcanzable por palabras normales, paleta o Centro. Everything
+// is embedded: no CDN, no external fonts, works offline.
 // Parallel chats work in parallel for real: sending never blocks
 // switching; each chat keeps its own pending state and a dot marks
 // replies that arrived while you were in another chat.
@@ -40,7 +45,7 @@ border-radius:999px;padding:5px 11px;font-size:12.5px}
 .tbtn{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:12px;padding:9px 13px;font-weight:600}
 .tbtn:hover{border-color:var(--acc)}.tbtn.on{background:var(--acc2);border-color:var(--acc)}
 .tbtn.primary{background:var(--acc);color:#07130b;border-color:var(--acc)}
-#menuBtn{display:none}
+#menuBtn{display:inline-block}
 /* ---------- layout ---------- */
 #wrap{flex:1;display:flex;min-height:0}
 aside{width:308px;flex:0 0 308px;background:var(--panel);border-right:1px solid var(--line);padding:14px 12px;
@@ -80,9 +85,20 @@ padding:10px;border-radius:12px;font-size:15px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .bigbtn{width:100%;padding:12px;border-radius:13px;border:1px dashed var(--acc);background:var(--panel2);color:var(--txt);font-weight:700}
 .bigbtn:hover{background:var(--acc2)}
-.side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.side-actions button{padding:11px 6px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-weight:600;font-size:13.5px}
-.side-actions button:hover{border-color:var(--acc)}
+.menu-list{display:flex;flex-direction:column;gap:6px}
+.menu-list button{padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-weight:600;font-size:14px;text-align:left;width:100%}
+.menu-list button:hover{border-color:var(--acc)}
+.menu-list button.on{background:var(--acc2);border-color:var(--acc)}
+.chat-row{position:relative}
+.chat-menu{position:absolute;right:4px;top:calc(100% - 2px);z-index:40;background:var(--panel);border:1px solid var(--line);
+border-radius:13px;box-shadow:var(--shadow);padding:6px;display:none;flex-direction:column;min-width:190px}
+.chat-menu.show{display:flex}
+.chat-menu button{border:0;background:transparent;color:var(--txt);text-align:left;padding:9px 11px;border-radius:9px;font-size:14px}
+.chat-menu button:hover{background:var(--panel2)}
+#listaError{display:none;border:1px solid var(--warn);border-radius:13px;padding:11px 12px;line-height:1.45}
+#listaError.show{display:block}
+#adjuntarMenu{display:none;gap:8px;margin-bottom:8px}
+#adjuntarMenu.show{display:flex}
 #tokens{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;color:var(--mut);font-size:12.5px;line-height:1.5}
 /* ---------- main ---------- */
 main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 20px 14px;overflow:hidden}
@@ -101,14 +117,6 @@ body.light .msg pre{background:#eef3ee}
 .meta{font-size:12px;color:var(--mut);margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .copybtn{border:1px solid var(--line);background:transparent;color:var(--mut);border-radius:8px;padding:3px 9px;font-size:12px}
 .copybtn:hover{color:var(--txt);border-color:var(--acc)}
-/* quick actions */
-#cards{margin:2px 0 12px}
-#cards h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:10px 0 7px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:9px}
-.card{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:15px;padding:13px 14px;line-height:1.4}
-.card:hover{border-color:var(--acc);transform:translateY(-1px)}
-.card b{display:block;font-size:15px;margin-bottom:3px}.card span{color:var(--mut);font-size:12.5px}
-.card .tag{float:right;font-size:11px;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:1px 8px}
 /* composer */
 #composer{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:10px}
 #composer textarea{width:100%;border:0;background:transparent;color:var(--txt);resize:none;font:inherit;font-size:16px;
@@ -171,9 +179,6 @@ padding:14px;overflow-y:auto;display:none;flex-direction:column;gap:11px}
 .kv span{color:var(--mut)}.kv b{text-align:right;word-break:break-word}
 .bar{height:9px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
-#dash{display:none;gap:8px;flex-wrap:wrap;margin:0 0 10px}
-#dash.show{display:flex}
-#dash .stat{flex:1;min-width:128px}
 .msg h1,.msg h2,.msg h3{margin:.45em 0 .3em;line-height:1.25}
 .msg h1{font-size:1.28em}.msg h2{font-size:1.16em}.msg h3{font-size:1.05em}
 .msg ul,.msg ol{margin:.35em 0;padding-left:1.35em}.msg li{margin:.18em 0}
@@ -182,7 +187,6 @@ padding:14px;overflow-y:auto;display:none;flex-direction:column;gap:11px}
 .msg th,.msg td{border:1px solid var(--line);padding:6px 9px;text-align:left}
 .msg th{background:var(--panel2)}.msg hr{border:0;border-top:1px solid var(--line);margin:.7em 0}
 body.compact .msg{padding:9px 12px}body.compact #log{gap:7px}
-body.compact .card{padding:9px 11px}
 .pin{color:var(--warn)}
 #chips{display:none;gap:7px;flex-wrap:wrap;padding:4px 2px}
 #chips.show{display:flex}
@@ -222,13 +226,8 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 
 @media(max-width:1280px){.tbtn{padding:8px 10px;font-size:13.5px}header{gap:7px}}
 @media(max-width:820px){
- #menuBtn{display:inline-block}
- #btnTools,#btnConn,#btnStatus,#btnExportar,#btnAjustes,#btnMenos,#btnMas{display:none}
  header{padding:8px 10px;gap:6px}
- #dash{display:none!important}
  #log{min-height:190px}
- #cards{max-height:32vh;overflow-y:auto}
- .grid{grid-template-columns:1fr 1fr}
  aside{position:fixed;top:0;bottom:0;left:0;z-index:50;transform:translateX(-105%);transition:transform .25s;width:300px;box-shadow:0 0 60px rgba(0,0,0,.5)}
  aside.open{transform:none}
  main{padding:12px}.msg{max-width:97%}header .brand small{display:none}
@@ -239,7 +238,7 @@ border:1px solid var(--line);background:var(--panel2);color:var(--txt)}
 :root{--shadow:0 10px 30px rgba(0,0,0,.28);--radius:16px}
 body.light{--shadow:0 10px 26px rgba(30,60,40,.14)}
 header{background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:var(--shadow)}
-.tbtn,.cbtn,.card,.chat-item,.nota{transition:border-color .15s,background .15s,transform .15s}
+.tbtn,.cbtn,.chat-item,.nota{transition:border-color .15s,background .15s,transform .15s}
 .skip{position:absolute;left:-9999px;top:0;background:var(--acc);color:#07130b;font-weight:800;
 padding:11px 18px;border-radius:0 0 14px 0;z-index:120}
 .skip:focus{left:0}
@@ -256,8 +255,6 @@ border-radius:99px;overflow:hidden}
 .ev .mini i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
 .ev.aviso{border-color:var(--warn)}.ev.aviso .mini i{background:var(--warn)}
 .ev.agotado{border-color:var(--bad)}.ev.agotado .mini i{background:var(--bad)}
-button.ev{cursor:pointer;text-align:left}button.ev:hover{border-color:var(--acc)}
-#accionesRapidas{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:0 0 12px}
 .qa{text-align:left;border:1px solid var(--line);background:linear-gradient(160deg,var(--card),var(--panel2));
 color:var(--txt);border-radius:var(--radius);padding:13px 14px;line-height:1.35;box-shadow:var(--shadow)}
 .qa:hover{border-color:var(--acc);transform:translateY(-1px)}
@@ -272,8 +269,6 @@ border-radius:6px;padding:0 6px;font-size:11px;color:var(--mut);font-family:inhe
 #composer{box-shadow:var(--shadow)}#composer:focus-within{border-color:var(--acc)}
 body.side-collapsed aside#side{display:none}
 @media(max-width:820px){
- #accionesRapidas{grid-template-columns:1fr 1fr}
- #btnSidebar{display:none}
  .tbtn,.cbtn,.iconbtn{min-height:44px}
  .ev{flex:1 1 44%}
  #estadoVivo{gap:6px}
@@ -284,7 +279,7 @@ body.side-collapsed aside#side{display:none}
 }
 @media(forced-colors:active){
  .pill .led,.dot,.ev .led{forced-color-adjust:none;background:Highlight}
- .chat-item.active,.card:hover{outline:2px solid Highlight}
+ .chat-item.active{outline:2px solid Highlight}
 }
 
 /* ---------- centro de control: filita/memoria/archivos/herramientas/presupuesto ---------- */
@@ -316,29 +311,22 @@ body.contrast.light{--bg:#fff;--panel:#fff;--panel2:#f2f2f2;--card:#fff;--line:#
 --txt:#000;--mut:#222;--acc:#0b5d1e;--acc2:#cdeccd}
 body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{
 animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-@media(max-width:820px){#btnFilita,#btnMemoria,#btnArchivos,#btnPresupuesto,#btnNotas,#btnGrafo{display:none}
-.centro-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
+@media(max-width:820px){.centro-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
 
 /* ---------- APK Android: misma interfaz desktop, adaptada al celular ---------- */
-.mobile-sections{display:none}
 .android-native{display:none}
 body.android .android-native{display:block}
 @media(max-width:820px){
  header{padding:calc(8px + env(safe-area-inset-top)) 10px 8px;flex-wrap:wrap}
  header .brand{min-width:0;flex:1 1 auto}
  header .brand b{font-size:18px;white-space:nowrap}
- #salud{order:5;max-width:100%}
- #btnPaleta{display:none}
  aside{width:min(88vw,320px);flex-basis:min(88vw,320px);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
  #inspector{width:min(92vw,340px);flex-basis:min(92vw,340px)}
- .mobile-sections{display:block}
  main{padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
  #titulo{font-size:20px}
  #estado{font-size:13px}
  #estadoVivo{gap:6px}
  .ev{flex:1 1 46%;min-width:0}
- #accionesRapidas{grid-template-columns:1fr 1fr}
- .grid{grid-template-columns:1fr 1fr}
  .primer-grid{grid-template-columns:1fr}
  .centro-grid,.conn-grid{grid-template-columns:1fr}
  .centro-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
@@ -353,12 +341,9 @@ body.android .android-native{display:block}
  .msg{max-width:98%;padding:12px 13px}
 }
 @media(max-width:430px){
- .grid{grid-template-columns:1fr}
- #accionesRapidas{grid-template-columns:1fr 1fr}
  .qa{padding:11px}
  .qa kbd{display:none}
  #btnNuevo{padding:8px 10px}
- #salud{display:none}
 }
 /* ---------- truncado universal móvil: nada se corta ni se sale ---------- */
 html,body{max-width:100%;overflow-x:clip}
@@ -367,7 +352,7 @@ img,video,canvas,svg{max-width:100%;height:auto}
 button,a,input,select,textarea,label{max-width:100%}
 button{white-space:normal;overflow-wrap:anywhere;line-height:1.3}
 input,select,textarea{min-width:0!important}
-.msg,.info,.mini-card,.card,.qa,.conn-card{overflow-wrap:anywhere}
+.msg,.info,.mini-card,.qa,.conn-card{overflow-wrap:anywhere}
 .msg pre,.msg code{max-width:100%}
 .msg pre{overflow-x:auto}
 @media(max-width:820px){
@@ -377,9 +362,8 @@ input,select,textarea{min-width:0!important}
  .chat-item .t,.chat-item .hint{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
  .centro-tabs{flex-wrap:wrap;overflow-x:visible}
  .centro-tabs [role="tab"]{flex:1 1 42%;min-width:0}
- .grid,.centro-grid,.conn-grid,.primer-grid{grid-template-columns:minmax(0,1fr)}
+ .centro-grid,.conn-grid,.primer-grid{grid-template-columns:minmax(0,1fr)}
  .statgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- #dash .stat{min-width:0;flex:1 1 42%}
  .ev .mini{width:min(92px,28vw);flex:0 1 92px}
  .conn-fields{grid-template-columns:minmax(0,1fr)}
  .setrow label{min-width:0;flex:1 1 100%}
@@ -387,11 +371,8 @@ input,select,textarea{min-width:0!important}
  .notas-wrap{grid-template-columns:minmax(0,1fr)}
  dialog{box-sizing:border-box;max-width:94vw}
  table.datos{max-width:100%}
- .side-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- .side-actions button{min-width:0}
 }
 @media(max-width:430px){
- #accionesRapidas{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .qa b,.qa span{overflow-wrap:anywhere}
  #btnNuevo{flex:1 1 auto}
 }
@@ -401,32 +382,35 @@ input,select,textarea{min-width:0!important}
 <a class="skip" href="#m">Saltar a escribir un mensaje</a><div id="app">
 <div id="anuncios" class="sr-only" aria-live="polite"></div>
 <header>
-<button id="menuBtn" class="tbtn" aria-label="Abrir lista de chats" aria-expanded="false" aria-controls="side">☰</button>
-<button id="btnSidebar" class="tbtn" title="Mostrar u ocultar la lista de chats (Alt+S)" aria-label="Mostrar u ocultar la lista de chats" aria-expanded="true" aria-controls="side" aria-keyshortcuts="Alt+S">◧</button>
+<button id="menuBtn" class="tbtn" aria-label="Abrir menú y lista de chats" aria-expanded="false" aria-controls="side" aria-keyshortcuts="Alt+S" title="Menú y chats (Alt+S)">☰</button>
 <div class="brand">
-<div><b>Chase Desktop</b><small>Local en tu computador · lo frecuente cuesta 0 tokens</small></div></div>
-<span class="pill" id="salud" role="status"><span class="led"></span><span id="saludTxt">conectando…</span></span>
+<div><b>Chase</b><small>Local en tu computador · lo frecuente cuesta 0 tokens</small></div></div>
 <button class="tbtn primary" id="btnNuevo" title="Nuevo chat paralelo (Alt+N)" aria-keyshortcuts="Alt+N">＋ Nuevo chat</button>
-<button class="tbtn" id="btnGrafo" title="Grafo de interconexiones (Alt+G)" aria-keyshortcuts="Alt+G" aria-pressed="false">🕸 Grafo</button>
-<button class="tbtn" id="btnTools" title="Herramientas locales reales (Alt+H)" aria-keyshortcuts="Alt+H" aria-pressed="false">🧰 Herramientas</button>
-<button class="tbtn" id="btnFilita" title="Filita: cola de misiones (Alt+F)" aria-keyshortcuts="Alt+F" aria-pressed="false">🧭 Filita</button>
-<button class="tbtn" id="btnMemoria" title="Memoria del cerebro (Alt+M)" aria-keyshortcuts="Alt+M" aria-pressed="false">🧠 Memoria</button>
-<button class="tbtn" id="btnArchivos" title="Archivos del cerebro (Alt+A)" aria-keyshortcuts="Alt+A" aria-pressed="false">🗂 Archivos</button>
-<button class="tbtn" id="btnPresupuesto" title="Presupuesto y tokens (Alt+U)" aria-keyshortcuts="Alt+U" aria-pressed="false">🎟 Presupuesto</button>
-<button class="tbtn" id="btnConn" title="Conectores, MCP y CLI" aria-pressed="false">🔌 Conectores</button>
-<button class="tbtn" id="btnStatus" title="Estado y presupuesto (Alt+U)" aria-keyshortcuts="Alt+U">📊 Estado</button>
-<button class="tbtn" id="btnNotas" title="Mis notas (Alt+O)" aria-keyshortcuts="Alt+O" aria-pressed="false">📓 Notas</button>
-<button class="tbtn" id="btnPaleta" title="Paleta de comandos (Ctrl+K)" aria-keyshortcuts="Control+K">⌘ Comandos</button>
-<button class="tbtn" id="btnExportar" title="Descargar este chat en Markdown">⬇ Exportar</button>
 <button class="tbtn" id="btnPanel" title="Panel de estado vivo (Alt+P)" aria-keyshortcuts="Alt+P" aria-expanded="false" aria-controls="inspector">📌 Panel</button>
-<button class="tbtn" id="btnAjustes" title="Ajustes de la interfaz" aria-label="Ajustes de la interfaz">⚙️</button>
-<button class="tbtn" id="btnTema" title="Tema claro u oscuro (Alt+T)" aria-label="Cambiar tema claro u oscuro" aria-pressed="false" aria-keyshortcuts="Alt+T">🌙</button>
-<button class="tbtn" id="btnMenos" title="Letra más pequeña" aria-label="Letra más pequeña">A−</button>
-<button class="tbtn" id="btnMas" title="Letra más grande" aria-label="Letra más grande">A＋</button>
-<button class="tbtn" id="btnAyuda" title="Ayuda y atajos (Ctrl+/)" aria-keyshortcuts="Control+/">❓ Ayuda</button>
 </header>
 <div id="wrap">
-<aside id="side" aria-label="Chats y accesos rápidos">
+<aside id="side" aria-label="Menú y chats">
+<span class="pill" id="salud" role="status"><span class="led"></span><span id="saludTxt">conectando…</span></span>
+<nav aria-label="Menú principal"><h2>Menú</h2><div class="menu-list">
+<button id="menuCentro">🧭 Centro</button>
+<button id="menuMemoria">🧠 Notas y memoria</button>
+<button class="qa" id="qaDosis"><kbd>Alt+D</kbd><b>🌱 Dosis</b><span>Plantas × gramos, en kg y arrobas, a 0 tokens.</span></button>
+<button class="qa" id="qaCuentas"><kbd>Alt+C</kbd><b>🧮 Cuentas</b><span>Multiplicaciones y porcentajes aquí mismo.</span></button>
+<button id="btnFuerte" role="switch" aria-checked="false" aria-pressed="false" title="Usar el modelo fuerte en tus mensajes">💪 Modelo fuerte: apagado</button>
+<button class="android-native" id="menuTermux">📱 Termux</button>
+<button class="android-native" id="campoHibrido">🌱 Campo híbrido</button>
+<button class="android-native" id="aprobaciones">✅ Aprobaciones</button>
+<button id="menuConfigurar">⚙️ Configurar</button>
+<button id="menuAjustes">🎛 Ajustes</button>
+<button id="menuAyuda">❓ Ayuda</button>
+<button class="android-native" id="androidServicio">Telegram/cron</button>
+</div></nav>
+<p class="sub">Habla normal, sin comandos. Los chats paralelos responden al tiempo, cada uno en lo suyo.</p>
+<input id="buscar" type="search" placeholder="🔎 Buscar chats y mensajes…" aria-label="Buscar chats">
+<div id="listaError" role="alert"></div>
+<div><h2>Chat principal</h2><div id="principal"></div></div>
+<div><h2>Canales · solo visualización</h2><div id="canales"></div></div>
+<div><h2>Chats paralelos</h2><div id="paralelos"></div></div>
 <div class="modelo-card" aria-label="Proveedor y modelo activos">
 <details id="avanzadoProveedor">
 <summary>⚙️ Avanzado: proveedor y modelo (opcional)</summary>
@@ -445,75 +429,20 @@ input,select,textarea{min-width:0!important}
 <p class="sub" id="modeloMsg" role="status"></p>
 </details>
 </div>
-<button class="bigbtn" id="btnPrimerExito">🐶 Primer éxito sin clave</button>
-<p class="sub">Habla normal, sin comandos. Los chats paralelos responden al tiempo, cada uno en lo suyo.</p>
-<input id="buscar" type="search" placeholder="🔎 Buscar chats y mensajes…" aria-label="Buscar chats">
-<div><h2>Chat principal</h2><div id="principal"></div></div>
-<div><h2>Canales · solo visualización</h2><div id="canales"></div></div>
-<div><h2>Chats paralelos</h2><div id="paralelos"></div>
-<button class="bigbtn" id="nuevo">＋ Nuevo chat paralelo</button></div>
-<div><h2>Accesos rápidos</h2><div class="side-actions">
-<button data-centro="herramientas">🧰 Herramientas</button>
-<button data-centro="filita">🧭 Filita</button>
-<button data-centro="memoria">🧠 Memoria</button>
-<button data-centro="archivos">🗂 Archivos</button>
-<button data-centro="presupuesto">🎟 Presupuesto</button>
-<button data-accion="conectores">🔌 Conectores</button>
-<button data-q="qué puedes hacer">🐶 ¿Qué puedes hacer?</button>
-<button data-q="estado de campo">🌱 Trabajo de campo</button>
-<button data-q="estado trading">📈 Trading</button>
-</div></div>
-
-<div class="mobile-sections"><h2>Secciones</h2><div class="side-actions">
-<button data-target="btnGrafo">🕸 Grafo</button>
-<button data-target="btnTools">🧰 Herramientas</button>
-<button data-target="btnFilita">🧭 Filita</button>
-<button data-target="btnMemoria">🧠 Memoria</button>
-<button data-target="btnArchivos">🗂 Archivos</button>
-<button data-target="btnPresupuesto">🎟 Presupuesto</button>
-<button data-target="btnConn">🔌 Conectores</button>
-<button data-target="btnStatus">📊 Estado</button>
-<button data-target="btnNotas">📓 Notas</button>
-<button data-target="btnPaleta">⌘ Comandos</button>
-<button data-target="btnExportar">⬇ Exportar</button>
-<button data-target="btnPanel">📌 Panel</button>
-<button data-target="btnAjustes">⚙️ Ajustes</button>
-<button data-target="btnAyuda">❓ Ayuda</button>
-</div></div>
-<div class="android-native"><h2>En este teléfono</h2><div class="side-actions">
-<button id="androidConfigurar">⚙️ Configurar</button>
-<button id="androidEstado">📊 Estado</button>
-<button id="androidServicio">Telegram/cron</button>
-<button id="androidHablar">🎙 Hablar</button>
-<button id="androidEscuchar">🔊 Escuchar</button>
-<button id="androidFoto">📷 Leer foto</button>
-<button id="androidAhorro">Ahorro 14 días</button>
-<button id="androidGrafo">🕸 Grafo nativo</button>
-<button id="androidTermux">📱 Termux</button>
-<button id="campoHibrido">🌱 Campo híbrido</button>
-<button id="aprobaciones">✅ Aprobaciones</button>
-</div><p class="sub">La interfaz es la misma de Windows; estos botones usan la voz, la foto y los ajustes propios del teléfono.</p></div>
 <div id="tokens">Sesión desktop: <b id="tokTotal">0</b> tokens de modelo.<br>Lo local y determinístico no gasta nada.</div>
 </aside>
 <main id="contenido" tabindex="-1">
 <h1 id="titulo">Chat principal</h1>
 <div id="estado" role="status">Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.</div>
 
-<div id="estadoVivo" aria-label="Estado vivo: proveedor, modelo, presupuesto y ruta">
-<button class="ev" id="evModelo" title="Abrir proveedor y modelo"><span class="led"></span><span>Proveedor <b>cargando…</b></span></button>
-<button class="ev" id="evPresupuesto" title="Abrir presupuesto diario de tokens"><span>Presupuesto hoy</span><span class="mini" role="progressbar" aria-label="Presupuesto diario usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="evBarra"><i id="evBarraFill"></i></span><b id="evPresupuestoTxt">—</b></button>
-<button class="ev" id="evTokens" title="Abrir presupuesto: tokens de hoy y de esta sesión">🎟 <span>Hoy <b id="evHoy">0</b> · sesión <b id="evSesion">0</b></span></button>
+<div id="estadoVivo" role="status" aria-label="Estado vivo: proveedor, modelo, presupuesto y ruta">
+<span class="ev" id="evModelo"><span class="led"></span><span>Proveedor <b>cargando…</b></span></span>
+<span class="ev" id="evPresupuesto"><span>Presupuesto hoy</span><span class="mini" role="progressbar" aria-label="Presupuesto diario usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="evBarra"><i id="evBarraFill"></i></span><b id="evPresupuestoTxt">—</b></span>
+<span class="ev" id="evTokens">🎟 <span>Hoy <b id="evHoy">0</b> · sesión <b id="evSesion">0</b></span></span>
 <span class="ev" id="evRuta" title="Ruta de la última respuesta: local a 0 tokens o modelo">🧭 <span>Última ruta <b id="evRutaTxt">—</b></span></span>
-<button class="ev" id="evPanel" title="Abrir el panel de estado vivo (Alt+P)">📌 Panel completo</button>
 </div>
 <section class="view show" id="viewChat">
-<div id="accionesRapidas" aria-label="Acciones rápidas">
-<button class="qa" id="qaDosis"><kbd>Alt+D</kbd><b>🌱 Dosis</b><span>Plantas × gramos, en kg y arrobas, a 0 tokens.</span></button>
-<button class="qa" id="qaCuentas"><kbd>Alt+C</kbd><b>🧮 Cuentas</b><span>Multiplicaciones y porcentajes aquí mismo.</span></button>
-<button class="qa" id="qaPreguntar"><kbd>Alt+Q</kbd><b>💬 Preguntar</b><span>En lenguaje normal, sin comandos ni clave.</span></button>
-<button class="qa" id="qaBuscar"><kbd>Alt+B</kbd><b>🔎 Buscar</b><span>En tus chats y mensajes guardados.</span></button>
-</div>
-<div id="primerExito" aria-label="Primer éxito en modo local sin clave">
+<!--PRIMER_EXITO_INICIO--><div id="primerExito" aria-label="Primer éxito en modo local sin clave">
 <div id="primerPaso1">
 <h2>🐶 Empieza ya, sin clave<span class="rec">recomendado · por defecto</span></h2>
 <p>Este es el <b>modo local</b>: Chase responde en tu computador, a <b>0 tokens</b> y sin conectar
@@ -542,24 +471,20 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <button class="cbtn" id="primerSaltar2">Saltar por ahora</button>
 </div>
 </div>
-</div>
-<div id="dash" aria-label="Resumen vivo de Chase"></div>
+</div><!--PRIMER_EXITO_FIN-->
 <div id="log" role="log" aria-label="Conversación" aria-live="polite"></div>
-<div id="cards">
-<h3>⚡ Acciones rápidas · tocan y Chase trabaja a 0 tokens</h3>
-<div class="grid" id="cardGrid"></div>
-</div>
 <div id="slash" role="listbox" aria-label="Plantillas rápidas"></div>
 <div id="composer">
 <div id="chips"></div>
 <input type="file" id="archivo" multiple accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.py,.go,.js,.ts,.html,.css,.yaml,.yml,.toml,.xml,.sh,.sql,.ini,.cfg" hidden>
 <textarea id="m" placeholder="Escríbele a Chase… (Enter envía · Shift+Enter baja de línea · arrastra o pega un archivo de texto)" aria-label="Mensaje para Chase"></textarea>
+<div id="adjuntarMenu" role="group" aria-label="Qué adjuntar">
+<button class="cbtn" id="adjFoto">📷 Leer foto</button>
+<button class="cbtn" id="adjArchivo">📎 Archivo de texto</button>
+</div>
 <div class="crow">
-<button class="cbtn" id="btnAdjuntar" title="Adjuntar un archivo de texto (o arrástralo a la ventana)">📎 Adjuntar</button>
-<button class="cbtn" id="btnPlantillas" title="Plantillas de mensajes útiles">💡 Plantillas</button>
 <button class="cbtn" id="btnMic" title="Dictar por voz si el navegador lo permite" aria-pressed="false">🎙 Dictar</button>
-<button class="cbtn" id="btnFuerte" title="Usar el modelo fuerte en tus mensajes" aria-pressed="false">💪 Modelo fuerte</button>
-<button class="cbtn" id="btnLimpiar" title="Limpiar el texto escrito">🧹 Limpiar</button>
+<button class="cbtn" id="btnAdjuntar" title="Adjuntar una foto o un archivo de texto (o arrástralo a la ventana)">📎 Foto/Adjuntar</button>
 <span class="sp"></span><span id="cuenta">0 caracteres</span>
 <button id="enviar">Enviar ➤</button>
 </div></div>
@@ -732,14 +657,6 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <p class="sub" id="inspActualizado" role="status"></p>
 <button class="bigbtn" id="inspRefrescar">↻ Actualizar panel</button>
 <button class="bigbtn" id="inspActualizaciones">⬇ Buscar y aplicar actualizaciones</button>
-<button class="bigbtn" id="inspFilitaBtn">🧭 Abrir la filita</button>
-<button class="bigbtn" id="inspHerramientas">🧰 Herramientas</button>
-<button class="bigbtn" id="inspMemoria">🧠 Memoria</button>
-<button class="bigbtn" id="inspArchivos">🗂 Archivos</button>
-<button class="bigbtn" id="inspPresupuesto">🎟 Presupuesto</button>
-<button class="bigbtn" id="inspConectores">🔌 Conectores</button>
-<button class="bigbtn" id="inspNotas">📓 Abrir mis notas</button>
-<button class="bigbtn" id="inspGrafo">🕸 Ver grafo</button>
 <p class="sub">El panel lee el estado real de este Chase en tu equipo. Nunca muestra claves.</p>
 </aside>
 </div></div>
@@ -750,13 +667,15 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <p><b>Habla normal.</b> No necesitas comandos: escribe como le hablarías a una persona. Lo frecuente
 (cálculos, tus archivos, gráficos, estado) lo hacen las herramientas locales a <b>0 tokens</b>; el modelo
 solo entra cuando hace falta redactar o razonar, y cada respuesta dice su ruta y sus tokens.</p>
-<p><b>Botones de arriba:</b> nuevo chat paralelo, grafo de tu conocimiento, herramientas, conectores,
-estado y saldo, tema claro/oscuro y tamaño de letra.</p>
+<p><b>Pantalla simple:</b> arriba solo ☰ (menú y chats), ＋ Nuevo chat y 📌 Panel. Todo lo demás
+—Centro, notas y memoria, Termux, campo híbrido, aprobaciones, configurar, ajustes y ayuda— vive
+dentro de ☰ en una sola lista. Grafo, conectores, herramientas, archivos y presupuesto se abren
+desde Centro o Ajustes, o pidiéndolos en palabras normales.</p>
 <p><b>Chats paralelos:</b> varios temas al tiempo sin cruzarse; el punto verde avisa respuestas nuevas y
 puedes renombrar ✏️ o borrar 🗑 cada chat paralelo. Los canales (Telegram y terminal) aquí
 son solo visualización.</p>
 <p><b>Atajos:</b> <kbd>Enter</kbd> envía · <kbd>Shift</kbd>+<kbd>Enter</kbd> baja de línea ·
-<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel · <kbd>Alt</kbd>+<kbd>D</kbd> dosis · <kbd>Alt</kbd>+<kbd>C</kbd> cuentas · <kbd>Alt</kbd>+<kbd>Q</kbd> preguntar · <kbd>Alt</kbd>+<kbd>B</kbd> buscar · <kbd>Alt</kbd>+<kbd>S</kbd> lista de chats · <kbd>Alt</kbd>+<kbd>T</kbd> tema · <kbd>Alt</kbd>+<kbd>F</kbd> filita · <kbd>Alt</kbd>+<kbd>H</kbd> herramientas · <kbd>Alt</kbd>+<kbd>M</kbd> memoria · <kbd>Alt</kbd>+<kbd>A</kbd> archivos · <kbd>Alt</kbd>+<kbd>U</kbd> presupuesto · ←/→ entre pestañas del centro · <kbd>Ctrl</kbd>+<kbd>/</kbd> esta ayuda · <kbd>Esc</kbd> cierra paneles. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra o pega un archivo de texto para adjuntarlo. La tira superior muestra proveedor, modelo, presupuesto del día, tokens y la ruta de la última respuesta.</p>
+<kbd>Ctrl</kbd>+<kbd>K</kbd> paleta de comandos · <kbd>Alt</kbd>+<kbd>N</kbd> chat nuevo · <kbd>Alt</kbd>+<kbd>G</kbd> grafo · <kbd>Alt</kbd>+<kbd>O</kbd> notas · <kbd>Alt</kbd>+<kbd>P</kbd> panel · <kbd>Alt</kbd>+<kbd>D</kbd> dosis · <kbd>Alt</kbd>+<kbd>C</kbd> cuentas · <kbd>Alt</kbd>+<kbd>B</kbd> buscar chats · <kbd>Alt</kbd>+<kbd>S</kbd> lista de chats · <kbd>Alt</kbd>+<kbd>T</kbd> tema · <kbd>Alt</kbd>+<kbd>F</kbd> filita · <kbd>Alt</kbd>+<kbd>H</kbd> herramientas · <kbd>Alt</kbd>+<kbd>M</kbd> memoria · <kbd>Alt</kbd>+<kbd>A</kbd> archivos · <kbd>Alt</kbd>+<kbd>U</kbd> presupuesto · ←/→ entre pestañas del centro · <kbd>Ctrl</kbd>+<kbd>/</kbd> esta ayuda · <kbd>Esc</kbd> cierra paneles. Escribe <kbd>/</kbd> en el mensaje para plantillas y arrastra o pega un archivo de texto para adjuntarlo. La tira superior muestra proveedor, modelo, presupuesto del día, tokens y la ruta de la última respuesta.</p>
 <p><b>Privacidad:</b> esta pantalla solo escucha en tu propio equipo (127.0.0.1) y pide un token
 secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Entendido, a trabajar</button></form>
@@ -778,11 +697,11 @@ secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</
 <input type="checkbox" id="setCompacto" style="width:22px;height:22px"></div>
 <div class="setrow"><label for="setEnter">Enter envía el mensaje (si no, Ctrl+Enter)</label>
 <input type="checkbox" id="setEnter" checked style="width:22px;height:22px"></div>
-<div class="setrow"><label for="setCards">Mostrar resumen vivo y acciones rápidas</label>
-<input type="checkbox" id="setCards" checked style="width:22px;height:22px"></div>
 <div class="setrow"><label>Tamaño de letra</label>
 <button class="cbtn" id="setMenos">A−</button><b id="setFs">16</b><button class="cbtn" id="setMas">A＋</button></div>
-<p style="color:var(--mut)">Los ajustes se guardan solo en este computador.</p>
+<div class="setrow"><label>Avanzado</label>
+<button class="cbtn" id="setGrafo">🕸 Grafo</button><button class="cbtn" id="setConectores">🔌 Conectores</button></div>
+<p style="color:var(--mut)">Los ajustes se guardan solo en este computador. Herramientas, archivos y presupuesto viven en el Centro (☰).</p>
 <form method="dialog"><button class="tbtn primary" style="width:100%">Guardar y cerrar</button></form>
 </dialog>
 <div id="toast" aria-hidden="true"></div>
@@ -790,14 +709,49 @@ secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</
 const TOKEN='__TOKEN__';
 let active='desktop:local',chats={},pending={},unread={},localMsgs={},fuerte=false,tokSesion=0,view='chat';
 let pins=new Set();try{pins=new Set(JSON.parse(localStorage.getItem('chase-pins')||'[]'))}catch(e){}
-let adjuntos=[],ultimoUser={},ultimaRespuesta='',abortActual=null,prefs={enter:true,cards:true,compacto:false,contraste:false,movimiento:false,tema:''};
+let adjuntos=[],ultimoUser={},ultimaRespuesta='',abortActual=null,prefs={enter:true,compacto:false,contraste:false,movimiento:false,tema:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('chase-prefs')||'{}'))}catch(e){}
 function guardarPrefs(){try{localStorage.setItem('chase-prefs',JSON.stringify(prefs))}catch(e){}}
 const $=id=>document.getElementById(id);
 const ANDROID=window.ChaseAndroid||null;
 const log=$('log'),m=$('m');
+/* Error de red (el motor local se reinicia: importar Termux,
+   toggle de servicio, proceso muerto): mensaje humano en español,
+   nunca el error crudo del navegador como si Chase lo dijera. */
+const MSG_REINICIO='Chase se está reiniciando… dame unos segundos y reintento solo.';
+function errorRed(){const e=new Error(MSG_REINICIO);e.esRed=true;return e}
 async function api(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Chase-Token':TOKEN,'Content-Type':'application/json'},opt.headers||{});
-const r=await fetch(path,opt);if(!r.ok)throw new Error(await r.text());return r.json()}
+let r;try{r=await fetch(path,opt)}catch(e){
+ if(e&&e.name==='AbortError')throw e;throw errorRed()}
+if(!r.ok)throw new Error(await r.text());return r.json()}
+/* Reintento automático ante error de red: 3 intentos con espera
+   creciente; los errores HTTP no se reintentan. SOLO lecturas
+   idempotentes: un POST no idempotente (crear un chat) reintentado
+   puede duplicar el efecto, así que esos van con api() simple. */
+async function apiReintento(path,opt){let ultimo;
+ for(let i=0;i<3;i++){try{return await api(path,opt)}catch(e){
+  if(!e.esRed)throw e;ultimo=e;
+  if(i<2)await new Promise(res=>setTimeout(res,800*(i+1)))}}
+ throw ultimo}
+/* Descarga binaria (exportar chat, bajar archivo): mismo trato de
+   red que api() — el fallo se convierte en errorRed() y nunca se
+   imprime el error crudo del navegador en un toast. */
+async function fetchDescarga(path){let r;
+ try{r=await fetch(path,{headers:{'X-Chase-Token':TOKEN}})}catch(e){
+  if(e&&e.name==='AbortError')throw e;throw errorRed()}
+ if(!r.ok)throw new Error(await r.text());return r.blob()}
+/* Aviso de red en el hilo: texto humano + botón Reintentar, sin
+   disfrazarlo de mensaje de Chase (sin Copiar/Escuchar debajo). */
+function addErrorRed(reintentar){const d=document.createElement('div');
+ d.className='msg chase';d.setAttribute('role','alert');
+ const body=document.createElement('div');
+ body.textContent='⚠️ '+MSG_REINICIO+' Si sigue así, toca Reintentar.';
+ d.appendChild(body);
+ const bar=document.createElement('div');bar.className='meta';
+ const b=document.createElement('button');b.className='copybtn';
+ b.textContent='↻ Reintentar';b.onclick=()=>{d.remove();reintentar()};
+ bar.appendChild(b);d.appendChild(bar);log.appendChild(d);
+ d.scrollIntoView({behavior:'smooth',block:'end'});return d}
 
 async function guardarDescarga(name,blob){
  if(ANDROID&&ANDROID.saveBase64File){
@@ -862,11 +816,6 @@ function show(v){view=v;
  $('viewPanel').classList.toggle('show',v==='panel');
  $('viewNotas').classList.toggle('show',v==='notas');
  $('viewCentro').classList.toggle('show',v==='centro');
- const mapa={notas:'btnNotas',grafo:'btnGrafo',panel:'btnConn'};
- for(const k in mapa){const on=v===k;$(mapa[k]).classList.toggle('on',on);
-  $(mapa[k]).setAttribute('aria-pressed',on?'true':'false')}
- if(v!=='centro')for(const id of ['btnTools','btnFilita','btnMemoria','btnArchivos','btnPresupuesto']){
-  $(id).classList.remove('on');$(id).setAttribute('aria-pressed','false')}
  if(v==='chat'){const c=chats[active];$('titulo').textContent=c?c.title:'Chat principal';
   $('estado').textContent=(c&&c.readonly)?'Canal, solo visualización: aquí ves el hilo; para hablar usa ese canal o un chat paralelo.'
   :'Habla normal, sin comandos. Puedes cambiar de chat mientras otro responde: trabajan en paralelo.'}
@@ -881,48 +830,60 @@ function item(c){
  if(c.id===active)b.setAttribute('aria-current','true');
  b.setAttribute('aria-label','Abrir chat '+c.title+(unread[c.id]?' (novedades sin leer)':''));
  b.innerHTML='<span class="t">'+esc(c.title)+(hint?'<span class="hint">'+esc(hint)+'</span>':'')+'</span>'+mark;
- b.onclick=()=>{show('chat');openChat(c.id)};
+ b.onclick=()=>{show('chat');cerrarSide();openChat(c.id)};
  row.appendChild(b);
+ /* Por chat: abrir + menú ⋯ con el resto (fijar, renombrar,
+    duplicar, limpiar, exportar, borrar). Exportar vive aquí. */
+ const acciones=[];
  if(c.kind==='paralelo'){
-  const pin=document.createElement('button');pin.className='iconbtn'+(pins.has(c.id)?' pin':'');
-  pin.textContent=pins.has(c.id)?'⭐':'☆';pin.title=pins.has(c.id)?'Desfijar chat':'Fijar chat arriba';pin.setAttribute('aria-label',pin.title+' '+c.title);pin.setAttribute('aria-pressed',pins.has(c.id)?'true':'false');
-  pin.onclick=ev=>{ev.stopPropagation();pins.has(c.id)?pins.delete(c.id):pins.add(c.id);
-   try{localStorage.setItem('chase-pins',JSON.stringify(Array.from(pins)))}catch(e){}loadList()};
-  row.appendChild(pin);
-  const del=document.createElement('button');del.className='iconbtn';del.textContent='🗑';del.title='Borrar chat paralelo';del.setAttribute('aria-label','Borrar chat '+c.title);
-  del.onclick=async ev=>{ev.stopPropagation();
+  acciones.push([pins.has(c.id)?'⭐ Desfijar':'☆ Fijar arriba',()=>{
+   pins.has(c.id)?pins.delete(c.id):pins.add(c.id);
+   try{localStorage.setItem('chase-pins',JSON.stringify(Array.from(pins)))}catch(e){}loadList()}]);
+ }
+ if(c.kind==='principal'||c.kind==='paralelo'){
+  acciones.push(['✏️ Renombrar',async()=>{
+   const t=prompt('Nombre del chat:',c.title);
+   if(!t||!t.trim())return;
+   try{await api('/api/chats/rename',{method:'POST',body:JSON.stringify({id:c.id,title:t.trim()})});
+   toast('Chat renombrado.');loadList();if(active===c.id)$('titulo').textContent=t.trim()}
+   catch(e){toast('No pude renombrar: '+e.message)}}]);
+  acciones.push(['⧉ Duplicar',async()=>{
+   try{const n=await api('/api/chats/duplicar',{method:'POST',body:JSON.stringify({id:c.id})});
+   toast('Chat duplicado: «'+n.title+'».');await loadList();openChat(n.id)}
+   catch(e){toast('No pude duplicar: '+e.message)}}]);
+  acciones.push(['🧹 Limpiar turnos',async()=>{
+   if(!confirm('¿Limpiar los turnos de «'+c.title+'»? El chat sigue existiendo, vacío.'))return;
+   try{const j=await api('/api/chats/limpiar',{method:'POST',body:JSON.stringify({id:c.id})});
+   delete localMsgs[c.id];toast(j.message);await loadList();if(active===c.id)openChat(c.id)}
+   catch(e){toast('No pude limpiar: '+e.message)}}]);
+  acciones.push(['⬇ Exportar (Markdown)',()=>exportarChat(c.id,c.title)]);
+ }
+ if(c.kind==='paralelo'){
+  acciones.push(['🗑 Borrar chat',async()=>{
    if(!confirm('¿Borrar el chat «'+c.title+'»? Se borra su hilo de esta pantalla.'))return;
    try{await api('/api/chats/delete',{method:'POST',body:JSON.stringify({id:c.id})});
    delete localMsgs[c.id];toast('Chat borrado.');
    if(active===c.id){active='desktop:local'}loadList().then(()=>openChat(active))}
-   catch(e){toast('No pude borrar: '+e)}};
-  row.appendChild(del)}
- if(c.kind==='principal'||c.kind==='paralelo'){
-  const rn=document.createElement('button');rn.className='iconbtn';rn.textContent='✏️';
-  rn.title='Renombrar chat';rn.setAttribute('aria-label','Renombrar chat '+c.title);
-  rn.onclick=async ev=>{ev.stopPropagation();const t=prompt('Nombre del chat:',c.title);
-   if(!t||!t.trim())return;
-   try{await api('/api/chats/rename',{method:'POST',body:JSON.stringify({id:c.id,title:t.trim()})});
-   toast('Chat renombrado.');loadList();if(active===c.id)$('titulo').textContent=t.trim()}
-   catch(e){toast('No pude renombrar: '+e)}};
-  row.appendChild(rn);
-  const dup=document.createElement('button');dup.className='iconbtn';dup.textContent='⧉';
-  dup.title='Duplicar chat';dup.setAttribute('aria-label','Duplicar chat '+c.title);
-  dup.onclick=async ev=>{ev.stopPropagation();
-   try{const n=await api('/api/chats/duplicar',{method:'POST',body:JSON.stringify({id:c.id})});
-   toast('Chat duplicado: «'+n.title+'».');await loadList();openChat(n.id)}
-   catch(e){toast('No pude duplicar: '+e)}};
-  const lim=document.createElement('button');lim.className='iconbtn';lim.textContent='🧹';
-  lim.title='Limpiar turnos de este chat';lim.setAttribute('aria-label','Limpiar turnos del chat '+c.title);
-  lim.onclick=async ev=>{ev.stopPropagation();
-   if(!confirm('¿Limpiar los turnos de «'+c.title+'»? El chat sigue existiendo, vacío.'))return;
-   try{const j=await api('/api/chats/limpiar',{method:'POST',body:JSON.stringify({id:c.id})});
-   delete localMsgs[c.id];toast(j.message);await loadList();if(active===c.id)openChat(c.id)}
-   catch(e){toast('No pude limpiar: '+e)}};
-  const exp=document.createElement('button');exp.className='iconbtn';exp.textContent='⬇';
-  exp.title='Exportar este chat en Markdown';exp.setAttribute('aria-label','Exportar chat '+c.title);
-  exp.onclick=ev=>{ev.stopPropagation();exportarChat(c.id,c.title)};
-  row.appendChild(dup);row.appendChild(lim);row.appendChild(exp)}
+   catch(e){toast('No pude borrar: '+e.message)}}]);
+ }
+ if(acciones.length){
+  const menu=document.createElement('div');menu.className='chat-menu';
+  menu.setAttribute('role','menu');
+  const mas=document.createElement('button');mas.className='iconbtn';
+  mas.textContent='⋯';mas.title='Acciones de este chat';
+  mas.setAttribute('aria-label','Acciones del chat '+c.title);
+  mas.setAttribute('aria-haspopup','menu');mas.setAttribute('aria-expanded','false');
+  acciones.forEach(a=>{const mb=document.createElement('button');
+   mb.textContent=a[0];mb.setAttribute('role','menuitem');
+   mb.onclick=ev=>{ev.stopPropagation();menu.classList.remove('show');
+    mas.setAttribute('aria-expanded','false');a[1]()};
+   menu.appendChild(mb)});
+  mas.onclick=ev=>{ev.stopPropagation();
+   const abrir=!menu.classList.contains('show');
+   document.querySelectorAll('.chat-menu.show').forEach(x=>x.classList.remove('show'));
+   menu.classList.toggle('show',abrir);
+   mas.setAttribute('aria-expanded',abrir?'true':'false')};
+  row.appendChild(mas);row.appendChild(menu)}
  return row}
 function renderList(data){chats={};
  const fill=(id,arr)=>{const el=$(id);el.innerHTML='';
@@ -932,7 +893,14 @@ function renderList(data){chats={};
  fill('principal',data.principal);fill('canales',data.canales);fill('paralelos',data.paralelos);
  syncComposer()}
 async function loadList(){const q=$('buscar').value.trim();
- try{renderList(await api('/api/chats'+(q?'?q='+encodeURIComponent(q):'')))}catch(e){}}
+ try{renderList(await apiReintento('/api/chats'+(q?'?q='+encodeURIComponent(q):'')));
+  $('listaError').classList.remove('show');$('listaError').innerHTML=''}
+ catch(e){const el=$('listaError');el.classList.add('show');el.innerHTML='';
+  const t=document.createElement('p');t.className='sub';
+  t.textContent='⚠️ '+(e.esRed?MSG_REINICIO:'No pude cargar tus chats: '+e.message);
+  const b=document.createElement('button');b.className='cbtn';
+  b.textContent='↻ Reintentar';b.onclick=()=>loadList();
+  el.appendChild(t);el.appendChild(b)}}
 function syncComposer(){const ro=!!(chats[active]&&chats[active].readonly);
  m.disabled=ro;$('enviar').disabled=ro;
  m.placeholder=ro?'Este canal es solo visualización en desktop. Crea un chat paralelo para hablar aquí.'
@@ -966,16 +934,14 @@ function add(t,cls,meta){if(cls==='chase'&&t&&!t.startsWith('Chase está trabaja
  log.appendChild(d);d.scrollIntoView({behavior:'smooth',block:'end'});return d}
 async function openChat(id){active=id;unread[id]=false;show('chat');
  log.innerHTML='';
- try{const full=await api('/api/chats?id='+encodeURIComponent(id));
+ try{const full=await apiReintento('/api/chats?id='+encodeURIComponent(id));
   if(full.summary)add('Resumen de lo anterior:\n'+full.summary,'chase');
   (full.turns||[]).forEach(t=>{add(t.user,'me');add(t.assistant,'chase',t.route?'ruta '+t.route:'')});
   (localMsgs[id]||[]).forEach(x=>add(x.t,x.cls,x.meta));
   if((!full.turns||!full.turns.length)&&!(localMsgs[id]||[]).length)
-   add('Hola. Soy Chase 🐶 Pregúntame normal, sin comandos, o toca una acción rápida de abajo: '+
-   'herramientas, gráficos, trabajo de campo, estado… Lo frecuente cuesta 0 tokens.','chase');
- }catch(e){add('No pude cargar este chat: '+e,'chase')}
- $('cards').style.display=(prefs.cards&&log.children.length<=3)?'block':'none';
- $('dash').classList.toggle('show',!!prefs.cards&&log.children.length<=3);
+   add('Hola. Soy Chase 🐶 Pregúntame normal, sin comandos. Lo frecuente cuesta 0 tokens y todo lo demás vive en el menú ☰.','chase');
+ }catch(e){if(e.esRed)addErrorRed(()=>openChat(id));
+  else add('No pude cargar este chat: '+e.message,'chase')}
  loadList()}
 async function send(q){q=(q||'').trim();
  if(adjuntos.length){q=(q||'Analiza este archivo adjunto y dime lo importante.')+
@@ -983,7 +949,7 @@ async function send(q){q=(q||'').trim();
   adjuntos=[];pintarChips()}
  if(!q)return;const id=active;ultimoUser[id]=q;
  if(chats[id]&&chats[id].readonly){toast('Este canal es solo visualización.');return}
- show('chat');m.value='';cuenta();add(q,'me');$('cards').style.display='none';
+ show('chat');m.value='';cuenta();if(!(send._sinBurbuja))add(q,'me');send._sinBurbuja=false;
  const wait=add('Chase está trabajando… 🐾','chase');
  const t0=Date.now();const reloj=setInterval(()=>{const b=wait.querySelector('div');
   if(b)b.textContent='Chase está trabajando… 🐾 '+Math.round((Date.now()-t0)/1000)+' s'},1000);
@@ -1002,11 +968,18 @@ async function send(q){q=(q||'').trim();
   if(active===id){wait.remove();add(j.text||'Sin respuesta','chase',meta)}
   else{wait.remove();unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:j.text,cls:'chase',meta:meta});
    toast('Chase respondió en otro chat.')}
- }catch(e){const t=(e&&e.name==='AbortError')
-   ?'Cancelaste la espera en esta pantalla. Chase puede terminar por detrás; el hilo guardado manda.'
-   :'Error local: '+e;
-  if(active===id){wait.remove();add(t,'chase')}
-  else{wait.remove();unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:t,cls:'chase'})}}
+ }catch(e){wait.remove();
+  if(e&&e.name==='AbortError'){
+   const t='Cancelaste la espera en esta pantalla. Chase puede terminar por detrás; el hilo guardado manda.';
+   if(active===id)add(t,'chase');
+   else{unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:t,cls:'chase'})}}
+  else if(e.esRed&&active===id){
+   /* Nunca el error crudo: aviso humano y Reintentar reenvía el
+      mismo mensaje sin duplicar tu burbuja. */
+   addErrorRed(()=>{send._sinBurbuja=true;send(q)})}
+  else{const t=e.esRed?MSG_REINICIO:'Error local: '+e.message;
+   if(active===id)add(t,'chase');
+   else{unread[id]=true;(localMsgs[id]=localMsgs[id]||[]).push({t:t,cls:'chase'})}}}
  clearInterval(reloj);pending[id]--;if(pending[id]<=0)delete pending[id];
  loadList();cargarStatus();m.focus()}
 
@@ -1014,54 +987,29 @@ window.chaseAndroidSend=q=>send(q);
 window.chaseAndroidSetComposer=t=>{m.value=t||'';cuenta();m.focus()};
 window.chaseAndroidAdd=t=>{show('chat');add(t,'chase')};
 window.chaseAndroidToast=t=>toast(t);
-/* ---------- quick action cards: real prompts ---------- */
-const CARDS=[
- ['🧰','Herramientas locales','Todo lo que hace a 0 tokens','@centro:herramientas'],
- ['📊','Status y saldo','Modelo, tokens y saldo vivo','@centro:presupuesto'],
- ['🔌','Conectores / MCP / CLI','Qué puede conectar y cómo','@conectores'],
- ['🌱','Trabajo de campo','Excel, visitas y viáticos','estado de campo'],
- ['📈','Trading (opcional)','Paper y análisis local','estado trading'],
- ['₿','Estado de Binance','Solo lectura, retiros bloqueados','estado de binance'],
- ['📊','Gráfico de barras','Ejemplo listo, SVG local','grafica de barras: Café=120, Plátano=80, Maíz=45'],
- ['🥧','Gráfico de torta','Porcentajes a 0 tokens','grafica de torta: Café=60, Plátano=40'],
- ['☕','Convertir cargas','Unidades cafeteras','convierte 2 cargas a kilos'],
- ['🕸','Grafo de interconexiones','Notas, enlaces y etiquetas','@grafo'],
- ['🧪','Backtest de ejemplo','Estrategia JSON, sin dinero','backtest ejemplo'],
- ['🐶','¿Qué puedes hacer?','El mapa completo, en natural','qué puedes hacer'],
- ['🩺','Doctor','Sondas reales de salud','/doctor'],
- ['⌘','Comandos','El registro completo','/commands'],
- ['🔄','Reiniciar Chase','Se reinicia solo y avisa al volver','/restart']];
-CARDS.forEach(c=>{const b=document.createElement('button');b.className='card';
- b.innerHTML='<span class="tag">0 tokens</span><b>'+c[0]+' '+esc(c[1])+'</b><span>'+esc(c[2])+'</span>';
- b.onclick=()=>{if(c[3].startsWith('@centro:'))abrirCentro(c[3].slice(8));
-  else if(c[3]==='@conectores')abrirPanel();
-  else if(c[3]==='@grafo')abrirGrafo();
-  else send(c[3])};$('cardGrid').appendChild(b)});
-document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>send(b.dataset.q));
-document.querySelectorAll('[data-centro]').forEach(b=>b.onclick=()=>abrirCentro(b.dataset.centro));
-document.querySelectorAll('[data-accion="conectores"]').forEach(b=>b.onclick=()=>abrirPanel());
-/* ---------- primer éxito: local sin clave por defecto ---------- */
-function primerPaso(n){$('primerPaso1').hidden=n!==1;$('primerPaso2').hidden=n!==2}
-function cerrarPrimer(estado){$('primerExito').style.display='none';
- try{localStorage.setItem('chase-primer-exito',estado)}catch(e){}}
-function abrirPrimer(){show('chat');$('primerExito').style.display='block';primerPaso(1);
- $('primerExito').scrollIntoView({behavior:'smooth',block:'start'})}
-try{if(localStorage.getItem('chase-primer-exito'))$('primerExito').style.display='none'}catch(e){}
-$('btnPrimerExito').onclick=abrirPrimer;
-$('primerDosis').onclick=()=>{cerrarPrimer('hecho');
- send('calc: 1250*80/12500')};
-$('primerCuentas').onclick=()=>{cerrarPrimer('hecho');send('calc: 14*180000')};
-$('primerPreguntar').onclick=()=>{cerrarPrimer('hecho');show('chat');
- if(!m.value)m.value='¿Cuánto es el 15% de 200?';cuenta();m.focus();m.select();
- toast('Escribe tu pregunta y envía: lo local responde sin clave y a 0 tokens.')};
-$('primerAvanzado').onclick=()=>primerPaso(2);
-$('primerAtras').onclick=()=>primerPaso(1);
-const saltarPrimer=()=>{cerrarPrimer('omitido');
- toast('Listo: sigues en modo local sin clave. Puedes reabrirlo con «Primer éxito sin clave».')};
-$('primerSaltar').onclick=saltarPrimer;$('primerSaltar2').onclick=saltarPrimer;
-$('primerProveedor').onclick=()=>{const d=$('avanzadoProveedor');d.open=true;
- if(window.innerWidth<=820)$('side').classList.add('open');
- d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
+/* ---------- primer éxito: el servidor decide si se inyecta ----------
+   Con proveedor configurado o «ya visto» guardado en el cerebro
+   del servidor, el bloque ni siquiera llega en la página (antes
+   dependía de localStorage y reaparecía al cambiar el puerto). */
+if($('primerExito')){
+ const primerPaso=n=>{$('primerPaso1').hidden=n!==1;$('primerPaso2').hidden=n!==2};
+ const cerrarPrimer=estado=>{$('primerExito').style.display='none';
+  api('/api/primer-exito/visto',{method:'POST',
+   body:JSON.stringify({estado:estado})}).catch(()=>{})};
+ $('primerDosis').onclick=()=>{cerrarPrimer('hecho');
+  send('calc: 1250*80/12500')};
+ $('primerCuentas').onclick=()=>{cerrarPrimer('hecho');send('calc: 14*180000')};
+ $('primerPreguntar').onclick=()=>{cerrarPrimer('hecho');show('chat');
+  if(!m.value)m.value='¿Cuánto es el 15% de 200?';cuenta();m.focus();m.select();
+  toast('Escribe tu pregunta y envía: lo local responde sin clave y a 0 tokens.')};
+ $('primerAvanzado').onclick=()=>primerPaso(2);
+ $('primerAtras').onclick=()=>primerPaso(1);
+ const saltarPrimer=()=>{cerrarPrimer('omitido');
+  toast('Listo: sigues en modo local sin clave. Esta bienvenida no vuelve a salir.')};
+ $('primerSaltar').onclick=saltarPrimer;$('primerSaltar2').onclick=saltarPrimer;
+ $('primerProveedor').onclick=()=>{const d=$('avanzadoProveedor');d.open=true;
+  abrirSide();d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
+}
 /* ---------- composer ---------- */
 function cuenta(){$('cuenta').textContent=m.value.length.toLocaleString('es-CO')+' caracteres · ~'+Math.ceil(m.value.length/4).toLocaleString('es-CO')+' tokens aprox.';
  m.style.height='auto';m.style.height=Math.min(190,m.scrollHeight)+'px'}
@@ -1071,9 +1019,10 @@ m.addEventListener('keydown',e=>{const enviar=prefs.enter
  if(enviar){e.preventDefault();ocultarSlash();send(m.value)}
  if(e.key==='Escape')ocultarSlash()});
 $('enviar').onclick=()=>send(m.value);
-$('btnLimpiar').onclick=()=>{m.value='';cuenta();m.focus()};
 $('btnFuerte').onclick=()=>{fuerte=!fuerte;$('btnFuerte').classList.toggle('on',fuerte);
  $('btnFuerte').setAttribute('aria-pressed',fuerte?'true':'false');
+ $('btnFuerte').setAttribute('aria-checked',fuerte?'true':'false');
+ $('btnFuerte').textContent=fuerte?'💪 Modelo fuerte: encendido':'💪 Modelo fuerte: apagado';
  toast(fuerte?'Modelo fuerte activado para tus mensajes.':'Modelo diario otra vez.')};
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(ANDROID&&ANDROID.startVoice){$('btnMic').disabled=false;$('btnMic').title='Dictar con la voz de este teléfono';
@@ -1086,19 +1035,18 @@ else{let rec=null;
   rec.onend=()=>{rec=null;$('btnMic').classList.remove('rec');$('btnMic').setAttribute('aria-pressed','false');$('btnMic').textContent='🎙 Dictar'};
   rec.onerror=()=>{toast('No pude dictar: revisa el permiso del micrófono.')};
   rec.start();$('btnMic').classList.add('rec');$('btnMic').setAttribute('aria-pressed','true');$('btnMic').textContent='⏹ Detener'}}
-/* ---------- header actions ---------- */
+/* ---------- cabecera y menú único ☰ ---------- */
 async function nuevoChat(){try{const c=await api('/api/chats/new',{method:'POST',body:JSON.stringify({})});
  chats[c.id]=c;await loadList();openChat(c.id);m.focus();toast('Chat paralelo nuevo, listo.')}
- catch(e){toast('No pude crear el chat: '+e)}}
-$('nuevo').onclick=nuevoChat;$('btnNuevo').onclick=nuevoChat;
-$('btnTools').onclick=()=>abrirCentro('herramientas');
-$('btnFilita').onclick=()=>abrirCentro('filita');
-$('btnMemoria').onclick=()=>abrirCentro('memoria');
-$('btnArchivos').onclick=()=>abrirCentro('archivos');
-$('btnPresupuesto').onclick=()=>abrirCentro('presupuesto');
-$('btnStatus').onclick=()=>abrirCentro('presupuesto');
-$('btnAyuda').onclick=()=>$('ayuda').showModal();
-$('menuBtn').onclick=()=>$('side').classList.toggle('open');
+ catch(e){toast(e.esRed?MSG_REINICIO:'No pude crear el chat: '+e.message)}}
+$('btnNuevo').onclick=nuevoChat;
+$('menuCentro').onclick=()=>{cerrarSide();abrirCentro('filita')};
+$('menuMemoria').onclick=()=>{cerrarSide();abrirCentro('memoria')};
+$('menuConfigurar').onclick=()=>{if(ANDROID&&ANDROID.openSettings){cerrarSide();ANDROID.openSettings();return}
+ const d=$('avanzadoProveedor');d.open=true;
+ d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
+$('menuAjustes').onclick=()=>{cerrarSide();aplicarPrefs();$('ajustes').showModal()};
+$('menuAyuda').onclick=()=>{cerrarSide();$('ayuda').showModal()};
 /* ---------- conectores / MCP: ver, incluir, probar, activar ---------- */
 let connEntries=[];
 function connMsg(t){const el=$('connMsg');el.style.display=t?'block':'none';el.textContent=t||''}
@@ -1179,7 +1127,7 @@ async function cfGuardarFn(){
   $('cfMsg').textContent=j.message;connMsg(j.message);toast('Conector guardado en este computador.');
   $('panelFiltro').value='';abrirPanel()}
  catch(e){$('cfMsg').textContent='⚠️ '+e}}
-$('btnConn').onclick=abrirPanel;$('panelAplicar').onclick=abrirPanel;
+$('panelAplicar').onclick=abrirPanel;
 $('connTodos').onclick=()=>{$('panelFiltro').value='';abrirPanel()};
 $('connSoloMcp').onclick=()=>{$('panelFiltro').value='mcp';abrirPanel()};
 $('connSoloCli').onclick=()=>{$('panelFiltro').value='cli';abrirPanel()};
@@ -1196,9 +1144,6 @@ const mqTema=window.matchMedia('(prefers-color-scheme: light)');
 function aplicarTema(modo,guardar){prefs.tema=modo;
  const light=modo==='claro'||(modo==='sistema'&&mqTema.matches);
  document.body.classList.toggle('light',light);
- $('btnTema').textContent=light?'☀️':'🌙';
- $('btnTema').setAttribute('aria-pressed',light?'true':'false');
- $('btnTema').title='Tema '+(modo==='sistema'?'del sistema':modo)+' — tocar para cambiar (Alt+T)';
  const tc=document.querySelector('meta[name="theme-color"]');
  if(tc)tc.setAttribute('content',light?'#f2f5f0':'#0e1411');
  if(guardar!==false){try{localStorage.setItem('chase-tema',modo)}catch(e){}guardarPrefs()}
@@ -1206,7 +1151,7 @@ function aplicarTema(modo,guardar){prefs.tema=modo;
   el.classList.toggle('on',el.id==='set'+(modo==='claro'?'Claro':modo==='oscuro'?'Oscuro':'Sistema'));
   el.setAttribute('aria-pressed',el.classList.contains('on')?'true':'false')}}}
 function tema(light){aplicarTema(light?'claro':'oscuro')}
-$('btnTema').onclick=()=>tema(!document.body.classList.contains('light'));
+function toggleTema(){tema(!document.body.classList.contains('light'))}
 if(mqTema.addEventListener)mqTema.addEventListener('change',()=>{
  if(prefs.tema==='sistema')aplicarTema('sistema',false)});
 try{const t0=localStorage.getItem('chase-tema')||prefs.tema;
@@ -1215,7 +1160,7 @@ let fs=16;try{fs=parseInt(localStorage.getItem('chase-fs')||'16',10)||16}catch(e
 function aplicarFs(){fs=Math.max(13,Math.min(22,fs));
  document.documentElement.style.setProperty('--fs',fs+'px');
  try{localStorage.setItem('chase-fs',String(fs))}catch(e){}}
-$('btnMas').onclick=()=>{fs++;aplicarFs()};$('btnMenos').onclick=()=>{fs--;aplicarFs()};aplicarFs();
+aplicarFs();
 /* search + shortcuts + health */
 let bt;$('buscar').addEventListener('input',()=>{clearTimeout(bt);bt=setTimeout(loadList,180)});
 document.addEventListener('keydown',e=>{
@@ -1226,10 +1171,9 @@ document.addEventListener('keydown',e=>{
  if(e.altKey&&e.key.toLowerCase()==='g'){e.preventDefault();abrirGrafo()}
  if(e.altKey&&e.key.toLowerCase()==='d'){e.preventDefault();$('qaDosis').click()}
  if(e.altKey&&e.key.toLowerCase()==='c'){e.preventDefault();$('qaCuentas').click()}
- if(e.altKey&&e.key.toLowerCase()==='q'){e.preventDefault();$('qaPreguntar').click()}
- if(e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();$('qaBuscar').click()}
+ if(e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();abrirSide();$('buscar').focus();$('buscar').select()}
  if(e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();toggleSidebar()}
- if(e.altKey&&e.key.toLowerCase()==='t'){e.preventDefault();$('btnTema').click()}
+ if(e.altKey&&e.key.toLowerCase()==='t'){e.preventDefault();toggleTema()}
  if(e.altKey&&e.key.toLowerCase()==='f'){e.preventDefault();abrirCentro('filita')}
  if(e.altKey&&e.key.toLowerCase()==='h'){e.preventDefault();abrirCentro('herramientas')}
  if(e.altKey&&e.key.toLowerCase()==='m'){e.preventDefault();abrirCentro('memoria')}
@@ -1333,7 +1277,6 @@ function infoNodo(n){const vec=new Set();
   if(e.to===n.id)vec.add(grafoData._by[e.from].label)});
  $('grafoInfo').textContent=n.label+' ('+n.kind+')'+(n.path?'\n'+n.path:'')+
   '\n'+n.degree+' conexiones'+(vec.size?'\nVecinos: '+Array.from(vec).join(', '):'\nHuérfana: sin conexiones todavía.')}
-$('btnGrafo').onclick=abrirGrafo;
 $('grafoVolver').onclick=()=>show('chat');
 $('grafoRecargar').onclick=cargarGrafo;
 $('grafoCentrar').onclick=()=>{grafoScale=1;grafoOX=0;grafoOY=0;dibujarGrafo()};
@@ -1350,11 +1293,11 @@ gc.addEventListener('keydown',e=>{const paso=40;
 $('grafoFiltro').addEventListener('change',dibujarGrafo);
 window.addEventListener('resize',()=>{if(view==='grafo'&&grafoData)prepararGrafo()});
 /* ---------- centro de control: filita/herramientas/memoria/archivos/presupuesto ---------- */
-const CENTRO={filita:['🧭 Filita','Cola real de misiones en disco: agrega, inicia, pausa, bloquea y completa con evidencia. 0 tokens.','btnFilita'],
-herramientas:['🧰 Herramientas','Registro real de herramientas locales y habilidades del cerebro. Probar un ejemplo cuesta 0 tokens.','btnTools'],
-memoria:['🧠 Memoria','Busca en el índice real de tu cerebro: fragmentos citados, sin secretos, a 0 tokens.','btnMemoria'],
-archivos:['🗂 Archivos','Archivos reales de tu carpeta cerebro: leer, adjuntar, preguntar o descargar. Las credenciales ni se listan.','btnArchivos'],
-presupuesto:['🎟 Presupuesto','Ledger real de tokens: hoy, por modelo y por día. Lo local sigue costando 0.','btnPresupuesto']};
+const CENTRO={filita:['🧭 Filita','Cola real de misiones en disco: agrega, inicia, pausa, bloquea y completa con evidencia. 0 tokens.'],
+herramientas:['🧰 Herramientas','Registro real de herramientas locales y habilidades del cerebro. Probar un ejemplo cuesta 0 tokens.'],
+memoria:['🧠 Notas y memoria','Busca en el índice real de tu cerebro y lee tus notas recientes: fragmentos citados, sin secretos, a 0 tokens.'],
+archivos:['🗂 Archivos','Archivos reales de tu carpeta cerebro: leer, adjuntar, preguntar o descargar. Las credenciales ni se listan.'],
+presupuesto:['🎟 Presupuesto','Ledger real de tokens: hoy, por modelo y por día. Lo local sigue costando 0.']};
 let centroTab='filita',presDias=14;
 function activarTab(tab,focus){centroTab=tab;
  document.querySelectorAll('.centro-tabs [role="tab"]').forEach(t=>{
@@ -1363,8 +1306,6 @@ function activarTab(tab,focus){centroTab=tab;
  for(const k in CENTRO){const el=$('panel-'+k);el.classList.toggle('show',k===tab);el.hidden=k!==tab}}
 function abrirCentro(tab){tab=CENTRO[tab]?tab:'filita';show('centro');activarTab(tab);
  $('titulo').textContent=CENTRO[tab][0];$('estado').textContent=CENTRO[tab][1];
- for(const k in CENTRO){const b=$(CENTRO[k][2]);const on=k===tab;
-  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
  ({filita:cargarFilita,herramientas:cargarHerramientas,memoria:cargarMemoria,
    archivos:cargarArchivos,presupuesto:()=>cargarPresupuesto(presDias)})[tab]()}
 document.querySelectorAll('.centro-tabs [role="tab"]').forEach(t=>{
@@ -1522,12 +1463,10 @@ $('btnMemGuardar').onclick=async()=>{const t=$('memTitulo').value.trim(),c=$('me
 function fmtBytes(n){if(n<1024)return n+' B';if(n<1048576)return Math.round(n/102.4)/10+' KB';
  return Math.round(n/104857.6)/10+' MB'}
 async function descargarArchivo(path,name){try{
- const r=await fetch('/api/archivos/descargar?path='+encodeURIComponent(path),
-  {headers:{'X-Chase-Token':TOKEN}});
- if(!r.ok)throw new Error(await r.text());
- const blob=await r.blob();await guardarDescarga(name,blob);
+ const blob=await fetchDescarga('/api/archivos/descargar?path='+encodeURIComponent(path));
+ await guardarDescarga(name,blob);
  toast(ANDROID?'Archivo guardado en Descargas: '+name:'Archivo descargado: '+name)}
- catch(e){toast('No pude descargar: '+e)}}
+ catch(e){toast(e.esRed?MSG_REINICIO:'No pude descargar: '+e.message)}}
 async function cargarArchivos(){const q=$('arcBuscar').value.trim(),ext=$('arcExt').value;
  try{const j=await api('/api/archivos'+(q||ext?'?':'')+(q?'q='+encodeURIComponent(q):'')+
    (q&&ext?'&':'')+(ext?'ext='+encodeURIComponent(ext):''));
@@ -1634,15 +1573,6 @@ async function cargarStatus(){try{statusCache=await api('/api/status')}catch(e){
   fmtN(st.tokens_remaining!=null?st.tokens_remaining:Math.max(0,st.daily_limit-st.tokens_today))+')'
   :'sin límite diario';
  $('evHoy').textContent=fmtN(st.tokens_today);
- $('dash').innerHTML=
-  statHTML(fmtN(st.notes),'📓 notas en tu cerebro')+
-  statHTML(fmtN(st.tokens_today),'🎟 tokens de modelo hoy')+
-  statHTML(fmtN(st.parallel_chats+1),'💬 chats de trabajo')+
-  statHTML(st.model_ready?'Listo':'Sin clave','🧠 '+(st.model_daily||st.provider||'modelo'))+
-  statHTML(fmtN((st.filita_pendientes||0)+(st.filita_en_progreso||0)),'🧭 misiones en la filita')+
-  statHTML(fmtN(st.tools_named),'🧰 herramientas locales')+
-  statHTML(fmtN(st.files),'🗂 archivos del cerebro')+
-  statHTML('0 tokens','⚡ lo frecuente, local');
  $('inspStats').innerHTML=
   statHTML(fmtN(st.notes),'notas')+statHTML(fmtN(st.paragraphs),'párrafos indexados')+
   statHTML(fmtN(st.skills),'habilidades')+statHTML(fmtN(st.turns),'turnos guardados');
@@ -1674,22 +1604,12 @@ function togglePanel(){const el=$('inspector');el.classList.toggle('show');
 $('btnPanel').onclick=togglePanel;
 $('inspRefrescar').onclick=()=>{cargarStatus();toast('Panel actualizado con el estado real.')};
 $('inspActualizaciones').onclick=()=>{if(ANDROID&&ANDROID.checkForUpdates){ANDROID.checkForUpdates();toast('Buscando actualizaciones de Chase…')}else{const m=$('m');m.value='/update';m.focus();toast('En este equipo escribe /update y Enter: Chase busca, verifica y aplica la actualización.')}};
-$('inspFilitaBtn').onclick=()=>abrirCentro('filita');
-$('inspHerramientas').onclick=()=>abrirCentro('herramientas');
-$('inspMemoria').onclick=()=>abrirCentro('memoria');
-$('inspArchivos').onclick=()=>abrirCentro('archivos');
-$('inspPresupuesto').onclick=()=>abrirCentro('presupuesto');
-$('inspConectores').onclick=()=>abrirPanel();
-$('inspNotas').onclick=()=>abrirNotas();
-$('inspGrafo').onclick=()=>abrirGrafo();
 /* ---------- exportar chat ---------- */
 async function exportarChat(id,title){try{
- const r=await fetch('/api/export?id='+encodeURIComponent(id),{headers:{'X-Chase-Token':TOKEN}});
- if(!r.ok)throw new Error(await r.text());
- const blob=await r.blob();
+ const blob=await fetchDescarga('/api/export?id='+encodeURIComponent(id));
  await guardarDescarga('chase-'+(title||'chat').replace(/[^\wáéíóúñ -]/gi,'')+'.md',blob);
- toast(ANDROID?'Chat guardado en Descargas en Markdown.':'Chat descargado en Markdown.')}catch(e){toast('No pude exportar: '+e)}}
-$('btnExportar').onclick=()=>exportarChat(active,chats[active]?chats[active].title:'chat');
+ toast(ANDROID?'Chat guardado en Descargas en Markdown.':'Chat descargado en Markdown.')}
+ catch(e){toast(e.esRed?MSG_REINICIO:'No pude exportar: '+e.message)}}
 /* ---------- notas del cerebro ---------- */
 let notaActual=null;
 async function abrirNotas(){show('notas');$('titulo').textContent='📓 Mis notas';
@@ -1716,7 +1636,6 @@ async function leerNota(path){try{const j=await api('/api/notes/read?path='+enco
   document.querySelectorAll('.nota').forEach(el=>el.classList.toggle('sel',
    el.textContent.includes(path)))}
  catch(e){toast('No pude leer la nota: '+e)}}
-$('btnNotas').onclick=abrirNotas;
 $('notasVolver').onclick=()=>show('chat');
 $('notasRecargar').onclick=cargarNotas;
 let nt;$('notasBuscar').addEventListener('input',()=>{clearTimeout(nt);nt=setTimeout(cargarNotas,200)});
@@ -1740,7 +1659,15 @@ async function adjuntarArchivos(files){let ok=0;
    adjuntos.push({nombre:f.name,texto:texto.slice(0,300000)});ok++}
   catch(e){toast('No pude leer «'+f.name+'».')}}
  pintarChips();if(ok){toast(ok+' archivo(s) adjunto(s). Escribe qué quieres que haga con eso.');m.focus()}}
-$('btnAdjuntar').onclick=()=>$('archivo').click();
+/* Foto/Adjuntar unificado: en el teléfono ofrece leer foto o
+   adjuntar archivo de texto; en desktop adjunta directo. */
+$('btnAdjuntar').onclick=()=>{
+ if(ANDROID&&ANDROID.pickPhoto){$('adjuntarMenu').classList.toggle('show');return}
+ $('archivo').click()};
+$('adjFoto').onclick=()=>{$('adjuntarMenu').classList.remove('show');
+ if(ANDROID&&ANDROID.pickPhoto)ANDROID.pickPhoto()};
+$('adjArchivo').onclick=()=>{$('adjuntarMenu').classList.remove('show');
+ $('archivo').click()};
 $('archivo').addEventListener('change',e=>{adjuntarArchivos(e.target.files);e.target.value=''});
 let dragN=0;
 const traeArchivos=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files');
@@ -1771,7 +1698,6 @@ function mostrarSlash(filtro){const el=$('slash');el.innerHTML='';
   b.onclick=()=>{ocultarSlash();if(p[1].startsWith('/')){send(p[1])}else{m.value=p[1];cuenta();m.focus()}};el.appendChild(b)});
  el.classList.toggle('show',el.children.length>0)}
 function ocultarSlash(){$('slash').classList.remove('show')}
-$('btnPlantillas').onclick=()=>{$('slash').classList.contains('show')?ocultarSlash():mostrarSlash('')};
 m.addEventListener('input',()=>{const v=m.value;
  if(v.startsWith('/')&&!v.includes('\n'))mostrarSlash(v.slice(1));else ocultarSlash()});
 /* ---------- paleta de comandos ---------- */
@@ -1787,7 +1713,7 @@ function comandos(){const base=[
  ['🗂','Archivos del cerebro','Alt+A',()=>abrirCentro('archivos')],
  ['🎟','Presupuesto y tokens','Alt+U',()=>abrirCentro('presupuesto')],
  ['📊','Status y saldo','Alt+U',()=>abrirCentro('presupuesto')],
- ['🌙','Cambiar tema claro/oscuro','Alt+T',()=>$('btnTema').click()],
+ ['🌙','Cambiar tema claro/oscuro','Alt+T',()=>toggleTema()],
  ['⧉','Duplicar este chat','',()=>api('/api/chats/duplicar',{method:'POST',
    body:JSON.stringify({id:active})}).then(async n=>{toast('Chat duplicado.');await loadList();openChat(n.id)})
    .catch(e=>toast('No pude duplicar: '+e))],
@@ -1795,10 +1721,10 @@ function comandos(){const base=[
  ['🌱','Trabajo de campo','',()=>send('estado de campo')],
  ['📈','Trading opcional (paper)','',()=>send('estado trading')],
  ['📊','Gráfico de barras de ejemplo','',()=>send('grafica de barras: Café=120, Plátano=80, Maíz=45')],
- ['⬇','Exportar este chat (Markdown)','',()=>$('btnExportar').click()],
+ ['⬇','Exportar este chat (Markdown)','',()=>exportarChat(active,chats[active]?chats[active].title:'chat')],
  ['🌱','Calcular una dosis','Alt+D',()=>$('qaDosis').click()],
  ['🧮','Hacer cuentas','Alt+C',()=>$('qaCuentas').click()],
- ['🔎','Buscar en chats','Alt+B',()=>$('qaBuscar').click()],
+ ['🔎','Buscar en chats','Alt+B',()=>{abrirSide();$('buscar').focus()}],
  ['📎','Adjuntar archivo de texto','',()=>$('archivo').click()],
  ['⚙️','Ajustes de la interfaz','',()=>$('ajustes').showModal()],
  ['❓','Ayuda','',()=>$('ayuda').showModal()]];
@@ -1816,7 +1742,6 @@ function pintarPaleta(){const q=$('paletaInput').value.trim().toLowerCase();
  if(!paletaItems.length)el.innerHTML='<p style="color:var(--mut)">Sin comandos para eso.</p>'}
 function abrirPaleta(){$('paleta').showModal();$('paletaInput').value='';paletaSel=0;
  pintarPaleta();$('paletaInput').focus()}
-$('btnPaleta').onclick=abrirPaleta;
 $('paletaInput').addEventListener('input',()=>{paletaSel=0;pintarPaleta()});
 $('paletaInput').addEventListener('keydown',e=>{
  if(e.key==='ArrowDown'){e.preventDefault();paletaSel=Math.min(paletaItems.length-1,paletaSel+1);pintarPaleta()}
@@ -1836,11 +1761,11 @@ function aplicarPrefs(){document.body.classList.toggle('compact',!!prefs.compact
  document.body.classList.toggle('contrast',!!prefs.contraste);
  document.body.classList.toggle('reduce-motion',!!prefs.movimiento);
  $('setCompacto').checked=!!prefs.compacto;$('setEnter').checked=!!prefs.enter;
- $('setCards').checked=!!prefs.cards;$('setFs').textContent=fs;
+ $('setFs').textContent=fs;
  $('setContraste').checked=!!prefs.contraste;$('setMovimiento').checked=!!prefs.movimiento;
- $('cards').style.display=prefs.cards?'block':'none';
- $('dash').classList.toggle('show',!!prefs.cards&&view==='chat');guardarPrefs()}
-$('btnAjustes').onclick=()=>{aplicarPrefs();$('ajustes').showModal()};
+ guardarPrefs()}
+$('setGrafo').onclick=()=>{$('ajustes').close();abrirGrafo()};
+$('setConectores').onclick=()=>{$('ajustes').close();abrirPanel()};
 $('setClaro').onclick=()=>aplicarTema('claro');$('setOscuro').onclick=()=>aplicarTema('oscuro');
 $('setSistema').onclick=()=>{aplicarTema('sistema');toast('Tema según tu sistema.')};
 $('setContraste').onchange=e=>{prefs.contraste=e.target.checked;aplicarPrefs();
@@ -1850,45 +1775,48 @@ $('setMovimiento').onchange=e=>{prefs.movimiento=e.target.checked;aplicarPrefs()
 $('setCompacto').onchange=e=>{prefs.compacto=e.target.checked;aplicarPrefs()};
 $('setEnter').onchange=e=>{prefs.enter=e.target.checked;aplicarPrefs();
  toast(prefs.enter?'Enter envía.':'Ahora envías con Ctrl+Enter.')};
-$('setCards').onchange=e=>{prefs.cards=e.target.checked;aplicarPrefs()};
 $('setMas').onclick=()=>{fs++;aplicarFs();$('setFs').textContent=fs};
 $('setMenos').onclick=()=>{fs--;aplicarFs();$('setFs').textContent=fs};
-/* ---------- acciones rápidas dosis/cuentas/preguntar/buscar ---------- */
-$('qaDosis').onclick=()=>{show('chat');
+/* ---------- dosis/cuentas dentro del menú ☰ ---------- */
+$('qaDosis').onclick=()=>{cerrarSideMovil();show('chat');
  if(!m.value)m.value='calc: 1250*80/12500';
  cuenta();m.focus();m.select();
  toast('Ajusta plantas y gramos, y envía: se calcula local, a 0 tokens.')};
-$('qaCuentas').onclick=()=>{show('chat');
+$('qaCuentas').onclick=()=>{cerrarSideMovil();show('chat');
  if(!m.value)m.value='calc: 14*180000';
  cuenta();m.focus();m.select();
  toast('Escribe la cuenta y envía: se resuelve aquí mismo.')};
-$('qaPreguntar').onclick=()=>{show('chat');m.focus();
- if(!m.value)toast('Pregunta en lenguaje normal; lo local responde sin clave.')};
-$('qaBuscar').onclick=()=>{if(window.innerWidth<=820)abrirSideMovil();
- else document.body.classList.remove('side-collapsed');
- const b=$('buscar');b.focus();b.select()};
-$('evPanel').onclick=()=>togglePanel();
-$('evPresupuesto').onclick=()=>abrirCentro('presupuesto');
-$('evTokens').onclick=()=>abrirCentro('presupuesto');
-$('evModelo').onclick=()=>{const d=$('avanzadoProveedor');d.open=true;
- if(window.innerWidth<=820)abrirSideMovil();
- d.scrollIntoView({behavior:'smooth',block:'start'});$('selProveedor').focus()};
-/* ---------- sidebar: colapsable en escritorio, cajón en móvil ---------- */
-function abrirSideMovil(){$('side').classList.add('open');$('scrim').classList.add('show');
+/* ---------- sidebar: menú ☰ único, colapsado por defecto ---------- */
+/* side-collapsed impone display:none al cajón a cualquier ancho:
+   abrirSide lo quita SIEMPRE antes de la rama por ancho, o en el
+   móvil el cajón recibe open+scrim pero nunca se ve. */
+function abrirSide(){document.body.classList.remove('side-collapsed');
+ if(window.innerWidth<=820){
+  $('side').classList.add('open');$('scrim').classList.add('show')}
  $('menuBtn').setAttribute('aria-expanded','true')}
-function cerrarSideMovil(){$('side').classList.remove('open');$('scrim').classList.remove('show');
+function cerrarSide(){$('side').classList.remove('open');
+ $('scrim').classList.remove('show');
+ if(window.innerWidth>820)document.body.classList.add('side-collapsed');
  $('menuBtn').setAttribute('aria-expanded','false')}
-function toggleSidebar(){if(window.innerWidth<=820){
-  $('side').classList.contains('open')?cerrarSideMovil():abrirSideMovil();return}
- const col=document.body.classList.toggle('side-collapsed');
- $('btnSidebar').setAttribute('aria-expanded',col?'false':'true');
- try{localStorage.setItem('chase-sidebar',col?'oculta':'visible')}catch(e){}}
-$('btnSidebar').onclick=toggleSidebar;
-$('menuBtn').onclick=()=>$('side').classList.contains('open')?cerrarSideMovil():abrirSideMovil();
-$('scrim').onclick=cerrarSideMovil;
-try{if(localStorage.getItem('chase-sidebar')==='oculta'&&window.innerWidth>820){
- document.body.classList.add('side-collapsed');
- $('btnSidebar').setAttribute('aria-expanded','false')}}catch(e){}
+function cerrarSideMovil(){if(window.innerWidth<=820)cerrarSide()}
+function toggleSidebar(){const abierto=window.innerWidth<=820
+  ?$('side').classList.contains('open')
+  :!document.body.classList.contains('side-collapsed');
+ abierto?cerrarSide():abrirSide();
+ try{localStorage.setItem('chase-sidebar',abierto?'oculta':'visible')}catch(e){}}
+$('menuBtn').onclick=toggleSidebar;
+$('scrim').onclick=cerrarSide;
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.chat-row'))
+  document.querySelectorAll('.chat-menu.show').forEach(x=>x.classList.remove('show'))});
+/* Colapsado por defecto solo en pantalla ancha: en el móvil el
+   cajón ya vive fuera de pantalla por transform y side-collapsed
+   lo dejaría en display:none, imposible de abrir con ☰. */
+try{const sidebarVisible=localStorage.getItem('chase-sidebar')==='visible';
+ if(window.innerWidth>820&&sidebarVisible)
+  $('menuBtn').setAttribute('aria-expanded','true');
+ else if(window.innerWidth>820)document.body.classList.add('side-collapsed')}
+catch(e){if(window.innerWidth>820)document.body.classList.add('side-collapsed')}
 aplicarPrefs();cargarStatus();
 setInterval(()=>{if(!document.hidden)cargarStatus()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargarStatus();salud()}});
@@ -1896,8 +1824,6 @@ window.addEventListener('online',()=>{salud();cargarStatus();toast('Conexión de
 window.addEventListener('offline',()=>toast('Sin conexión: lo local de Chase sigue trabajando.'));
 
 
-document.querySelectorAll('[data-target]').forEach(b=>b.onclick=()=>{
- const target=$(b.dataset.target);cerrarSideMovil();if(target)target.click()});
 if(ANDROID){
  document.body.classList.add('android');
  const brandSmall=document.querySelector('header .brand small');
@@ -1905,17 +1831,10 @@ if(ANDROID){
  const servicio=$('androidServicio');
  const pintarServicio=on=>{servicio.textContent=on?'⏹ Telegram/cron':'Telegram/cron'};
  pintarServicio(!!(ANDROID.serviceOn&&ANDROID.serviceOn()));
- $('androidConfigurar').onclick=()=>ANDROID.openSettings();
- $('androidEstado').onclick=()=>{cerrarSideMovil();send('/status')};
  $('androidServicio').onclick=()=>pintarServicio(!!ANDROID.toggleService());
- $('androidHablar').onclick=()=>ANDROID.startVoice();
- $('androidEscuchar').onclick=()=>ANDROID.speak(ultimaRespuesta||'');
- $('androidFoto').onclick=()=>ANDROID.pickPhoto();
- $('androidAhorro').onclick=()=>{cerrarSideMovil();send('/ahorro14')};
- $('androidGrafo').onclick=()=>ANDROID.showGraph();
- $('androidTermux').onclick=()=>ANDROID.showTermux&&ANDROID.showTermux();
- $('campoHibrido').onclick=()=>send('modo campo hibrido');
- $('aprobaciones').onclick=()=>send('aprobaciones');
+ $('menuTermux').onclick=()=>{cerrarSide();ANDROID.showTermux&&ANDROID.showTermux()};
+ $('campoHibrido').onclick=()=>{cerrarSide();send('modo campo hibrido')};
+ $('aprobaciones').onclick=()=>{cerrarSide();send('aprobaciones')};
 }
 loadList().then(()=>openChat(active));cuenta();
 setInterval(()=>{if(!document.hidden&&!$('buscar').value)loadList()},15000);

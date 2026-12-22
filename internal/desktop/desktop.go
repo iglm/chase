@@ -207,6 +207,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/filita", s.filita)
 	mux.HandleFunc("/api/filita/agregar", s.filitaAgregar)
 	mux.HandleFunc("/api/filita/estado", s.filitaEstado)
+	mux.HandleFunc("/api/primer-exito/visto", s.primerExitoMarcarVisto)
 	mux.HandleFunc("/v1/chat/completions", s.openAIChat)
 	mux.HandleFunc("/v1/models", s.openAIModels)
 	// Strict API: every other /v1/* route is 404 JSON (OpenAI
@@ -248,6 +249,9 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	html := strings.ReplaceAll(page, "__TOKEN__", s.Token)
+	// Bienvenida solo para instalación nueva sin proveedor y sin
+	// «ya visto» en el servidor; si no, ni se inyecta.
+	html = s.inyectarPrimerExito(html)
 	// Tarjetas/plantillas slash desde el registro central de
 	// comandos: el desktop nunca queda atrás de los canales.
 	if data, err := json.Marshal(comandos.TarjetasDesktop()); err == nil {

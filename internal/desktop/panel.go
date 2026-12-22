@@ -58,7 +58,11 @@ type statusInfo struct {
 	ModelDaily       string `json:"model_daily"`
 	ModelStrong      string `json:"model_strong"`
 	ModelReady       bool   `json:"model_ready"`
-	LastUsed         string `json:"last_used,omitempty"`
+	// Poda 2026-12-22: la página sabe si ya hay proveedor y si la
+	// bienvenida ya se vio en el servidor (nunca localStorage).
+	ProveedorConfigurado bool   `json:"proveedor_configurado"`
+	PrimerExitoVisto     bool   `json:"primer_exito_visto"`
+	LastUsed             string `json:"last_used,omitempty"`
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +113,8 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		st.LastUsed = a.Client.LastSnapshot().Used
 	}
 	s.modeloMu.Unlock()
+	st.ProveedorConfigurado = st.ModelReady
+	st.PrimerExitoVisto = s.primerExitoVisto()
 	for _, sess := range s.sessions().List() {
 		st.Chats++
 		st.Turns += len(sess.Turns)

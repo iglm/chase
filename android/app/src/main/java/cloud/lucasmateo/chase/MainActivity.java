@@ -1029,8 +1029,6 @@ public final class MainActivity extends Activity {
                 {"Abrir Termux", "abrir"},
                 {"Termux estado (en el chat)", "estado"},
                 {"🌱 Modo campo híbrido (HomePulse)", "hibrido"},
-                {"Bandeja de frenos (BrakeQueue)", "frenos"},
-                {"Captura de campo (FieldCapture)", "captura"},
                 {"Grafo local (LocalGraph)", "grafo"},
                 {"Planificador (ScheduleView)", "planificador"},
                 {"Auditoría y permisos (AuditAndPerms)", "permisos"},
@@ -1061,10 +1059,6 @@ public final class MainActivity extends Activity {
                         holder[0].dismiss(); send("termux estado"); break;
                     case "hibrido":
                         holder[0].dismiss(); send("modo campo hibrido"); break;
-                    case "frenos":
-                        holder[0].dismiss(); send("aprobaciones"); break;
-                    case "captura":
-                        holder[0].dismiss(); send("termux estado"); break;
                     case "grafo":
                         holder[0].dismiss(); send("grafo"); break;
                     case "planificador":

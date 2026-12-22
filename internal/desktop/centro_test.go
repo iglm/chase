@@ -263,7 +263,8 @@ func TestCentroInterfazCableada(t *testing.T) {
 	}
 	for _, want := range []string{
 		`id="viewCentro"`, `role="tablist"`, `id="tab-filita"`, `id="tab-presupuesto"`,
-		`id="btnFilita"`, `id="btnMemoria"`, `id="btnArchivos"`, `id="btnPresupuesto"`,
+		`id="menuCentro"`, `id="menuMemoria"`, `id="tab-herramientas"`,
+		`id="tab-archivos"`, `id="tab-presupuesto"`, `id="tab-memoria"`,
 		"/api/filita", "/api/filita/agregar", "/api/filita/estado",
 		"/api/herramientas", "/api/herramientas/probar", "/api/presupuesto",
 		"/api/memoria", "/api/archivos", "/api/archivos/leer", "/api/archivos/descargar",
@@ -273,15 +274,16 @@ func TestCentroInterfazCableada(t *testing.T) {
 		"prefers-color-scheme", "body.contrast", "body.reduce-motion",
 		"Alt+F", "Alt+H", "Alt+M", "Alt+A", "Alt+U",
 		"ArrowRight", "aria-selected", `id="anuncios"`, "visibilitychange",
-		`id="inspFilitaBtn"`, `id="presDias7"`, "exportarChat",
+		`id="inspActualizaciones"`, `id="presDias7"`, "exportarChat",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("desktop sin %q", want)
 		}
 	}
-	// Herramientas/Estado ya no son prompts de chat disfrazados.
-	for _, banned := range []string{"$('btnTools').onclick=()=>send('herramientas')",
-		"$('btnStatus').onclick=()=>send('status')"} {
+	// Poda 2026-12-22: sin botones de cabecera por sección ni
+	// Estado engañoso; el Centro se abre desde el menú único.
+	for _, banned := range []string{`id="btnTools"`, `id="btnStatus"`,
+		`id="btnFilita"`, `id="inspFilitaBtn"`} {
 		if strings.Contains(body, banned) {
 			t.Fatalf("botón sin cablear a endpoint real: %s", banned)
 		}
