@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "documentos-y-datos",
+  "payload_hash": "94e9879a4e7f3357cd58fab2b01b7d125912e17cf0a25b16fd52aeaf7e01dc7c",
+  "version": "1.0"
+}

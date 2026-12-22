@@ -109,6 +109,10 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 
 2026-12-17，Chase 针对编译好的二进制文件通过了真实对抗测试：**付费模型 1,000/1,000 例，本地模型 1,000/1,000 例**（Qwen2.5-1.5B 配 llama.cpp，不用 Ollama），10 类 × 100，两个引擎的隐藏留出集均为 100/100，重任务 30/30。在 Go 计算、搜索或聚合的地方，本地模型与付费模型持平。诚实状态：Linux + Telegram 已由测试验证；ChaseOS 已在虚拟机中验证，真实硬件待测。
 
+## 🚀 0.45 — phone boost by offloading heavy work
+
+Heavy work (transcription, OCR, video, long PDFs, price spreadsheets, large models) offloads to your own server so the phone only captures and shows; offline it queues instead of choking the device. Storage relief previews what weighs most and only moves confirmed items to Chase's trash, never permanent deletion. ColorOS guide: 0.5× animations, fixed 90 Hz, unrestricted battery, verified. Honest: without a special permission Chase cannot sleep other apps; real Reno7 test still owed; ChaseOS remains 0.39. Detail: [docs/version-0.45.md](docs/version-0.45.md) · [docs/potencia-celular.md](docs/potencia-celular.md).
+
 ## 🚀 0.44 新功能 — 期限真正取消，不确定的效果绝不盲目重复
 
 用通俗的话说内部强化：当任务期限到期时，Chase 现在真正取消工作（以前只是停止等待，孤儿仍在继续消耗），子代理群有全局期限且不会挂起，通道能承受突发而不会无限制堆积工作。此外，每一个向外的效果——一条短信、一次通话、一条 Telegram 或 WhatsApp 消息、一个订单——在发出之前都会记录在一个持久登记册中：如果网络在没有确认的情况下中断，Chase 不会盲目重复它；它会将其留在可见的隔离区，让机主用一句确切的话（`chase efectos`）来解决，而在有探针的地方（Binance），它会自行核查。诚实地说：取消是协作式的，没有探针时，含糊的情况会等待你的那句话，而且此版本尚未在真实硬件上验证（无信号的 Reno7、Xbox、Linux+Telegram）；ChaseOS 仍为 0.39。详情：[docs/version-0.44.md](docs/version-0.44.md) · [docs/efectos-inciertos.md](docs/efectos-inciertos.md)。

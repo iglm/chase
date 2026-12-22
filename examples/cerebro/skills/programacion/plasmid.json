@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "programacion",
+  "payload_hash": "fd731857cbf59cc8cd2850bfa19e8917bcb458fe6b26dc83f9c3531cf29e3ea7",
+  "version": "1.0"
+}

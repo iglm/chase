@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "memoria-y-rag",
+  "payload_hash": "b13ed538670ba04ef2ecd8612fce4b5a08aa79b5754a70d2cc361b635157f0ba",
+  "version": "1.0"
+}

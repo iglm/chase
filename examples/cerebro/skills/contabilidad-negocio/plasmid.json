@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "contabilidad-negocio",
+  "payload_hash": "0248bda57952e1a3a68295f1848f7845d48b1183c5db3bf1425fe55d455e06e4",
+  "version": "1.0"
+}

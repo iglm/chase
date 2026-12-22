@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "notas-y-contactos",
+  "payload_hash": "f6438f6c17b9e7ac1001eceb2cd3429a3011481ea6b90b13b7ba0fd59ff6ce19",
+  "version": "1.0"
+}

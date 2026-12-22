@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "nube-google-segura",
+  "payload_hash": "59bcffc684e67cd5e6df9315e2cde3f253d3eb940c42adc1468e9f04eac70558",
+  "version": "1.0"
+}

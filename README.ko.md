@@ -109,6 +109,10 @@ Telegram은 선택 사항이며 결코 필수가 아닙니다. 큰 로컬 모델
 
 2026-12-17 Chase는 컴파일된 바이너리에 대한 실제 적대적 테스트를 통과했습니다: **유료 모델 1,000/1,000 케이스, 로컬 모델 1,000/1,000 케이스**(llama.cpp를 갖춘 Qwen2.5-1.5B, Ollama 없이), 10개 카테고리 × 100, 두 엔진 모두 숨겨진 홀드아웃 100/100, 무거운 작업 30/30. Go가 계산, 검색, 집계하는 곳에서는 로컬이 유료와 동등합니다. 정직한 상태: Linux + Telegram은 테스트로 검증됨. ChaseOS는 가상 머신에서 검증됨, 실제 하드웨어는 대기 중.
 
+## 🚀 0.45 — phone boost by offloading heavy work
+
+Heavy work (transcription, OCR, video, long PDFs, price spreadsheets, large models) offloads to your own server so the phone only captures and shows; offline it queues instead of choking the device. Storage relief previews what weighs most and only moves confirmed items to Chase's trash, never permanent deletion. ColorOS guide: 0.5× animations, fixed 90 Hz, unrestricted battery, verified. Honest: without a special permission Chase cannot sleep other apps; real Reno7 test still owed; ChaseOS remains 0.39. Detail: [docs/version-0.45.md](docs/version-0.45.md) · [docs/potencia-celular.md](docs/potencia-celular.md).
+
 ## 🚀 0.44 새 소식 — 기한이 정말로 취소하고, 불확실한 효과는 맹목적으로 반복되지 않습니다
 
 쉬운 말로 내부 강화: 미션 기한이 만료되면 Chase는 이제 작업을 정말로 취소합니다(이전에는 기다리기를 멈출 뿐 고아가 계속 지출했습니다). 서브에이전트 무리에는 전체 기한이 있어 멈추지 않고, 채널은 무제한으로 작업을 쌓지 않고도 폭주를 견딥니다. 또한 밖으로 나가는 모든 효과(SMS, 통화, Telegram이나 WhatsApp 메시지, 주문)는 나가기 전에 영구 레지스트리에 기록됩니다. 확인 없이 네트워크가 끊겨도 Chase는 맹목적으로 반복하지 않습니다. 소유자가 정확한 문구(`chase efectos`)로 해결할 수 있도록 보이는 격리 상태에 남기고, 프로브가 있는 곳(Binance)에서는 스스로 확인합니다. 솔직히: 취소는 협력적이고, 프로브가 없으면 모호한 것은 당신의 문구를 기다리며, 이 버전은 아직 실제 하드웨어(신호 없는 Reno7, Xbox, Linux+Telegram)에서 검증되지 않았습니다. ChaseOS는 여전히 0.39입니다. 자세히: [docs/version-0.44.md](docs/version-0.44.md) · [docs/efectos-inciertos.md](docs/efectos-inciertos.md).

@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "tierra-y-satelite",
+  "payload_hash": "9bae6875e45482cdfedbfbef54a4852f6734d5faf167f0824090d7a497ec8b50",
+  "version": "1.0"
+}

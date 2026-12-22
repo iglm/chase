@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "excel-de-precios",
+  "payload_hash": "a139dd8872072a0cfc82b9d94376f8174d17ce53f463ecb2fd35544787528a92",
+  "version": "1.0"
+}

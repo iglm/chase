@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "identidad-y-permisos",
+  "payload_hash": "efc2417a5e6b70372700145c847dd51eed7fd4bd3ab2a60de91265cb20e101d7",
+  "version": "1.0"
+}

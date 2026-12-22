@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "editorial-y-doi",
+  "payload_hash": "fe297322d4a4145c3206e16d2792acca13da58b6b97e642b147e744ef4fadd49",
+  "version": "1.0"
+}

@@ -999,6 +999,9 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// celular»): sintaxis cerrada del dueño, Go a 0 tokens antes
 	// que modelo-primero; si no, el modelo inventa salidas
 	// (systemd en Android, Lucas 2026-12-21).
+	if rep, ok := a.potenciaAnswer(msg); ok {
+		return rep, nil
+	}
 	if rep, ok := deviceDiagAnswer(msg); ok {
 		return rep, nil
 	}

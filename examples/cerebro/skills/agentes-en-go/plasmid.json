@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "agentes-en-go",
+  "payload_hash": "529054f0aafcc89a7328c2dbf7220f0df56ce7c24c7b8f0354c56bbd334ae099",
+  "version": "1.0"
+}

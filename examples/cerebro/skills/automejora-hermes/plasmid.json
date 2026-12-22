@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "automejora-hermes",
+  "payload_hash": "059b529d0f4352fd8b4ab2e3e0647d30fb028d96add365345c79c23a66c22821",
+  "version": "1.0"
+}

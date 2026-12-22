@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "buscar-skill",
+  "payload_hash": "25819046f804225da24ee4e987d70ebd79220cd537fce5fce399aa434965ced4",
+  "version": "1.0"
+}

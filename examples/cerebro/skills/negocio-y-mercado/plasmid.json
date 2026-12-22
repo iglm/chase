@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "negocio-y-mercado",
+  "payload_hash": "f6e86c172dc137a53cc85fffca699448c38b1e6f1b9f2e2f2847ccf75421d4a7",
+  "version": "1.0"
+}

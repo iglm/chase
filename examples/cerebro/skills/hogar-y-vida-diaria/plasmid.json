@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "hogar-y-vida-diaria",
+  "payload_hash": "5e477d7757b9c8bcea2b9b3deea0501df6f2838ff42b8f2fc1723eef09a7f2c8",
+  "version": "1.0"
+}

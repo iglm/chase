@@ -16,7 +16,10 @@ real probes · `/restart` Chase restarts itself (exec, same PID on
 Unix/Termux/systemd/Docker; spawn on Windows) and says "I'm back" in
 the same chat · `/new` `/compact` `/sessions` `/memory` `/tools`
 `/usage` `/stop` `/undo` `/export` `/logs` `/version` `/whoami`
-`/model` `/provider` `/api` `/cli` `/update` `/goal`.
+`/model` `/provider` `/api` `/cli` `/update` `/goal` · `/potencia
+[estado|desahogo|coloros]` phone boost: heavy work offloaded to your
+own server, storage relief with preview and exact-phrase confirmation,
+verified ColorOS speed guide.
 
 Owner-only commands (`/restart`, `/sessions`, `/stop`, `/logs`,
 `/provider`, `/api`, `/cli`, `/update`) answer only the owner on

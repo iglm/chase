@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "campo-y-finca",
+  "payload_hash": "d6be88220a296fc9454e7c2a8eb73cf752acc79821a22a4d0f1c78f6847d0d83",
+  "version": "1.0"
+}

@@ -452,7 +452,7 @@ func Report(s Snapshot) string {
 		b.WriteString("\nLo que sí exige técnico: disco con ruidos o errores, batería hinchada en portátil, apagados solos o calor fuerte sin carga de trabajo.\n")
 	}
 	if esCelular {
-		b.WriteString("\n**Me hago cargo del celular**: dime «termux estado» y te confirmo con semáforos qué permisos de Termux:API están vivos y cuáles faltan (foto, GPS, batería, notificaciones); con eso activo el cuidado diario —diagnóstico, cola offline de campo, mantenimiento y aviso de actualizaciones— sin borrar nada sin tu confirmación. En Android no hay systemd ni sudo: todo corre en Termux o en la APK, en rutas escribibles del teléfono.\n")
+		b.WriteString("\n**Potenciación, no solo diagnóstico** (Frente D): dime «potencia mi celular» y lo pesado —transcribir, OCR, video, PDF largo, Excel de precios, modelo grande— se descarga a tu servidor propio para que el teléfono solo capture y muestre; sin señal o sin servidor va a la cola offline en vez de ahogar el equipo. «Desahoga mi celular» te muestra con vista previa lo que más pesa y solo mueve a mi papelera lo que confirmes con frase exacta, nunca borrado definitivo. «Guía coloros» te lleva paso a paso por animaciones 0,5×, 90 Hz fijos, RAM virtual y batería sin restricción, con verificación al final. Y yo mismo me duermo solo: tras 15 minutos sin turnos suelto cachés y devuelvo la memoria al sistema. Honesto: sin permiso especial Android no me deja dormir aplicaciones de otros ni limpiar su caché por dentro; eso no te lo prometo. En Android no hay systemd ni sudo: todo corre en Termux o en la APK, en rutas escribibles del teléfono.\n")
 	}
 	b.WriteString("\nCuando quieras, dime «diagnostica mi celular» otra vez después de un paso y comparamos los números.")
 	return b.String()

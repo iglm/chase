@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "datos-y-analitica",
+  "payload_hash": "222f68ad96cea51a0f03363b521665325696b9e3a934734ed08bbc10b06751ef",
+  "version": "1.0"
+}

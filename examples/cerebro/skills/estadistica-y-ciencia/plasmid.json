@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "estadistica-y-ciencia",
+  "payload_hash": "61093d4d9fdd564a516d3e19942699ba597de9bf18f9e2b2fde70f9f2388b4b8",
+  "version": "1.0"
+}

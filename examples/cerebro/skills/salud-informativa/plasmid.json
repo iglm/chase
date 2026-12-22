@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "salud-informativa",
+  "payload_hash": "a3d043bc68ce8f30b973d3efc52029bee9da43a3207b781c4dca3366b7d56a3d",
+  "version": "1.0"
+}

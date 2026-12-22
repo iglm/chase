@@ -173,6 +173,18 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 			return det(termuxGuiaTexto())
 		}
 		return det(a.termuxEstadoTexto())
+	case "potencia":
+		consulta := "potencia estado"
+		switch {
+		case strings.Contains(normLow(arg), "desahog"):
+			consulta = "desahoga mi celular"
+		case strings.Contains(normLow(arg), "coloros"):
+			consulta = "guia coloros"
+		}
+		if rep, ok := a.potenciaAnswer(consulta); ok {
+			return rep, true
+		}
+		return det(comandos.Ayuda("es"))
 	case "arnes":
 		consulta := "arnes recursivo"
 		if strings.Contains(normLow(arg), "ciclo") || strings.Contains(normLow(msg), "ciclo") {

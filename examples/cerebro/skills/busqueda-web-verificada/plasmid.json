@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "busqueda-web-verificada",
+  "payload_hash": "f213d1bc613d15f6dad528bce9bcf118b4426c68ef8a28a6429b3a6747c89787",
+  "version": "1.0"
+}

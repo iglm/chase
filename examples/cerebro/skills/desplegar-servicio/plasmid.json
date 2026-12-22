@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "desplegar-servicio",
+  "payload_hash": "7c44787a3013bbd24990a9197d65139c5a03209db68449fe172de0b040f16967",
+  "version": "1.0"
+}

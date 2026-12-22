@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "arquitectura-confiable",
+  "payload_hash": "126a0c995be612bc335322961d755e9fe20cec6a894c8519f3e3986c8ecd53f9",
+  "version": "1.0"
+}

@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "comandos-y-estado",
+  "payload_hash": "6d0fbfb3c6e824fba3f833df144713976a693793b79fec4ea78722cc3af5bebe",
+  "version": "1.0"
+}

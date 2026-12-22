@@ -1,0 +1,13 @@
+{
+  "capabilities": [
+    "read-files",
+    "notes",
+    "documents",
+    "web-read",
+    "calculations",
+    "memory-read"
+  ],
+  "name": "educacion-y-estudio",
+  "payload_hash": "b5d669a8925aedacea47846daae636cc71cdab22c64fa330726b563f83882e66",
+  "version": "1.0"
+}

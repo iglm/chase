@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/campohibrido"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/desktop"
+	"github.com/iglm/chase/internal/devdiag"
 	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/graph"
@@ -37,6 +38,7 @@ import (
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/platformexpert"
+	"github.com/iglm/chase/internal/potencia"
 	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/setup"
@@ -80,7 +82,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "approvals", "aprobaciones", "efectos", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -112,7 +114,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "approvals", "aprobaciones", "efectos", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "approvals", "aprobaciones", "efectos", "potencia", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -402,7 +404,7 @@ func main() {
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "approvals", "aprobaciones", "efectos", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "approvals", "aprobaciones", "efectos", "potencia", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -543,6 +545,65 @@ func main() {
 			fmt.Printf("poda segura: %d terminal(es) vieja(s) borrada(s); inciertos y cuarentena intactos\n", n)
 		default:
 			fmt.Fprintln(os.Stderr, "uso: chase efectos list|cuarentena|resolver <id> confirmado|ausente --confirmo \"RESOLVER <id> CONFIRMADO|AUSENTE\"|poda")
+			os.Exit(2)
+		}
+		return
+	}
+	if mode == "potencia" {
+		// chase potencia [estado|desahogo|coloros|servidor <texto>]
+		// Frente D: lo pesado al servidor propio, desahogo con
+		// vista previa (nunca borra) y guía ColorOS verificable.
+		args := os.Args[1:]
+		cmd := "estado"
+		if len(args) > 0 {
+			cmd = args[0]
+		}
+		snap := devdiag.Collect()
+		cfg := potencia.ConfigDesdeEnv(os.Getenv)
+		env := potencia.Entorno{
+			EnLinea: campohibrido.EnLinea(), ServidorConfigurado: cfg.Configurado(),
+			BateriaPct: snap.BatteryPct, RAMLibreGB: snap.RAMAvailGB,
+			AlmacenLibreGB: snap.StorageFreeGB,
+		}
+		raiz := snap.StoragePath
+		if raiz == "" {
+			raiz, _ = os.UserHomeDir()
+		}
+		switch cmd {
+		case "estado", "status":
+			fmt.Println(potencia.TextoPotencia(env, cfg.Configurado()))
+		case "desahogo":
+			cands, err := potencia.Escanear(context.Background(), []string{raiz}, potencia.Opciones{})
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(potencia.PlanDesahogo(cands, snap.StorageFreeGB, snap.StorageTotalGB))
+		case "coloros":
+			fmt.Println(potencia.GuiaColorOS(potencia.Datos{
+				LibreGB: snap.StorageFreeGB, TotalGB: snap.StorageTotalGB,
+				RAMGB: snap.RAMTotalGB, BateriaPct: snap.BatteryPct,
+			}))
+		case "servidor":
+			texto := strings.TrimSpace(strings.Join(args[1:], " "))
+			if texto == "" {
+				fmt.Fprintln(os.Stderr, "uso: chase potencia servidor <instrucción pesada>")
+				os.Exit(2)
+			}
+			tarea := potencia.Tarea{Tipo: "modelo-grande", Texto: texto}
+			dec := potencia.Decidir(tarea, env)
+			if dec.Ruta != "servidor" {
+				fmt.Println("No lo corrí aquí para no cargar el equipo:", dec.Motivo)
+				return
+			}
+			out, err := cfg.Ejecutar(context.Background(), tarea, texto)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(out)
+		default:
+			fmt.Fprintln(os.Stderr, "uso: chase potencia [estado|desahogo|coloros|servidor <texto>]")
 			os.Exit(2)
 		}
 		return

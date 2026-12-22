@@ -76,6 +76,8 @@ var Registro = []Comando{
 		Descripcion: "Catálogo seleccionable de 25 skills: listar y buscar sin cargarlas todas", DescEN: "Selectable catalog of 25 skills: list and search without loading them all", Argumento: "[buscar <texto>]"},
 	{Nombre: "termux", Frases: []string{"termux estado", "que puedes hacer con mi celular"},
 		Descripcion: "Teléfono completo por Termux:API: foto, audio, GPS, sensores, SMS y llamada con freno, linterna, voz, trabajo persistente y cola offline (solo dueño)", DescEN: "Full phone via Termux:API: photo, audio, GPS, sensors, SMS and calls with brake, torch, voice, persistent jobs and offline queue (owner only)", Dueno: true, Argumento: "[estado|guia]"},
+	{Nombre: "potencia", Alias: []string{"potenciar"}, Frases: []string{"potencia mi celular", "potencia estado", "desahoga mi celular", "guia coloros"},
+		Descripcion: "Potenciar el celular: lo pesado a tu servidor, Chase local ultraligero que se duerme solo, desahogo de almacenamiento con vista previa y confirmación, guía ColorOS (solo dueño)", DescEN: "Phone boost: heavy work to your own server, ultralight local Chase that sleeps alone, storage relief with preview and confirmation, ColorOS guide (owner only)", Dueno: true, Argumento: "[estado|desahogo|coloros]"},
 	{Nombre: "arnes", Alias: []string{"harness"}, Frases: []string{"arnes recursivo", "ejecuta ciclo de arnes recursivo"},
 		Descripcion: "Automejora recursiva tipo Harness²: Propose–Probe–Compose sobre ocho componentes, lecciones con evidencia, candidato en cuarentena (solo dueño)", DescEN: "Harness²-style recursive self-improvement: Propose–Probe–Compose over eight components, evidence-backed lessons, quarantined candidate (owner only)", Dueno: true, Argumento: "[ciclo]"},
 }
