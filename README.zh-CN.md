@@ -306,7 +306,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | 渠道：终端、Android、API/CLI | [`android/`](android/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
-| 图书目录 | [`assets/`](assets/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 资源与图标（assets/） | [`assets/`](assets/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | 验证与证据 | [`benchmarks/`](benchmarks/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | 渠道：终端、Android、API/CLI | [`bridges/`](bridges/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | 源代码 | [`cmd/`](cmd/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
@@ -317,6 +317,11 @@ flowchart LR
 | 源代码 | [`internal/`](internal/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | U 盘或刻录的 ISO | [`portable-os/`](portable-os/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 | U 盘或刻录的 ISO | [`portable/`](portable/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+
+| 本项目脚本（scripts/） | [`scripts/`](scripts/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 方法与已记录的错误 | [`strategies/`](strategies/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 模板与工具 | [`tools/`](tools/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 浏览器游戏（PWA） | [`xbox/`](xbox/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
 
 ### 真实的形态、平台与版本
 

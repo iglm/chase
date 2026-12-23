@@ -306,7 +306,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | Canaux : terminal, Android, API/CLI | [`android/`](android/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
-| Catalogue de livres | [`assets/`](assets/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
+| Ressources et icônes (assets/) | [`assets/`](assets/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | Vérification et preuves | [`benchmarks/`](benchmarks/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | Canaux : terminal, Android, API/CLI | [`bridges/`](bridges/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | Code source | [`cmd/`](cmd/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
@@ -317,6 +317,11 @@ flowchart LR
 | Code source | [`internal/`](internal/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | Clé USB ou ISO gravée | [`portable-os/`](portable-os/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 | Clé USB ou ISO gravée | [`portable/`](portable/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
+
+| Scripts maison (scripts/) | [`scripts/`](scripts/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
+| Méthode et erreurs documentées | [`strategies/`](strategies/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
+| Modèles et outils | [`tools/`](tools/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
+| Jeu dans le navigateur (PWA) | [`xbox/`](xbox/) | Ouvrez le dossier ou fichier lié et suivez son README ou guide. |
 
 ### Formes, plateformes et versions réelles
 

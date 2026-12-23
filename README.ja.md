@@ -306,7 +306,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | チャネル：ターミナル、Android、API/CLI | [`android/`](android/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
-| 書籍カタログ | [`assets/`](assets/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| リソースとアイコン（assets/） | [`assets/`](assets/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | 検証と証拠 | [`benchmarks/`](benchmarks/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | チャネル：ターミナル、Android、API/CLI | [`bridges/`](bridges/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | ソースコード | [`cmd/`](cmd/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
@@ -317,6 +317,11 @@ flowchart LR
 | ソースコード | [`internal/`](internal/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | USBメモリまたはISO | [`portable-os/`](portable-os/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 | USBメモリまたはISO | [`portable/`](portable/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+
+| 自前スクリプト（scripts/） | [`scripts/`](scripts/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| 方法と記録された失敗 | [`strategies/`](strategies/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| テンプレートとツール | [`tools/`](tools/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| ブラウザゲーム（PWA） | [`xbox/`](xbox/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
 
 ### 実際の形態・プラットフォーム・バージョン
 

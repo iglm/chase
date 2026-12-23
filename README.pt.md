@@ -306,7 +306,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | Canais: terminal, Android, API/CLI | [`android/`](android/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
-| Catálogo de livros | [`assets/`](assets/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
+| Recursos e ícones (assets/) | [`assets/`](assets/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | Verificação e evidência | [`benchmarks/`](benchmarks/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | Canais: terminal, Android, API/CLI | [`bridges/`](bridges/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | Código-fonte | [`cmd/`](cmd/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
@@ -317,6 +317,11 @@ flowchart LR
 | Código-fonte | [`internal/`](internal/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | Pen drive ou ISO gravada | [`portable-os/`](portable-os/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 | Pen drive ou ISO gravada | [`portable/`](portable/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
+
+| Scripts da casa (scripts/) | [`scripts/`](scripts/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
+| Método e erros documentados | [`strategies/`](strategies/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
+| Modelos e ferramentas | [`tools/`](tools/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
+| Jogo no navegador (PWA) | [`xbox/`](xbox/) | Abra a pasta ou arquivo ligado e siga o seu README ou guia. |
 
 ### Formas, plataformas e versões reais
 

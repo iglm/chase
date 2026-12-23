@@ -342,7 +342,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Open the linked folder or file and follow its own README or guide. |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Open the linked folder or file and follow its own README or guide. |
 | Channels: terminal, Android, API/CLI | [`android/`](android/) | Open the linked folder or file and follow its own README or guide. |
-| Book catalog | [`assets/`](assets/) | Open the linked folder or file and follow its own README or guide. |
+| Resources and icons (assets/) | [`assets/`](assets/) | Open the linked folder or file and follow its own README or guide. |
 | Verification and evidence | [`benchmarks/`](benchmarks/) | Open the linked folder or file and follow its own README or guide. |
 | Channels: terminal, Android, API/CLI | [`bridges/`](bridges/) | Open the linked folder or file and follow its own README or guide. |
 | Source code | [`cmd/`](cmd/) | Open the linked folder or file and follow its own README or guide. |
@@ -353,6 +353,11 @@ flowchart LR
 | Source code | [`internal/`](internal/) | Open the linked folder or file and follow its own README or guide. |
 | USB drive or burned ISO | [`portable-os/`](portable-os/) | Open the linked folder or file and follow its own README or guide. |
 | USB drive or burned ISO | [`portable/`](portable/) | Open the linked folder or file and follow its own README or guide. |
+
+| House scripts (scripts/) | [`scripts/`](scripts/) | Open the linked folder or file and follow its own README or guide. |
+| Method and documented mistakes | [`strategies/`](strategies/) | Open the linked folder or file and follow its own README or guide. |
+| Templates and tools | [`tools/`](tools/) | Open the linked folder or file and follow its own README or guide. |
+| Game in the browser (PWA) | [`xbox/`](xbox/) | Open the linked folder or file and follow its own README or guide. |
 
 ### Real forms, platforms and versions
 

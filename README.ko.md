@@ -306,7 +306,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | 채널: 터미널, Android, API/CLI | [`android/`](android/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
-| 도서 카탈로그 | [`assets/`](assets/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 리소스와 아이콘(assets/) | [`assets/`](assets/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | 검증과 증거 | [`benchmarks/`](benchmarks/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | 채널: 터미널, Android, API/CLI | [`bridges/`](bridges/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | 소스 코드 | [`cmd/`](cmd/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
@@ -317,6 +317,11 @@ flowchart LR
 | 소스 코드 | [`internal/`](internal/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | USB 드라이브 또는 ISO | [`portable-os/`](portable-os/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 | USB 드라이브 또는 ISO | [`portable/`](portable/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+
+| 자체 스크립트(scripts/) | [`scripts/`](scripts/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 방법과 기록된 오류 | [`strategies/`](strategies/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 템플릿과 도구 | [`tools/`](tools/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 브라우저 게임(PWA) | [`xbox/`](xbox/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
 
 ### 실제 형태, 플랫폼, 버전
 

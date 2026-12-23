@@ -306,7 +306,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | Kanäle: Terminal, Android, API/CLI | [`android/`](android/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
-| Bücherkatalog | [`assets/`](assets/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
+| Ressourcen und Icons (assets/) | [`assets/`](assets/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | Prüfung und Belege | [`benchmarks/`](benchmarks/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | Kanäle: Terminal, Android, API/CLI | [`bridges/`](bridges/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | Quellcode | [`cmd/`](cmd/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
@@ -317,6 +317,11 @@ flowchart LR
 | Quellcode | [`internal/`](internal/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | USB-Stick oder gebrannte ISO | [`portable-os/`](portable-os/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 | USB-Stick oder gebrannte ISO | [`portable/`](portable/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
+
+| Hausskripte (scripts/) | [`scripts/`](scripts/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
+| Methode und dokumentierte Fehler | [`strategies/`](strategies/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
+| Vorlagen und Werkzeuge | [`tools/`](tools/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
+| Spiel im Browser (PWA) | [`xbox/`](xbox/) | Öffne den verlinkten Ordner oder die Datei und folge der eigenen README oder Anleitung. |
 
 ### Echte Formen, Plattformen und Versionen
 

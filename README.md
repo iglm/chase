@@ -350,7 +350,7 @@ flowchart LR
 | `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | Canales: terminal, Android, API/CLI | [`android/`](android/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Catálogo de libros | [`assets/`](assets/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
+| Recursos e iconos (assets/) | [`assets/`](assets/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | Verificación y evidencia | [`benchmarks/`](benchmarks/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | Canales: terminal, Android, API/CLI | [`bridges/`](bridges/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | Código fuente | [`cmd/`](cmd/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
@@ -361,6 +361,11 @@ flowchart LR
 | Código fuente | [`internal/`](internal/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | USB o ISO grabada | [`portable-os/`](portable-os/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 | USB o ISO grabada | [`portable/`](portable/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
+
+| Scripts de la casa (scripts/) | [`scripts/`](scripts/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
+| Método y errores documentados | [`strategies/`](strategies/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
+| Plantillas y herramientas | [`tools/`](tools/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
+| Juego en el navegador (PWA) | [`xbox/`](xbox/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
 
 ### Formas, plataformas y versiones reales
 
