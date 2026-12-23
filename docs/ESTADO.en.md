@@ -15,9 +15,9 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.53** (installers per stable release), tested with `go vet`, `go test ./...`
+- **Code version 0.54** (installers per stable release), tested with `go vet`, `go test ./...`
   and a `-dry` run in CI. Notes: [version-0.51.en.md](version-0.50.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.53"`); this page must match that value, and
+  (`Version = "0.54"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
 - **Safe file explorer (0.53)**: RustyFiles audit patterns reimplemented in Go (`internal/archivos`, standard library only) with `chase archivos` subcommand: cancellable paged enumeration, bounded previews without following links, read-only ZIP/tar with escape/link/bomb defenses, copy/move with plan, conflicts, receipt and hash, quarantine/restore with manifest, bulk rename with preview and undo, name search with declared coverage, and effect records. It does not copy Rust/GPUI or enable Ferry. Notes: [version-0.52.en.md](version-0.52.en.md).
 - **App button pruning (0.47)**: from the owner's screenshot (repeated welcome screen and “Failed to fetch”): main screen with six controls (☰, New chat, Panel, Dictate, Photo/Attach, Send) and everything else in a single list inside ☰; static buttons 139→84 (76 served with a provider configured). Duplicates and misleading buttons removed (📊 Status that opened Budget, CARDS showcase grid with unconfirmed Restart, quick accesses, mobile Sections, native field-capture and brake-tray duplicates); Notes merged into Memory; Graph/Connectors under Settings and Tools/Files/Budget in the Center; desktop keeps the Ctrl+K palette. The “Start now, no key” welcome is no longer injected when a provider is configured and the “already seen” flag persists on the server (`<brain>/.chase/primer-exito.json`), not in localStorage. A network failure no longer prints the raw English error: human message “Chase is restarting…”, automatic retry only on idempotent reads, and a Retry button. Honest: not yet tested on the real Reno7 and ChaseOS remains at 0.39. Notes: [version-0.47.en.md](version-0.47.en.md).

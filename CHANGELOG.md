@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.54] - 2026-12-23
+
+- Seguridad defensiva cosechada de Decepticon (Apache-2.0, BitterSecurity/Decepticon; fork y estrella por orden de Lucas, patrones invertidos a defensa, sin ninguna capacidad ofensiva): `internal/seguridad` suma plan aprobado con alcance (`Plan.Validar`: objetivo, carpetas en lista blanca, acciones permitidas, aprobador y vencimiento; rechaza plan sin aprobación, vencido, acción no aprobada y rutas fuera de alcance, incluidos escapes `../` y enlaces simbólicos que salen del alcance) y auditoría encadenada por hashes SHA-256 (`AuditoriaCadena`: alterar una entrada rompe la cadena y se detecta al verificar). Superficie de solo lectura a 0 tokens: `chase seguridad plan <plan.json> <accion> [ruta]` y `chase seguridad auditoria <auditoria.json>` (alias `security`). La redacción de secretos y la auditoría simple existentes quedan intactas. Notas: [docs/version-0.54.md](docs/version-0.54.md).
+
 ## [0.53] - 2026-12-22
 
 - Emparejamiento seguro con GemBridge (patrón SecondPhone auditado, orden de Lucas): `chase emparejar conectar <url>` aprueba en el GemBridge propio con OAuth2+PKCE y recurso `/mcp/ro` de solo lectura, sin copiar tokens; estado local `0600`, refresco con rotación y vencimiento, `pausar`/`reanudar`/`revocar` como freno local, política de categorías protegidas (banca, pagos, salud, gobierno, correo/mensajería principal, autenticadores, contraseñas) y acciones sensibles con aprobación, auditoría con hash sin secretos. Notas: [docs/version-0.53.md](docs/version-0.53.md).
