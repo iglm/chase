@@ -237,3 +237,117 @@ func TestProporcionTurnosAlModelo(t *testing.T) {
 		t.Fatalf("contexto inflado: prompt máximo %d runas", maxPrompt)
 	}
 }
+
+// Pregunta nueva tras hilo largo (frente 2026-12-23, recopilación
+// de repos): con treinta turnos previos de temas variados —varios
+// con «tiene» y «ejercicios» para tentar al recuerdo local— la
+// frase exacta de Lucas, su variante con erratas, un cambio de
+// tema y la repetición llegan primero al modelo, sin recitación
+// del hilo y sin inflar el prompt. En el respaldo sin modelo, el
+// recuerdo tampoco reclama ninguna de esas preguntas nuevas,
+// aunque la pregunta explícita por la conversación sí recuerda.
+func TestHiloLargoNoSecuestraPreguntaNueva(t *testing.T) {
+	calls := 0
+	maxPrompt := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var req struct {
+			Messages []struct{ Role, Content string } `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		current := ""
+		total := 0
+		for _, m := range req.Messages {
+			total += len([]rune(m.Content))
+			if i := strings.LastIndex(m.Content, "Mensaje actual del dueño: "); i >= 0 {
+				current = strings.TrimSpace(m.Content[i+len("Mensaje actual del dueño: "):])
+			}
+		}
+		if total > maxPrompt {
+			maxPrompt = total
+		}
+		low := strings.ToLower(current)
+		content := "Respuesta del modelo según su criterio."
+		switch {
+		case strings.Contains(low, "valdor") || strings.Contains(low, "baldor") || strings.Contains(low, "aljebra"):
+			content = "El Álgebra de Baldor: 6523 ejercicios y problemas según editorial; 5790 según fuentes secundarias."
+		case strings.Contains(low, "febrero"):
+			content = "Febrero suma veintinueve días en año bisiesto."
+		}
+		fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}],"usage":{"prompt_tokens":120,"completion_tokens":30}}`, content)
+	}))
+	defer srv.Close()
+
+	a := conversationAgent(t)
+	a.Client = &model.Client{BaseURL: srv.URL, APIKey: "test", Cheap: "modelo-falso"}
+	a.Sessions = session.New(t.TempDir() + "/sessions.json")
+	topics := []string{
+		"la roya tiene ciclos de esporas en el cafetal",
+		"cuantos ejercicios de poda tiene la cartilla",
+		"el algebra de la fertilizacion tiene dosis por lote",
+		"hola cual es la actriz porno más cochina de todas",
+		"la broca tiene picos de vuelo tras la lluvia",
+		"cuantos dias tiene la cosecha principal",
+	}
+	for i := 0; i < 30; i++ {
+		topic := topics[i%len(topics)]
+		a.Sessions.Record("terminal:local",
+			fmt.Sprintf("turno %d: %s", i+1, topic),
+			fmt.Sprintf("Respuesta %d sobre %s, con detalle suficiente para el hilo.", i+1, topic),
+			"cheap")
+	}
+
+	sequence := []struct {
+		msg  string
+		want string
+	}{
+		{"cuantos ejercicios tiene el álgebra de valdor", "Álgebra de Baldor"},
+		{"cuantos ejercisios tiene el aljebra de valdor", "Álgebra de Baldor"},
+		{"cuantos días tiene febrero en año bisiesto", "veintinueve días"},
+		{"cuantos ejercicios tiene el álgebra de valdor", "Álgebra de Baldor"},
+	}
+	for i, tc := range sequence {
+		before := calls
+		rep, err := a.AnswerInSession("terminal:local", tc.msg, false)
+		if err != nil {
+			t.Fatalf("turno %d %q tras hilo largo: %v", i+1, tc.msg, err)
+		}
+		if calls != before+1 {
+			t.Fatalf("turno %d %q tras hilo largo: el modelo debió recibirlo primero (llamadas %d->%d, ruta %q, texto %q)",
+				i+1, tc.msg, before, calls, rep.Route, rep.Text)
+		}
+		if rep.Route == "deterministic" || strings.Contains(rep.Text, "Según lo que hablamos en este hilo") {
+			t.Fatalf("turno %d %q secuestrado por el hilo largo: ruta %q texto %q", i+1, tc.msg, rep.Route, rep.Text)
+		}
+		if !strings.Contains(rep.Text, tc.want) {
+			t.Fatalf("turno %d %q: esperaba %q en %q", i+1, tc.msg, tc.want, rep.Text)
+		}
+	}
+	if maxPrompt > 16000 {
+		t.Fatalf("contexto inflado tras hilo largo: prompt máximo %d runas", maxPrompt)
+	}
+	t.Logf("hilo largo: turnos al modelo=%d/%d prompt máximo=%d runas", calls, len(sequence), maxPrompt)
+
+	// Respaldo sin modelo con el mismo hilo largo a mano.
+	long := &session.Session{}
+	for i := 0; i < 30; i++ {
+		topic := topics[i%len(topics)]
+		long.Turns = append(long.Turns, session.Turn{
+			User:      fmt.Sprintf("turno %d: %s", i+1, topic),
+			Assistant: fmt.Sprintf("Respuesta %d sobre %s.", i+1, topic),
+		})
+	}
+	b := &Agent{}
+	for _, msg := range []string{
+		"cuantos ejercicios tiene el álgebra de valdor",
+		"cuantos ejercisios tiene el aljebra de valdor",
+		"cuantos días tiene febrero en año bisiesto",
+	} {
+		if rep, ok := b.hiloRecallAnswer(msg, long); ok {
+			t.Fatalf("pregunta nueva %q secuestrada en respaldo tras hilo largo: %q", msg, rep.Text)
+		}
+	}
+	if rep, ok := b.hiloRecallAnswer("¿qué te pregunté antes?", long); !ok || rep.Text == "" {
+		t.Fatalf("pregunta explícita tras hilo largo no recordó: ok=%v %q", ok, rep.Text)
+	}
+}
