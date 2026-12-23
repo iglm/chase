@@ -537,14 +537,19 @@ func Vigilar(ctx context.Context, autorizadas []string, intervalo, debounce time
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
+			nuevos := false
 			for _, d := range autorizadas {
 				nueva := fotografiar(d)
 				if cambios := CambiosUnaPasada(fotos[d], nueva); len(cambios) > 0 {
 					pendientes = append(pendientes, cambios...)
 					fotos[d] = nueva
+					nuevos = true
 				}
 			}
-			if len(pendientes) > 0 {
+			// Solo una ráfaga nueva reinicia el debounce; si no,
+			// un intervalo menor que el debounce lo dejaría sin
+			// disparar nunca.
+			if nuevos && len(pendientes) > 0 {
 				if temporizador != nil {
 					temporizador.Stop()
 				}
