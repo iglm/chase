@@ -31,6 +31,7 @@ import (
 	"github.com/iglm/chase/internal/campohibrido"
 	"github.com/iglm/chase/internal/compresion"
 	"github.com/iglm/chase/internal/connectors"
+	"github.com/iglm/chase/internal/cosechagithub"
 	"github.com/iglm/chase/internal/desktop"
 	"github.com/iglm/chase/internal/devdiag"
 	"github.com/iglm/chase/internal/efectos"
@@ -90,7 +91,7 @@ func normalizeArgs(args []string, exe string) []string {
 		return args[:1]
 	}
 	switch args[2] {
-	case "mejoras", "seguridad", "security", "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "cosecha", "mejoras", "seguridad", "security", "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 		return append(args[:1], args[2:]...)
 	}
 	if strings.HasPrefix(args[2], "-") {
@@ -122,7 +123,7 @@ done:
 		return args
 	}
 	switch args[i] {
-	case "mejoras", "seguridad", "security", "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+	case "cosecha", "mejoras", "seguridad", "security", "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 	default:
 		return args
 	}
@@ -387,7 +388,7 @@ func main() {
 	// `chase desktop`, `chase setup`, `chase chat`.
 	// chase version|update|help = /version|/update|/help (maraton M-205)
 	if len(os.Args) > 1 && (os.Args[1] == "--help" || os.Args[1] == "-h") {
-		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos · chase seguridad plan|auditoria · chase emparejar estado|conectar <url-de-tu-GemBridge>|pausar|reanudar|revocar · chase webui [127.0.0.1:8080]")
+		fmt.Println("Chase — comandos: chase (chat) · chase setup · chase desktop · chase plataforma [windows|macos|linux|android|termux|chaseos] · chase termux · chase api · chase daemon · chase agent · chase version · chase update · chase help · chase status · chase restart · chase comandos · chase seguridad plan|auditoria · chase emparejar estado|conectar <url-de-tu-GemBridge>|pausar|reanudar|revocar · chase webui [127.0.0.1:8080] · chase cosecha ayuda · chase doctor --json")
 		fmt.Println("Experto en plataformas: chase plataforma y chase termux son diagnóstico solo lectura a 0 tokens.")
 		return
 	}
@@ -406,13 +407,25 @@ func main() {
 		case "comandos", "commands":
 			os.Args[1] = "/commands"
 		case "doctor":
+			if len(os.Args) > 2 && os.Args[2] == "--json" {
+				out, err := cosechagithub.Run([]string{"doctor-json"})
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				fmt.Println(out)
+				if !cosechagithub.Doctor().OK {
+					os.Exit(1)
+				}
+				return
+			}
 			os.Args[1] = "/doctor"
 		}
 	}
 	mode := ""
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
-		case "mejoras", "seguridad", "security", "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
+		case "cosecha", "mejoras", "seguridad", "security", "emparejar", "pair", "archivos", "files", "approvals", "aprobaciones", "efectos", "potencia", "verificar", "aprendizaje", "toon", "rustyard", "gain", "comprimir", "diff-audit", "usage-summary", "webui", "panel", "setup", "chat", "desktop", "escritorio", "connectors", "conectores", "mcp", "cli", "graph", "grafo", "where", "instancia", "universal", "swap", "modelo-local", "local-model", "agent", "agente", "api", "daemon", "demonio", "plataforma", "plataformas", "termux", "android", "exportar-config-apk":
 			mode = os.Args[1]
 			os.Args = append(os.Args[:1], os.Args[2:]...)
 		}
@@ -428,6 +441,15 @@ func main() {
 	}
 	if mode == "mejoras" {
 		out, err := mejoras.Run(os.Args[1:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(out)
+		return
+	}
+	if mode == "cosecha" {
+		out, err := cosechagithub.Run(os.Args[1:])
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

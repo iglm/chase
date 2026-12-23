@@ -33,6 +33,8 @@
 
 <div align="center">
 
+> **0.57 新功能 — 安全的 GitHub 收获：** `chase cosecha ayuda` 与 `chase doctor --json` 提供逐工具审批的 MCP、可导出且带密钥扫描的 BM25 内存、带缓存与故障转移的比索预算、绝不绕过屏障的已批准浏览器、防抖监视、快照撤销、可恢复自动化和本地面板，全部为纯 Go 且无新依赖。ChaseOS 与展示站可用 `chase doctor --json` 验证自检。
+
 ## ⬇️ 安装 Chase——一条命令
 
 **复制、粘贴、回车。没有复杂的 URL，无需编译任何东西。**

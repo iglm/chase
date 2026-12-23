@@ -33,6 +33,8 @@ cherche dans sa mémoire… et seulement si nécessaire, il parle au modèle.*
 
 <div align="center">
 
+> **Nouveauté 0.57 — récolte GitHub sûre :** `chase cosecha ayuda` et `chase doctor --json` apportent un MCP approuvé par outil, une mémoire BM25 exportable avec analyse de secrets, un budget en pesos avec cache et bascule, un navigateur approuvé qui ne contourne jamais les murs, une surveillance anti-rebond, l'annulation par instantané, des automatisations reprenables et un panneau local, le tout en Go pur sans nouvelles dépendances. ChaseOS et la vitrine vérifient l'autotest avec `chase doctor --json`.
+
 ## ⬇️ Installer Chase — une seule commande
 
 **Copier, coller, Entrée. Pas d'URL compliquées, rien à compiler.**

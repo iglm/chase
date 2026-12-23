@@ -33,6 +33,8 @@ busca na memória… e só se for preciso fala com o modelo.*
 
 <div align="center">
 
+> **Novidade 0.57 — colheita GitHub segura:** `chase cosecha ayuda` e `chase doctor --json` trazem MCP aprovado por ferramenta, memória BM25 exportável com varredura de segredos, orçamento em pesos com cache e failover, navegador aprovado que nunca evade barreiras, vigilância com debounce, desfazer por snapshot, automações retomáveis e painel local, tudo em Go puro sem dependências novas. ChaseOS e a vitrine verificam o autoteste com `chase doctor --json`.
+
 ## ⬇️ Instalar o Chase — um único comando
 
 **Copiar, colar, Enter. Sem URLs complicadas, sem compilar nada.**

@@ -35,6 +35,7 @@ import (
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/connectors"
+	"github.com/iglm/chase/internal/cosechagithub"
 	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/procgroup"
 	"github.com/iglm/chase/internal/ramguard"
@@ -214,6 +215,10 @@ func (s *Server) Handler() http.Handler {
 	// shape), never the desktop index or plain-text NotFound.
 	mux.HandleFunc("/v1", s.openAIUnknown)
 	mux.HandleFunc("/v1/", s.openAIUnknown)
+	mux.HandleFunc("/api/cosecha/doctor", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(cosechagithub.Doctor())
+	})
 	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"ok":true,"version":%q}`, buildinfo.Version)

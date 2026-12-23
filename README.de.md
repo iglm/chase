@@ -33,6 +33,8 @@ sucht in seinem Gedächtnis… und nur wenn nötig spricht er mit dem Modell.*
 
 <div align="center">
 
+> **Neu in 0.57 — sichere GitHub-Ernte:** `chase cosecha ayuda` und `chase doctor --json` bringen pro Werkzeug genehmigtes MCP, exportierbares BM25-Gedächtnis mit Geheimnis-Scan, Peso-Budget mit Cache und Failover, einen genehmigten Browser, der niemals Mauern umgeht, entprellte Überwachung, Snapshot-Rückgängig, fortsetzbare Automatisierungen und ein lokales Panel, alles in reinem Go ohne neue Abhängigkeiten. ChaseOS und das Schaufenster prüfen den Selbsttest mit `chase doctor --json`.
+
 ## ⬇️ Chase installieren — ein einziger Befehl
 
 **Kopieren, einfügen, Enter. Keine komplizierten URLs, nichts zu kompilieren.**

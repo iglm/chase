@@ -33,6 +33,8 @@
 
 <div align="center">
 
+> **0.57 새 기능 — 안전한 GitHub 수확:** `chase cosecha ayuda`와 `chase doctor --json`은 도구별 승인 MCP, 비밀 스캔이 있는 내보내기 가능한 BM25 메모리, 캐시와 장애 조치가 있는 페소 예산, 벽을 절대 우회하지 않는 승인된 브라우저, 디바운스 감시, 스냅샷 실행 취소, 재개 가능한 자동화, 로컬 패널을 모두 새 종속성 없는 순수 Go로 제공합니다. ChaseOS와 쇼케이스는 `chase doctor --json`으로 자가 테스트를 검증합니다.
+
 ## ⬇️ Chase 설치 — 명령 하나
 
 **복사, 붙여넣기, Enter. 복잡한 URL 없이, 컴파일할 것 없이.**

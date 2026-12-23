@@ -33,6 +33,8 @@ searches his memory… and only if needed does he speak to the model.*
 
 <div align="center">
 
+> **New in 0.57 — safe GitHub harvest:** `chase cosecha ayuda` and `chase doctor --json` bring per-tool approved MCP, exportable BM25 memory with secret scanning, peso budget with cache and failover, an approved browser that never evades walls, debounced watching, snapshot undo, resumable automations and a local panel, all in pure Go with no new dependencies. ChaseOS and the showcase verify the self-test with `chase doctor --json`.
+
 ## ⬇️ Install Chase — a single command
 
 **Copy, paste, Enter. No complicated URLs, nothing to compile.**

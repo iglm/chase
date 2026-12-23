@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.57] - 2026-12-23
+
+- Additional safe GitHub harvest P0/P1 (M-386, 2026-12-23 report) in pure Go with only the standard library and safe goroutines, no copied code and no new dependencies: `internal/cosechagithub` with per-tool approved allowlisted MCP, isolated MCP catalog, local BM25/FTS-like exportable memory with secret scanning, reviewable proposals and graph, terminal forms, peso-budget gateway with cache and failover, approved browser plan that never evades walls complementing Lightpanda, CGO-free store as the declared equivalent pattern to SQLite, authorized-folder watching with debounce, snapshot/undo versioning, keyring references without plaintext, capped backoff, resumable declarative automations, tool limits, optional local-model detection, light local panel, independent verifier and reversible context compression that never makes the final answer telegraphic. Contract for ChaseOS and the showcase: `chase doctor --json` (zero-token E2E self-test), `chase cosecha latest` for latest.json and `/api/cosecha/doctor` in Chase Desktop. The report's rejected items stay out.
+
 ## [0.56] - 2026-12-23
 
 - Improvements requested by Lucas and starred-repository harvest P0/P1 in pure Go: editable memory, undo, offline mode, local voice, templates, package sync, reminders, peso cost, kid/adult modes, full export (`chase mejoras`), contextpack, memoryledger, costrouter, webladder, WASM plugins with wazero sandbox and cosechap1 with safe goroutines.

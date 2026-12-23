@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.57] - 2026-12-23
+
+- Cosecha GitHub adicional P0/P1 segura (M-386, informe del 2026-12-23) en Go puro con solo biblioteca estándar y goroutines seguras, sin copiar código ajeno ni dependencias nuevas: `internal/cosechagithub` con MCP aprobado por herramienta y lista blanca, catálogo MCP aislado, memoria BM25/FTS-like local exportable con escaneo de secretos, propuestas revisables y grafo, formularios de terminal, pasarela con presupuesto en pesos, caché y failover, plan de navegador aprobado sin evadir muros complementando Lightpanda, almacén sin CGO como patrón equivalente declarado a SQLite, vigilancia de carpetas autorizadas con debounce, versionado snapshot/deshacer, referencias a llavero sin texto plano, backoff con tope, automatizaciones declarativas reanudables, límites de herramientas, detección opcional de modelo local, panel local ligero, verificador independiente y compresión reversible de contexto sin volver telegráfica la respuesta final. Contrato para ChaseOS y vitrina: `chase doctor --json` (autoprueba E2E a cero tokens), `chase cosecha latest` para latest.json y `/api/cosecha/doctor` en Chase Desktop. Lo rechazado del informe no entra.
+
 ## [0.56] - 2026-12-23
 
 - Mejoras pedidas por Lucas y cosecha de repositorios con estrella P0/P1 en Go puro: memoria visible editable, deshacer, modo sin internet, voz local, plantillas, sincronización por paquete, avisos, costo en pesos, modos niño/adulto, exportación completa (`chase mejoras`), contextpack, memoryledger, costrouter, webladder, plugins WASM con wazero en sandbox y cosechap1 con goroutines seguras.
