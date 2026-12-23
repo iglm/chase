@@ -269,3 +269,63 @@ Chase 0.44 सभी प्लेटफ़ॉर्मों के इंस्
 MIT। लेखक: **Lucas Mateo Tabares Franco**।
 
 - Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
+---
+
+<!-- m374-mapa-visual -->
+## 🗺️ रिपॉज़िटरी का दृश्य मानचित्र
+
+[![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
+
+यह मानचित्र केवल वही सारांशित करता है जो रिपॉज़िटरी में आज सचमुच है: ट्री में 2310 फ़ाइलें, मुख्य भाषा Go और लाइसेंस MIT। ऊपर के बैज GitHub के गतिशील बैज हैं (अंतिम कमिट, आकार और भाषा), हाथ से लिखे आंकड़े नहीं; रिपॉज़िटरी बदले तो बैज अपने आप बदलता है।
+
+### एक नज़र में आर्किटेक्चर और प्रवाह
+
+```mermaid
+flowchart LR
+  U["उपयोगकर्ता"]
+  R["प्राकृतिक भाषा का अनुरोध"]
+  T["पहले स्थानीय उपकरण (0 टोकन)"]
+  M["Markdown मस्तिष्क स्मृति"]
+  AI["AI मॉडल, केवल ज़रूरत पर"]
+  CH["चैनल: टर्मिनल, Android, API/CLI"]
+  A["प्रमाण सहित उत्तर"]
+  U --> R
+  R --> T
+  T --> A
+  R --> M
+  M --> T
+  R --> AI
+  AI --> A
+  CH --> R
+  A --> CH
+```
+
+| आप क्या चाहते हैं | कहाँ है | कैसे उपयोग करें / प्रवेश करें |
+|---|---|---|
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| चैनल: टर्मिनल, Android, API/CLI | [`android/`](android/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| पुस्तक कैटलॉग | [`assets/`](assets/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| सत्यापन और प्रमाण | [`benchmarks/`](benchmarks/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| चैनल: टर्मिनल, Android, API/CLI | [`bridges/`](bridges/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| स्रोत कोड | [`cmd/`](cmd/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| अलग Docker कंटेनर | [`deploy/`](deploy/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| दस्तावेज़ (docs/) | [`docs/`](docs/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| उदाहरण | [`examples/`](examples/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| `go.mod` | [`go.mod`](go.mod) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| स्रोत कोड | [`internal/`](internal/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| USB ड्राइव या ISO | [`portable-os/`](portable-os/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+| USB ड्राइव या ISO | [`portable/`](portable/) | लिंक किया फ़ोल्डर या फ़ाइल खोलें और उसके README या गाइड का पालन करें। |
+
+### वास्तविक रूप, प्लेटफ़ॉर्म और संस्करण
+
+| रूप / प्लेटफ़ॉर्म | कहाँ है | ईमानदार टिप्पणी |
+|---|---|---|
+| Windows 10/11 (zip / PowerShell) | [Releases](https://github.com/iglm/chase/releases/latest) | लिंक किए releases पृष्ठ पर डाउनलोड और नोट्स देखें। |
+| Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | लिंक किए releases पृष्ठ पर डाउनलोड और नोट्स देखें। |
+| Linux / macOS (install.sh) | [scripts/](scripts/) | इस README के ऊपर के खंडों में चरण-दर-चरण विवरण है। |
+| USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | इस README के ऊपर के खंडों में चरण-दर-चरण विवरण है। |
+| v0.53 · v0.52 · v0.51 | [Releases](https://github.com/iglm/chase/releases) | लिंक किए releases पृष्ठ पर डाउनलोड और नोट्स देखें। |
+
+लेखक: **Lucas Mateo Tabares Franco** · लाइसेंस MIT · रिपॉज़िटरी: [`iglm/chase`](https://github.com/iglm/chase)

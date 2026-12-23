@@ -269,3 +269,63 @@ Chase 0.44은 모든 플랫폼용 설치 프로그램(release에 파일 21개)�
 MIT. 저자: **Lucas Mateo Tabares Franco**.
 
 - Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
+---
+
+<!-- m374-mapa-visual -->
+## 🗺️ 저장소 비주얼 맵
+
+[![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
+
+이 맵은 저장소가 오늘 실제로 담고 있는 것만 요약합니다: 트리의 파일 2310개, 주 언어 Go, 라이선스 MIT. 위 배지는 손으로 쓴 숫자가 아니라 GitHub 동적 배지(마지막 커밋, 크기, 언어)이며, 저장소가 바뀌면 배지도 자동으로 바뀝니다.
+
+### 아키텍처와 흐름 한눈에 보기
+
+```mermaid
+flowchart LR
+  U["사용자"]
+  R["자연어 요청"]
+  T["로컬 도구 우선(0 토큰)"]
+  M["Markdown 두뇌 메모리"]
+  AI["AI 모델, 필요할 때만"]
+  CH["채널: 터미널, Android, API/CLI"]
+  A["증거 있는 답변"]
+  U --> R
+  R --> T
+  T --> A
+  R --> M
+  M --> T
+  R --> AI
+  AI --> A
+  CH --> R
+  A --> CH
+```
+
+| 찾는 것 | 어디에 있는지 | 사용법/들어가는 법 |
+|---|---|---|
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 채널: 터미널, Android, API/CLI | [`android/`](android/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 도서 카탈로그 | [`assets/`](assets/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 검증과 증거 | [`benchmarks/`](benchmarks/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 채널: 터미널, Android, API/CLI | [`bridges/`](bridges/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 소스 코드 | [`cmd/`](cmd/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 격리된 Docker 컨테이너 | [`deploy/`](deploy/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 문서(docs/) | [`docs/`](docs/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 예제 | [`examples/`](examples/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| `go.mod` | [`go.mod`](go.mod) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| 소스 코드 | [`internal/`](internal/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| USB 드라이브 또는 ISO | [`portable-os/`](portable-os/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+| USB 드라이브 또는 ISO | [`portable/`](portable/) | 링크된 폴더나 파일을 열고 그 README나 가이드를 따르세요. |
+
+### 실제 형태, 플랫폼, 버전
+
+| 형태/플랫폼 | 어디에 있는지 | 솔직한 메모 |
+|---|---|---|
+| Windows 10/11 (zip / PowerShell) | [Releases](https://github.com/iglm/chase/releases/latest) | 링크된 releases 페이지에서 다운로드와 노트를 확인하세요. |
+| Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | 링크된 releases 페이지에서 다운로드와 노트를 확인하세요. |
+| Linux / macOS (install.sh) | [scripts/](scripts/) | 이 README 위쪽 섹션에 단계별 설명이 있습니다. |
+| USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | 이 README 위쪽 섹션에 단계별 설명이 있습니다. |
+| v0.53 · v0.52 · v0.51 | [Releases](https://github.com/iglm/chase/releases) | 링크된 releases 페이지에서 다운로드와 노트를 확인하세요. |
+
+저자: **Lucas Mateo Tabares Franco** · 라이선스 MIT · 저장소: [`iglm/chase`](https://github.com/iglm/chase)

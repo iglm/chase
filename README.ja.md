@@ -269,3 +269,63 @@ Chase 0.44 は全プラットフォーム向けインストーラー（release �
 MIT。作者：**Lucas Mateo Tabares Franco**。
 
 - Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
+---
+
+<!-- m374-mapa-visual -->
+## 🗺️ リポジトリのビジュアルマップ
+
+[![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
+
+このマップは、リポジトリが今日実際に含むものだけをまとめます：ツリー内の 2310 ファイル、主言語 Go、ライセンス MIT。上のバッジはGitHubの動的バッジ（最終コミット、サイズ、言語）で、手書きの数字ではありません。リポジトリが変わればバッジも自動で変わります。
+
+### アーキテクチャと流れの概要
+
+```mermaid
+flowchart LR
+  U["ユーザー"]
+  R["自然言語のリクエスト"]
+  T["ローカルツール優先（0トークン）"]
+  M["Markdownの脳メモリ"]
+  AI["AIモデル、必要なときだけ"]
+  CH["チャネル：ターミナル、Android、API/CLI"]
+  A["証拠付きの回答"]
+  U --> R
+  R --> T
+  T --> A
+  R --> M
+  M --> T
+  R --> AI
+  AI --> A
+  CH --> R
+  A --> CH
+```
+
+| 探しているもの | どこにあるか | 使い方／入り方 |
+|---|---|---|
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| チャネル：ターミナル、Android、API/CLI | [`android/`](android/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| 書籍カタログ | [`assets/`](assets/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| 検証と証拠 | [`benchmarks/`](benchmarks/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| チャネル：ターミナル、Android、API/CLI | [`bridges/`](bridges/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| ソースコード | [`cmd/`](cmd/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| 分離されたDockerコンテナ | [`deploy/`](deploy/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| ドキュメント（docs/） | [`docs/`](docs/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| 例 | [`examples/`](examples/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| `go.mod` | [`go.mod`](go.mod) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| ソースコード | [`internal/`](internal/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| USBメモリまたはISO | [`portable-os/`](portable-os/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+| USBメモリまたはISO | [`portable/`](portable/) | リンク先のフォルダやファイルを開き、そのREADMEやガイドに従ってください。 |
+
+### 実際の形態・プラットフォーム・バージョン
+
+| 形態／プラットフォーム | どこにあるか | 正直な注記 |
+|---|---|---|
+| Windows 10/11 (zip / PowerShell) | [Releases](https://github.com/iglm/chase/releases/latest) | リンク先のreleasesページでダウンロードと注記を確認してください。 |
+| Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | リンク先のreleasesページでダウンロードと注記を確認してください。 |
+| Linux / macOS (install.sh) | [scripts/](scripts/) | このREADMEの上のセクションに手順の詳細があります。 |
+| USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | このREADMEの上のセクションに手順の詳細があります。 |
+| v0.53 · v0.52 · v0.51 | [Releases](https://github.com/iglm/chase/releases) | リンク先のreleasesページでダウンロードと注記を確認してください。 |
+
+著者：**Lucas Mateo Tabares Franco** · ライセンス MIT · リポジトリ：[`iglm/chase`](https://github.com/iglm/chase)

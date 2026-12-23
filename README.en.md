@@ -305,3 +305,63 @@ Chase 0.47 published with installers for every platform (21 files in the [releas
 MIT. Author: **Lucas Mateo Tabares Franco**.
 
 - Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
+---
+
+<!-- m374-mapa-visual -->
+## 🗺️ Visual map of the repository
+
+[![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
+
+This map summarises only what the repository really contains today: 2310 files in the tree, main language Go and MIT licence. The badges above are dynamic GitHub badges (last commit, size and language), not hand-written figures; if the repo changes, the badge changes by itself.
+
+### Architecture and flow at a glance
+
+```mermaid
+flowchart LR
+  U["User"]
+  R["Natural-language request"]
+  T["Local tools first (0 tokens)"]
+  M["Markdown cerebro memory"]
+  AI["AI model, only when needed"]
+  CH["Channels: terminal, Android, API/CLI"]
+  A["Answer with evidence"]
+  U --> R
+  R --> T
+  T --> A
+  R --> M
+  M --> T
+  R --> AI
+  AI --> A
+  CH --> R
+  A --> CH
+```
+
+| What you want | Where it is | How to use it / get in |
+|---|---|---|
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Open the linked folder or file and follow its own README or guide. |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Open the linked folder or file and follow its own README or guide. |
+| Channels: terminal, Android, API/CLI | [`android/`](android/) | Open the linked folder or file and follow its own README or guide. |
+| Book catalog | [`assets/`](assets/) | Open the linked folder or file and follow its own README or guide. |
+| Verification and evidence | [`benchmarks/`](benchmarks/) | Open the linked folder or file and follow its own README or guide. |
+| Channels: terminal, Android, API/CLI | [`bridges/`](bridges/) | Open the linked folder or file and follow its own README or guide. |
+| Source code | [`cmd/`](cmd/) | Open the linked folder or file and follow its own README or guide. |
+| Isolated Docker container | [`deploy/`](deploy/) | Open the linked folder or file and follow its own README or guide. |
+| Documentation (docs/) | [`docs/`](docs/) | Open the linked folder or file and follow its own README or guide. |
+| Examples | [`examples/`](examples/) | Open the linked folder or file and follow its own README or guide. |
+| `go.mod` | [`go.mod`](go.mod) | Open the linked folder or file and follow its own README or guide. |
+| Source code | [`internal/`](internal/) | Open the linked folder or file and follow its own README or guide. |
+| USB drive or burned ISO | [`portable-os/`](portable-os/) | Open the linked folder or file and follow its own README or guide. |
+| USB drive or burned ISO | [`portable/`](portable/) | Open the linked folder or file and follow its own README or guide. |
+
+### Real forms, platforms and versions
+
+| Form / platform | Where it is | Honest note |
+|---|---|---|
+| Windows 10/11 (zip / PowerShell) | [Releases](https://github.com/iglm/chase/releases/latest) | Download and notes on the linked releases page. |
+| Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | Download and notes on the linked releases page. |
+| Linux / macOS (install.sh) | [scripts/](scripts/) | Step-by-step detail in the sections above in this README. |
+| USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | Step-by-step detail in the sections above in this README. |
+| v0.53 · v0.52 · v0.51 | [Releases](https://github.com/iglm/chase/releases) | Download and notes on the linked releases page. |
+
+Author: **Lucas Mateo Tabares Franco** · MIT licence · Repository: [`iglm/chase`](https://github.com/iglm/chase)

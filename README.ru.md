@@ -269,3 +269,63 @@ Chase 0.44 опубликован с установщиками для всех 
 MIT. Автор: **Lucas Mateo Tabares Franco**.
 
 - Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
+---
+
+<!-- m374-mapa-visual -->
+## 🗺️ Визуальная карта репозитория
+
+[![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
+
+Эта карта суммирует только то, что репозиторий действительно содержит сегодня: 2310 файлов в дереве, основной язык Go и лицензию MIT. Значки выше — динамические значки GitHub (последний коммит, размер и язык), а не цифры, написанные вручную; если репозиторий изменится, значок изменится сам.
+
+### Архитектура и поток одним взглядом
+
+```mermaid
+flowchart LR
+  U["Пользователь"]
+  R["Запрос на естественном языке"]
+  T["Сначала локальные инструменты (0 токенов)"]
+  M["Память-мозг в Markdown"]
+  AI["Модель ИИ, только когда нужно"]
+  CH["Каналы: терминал, Android, API/CLI"]
+  A["Ответ с доказательствами"]
+  U --> R
+  R --> T
+  T --> A
+  R --> M
+  M --> T
+  R --> AI
+  AI --> A
+  CH --> R
+  A --> CH
+```
+
+| Что вы ищете | Где это | Как пользоваться / войти |
+|---|---|---|
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Каналы: терминал, Android, API/CLI | [`android/`](android/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Каталог книг | [`assets/`](assets/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Проверка и доказательства | [`benchmarks/`](benchmarks/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Каналы: терминал, Android, API/CLI | [`bridges/`](bridges/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Исходный код | [`cmd/`](cmd/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Изолированный контейнер Docker | [`deploy/`](deploy/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Документация (docs/) | [`docs/`](docs/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Примеры | [`examples/`](examples/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| `go.mod` | [`go.mod`](go.mod) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| Исходный код | [`internal/`](internal/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| USB-накопитель или ISO | [`portable-os/`](portable-os/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+| USB-накопитель или ISO | [`portable/`](portable/) | Откройте связанную папку или файл и следуйте его README или руководству. |
+
+### Реальные формы, платформы и версии
+
+| Форма / платформа | Где это | Честная заметка |
+|---|---|---|
+| Windows 10/11 (zip / PowerShell) | [Releases](https://github.com/iglm/chase/releases/latest) | Загрузка и заметки — на связанной странице releases. |
+| Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | Загрузка и заметки — на связанной странице releases. |
+| Linux / macOS (install.sh) | [scripts/](scripts/) | Пошаговые подробности — в разделах выше этого README. |
+| USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | Пошаговые подробности — в разделах выше этого README. |
+| v0.53 · v0.52 · v0.51 | [Releases](https://github.com/iglm/chase/releases) | Загрузка и заметки — на связанной странице releases. |
+
+Автор: **Lucas Mateo Tabares Franco** · Лицензия MIT · Репозиторий: [`iglm/chase`](https://github.com/iglm/chase)

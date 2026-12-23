@@ -269,3 +269,63 @@ Chase 0.44 已发布，提供适用于所有平台的安装程序（release 中�
 MIT。作者：**Lucas Mateo Tabares Franco**。
 
 - Safe GemBridge pairing (0.53): `chase pair connect <url>` approves in your GemBridge, read-only by default, no copied tokens; `pause`/`revoke` cut locally. See [docs/version-0.53.en.md](docs/version-0.53.en.md).
+
+---
+
+<!-- m374-mapa-visual -->
+## 🗺️ 仓库可视化地图
+
+[![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
+
+这张地图只总结仓库今天真实包含的内容：树中 2310 个文件、主要语言 Go、许可证 MIT。上方徽章是 GitHub 动态徽章（最后提交、大小和语言），不是手写数字；仓库变化时徽章会自动变化。
+
+### 架构与流程一览
+
+```mermaid
+flowchart LR
+  U["用户"]
+  R["自然语言请求"]
+  T["本地工具优先（0 token）"]
+  M["Markdown 大脑记忆"]
+  AI["AI 模型，仅在需要时"]
+  CH["渠道：终端、Android、API/CLI"]
+  A["带证据的回答"]
+  U --> R
+  R --> T
+  T --> A
+  R --> M
+  M --> T
+  R --> AI
+  AI --> A
+  CH --> R
+  A --> CH
+```
+
+| 你想找什么 | 在哪里 | 如何使用／进入 |
+|---|---|---|
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 渠道：终端、Android、API/CLI | [`android/`](android/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 图书目录 | [`assets/`](assets/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 验证与证据 | [`benchmarks/`](benchmarks/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 渠道：终端、Android、API/CLI | [`bridges/`](bridges/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 源代码 | [`cmd/`](cmd/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 隔离的 Docker 容器 | [`deploy/`](deploy/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 文档（docs/） | [`docs/`](docs/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 示例 | [`examples/`](examples/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| `go.mod` | [`go.mod`](go.mod) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| 源代码 | [`internal/`](internal/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| U 盘或刻录的 ISO | [`portable-os/`](portable-os/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+| U 盘或刻录的 ISO | [`portable/`](portable/) | 打开链接的文件夹或文件，并按其 README 或指南操作。 |
+
+### 真实的形态、平台与版本
+
+| 形态／平台 | 在哪里 | 诚实说明 |
+|---|---|---|
+| Windows 10/11 (zip / PowerShell) | [Releases](https://github.com/iglm/chase/releases/latest) | 在链接的 releases 页面下载并查看说明。 |
+| Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | 在链接的 releases 页面下载并查看说明。 |
+| Linux / macOS (install.sh) | [scripts/](scripts/) | 本 README 上方章节有逐步详情。 |
+| USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | 本 README 上方章节有逐步详情。 |
+| v0.53 · v0.52 · v0.51 | [Releases](https://github.com/iglm/chase/releases) | 在链接的 releases 页面下载并查看说明。 |
+
+作者：**Lucas Mateo Tabares Franco** · 许可证 MIT · 仓库：[`iglm/chase`](https://github.com/iglm/chase)
