@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.56] - 2026-12-23
+
+- Improvements requested by Lucas and starred-repository harvest P0/P1 in pure Go: editable memory, undo, offline mode, local voice, templates, package sync, reminders, peso cost, kid/adult modes, full export (`chase mejoras`), contextpack, memoryledger, costrouter, webladder, WASM plugins with wazero sandbox and cosechap1 with safe goroutines.
+
 ## [0.54] - 2026-12-23
 
 - Defensive security harvested from Decepticon (Apache-2.0, BitterSecurity/Decepticon; forked and starred by Lucas's order, patterns inverted to defense, no offensive capability): `internal/seguridad` gains an approved plan with scope (`Plan.Validar`: goal, allowlisted folders, allowed actions, approver and expiry; rejects unapproved or expired plans, unapproved actions and out-of-scope paths, including `../` escapes and symlinks leaving the scope) and a SHA-256 hash-chained audit (`AuditoriaCadena`: tampering with an entry breaks the chain and is detected on verification). Read-only, 0-token surface: `chase seguridad plan <plan.json> <action> [path]` and `chase seguridad auditoria <auditoria.json>` (alias `security`). Existing secret redaction and simple audit stay intact. Notes: [docs/version-0.54.en.md](docs/version-0.54.en.md).
