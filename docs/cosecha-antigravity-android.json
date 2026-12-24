@@ -1,0 +1,19 @@
+{
+  "mision": "M-407",
+  "fecha": "2026-12-24",
+  "fuente": "https://github.com/Yhoanes/antigravity-android",
+  "licencia_fuente": "mixta restrictiva BY-NC sobre Apache 2.0 (NOASSERTION); solo conceptos, cero codigo copiado",
+  "puertas": {
+    "interfaz_sin_navegador_en_reposo": true,
+    "binario_nativo_por_arquitectura": true,
+    "complementos_bajo_demanda_firmados": true,
+    "controladores_solo_hardware_presente": true,
+    "telemetria_ram_latencia_visible": true,
+    "actualizacion_con_reversion": true,
+    "secretos_fuera_de_respaldos": true,
+    "voz_opcional_apagada_en_reposo": true,
+    "subagentes_con_limites_y_verificador": true,
+    "energia_solo_con_trabajo": true
+  },
+  "rechazado": ["ingenieria_inversa_precargada", "parches_binarios_terceros", "privilegios_por_defecto", "modelos_sin_evidencia", "codigo_no_comercial", "catalogos_sin_firma"]
+}
