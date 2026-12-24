@@ -126,10 +126,47 @@ func TestScriptsAutorizadosEnAlcance(t *testing.T) {
 			t.Fatalf("comando peligroso debe frenarse: %s", comando)
 		}
 	}
-	// Script Go aprobado dentro del alcance.
+	// Script Go aprobado dentro del alcance. Plazo amplio: compilar
+	// con GOCACHE frío bajo la suite completa en equipos de 1-2
+	// núcleos supera los 30 s por defecto (falso rojo M-393); lo que
+	// se prueba es la autorización y el alcance, no la velocidad.
+	lim.PlazoPaso = 3 * time.Minute
 	salida, err = EjecutarScript(context.Background(), Script{Tipo: "go", AlcanceDir: dir, Aprobado: true,
 		Codigo: "package main\nimport \"fmt\"\nfunc main(){ fmt.Println(\"script go autorizado\") }\n"}, lim)
 	if err != nil || !strings.Contains(salida, "script go autorizado") {
 		t.Fatalf("script Go aprobado debe correr: %q %v", salida, err)
+	}
+}
+
+// C5+A4 (auditoría Gemini 2026-12-23, M-393): un enlace simbólico
+// dentro del alcance que apunta fuera no se puede leer, una bandera
+// con ruta embebida se frena, y la salida se acota durante la
+// ejecución, no después de cargarla entera en RAM.
+func TestShellEscapeSymlinkBanderaYSalidaAcotada(t *testing.T) {
+	dir := t.TempDir()
+	fuera := t.TempDir()
+	if err := os.WriteFile(filepath.Join(fuera, "secreto.txt"), []byte("fuera\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(fuera, "secreto.txt"), filepath.Join(dir, "enlace.txt")); err != nil {
+		t.Skipf("sin enlaces simbólicos en este equipo: %v", err)
+	}
+	lim := LimitesPorDefecto()
+	for _, comando := range []string{
+		"cat enlace.txt",
+		"wc --files0-from=" + filepath.Join(fuera, "secreto.txt"),
+		"cat -",
+	} {
+		if salida, err := EjecutarScript(context.Background(), Script{Tipo: "shell", Comando: comando, AlcanceDir: dir, Aprobado: true}, lim); err == nil {
+			t.Fatalf("escape debe frenarse: %s -> %q", comando, salida)
+		}
+	}
+	// limitedBuffer descarta el exceso al vuelo y lo declara.
+	b := nuevoLimitedBuffer(10)
+	if n, err := b.Write([]byte(strings.Repeat("x", 100000))); err != nil || n != 100000 {
+		t.Fatalf("Write debe aceptar y descartar el exceso: n=%d err=%v", n, err)
+	}
+	if len(b.String()) > 200 || !strings.Contains(b.String(), "recortada") {
+		t.Fatalf("salida no acotada o sin declarar recorte: %d bytes", len(b.String()))
 	}
 }

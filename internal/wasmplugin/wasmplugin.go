@@ -28,9 +28,16 @@ func Ejecutar(ctx context.Context, wasm []byte, funcion string, limite time.Dura
 	}
 	canal := make(chan resultado, 1)
 	go func() {
+		// A3 (auditoría Gemini 2026-12-23): sin
+		// WithCloseOnContextDone(true) un plugin en bucle infinito
+		// agotaba el timeout del select pero su goroutine seguía
+		// quemando un núcleo para siempre; con la opción, wazero
+		// interrumpe la ejecución al cancelarse el contexto. El
+		// cierre usa Background porque ctx ya puede estar vencido.
 		runtime := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-			WithMemoryLimitPages(256)) // 16 MiB máximo
-		defer runtime.Close(ctx)
+			WithMemoryLimitPages(256). // 16 MiB máximo
+			WithCloseOnContextDone(true))
+		defer func() { _ = runtime.Close(context.Background()) }()
 		modulo, err := runtime.Instantiate(ctx, wasm)
 		if err != nil {
 			canal <- resultado{0, fmt.Errorf("plugin rechazado: %w", err)}

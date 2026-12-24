@@ -17,6 +17,7 @@
 package agentico
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -27,6 +28,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/iglm/chase/internal/seguridad"
 )
 
 // Paso es una unidad del plan propuesto por el modelo.
@@ -451,6 +454,47 @@ func EjecutarScript(ctx context.Context, s Script, lim Limites) (string, error) 
 	}
 }
 
+// limitedBuffer acota la salida de un subproceso DURANTE la
+// ejecución (A4 de la auditoría Gemini 2026-12-23): antes se leía
+// todo con cmd.Output() y se recortaba después, así que un script
+// que imprimiera cientos de megabytes tumbaba el proceso por RAM
+// antes de vencer el plazo. Aquí el exceso se descarta al vuelo
+// (se declara el recorte) y la memoria queda acotada por el límite.
+type limitedBuffer struct {
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func nuevoLimitedBuffer(maxSalida int) *limitedBuffer {
+	limit := maxSalida * 4 // runas UTF-8 de hasta 4 bytes
+	if maxSalida > 1<<18 || limit <= 0 {
+		limit = 1 << 20 // techo duro de 1 MiB por flujo
+	}
+	return &limitedBuffer{limit: limit}
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	rem := b.limit - b.buf.Len()
+	if rem <= 0 {
+		b.truncated = true
+		return len(p), nil
+	}
+	if len(p) > rem {
+		_, _ = b.buf.Write(p[:rem])
+		b.truncated = true
+		return len(p), nil
+	}
+	return b.buf.Write(p)
+}
+
+func (b *limitedBuffer) String() string {
+	if b.truncated {
+		return b.buf.String() + "…[salida recortada por límite declarado]"
+	}
+	return b.buf.String()
+}
+
 func ejecutarShell(ctx context.Context, comando, alcance string, lim Limites) (string, error) {
 	if strings.ContainsAny(comando, ";|&><$`\\\n") || strings.Contains(comando, "$(") {
 		return "", fmt.Errorf("comando frenado: trae metacaracteres de shell y aquí nunca corre shell libre; un solo comando de la lista blanca por vez")
@@ -464,26 +508,40 @@ func ejecutarShell(ctx context.Context, comando, alcance string, lim Limites) (s
 	}
 	for _, arg := range campos[1:] {
 		if strings.HasPrefix(arg, "-") {
+			// C5 (auditoría Gemini 2026-12-23): una bandera con ruta
+			// embebida (--files0-from=/ruta/externa) no se salta la
+			// validación: solo pasan banderas simples sin «=», sin
+			// «/» y sin «..», y «-» a secas (stdin) queda frenado.
+			if arg == "-" || strings.Contains(arg, "=") || strings.Contains(arg, "/") || strings.Contains(arg, "..") {
+				return "", fmt.Errorf("bandera %q con ruta o valor compuesto no permitida en shell de lista blanca; nombra la ruta como argumento separado dentro del alcance", arg)
+			}
 			continue
 		}
-		// Toda ruta nombrada debe quedar dentro del alcance.
+		// Toda ruta nombrada debe quedar dentro del alcance,
+		// resolviendo enlaces simbólicos (C5): un enlace dentro de
+		// la carpeta autorizada que apunte fuera no abre la puerta.
 		ruta := arg
 		if !filepath.IsAbs(ruta) {
 			ruta = filepath.Join(alcance, ruta)
 		}
-		ruta = filepath.Clean(ruta)
-		if ruta != alcance && !strings.HasPrefix(ruta, alcance+string(filepath.Separator)) {
+		if !seguridad.RutaEnAlcance(ruta, []string{alcance}) {
 			return "", fmt.Errorf("ruta %q fuera de la carpeta de alcance autorizada; el script no sale de su corral", arg)
 		}
 	}
 	cmd := exec.CommandContext(ctx, campos[0], campos[1:]...)
 	cmd.Dir = alcance
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + alcance}
-	salida, err := cmd.Output()
-	if err != nil {
+	out := nuevoLimitedBuffer(lim.MaxSalida)
+	errBuf := nuevoLimitedBuffer(lim.MaxSalida)
+	cmd.Stdout = out
+	cmd.Stderr = errBuf
+	if err := cmd.Run(); err != nil {
+		if detalle := strings.TrimSpace(errBuf.String()); detalle != "" {
+			return "", fmt.Errorf("el comando autorizado falló: %w: %s", err, recortar(detalle, 2000))
+		}
 		return "", fmt.Errorf("el comando autorizado falló: %w", err)
 	}
-	return recortar(string(salida), lim.MaxSalida), nil
+	return recortar(out.String(), lim.MaxSalida), nil
 }
 
 func ejecutarGo(ctx context.Context, codigo, alcance string, lim Limites) (string, error) {
@@ -506,14 +564,17 @@ func ejecutarGo(ctx context.Context, codigo, alcance string, lim Limites) (strin
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + alcance,
 		"GOCACHE=" + filepath.Join(dir, ".gocache"), "GOFLAGS=-mod=mod", "GOPROXY=off"}
-	salida, err := cmd.Output()
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok && len(ee.Stderr) > 0 {
-			return "", fmt.Errorf("el script Go aprobado falló: %s", recortar(string(ee.Stderr), 2000))
+	out := nuevoLimitedBuffer(lim.MaxSalida)
+	errBuf := nuevoLimitedBuffer(lim.MaxSalida)
+	cmd.Stdout = out
+	cmd.Stderr = errBuf
+	if err := cmd.Run(); err != nil {
+		if detalle := strings.TrimSpace(errBuf.String()); detalle != "" {
+			return "", fmt.Errorf("el script Go aprobado falló: %s", recortar(detalle, 2000))
 		}
 		return "", fmt.Errorf("el script Go aprobado falló: %w", err)
 	}
-	return recortar(string(salida), lim.MaxSalida), nil
+	return recortar(out.String(), lim.MaxSalida), nil
 }
 
 // Descripcion explica la capa en español para chat y doctor.

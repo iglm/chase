@@ -437,10 +437,12 @@ func ConsultarHF(ctx context.Context, cliente *http.Client, base, repo, archivo 
 	sort.Slice(m.Archivos, func(i, j int) bool { return m.Archivos[i].Bytes < m.Archivos[j].Bytes })
 	if archivo != "" {
 		for i := range m.Archivos {
-			if m.Archivos[i].Nombre == archivo {
+			// M2: comparación insensible a mayúsculas y URL con el
+			// nombre canónico publicado, no con el tecleado.
+			if strings.EqualFold(m.Archivos[i].Nombre, archivo) {
 				esc := m.Archivos[i]
 				m.Escogido = &esc
-				m.URLDescarga = base + "/" + repo + "/resolve/main/" + archivo
+				m.URLDescarga = base + "/" + repo + "/resolve/main/" + esc.Nombre
 				return m, nil
 			}
 		}

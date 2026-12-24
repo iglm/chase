@@ -64,3 +64,18 @@ func TestFuentesModeloEnChat(t *testing.T) {
 		t.Fatal("el estado para Desktop/ChaseOS debe traer el automático")
 	}
 }
+
+// M2 (auditoría Gemini 2026-12-23, M-393): el repo y el archivo
+// GGUF conservan sus mayúsculas tal como los escribió el usuario.
+func TestHuggingFaceReConservaMayusculas(t *testing.T) {
+	m := huggingFaceRe.FindStringSubmatch("descarga de Hugging Face Qwen/Qwen2.5-0.5B-Instruct-GGUF Qwen2.5-0.5B-Instruct-Q4_K_M.GGUF")
+	if m == nil {
+		t.Fatal("debe reconocer la frase de Hugging Face")
+	}
+	if m[1] != "Qwen/Qwen2.5-0.5B-Instruct-GGUF" {
+		t.Fatalf("repo perdió mayúsculas: %q", m[1])
+	}
+	if m[2] != "Qwen2.5-0.5B-Instruct-Q4_K_M.GGUF" {
+		t.Fatalf("archivo perdió mayúsculas: %q", m[2])
+	}
+}

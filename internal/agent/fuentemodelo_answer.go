@@ -28,7 +28,7 @@ var (
 	automaticoRe     = regexp.MustCompile(`^(modelo automatico|fuente automatica|escoge tu el modelo|decide tu el modelo|que modelo me recomiendas segun mi equipo|/modelo automatico)$`)
 	runtimeRe        = regexp.MustCompile(`^(runtime local|motores locales|que motor (local )?(tengo|hay)|ollama o llama|/runtime)$`)
 	capaAgenticaRe   = regexp.MustCompile(`^(capa agentica|modelo sin herramientas|modelo sin tool|como trabajas con un modelo (local|pelado|sin herramientas)|/agentico)$`)
-	huggingFaceRe    = regexp.MustCompile(`(?:hugging ?face|hf)\s+([A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*)(?:\s+(\S+\.gguf))?`)
+	huggingFaceRe    = regexp.MustCompile(`(?i)(?:hugging ?face|hf)\s+([A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*)(?:\s+(\S+\.gguf))?`)
 	usaOllamaRe      = regexp.MustCompile(`^(usa|usar|pon|conecta|conectate a|quiero usar) ollama$`)
 	planAgenticoPref = "plan agentico:"
 )
@@ -61,7 +61,11 @@ func (a *Agent) fuenteModeloAnswer(trim, low string) (Reply, bool) {
 	if usaOllamaRe.MatchString(limpio) {
 		return det(a.usarMotorLocal("ollama"))
 	}
-	if m := huggingFaceRe.FindStringSubmatch(low); m != nil &&
+	// M2 (auditoría Gemini 2026-12-23): la regex corre sobre el
+	// texto original (trim), no sobre minúsculas (low), para no
+	// perder las mayúsculas del repo ni del archivo .gguf; el
+	// (?i) mantiene insensible la palabra clave.
+	if m := huggingFaceRe.FindStringSubmatch(trim); m != nil &&
 		(strings.Contains(low, "descarga") || strings.Contains(low, "baja") ||
 			strings.Contains(low, "usa") || strings.Contains(low, "modelo") ||
 			strings.Contains(low, "licencia") || strings.Contains(low, "que archivos")) {

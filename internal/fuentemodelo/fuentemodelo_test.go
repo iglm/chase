@@ -164,3 +164,27 @@ func TestResumenDoctor(t *testing.T) {
 		t.Fatal("doctor debe reflejar la capa agéntica")
 	}
 }
+
+// M2 (auditoría Gemini 2026-12-23, M-393): pedir el GGUF en
+// minúsculas encuentra el archivo publicado con mayúsculas y la
+// URL de descarga usa el nombre canónico.
+func TestConsultarHFIgnoraMayusculasDelArchivo(t *testing.T) {
+	t.Setenv("HF_TOKEN", "")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/models/Dueno/Modelo-GGUF", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"id":"Dueno/Modelo-GGUF","private":false,"gated":false,"cardData":{"license":"apache-2.0"},"siblings":[{"rfilename":"Modelo-Q4_K_M.GGUF","size":123}]}`)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	m, err := ConsultarHF(context.Background(), srv.Client(), srv.URL, "Dueno/Modelo-GGUF", "modelo-q4_k_m.gguf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Escogido == nil || m.Escogido.Nombre != "Modelo-Q4_K_M.GGUF" {
+		t.Fatalf("escogido incorrecto: %+v", m.Escogido)
+	}
+	if !strings.HasSuffix(m.URLDescarga, "/resolve/main/Modelo-Q4_K_M.GGUF") {
+		t.Fatalf("URL sin nombre canónico: %s", m.URLDescarga)
+	}
+}
