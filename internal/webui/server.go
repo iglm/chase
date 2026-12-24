@@ -15,6 +15,12 @@ import (
 
 const DefaultListenAddr = "127.0.0.1:8080"
 
+// MaxFormBytes acota el cuerpo de cualquier POST del panel
+// (M-398): el comparador admite dos textos de 8 MiB, así que el
+// techo es 20 MiB con el sobre del formulario; más que eso no se
+// carga en RAM, se rechaza con 413.
+const MaxFormBytes = 20 << 20
+
 // Config inyecta los servicios existentes; todo es opcional y
 // degrada honesto (sin fingir datos) si falta una pieza.
 type Config struct {
@@ -127,28 +133,30 @@ func (s *Server) Handler() http.Handler {
 	return loopbackOnly(mux)
 }
 
-// loopbackOnly rechaza Host no-loopback (DNS rebinding) y
-// llamadores que no vengan del propio equipo.
+// parseForm acota y parsea el formulario declarando el error:
+// cuerpo demasiado grande es 413, formulario roto es 400. Antes
+// varios handlers ignoraban el error de ParseForm y seguían con
+// valores vacíos o truncados en silencio.
+func parseForm(w http.ResponseWriter, r *http.Request) bool {
+	if err := r.ParseForm(); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			http.Error(w, "formulario demasiado grande (tope 20 MiB)", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "formulario inválido", http.StatusBadRequest)
+		}
+		return false
+	}
+	return true
+}
+
+// loopbackOnly es el guard anti-CSRF del panel (B2, M-398):
+// Host y remoto loopback (anti DNS-rebinding), Origin/Sec-Fetch
+// de navegador solo locales en métodos que cambian estado —una
+// página ajena abierta en el navegador ya no puede hacer POST a
+// /profile, /chat o /maintenance— y cuerpo acotado a MaxFormBytes.
 func loopbackOnly(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := r.Host
-		if h, _, err := net.SplitHostPort(host); err == nil {
-			host = h
-		}
-		if host != "localhost" {
-			if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-				http.Error(w, "solo loopback", http.StatusForbidden)
-				return
-			}
-		}
-		if ra, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && ra != "" {
-			if ip := net.ParseIP(ra); ip != nil && !ip.IsLoopback() {
-				http.Error(w, "solo loopback", http.StatusForbidden)
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
+	return httpx.LoopbackCSRFGuard(MaxFormBytes, next)
 }
 
 func (s *Server) ListenAndServe() error {
@@ -215,8 +223,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "formulario inválido", http.StatusBadRequest)
+	if !parseForm(w, r) {
 		return
 	}
 	prof := strings.ToLower(strings.TrimSpace(r.FormValue("profile")))
@@ -340,7 +347,9 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "método no permitido", http.StatusMethodNotAllowed)
 		return
 	}
-	_ = r.ParseForm()
+	if !parseForm(w, r) {
+		return
+	}
 	msg := strings.TrimSpace(r.FormValue("msg"))
 	if prof := strings.ToLower(strings.TrimSpace(r.FormValue("profile"))); PerfilValido(prof) {
 		_ = s.cfg.SetProfile(prof)
@@ -363,7 +372,9 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDiffView(w http.ResponseWriter, r *http.Request) {
 	form := `<form method="post" action="/diff"><textarea name="base_text" rows="6" placeholder="Pega la versión anterior…"></textarea><textarea name="target_text" rows="6" placeholder="Pega la versión nueva…"></textarea><button class="btn" type="submit">Comparar textos</button></form><form method="get" action="/diff"><input name="base" placeholder="Ruta documento A"><input name="target" placeholder="Ruta documento B"><button class="btn" type="submit">Comparar archivos</button></form><p>Determinista, 0 tokens, lectura acotada a 8 MiB: cambios de línea y contradicciones de clave.</p>`
 	if r.Method == http.MethodPost {
-		_ = r.ParseForm()
+		if !parseForm(w, r) {
+			return
+		}
 		a, b := r.FormValue("base_text"), r.FormValue("target_text")
 		if strings.TrimSpace(a) == "" && strings.TrimSpace(b) == "" {
 			s.renderView(w, "📄 Comparar documentos", form, "Pega al menos un texto para comparar.")
@@ -412,7 +423,9 @@ func (s *Server) handleMaintenance(w http.ResponseWriter, r *http.Request) {
 		out += "\n" + usage
 	}
 	if r.Method == http.MethodPost {
-		_ = r.ParseForm()
+		if !parseForm(w, r) {
+			return
+		}
 		if r.FormValue("mode") == "dry" {
 			out += "\nSimulación: no se borró nada. La poda real solo quita aprobaciones terminales viejas."
 		} else if s.cfg.Maintenance != nil {
@@ -438,7 +451,9 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 // motor). Guarda el perfil elegido; nunca bloquea proveedores.
 func (s *Server) handleOnboarding(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
-		_ = r.ParseForm()
+		if !parseForm(w, r) {
+			return
+		}
 		prof := strings.ToLower(strings.TrimSpace(r.FormValue("profile")))
 		if !PerfilValido(prof) {
 			prof = "auto"

@@ -87,3 +87,22 @@ func TestRelativePathsBecomeAbsolute(t *testing.T) {
 		t.Fatalf("StartEngine debio reportar ruta absoluta faltante, dio: %v", err)
 	}
 }
+
+// B4 (M-398): el motor externo no hereda secretos del entorno.
+func TestEntornoMotorListaBlanca(t *testing.T) {
+	t.Setenv("OPENROUTER_API_KEY", "secreto-que-no-viaja")
+	t.Setenv("CHASE_AGENT_API_TOKEN", "otro-secreto")
+	t.Setenv("CUDA_VISIBLE_DEVICES", "0")
+	env := entornoMotor("/opt/motor")
+	joined := strings.Join(env, "\n")
+	for _, prohibida := range []string{"OPENROUTER_API_KEY", "secreto-que-no-viaja", "CHASE_AGENT_API_TOKEN", "otro-secreto"} {
+		if strings.Contains(joined, prohibida) {
+			t.Fatalf("el entorno del motor filtró %q: %s", prohibida, joined)
+		}
+	}
+	for _, esperada := range []string{"CUDA_VISIBLE_DEVICES=0", "LD_LIBRARY_PATH=/opt/motor", "DYLD_LIBRARY_PATH=/opt/motor"} {
+		if !strings.Contains(joined, esperada) {
+			t.Fatalf("falta %q en el entorno del motor: %s", esperada, joined)
+		}
+	}
+}

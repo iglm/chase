@@ -136,3 +136,43 @@ func TestVistasProfundidadReal(t *testing.T) {
 		t.Fatalf("chat: %s", w.Body.String())
 	}
 }
+
+// B2 (M-398): POST cross-site desde el navegador (Origin ajeno o
+// Sec-Fetch-Site cross-site) no cambia el perfil ni entra al chat,
+// y un cuerpo sobre el techo se rechaza con 413 sin cargarlo.
+func TestPanelCSRFYCuerpoAcotado(t *testing.T) {
+	active := "fast"
+	srv, err := NewServer(Config{
+		GetProfile: func() (string, error) { return active, nil },
+		SetProfile: func(p string) error { active = p; return nil },
+		Chat:       func(context.Context, string) (string, error) { return "respuesta", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := srv.Handler()
+	post := func(path, body string, headers map[string]string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080"+path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.RemoteAddr = "127.0.0.1:40000"
+		for k, v := range headers {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := post("/profile", "profile=code", map[string]string{"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}); w.Code != http.StatusForbidden || active != "fast" {
+		t.Fatalf("CSRF cross-site debía frenarse: %d perfil=%q", w.Code, active)
+	}
+	if w := post("/chat", "msg=hola", map[string]string{"Sec-Fetch-Site": "same-site"}); w.Code != http.StatusForbidden {
+		t.Fatalf("chat same-site ajeno debía frenarse: %d", w.Code)
+	}
+	if w := post("/profile", "profile=code", map[string]string{"Origin": "http://127.0.0.1:8080", "Sec-Fetch-Site": "same-origin"}); w.Code != http.StatusSeeOther || active != "code" {
+		t.Fatalf("POST legítimo del propio panel: %d perfil=%q", w.Code, active)
+	}
+	grande := "msg=" + strings.Repeat("a", MaxFormBytes+1)
+	if w := post("/chat", grande, nil); w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("cuerpo gigante debía dar 413: %d", w.Code)
+	}
+}

@@ -520,9 +520,7 @@ func StartEngineContext(ctx context.Context, engineBin, modelFile string) (*Runn
 	cmd.Stdout = logBuf
 	cmd.Stderr = logBuf
 	cmd.Dir = filepath.Dir(engineBin)
-	cmd.Env = append(os.Environ(),
-		"LD_LIBRARY_PATH="+filepath.Dir(engineBin),
-		"DYLD_LIBRARY_PATH="+filepath.Dir(engineBin))
+	cmd.Env = entornoMotor(filepath.Dir(engineBin))
 	prepareEngineCmd(cmd)                                         // own process group: shutdown kills the tree
 	cmd.Cancel = func() error { killEngineTree(cmd); return nil } // cancelar = matar el grupo entero
 	if err := cmd.Start(); err != nil {
@@ -570,6 +568,31 @@ func StartEngineContext(ctx context.Context, engineBin, modelFile string) (*Runn
 		tail = tail[len(tail)-600:]
 	}
 	return nil, fmt.Errorf("el motor local no respondió a tiempo. Detalle: %s", strings.TrimSpace(tail))
+}
+
+// entornoMotor es la lista blanca de entorno para el binario
+// externo llama.cpp (B4, M-398): antes heredaba os.Environ()
+// entero, incluidas las claves API de nube del dueño, hacia un
+// proceso que no las necesita para nada. Solo pasan las variables
+// que un binario nativo necesita para arrancar (rutas, temporales,
+// GPU visible) y las librerías del propio motor; ningún secreto
+// de Chase ni del entorno del usuario viaja al subproceso.
+func entornoMotor(dirMotor string) []string {
+	permitidas := []string{
+		"PATH", "HOME", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL",
+		"SystemRoot", "WINDIR", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
+		"CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES",
+		"GGML_CUDA_NO_PINNED", "OMP_NUM_THREADS",
+	}
+	env := make([]string, 0, len(permitidas)+2)
+	for _, k := range permitidas {
+		if v, ok := os.LookupEnv(k); ok {
+			env = append(env, k+"="+v)
+		}
+	}
+	return append(env,
+		"LD_LIBRARY_PATH="+dirMotor,
+		"DYLD_LIBRARY_PATH="+dirMotor)
 }
 
 // MaybeStartFromEnv is the invisible autostart: when Chase is

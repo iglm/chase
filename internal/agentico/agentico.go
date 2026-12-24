@@ -562,8 +562,13 @@ func ejecutarGo(ctx context.Context, codigo, alcance string, lim Limites) (strin
 	}
 	cmd := exec.CommandContext(ctx, goBin, "run", "main.go")
 	cmd.Dir = dir
+	// GOTOOLCHAIN=local (B1, M-398): el script aprobado nunca
+	// dispara la descarga de otra versión de Go por la red; usa
+	// el compilador del equipo o falla declarado. La salida ya
+	// va acotada durante la ejecución (limitedBuffer, M-393).
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + alcance,
-		"GOCACHE=" + filepath.Join(dir, ".gocache"), "GOFLAGS=-mod=mod", "GOPROXY=off"}
+		"GOCACHE=" + filepath.Join(dir, ".gocache"), "GOFLAGS=-mod=mod", "GOPROXY=off",
+		"GOTOOLCHAIN=local", "GOWORK=off", "GOENV=off"}
 	out := nuevoLimitedBuffer(lim.MaxSalida)
 	errBuf := nuevoLimitedBuffer(lim.MaxSalida)
 	cmd.Stdout = out

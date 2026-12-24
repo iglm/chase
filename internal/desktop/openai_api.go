@@ -57,8 +57,12 @@ func (s *Server) agentAuthed(w http.ResponseWriter, r *http.Request) bool {
 			"sin CHASE_AGENT_API_TOKEN la API solo responde en loopback", "permission_error")
 		return false
 	}
-	got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-	if subtle.ConstantTimeCompare([]byte(got), []byte(s.AgentAPIToken)) != 1 {
+	// Bearer estricto (B4, M-398): sin el prefijo exacto
+	// "Bearer " no hay token válido, aunque el valor coincida;
+	// antes TrimPrefix dejaba pasar el token pelado.
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || got == "" || strings.ContainsAny(got, " \t") ||
+		subtle.ConstantTimeCompare([]byte(got), []byte(s.AgentAPIToken)) != 1 {
 		writeAPIError(w, http.StatusUnauthorized,
 			"token Bearer inválido o ausente", "authentication_error")
 		return false
@@ -253,7 +257,7 @@ func (s *Server) openAIChat(w http.ResponseWriter, r *http.Request) {
 	id := "chatcmpl-" + hex.EncodeToString(idBytes)
 	created := time.Now().Unix()
 	if req.Stream {
-		s.streamChat(w, id, created, model, rep.Text)
+		s.streamChat(r.Context(), w, id, created, model, rep.Text)
 		return
 	}
 	writeJSON(w, map[string]any{
@@ -275,7 +279,7 @@ func (s *Server) openAIChat(w http.ResponseWriter, r *http.Request) {
 // chunks) in the OpenAI chunk shape, ending with [DONE]. The
 // answer is computed whole first: Chase verifies before sending,
 // so streaming here is transport, not token-by-token generation.
-func (s *Server) streamChat(w http.ResponseWriter, id string, created int64, model, text string) {
+func (s *Server) streamChat(ctx context.Context, w http.ResponseWriter, id string, created int64, model, text string) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		writeAPIError(w, http.StatusInternalServerError, "streaming no soportado", "server_error")
@@ -283,23 +287,38 @@ func (s *Server) streamChat(w http.ResponseWriter, id string, created int64, mod
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	chunk := func(delta map[string]any, finish any) {
+	// Desconexión del cliente (B4, M-398): si el contexto muere o
+	// la escritura falla, el stream se corta ahí; antes se seguía
+	// escribiendo a un socket muerto hasta agotar el texto.
+	chunk := func(delta map[string]any, finish any) bool {
+		if ctx.Err() != nil {
+			return false
+		}
 		payload := map[string]any{
 			"id": id, "object": "chat.completion.chunk", "created": created, "model": model,
 			"choices": []map[string]any{{"index": 0, "delta": delta, "finish_reason": finish}},
 		}
 		b, _ := json.Marshal(payload)
-		fmt.Fprintf(w, "data: %s\n\n", b)
+		if _, err := fmt.Fprintf(w, "data: %s\n\n", b); err != nil {
+			return false
+		}
 		flusher.Flush()
+		return ctx.Err() == nil
 	}
-	chunk(map[string]any{"role": "assistant"}, nil)
+	if !chunk(map[string]any{"role": "assistant"}, nil) {
+		return
+	}
 	for _, word := range strings.SplitAfter(text, " ") {
-		if word != "" {
-			chunk(map[string]any{"content": word}, nil)
+		if word != "" && !chunk(map[string]any{"content": word}, nil) {
+			return
 		}
 	}
-	chunk(map[string]any{}, "stop")
-	fmt.Fprint(w, "data: [DONE]\n\n")
+	if !chunk(map[string]any{}, "stop") {
+		return
+	}
+	if _, err := fmt.Fprint(w, "data: [DONE]\n\n"); err != nil {
+		return
+	}
 	flusher.Flush()
 }
 
@@ -435,7 +454,9 @@ func StartAgentAPI(a *agent.Agent, token, addr string) (bool, error) {
 	agentAPIMu.Lock()
 	agentAPIServers[addr] = srv
 	agentAPIMu.Unlock()
+	serveDone := make(chan struct{})
 	go func() {
+		defer close(serveDone)
 		_ = srv.Serve(ln)
 		agentAPIMu.Lock()
 		if agentAPIServers[addr] == srv {
@@ -447,8 +468,23 @@ func StartAgentAPI(a *agent.Agent, token, addr string) (bool, error) {
 		if ProbeAgentAPI(addr, token) {
 			return false, nil
 		}
-		time.Sleep(100 * time.Millisecond)
+		select {
+		case <-serveDone:
+			return false, fmt.Errorf("la API se detuvo al arrancar en %s", addr)
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
+	// Fuga cerrada (B4, M-398): si el sondeo nunca da por buena la
+	// API, el listener y su goroutine no quedan huérfanos ocupando
+	// el puerto; se cierra y se desregistra antes de declarar el
+	// fallo, para que un reintento pueda volver a escuchar ahí.
+	_ = srv.Close()
+	agentAPIMu.Lock()
+	if agentAPIServers[addr] == srv {
+		delete(agentAPIServers, addr)
+	}
+	agentAPIMu.Unlock()
+	<-serveDone
 	return false, fmt.Errorf("la API no respondió tras arrancar en %s", addr)
 }
 

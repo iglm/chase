@@ -170,3 +170,19 @@ func TestShellEscapeSymlinkBanderaYSalidaAcotada(t *testing.T) {
 		t.Fatalf("salida no acotada o sin declarar recorte: %d bytes", len(b.String()))
 	}
 }
+
+// B1 (M-398): el script Go aprobado corre con GOTOOLCHAIN=local
+// (nunca descarga otra versión de Go por la red) y GOPROXY=off.
+func TestScriptGoToolchainLocal(t *testing.T) {
+	dir := t.TempDir()
+	lim := LimitesPorDefecto()
+	lim.PlazoPaso = 3 * time.Minute
+	salida, err := EjecutarScript(context.Background(), Script{Tipo: "go", AlcanceDir: dir, Aprobado: true,
+		Codigo: "package main\nimport (\"fmt\"; \"os\")\nfunc main(){ fmt.Println(os.Getenv(\"GOTOOLCHAIN\"), os.Getenv(\"GOPROXY\"), os.Getenv(\"GOWORK\")) }\n"}, lim)
+	if err != nil {
+		t.Skipf("sin compilador Go utilizable en este equipo: %v", err)
+	}
+	if !strings.Contains(salida, "local off off") {
+		t.Fatalf("entorno del script Go no acotado: %q", salida)
+	}
+}

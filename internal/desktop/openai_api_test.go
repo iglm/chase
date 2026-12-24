@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -185,5 +186,61 @@ func TestStartAgentAPIArrancaYDetecta(t *testing.T) {
 	}
 	if ProbeAgentAPI(addr, "token-malo") {
 		t.Fatal("sondeo con token malo no debe dar por buena la API")
+	}
+}
+
+// B4 (M-398): Bearer estricto — el token pelado sin prefijo, con
+// doble espacio o con otro esquema no autentica aunque coincida.
+func TestOpenAIAPIBearerEstricto(t *testing.T) {
+	s := newTestServer(t)
+	s.AgentAPIToken = "token-de-prueba"
+	for _, auth := range []string{"token-de-prueba", "Bearer  token-de-prueba", "bearer token-de-prueba", "Basic token-de-prueba", "Bearer token-de-prueba extra"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/v1/models", nil)
+		req.Host = "127.0.0.1:8765"
+		req.RemoteAddr = "203.0.113.9:40000"
+		req.Header.Set("Authorization", auth)
+		s.Handler().ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("Authorization %q debía dar 401, dio %d", auth, rec.Code)
+		}
+	}
+	if rec := oaCall(t, s, "GET", "/v1/models", "", "token-de-prueba", "203.0.113.9:40000"); rec.Code != 200 {
+		t.Fatalf("Bearer correcto debía pasar: %d", rec.Code)
+	}
+}
+
+// B4 (M-398): si el cliente se desconecta, el stream se corta y
+// no emite el [DONE] a un socket muerto.
+func TestStreamChatDesconexion(t *testing.T) {
+	s := newTestServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	s.streamChat(ctx, rec, "chatcmpl-x", 1, "chase", "respuesta que ya nadie escucha")
+	if strings.Contains(rec.Body.String(), "[DONE]") || strings.Contains(rec.Body.String(), "respuesta") {
+		t.Fatalf("stream con cliente desconectado no debe emitir: %q", rec.Body.String())
+	}
+	// Y StopAgentAPI desregistra: no queda servidor huérfano.
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	if _, err := StartAgentAPI(s.Agent, "token-fuga", addr); err != nil {
+		t.Fatal(err)
+	}
+	if !StopAgentAPI(addr) {
+		t.Fatal("StopAgentAPI debía encontrar la API arrancada")
+	}
+	agentAPIMu.Lock()
+	_, queda := agentAPIServers[addr]
+	agentAPIMu.Unlock()
+	if queda {
+		t.Fatal("la API parada sigue registrada (fuga)")
+	}
+	if ProbeAgentAPI(addr, "token-fuga") {
+		t.Fatal("la API parada sigue respondiendo (listener huérfano)")
 	}
 }

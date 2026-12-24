@@ -327,7 +327,7 @@ func (m ModeloHF) TextoLicencia() string {
 		if m.Escogido.SHA256 != "" {
 			s += ", con huella SHA-256 declarada que Chase verifica antes de usarlo"
 		} else {
-			s += ", sin huella declarada: Chase verifica el tamaño si la fuente lo declara y deja la descarga atómica y reanudable"
+			s += ", sin huella SHA-256 declarada: Chase no lo descarga ni lo usa hasta que la fuente publique la huella (falla cerrado)"
 		}
 		s += "."
 	}
@@ -478,12 +478,16 @@ func validarArchivoGGUF(archivo string) error {
 
 // DescargarHF baja el GGUF escogido de forma reanudable y
 // atómica: escribe a .part, reanuda con Range si se corta,
-// verifica tamaño y SHA-256 cuando la fuente los declara, y
+// verifica tamaño y SHA-256 —la huella es obligatoria: sin ella
+// no se descarga ni se usa el modelo, falla cerrado (M-398)— y
 // solo renombra al destino final cuando todo cuadra. Un archivo
 // ya presente y verificado se reutiliza sin red.
 func DescargarHF(ctx context.Context, cliente *http.Client, m ModeloHF, dir string, progreso func(hecho, total int64)) (string, error) {
 	if m.Escogido == nil || m.URLDescarga == "" {
 		return "", fmt.Errorf("primero escoge un archivo GGUF concreto de %s; sin archivo no hay descarga", m.Repo)
+	}
+	if !huellaValida(m.Escogido.SHA256) {
+		return "", fmt.Errorf("la fuente no declara una huella SHA-256 válida para %s; sin huella verificable Chase no descarga ni usa el modelo (falla cerrado), escoge un archivo GGUF publicado con huella", m.Escogido.Nombre)
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
@@ -523,6 +527,16 @@ func DescargarHF(ctx context.Context, cliente *http.Client, m ModeloHF, dir stri
 	return "", fmt.Errorf("no pude descargar %s de Hugging Face; revisa tu conexión y vuelve a pedirlo, porque Chase reanuda lo ya bajado. Detalle: %w", m.Escogido.Nombre, ultimo)
 }
 
+// huellaValida: SHA-256 hexadecimal completo de 64 caracteres.
+func huellaValida(s string) bool {
+	s = strings.TrimSpace(s)
+	if len(s) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
+}
+
 func verificarArchivo(path string, a ArchivoHF) error {
 	st, err := os.Stat(path)
 	if err != nil {
@@ -534,8 +548,8 @@ func verificarArchivo(path string, a ArchivoHF) error {
 	if a.Bytes > 0 && st.Size() != a.Bytes {
 		return fmt.Errorf("tamaño %d, esperado %d según la fuente", st.Size(), a.Bytes)
 	}
-	if a.SHA256 == "" {
-		return nil
+	if !huellaValida(a.SHA256) {
+		return fmt.Errorf("sin huella SHA-256 válida declarada por la fuente; el archivo no se usa (falla cerrado)")
 	}
 	f, err := os.Open(path)
 	if err != nil {

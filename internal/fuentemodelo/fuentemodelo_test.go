@@ -188,3 +188,27 @@ func TestConsultarHFIgnoraMayusculasDelArchivo(t *testing.T) {
 		t.Fatalf("URL sin nombre canónico: %s", m.URLDescarga)
 	}
 }
+
+// M-398: sin huella SHA-256 válida el modelo no se descarga ni se
+// usa (falla cerrado); antes verificarArchivo devolvía nil.
+func TestSinHuellaFallaCerrado(t *testing.T) {
+	dir := t.TempDir()
+	archivo := filepath.Join(dir, "modelo-q4.gguf")
+	if err := os.WriteFile(archivo, []byte("GGUF-falso"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, sha := range []string{"", "corta", strings.Repeat("z", 64)} {
+		if err := verificarArchivo(archivo, ArchivoHF{Nombre: "modelo-q4.gguf", SHA256: sha}); err == nil {
+			t.Fatalf("huella %q debía fallar cerrado", sha)
+		}
+	}
+	m := ModeloHF{Repo: "dueno/modelo", URLDescarga: "https://huggingface.co/dueno/modelo/resolve/main/modelo-q4.gguf",
+		Escogido: &ArchivoHF{Nombre: "modelo-q4.gguf"}}
+	if _, err := DescargarHF(context.Background(), nil, m, dir, nil); err == nil ||
+		!strings.Contains(err.Error(), "falla cerrado") {
+		t.Fatalf("descarga sin huella debía frenarse antes de la red: %v", err)
+	}
+	if txt := m.TextoLicencia(); !strings.Contains(txt, "no lo descarga") {
+		t.Fatalf("el texto previo debe declarar el freno: %s", txt)
+	}
+}
