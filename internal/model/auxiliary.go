@@ -390,10 +390,74 @@ func ClassifyModel(m ModelInfo) []AuxClass {
 	return classes
 }
 
+// auxCtx deriva el contexto de una llamada auxiliar (M-450
+// carril B, hallazgo P1 de la auditoría de goroutines): el
+// contexto del llamador (idealmente el del turno,
+// a.ctxTurno()) manda sobre la cancelación y el plazo del slot
+// (slot.Timeout, guardarraíl _TIMEOUT_SECONDS) pone el techo
+// propio de la clase. Antes AskAux llamaba con
+// context.Background() y ni siquiera aplicaba slot.Timeout, así
+// que un auxiliar colgado secuestraba el turno hasta el plazo
+// general y cancelar el turno no cancelaba la petición. Un ctx
+// nil se trata como fondo, igual que en el resto de la casa.
+func auxCtx(ctx context.Context, slot AuxSlot) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if slot.Timeout > 0 {
+		return context.WithTimeout(ctx, slot.Timeout)
+	}
+	return ctx, func() {}
+}
+
+// auxHTTPClient devuelve el cliente HTTP de una llamada
+// auxiliar sin mutar el compartido: el plazo que manda es el
+// del contexto (slot.Timeout derivado en auxCtx), así que el
+// Timeout del cliente queda solo como respaldo con margen. Sin
+// esto, el cliente compartido de 60 s cortaba antes que un
+// slot con plazo mayor (el defecto es 90 s) y, cuando ambos
+// vencían a la vez, el error llegaba como «Client.Timeout» en
+// vez de context.DeadlineExceeded clasificable.
+func (c *Client) auxHTTPClient(slot AuxSlot) *http.Client {
+	base := c.httpClient()
+	if slot.Timeout <= 0 {
+		if base != nil {
+			return base
+		}
+		return httpx.Client(60 * time.Second)
+	}
+	respaldo := slot.Timeout + 5*time.Second
+	if base == nil {
+		return httpx.Client(respaldo)
+	}
+	if base.Timeout >= respaldo {
+		return base
+	}
+	clon := *base
+	clon.Timeout = respaldo
+	return &clon
+}
+
 // AskAux runs one chat-shaped auxiliary call (vision/video/
 // decision) on its slot. Local tools first: callers must only
 // reach here when the deterministic local path cannot answer.
+// Envoltura compatible: sin contexto del llamador, solo rige el
+// plazo del slot; quien tenga contexto de turno debe usar
+// AskAuxContext para que la cancelación se propague.
 func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (string, int, int, error) {
+	return c.AskAuxContext(context.Background(), class, system, user, maxOutput)
+}
+
+// AskAuxContext es AskAux con el contexto del llamador: la
+// cancelación del turno y el plazo del slot (slot.Timeout)
+// acotan la petición HTTP de verdad, no solo la espera.
+func (c *Client) AskAuxContext(ctx context.Context, class AuxClass, system, user string, maxOutput int) (string, int, int, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", 0, 0, err
+	}
 	ep, slot := c.auxEndpoint(class)
 	if !slot.ChatShaped {
 		return "", 0, 0, fmt.Errorf("la clase %s no es de chat; usa su llamada propia", class)
@@ -418,7 +482,9 @@ func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (str
 	}
 	c.resetLastAux()
 	start := time.Now()
-	answer, inTok, outTok, err := c.askOne(context.Background(), ep, system, user, maxOutput, "low")
+	callCtx, cancel := auxCtx(ctx, slot)
+	defer cancel()
+	answer, inTok, outTok, err := c.askOneClient(callCtx, ep, system, user, maxOutput, "low", c.auxHTTPClient(slot))
 	result := "ok"
 	if err != nil {
 		result = "error"
@@ -429,7 +495,19 @@ func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (str
 	return answer, inTok, outTok, err
 }
 
-func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, string, error) {
+// auxPostContext es el POST común de las clases no-chat
+// (decisiones dedicadas, embeddings, voz, imagen, rerank,
+// video): deriva del contexto del llamador y aplica
+// slot.Timeout como techo propio (antes derivaba de
+// context.Background(), así que el plazo del slot existía pero
+// la cancelación del turno no llegaba a la petición).
+func (c *Client) auxPostContext(ctx context.Context, class AuxClass, path string, payload any) ([]byte, string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
 	ep, slot := c.auxEndpoint(class)
 	if !slot.Configured {
 		return nil, "", fmt.Errorf("modelo auxiliar de %s sin configurar: pon %s en chase.env o dime /model %s <número>", class, slot.Env, class)
@@ -454,9 +532,9 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 		}
 	}
 	start := time.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), slot.Timeout)
+	callCtx, cancel := auxCtx(ctx, slot)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+	req, err := http.NewRequestWithContext(callCtx, http.MethodPost,
 		strings.TrimRight(ep.BaseURL, "/")+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, "", err
@@ -468,11 +546,7 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 	for k, v := range headersFor(ep.BaseURL) {
 		req.Header.Set(k, v)
 	}
-	httpc := c.httpClient()
-	if httpc == nil {
-		httpc = httpx.Client(slot.Timeout)
-	}
-	resp, err := httpc.Do(req)
+	resp, err := c.auxHTTPClient(slot).Do(req)
 	if err != nil {
 		_ = RecordAuxAudit(AuxAuditRecord{Class: string(class), Model: ep.Model, CostUSD: -1, LatencyMS: time.Since(start).Milliseconds(), Result: "error", Detail: "red"})
 		return nil, "", err
@@ -532,6 +606,12 @@ type DecisionAnswer struct {
 // completions, they return calibrated typed answers in one call,
 // which is why they are so cheap for routing/classification.
 func (c *Client) Decide(state any, questions map[string]DecisionQuestion) (map[string]DecisionAnswer, int, int, error) {
+	return c.DecideContext(context.Background(), state, questions)
+}
+
+// DecideContext es Decide con el contexto del llamador (la
+// cancelación del turno y el plazo del slot acotan la llamada).
+func (c *Client) DecideContext(ctx context.Context, state any, questions map[string]DecisionQuestion) (map[string]DecisionAnswer, int, int, error) {
 	ep, slot := c.auxEndpoint(AuxDecision)
 	if slot.Auto {
 		return nil, 0, 0, fmt.Errorf("sin modelo de decisiones dedicado; el diario sigue en modo chat")
@@ -539,7 +619,7 @@ func (c *Client) Decide(state any, questions map[string]DecisionQuestion) (map[s
 	if ok, why := c.ShouldUseAuxiliary(AuxDecision, false, 0); !ok {
 		return nil, 0, 0, fmt.Errorf("%s", why)
 	}
-	data, _, err := c.auxPost(AuxDecision, "/decisions", map[string]any{
+	data, _, err := c.auxPostContext(ctx, AuxDecision, "/decisions", map[string]any{
 		"model": ep.Model, "state": state, "questions": questions,
 	})
 	if err != nil {
@@ -563,8 +643,14 @@ func (c *Client) Decide(state any, questions map[string]DecisionQuestion) (map[s
 // first path; this is for when the owner configured a real
 // embeddings model on purpose.
 func (c *Client) Embed(texts []string) ([][]float64, int, error) {
+	return c.EmbedContext(context.Background(), texts)
+}
+
+// EmbedContext es Embed con el contexto del llamador (la
+// cancelación del turno y el plazo del slot acotan la llamada).
+func (c *Client) EmbedContext(ctx context.Context, texts []string) ([][]float64, int, error) {
 	ep, _ := c.auxEndpoint(AuxEmbeddings)
-	data, _, err := c.auxPost(AuxEmbeddings, "/embeddings",
+	data, _, err := c.auxPostContext(ctx, AuxEmbeddings, "/embeddings",
 		map[string]any{"model": ep.Model, "input": texts})
 	if err != nil {
 		return nil, 0, err
@@ -598,11 +684,17 @@ func (c *Client) Embed(texts []string) ([][]float64, int, error) {
 // Speech synthesizes voice audio from text on the speech slot
 // (POST /audio/speech). Device TTS stays first where it exists.
 func (c *Client) Speech(text, voice string) ([]byte, string, error) {
+	return c.SpeechContext(context.Background(), text, voice)
+}
+
+// SpeechContext es Speech con el contexto del llamador (la
+// cancelación del turno y el plazo del slot acotan la llamada).
+func (c *Client) SpeechContext(ctx context.Context, text, voice string) ([]byte, string, error) {
 	ep, _ := c.auxEndpoint(AuxSpeech)
 	if voice == "" {
 		voice = "alloy"
 	}
-	return c.auxPost(AuxSpeech, "/audio/speech", map[string]any{
+	return c.auxPostContext(ctx, AuxSpeech, "/audio/speech", map[string]any{
 		"model": ep.Model, "input": text, "voice": voice,
 	})
 }
@@ -610,12 +702,19 @@ func (c *Client) Speech(text, voice string) ([]byte, string, error) {
 // GenerateImage asks the image slot for one image
 // (POST /images/generations) and returns its URL or base64 data.
 func (c *Client) GenerateImage(prompt string) (string, error) {
+	return c.GenerateImageContext(context.Background(), prompt)
+}
+
+// GenerateImageContext es GenerateImage con el contexto del
+// llamador (la cancelación del turno y el plazo del slot
+// acotan la llamada).
+func (c *Client) GenerateImageContext(ctx context.Context, prompt string) (string, error) {
 	ep, _ := c.auxEndpoint(AuxImage)
 	path := "/images/generations"
 	if strings.Contains(strings.ToLower(ep.BaseURL), "openrouter.ai") {
 		path = "/images" // endpoint real del catálogo OpenRouter
 	}
-	data, _, err := c.auxPost(AuxImage, path,
+	data, _, err := c.auxPostContext(ctx, AuxImage, path,
 		map[string]any{"model": ep.Model, "prompt": prompt, "n": 1})
 	if err != nil {
 		return "", err
@@ -641,6 +740,14 @@ func (c *Client) GenerateImage(prompt string) (string, error) {
 // owner configured a rerank model on purpose. Returns document
 // indexes best-first with their relevance scores.
 func (c *Client) Rerank(query string, documents []string) ([]int, []float64, error) {
+	return c.RerankContext(context.Background(), query, documents)
+}
+
+// RerankContext es Rerank con el contexto del llamador: rige
+// tanto en la ruta dedicada /rerank como en el rerank local
+// vía chat de decisión, con el plazo del slot que corresponda
+// a cada ruta.
+func (c *Client) RerankContext(ctx context.Context, query string, documents []string) ([]int, []float64, error) {
 	if _, slot := c.auxEndpoint(AuxRerank); !slot.Configured {
 		// Local rerank (Lucas 2026-12-16): no dedicated rerank
 		// model configured, but a chat-shaped auxiliary is —
@@ -648,10 +755,10 @@ func (c *Client) Rerank(query string, documents []string) ([]int, []float64, err
 		// engine. Ask it to order the candidates; validate the
 		// permutation locally before trusting it. BM25 local
 		// ranking still runs first at the call site.
-		return c.rerankViaChat(query, documents)
+		return c.rerankViaChatContext(ctx, query, documents)
 	}
 	ep, _ := c.auxEndpoint(AuxRerank)
-	data, _, err := c.auxPost(AuxRerank, "/rerank", map[string]any{
+	data, _, err := c.auxPostContext(ctx, AuxRerank, "/rerank", map[string]any{
 		"model": ep.Model, "query": query, "documents": documents,
 	})
 	if err != nil {
@@ -680,7 +787,7 @@ func (c *Client) Rerank(query string, documents []string) ([]int, []float64, err
 // that is not an exact permutation of 0..n-1 is rejected and the
 // caller keeps its local BM25 order. Scores are synthetic
 // descending values, declared as such by the caller.
-func (c *Client) rerankViaChat(query string, documents []string) ([]int, []float64, error) {
+func (c *Client) rerankViaChatContext(ctx context.Context, query string, documents []string) ([]int, []float64, error) {
 	if len(documents) == 0 {
 		return nil, nil, fmt.Errorf("rerank sin documentos")
 	}
@@ -693,7 +800,7 @@ func (c *Client) rerankViaChat(query string, documents []string) ([]int, []float
 		}
 		fmt.Fprintf(&b, "[%d] %s\n", i, string(r))
 	}
-	answer, _, _, err := c.AskAux(AuxDecision,
+	answer, _, _, err := c.AskAuxContext(ctx, AuxDecision,
 		"Ordena los documentos de más a menos relevante para la consulta. Responde SOLO un arreglo JSON de índices, sin texto ni explicación. Ejemplo: [2,0,1]",
 		b.String(), 200)
 	if err != nil {
@@ -728,8 +835,16 @@ func (c *Client) rerankViaChat(query string, documents []string) ([]int, []float
 // may be a job id/status instead of a finished URL, and Chase
 // declares exactly that instead of pretending it is done.
 func (c *Client) GenerateVideo(prompt string) (string, error) {
+	return c.GenerateVideoContext(context.Background(), prompt)
+}
+
+// GenerateVideoContext es GenerateVideo con el contexto del
+// llamador (la cancelación del turno y el plazo del slot
+// acotan la llamada; el trabajo asíncrono del proveedor, una
+// vez aceptado, sigue su curso en el servidor).
+func (c *Client) GenerateVideoContext(ctx context.Context, prompt string) (string, error) {
 	ep, _ := c.auxEndpoint(AuxVideoGeneration)
-	data, _, err := c.auxPost(AuxVideoGeneration, "/videos", map[string]any{
+	data, _, err := c.auxPostContext(ctx, AuxVideoGeneration, "/videos", map[string]any{
 		"model": ep.Model, "prompt": prompt,
 	})
 	if err != nil {

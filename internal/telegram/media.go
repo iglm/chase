@@ -86,7 +86,11 @@ func (b *Bot) handleVoice(ctx context.Context, chatID int64, v tgFile) {
 		return
 	}
 	note.Audio = data
-	rep, err := b.agent.AnswerVoice(ctx, fmt.Sprintf("telegram:%d", chatID), note)
+	// Clon por misión, igual que el texto de la filita (M-450):
+	// el agente base es compartido entre canales y misiones en
+	// paralelo; usarlo directo cruzaba contexto de turno,
+	// confirmaciones y adjuntos entre notas simultáneas.
+	rep, err := b.agent.CloneForParallelChat().AnswerVoice(ctx, fmt.Sprintf("telegram:%d", chatID), note)
 	if err != nil {
 		b.send(chatID, "🎙️ No pude responder eso. Escríbemelo y lo hago igual.")
 		return
@@ -115,7 +119,9 @@ func (b *Bot) handleDocument(ctx context.Context, chatID int64, d tgFile, captio
 	// Bytes go straight to the agent (M-318): a temp path in the
 	// chat text was read as a slash command and the content was
 	// lost before the follow-up question.
-	rep, err := b.agent.AnswerDocumentInSessionContext(ctx, fmt.Sprintf("telegram:%d", chatID), name, data, caption)
+	// Clon por misión, igual que el texto de la filita (M-450):
+	// ver handleVoice; el documento no corre sobre el base.
+	rep, err := b.agent.CloneForParallelChat().AnswerDocumentInSessionContext(ctx, fmt.Sprintf("telegram:%d", chatID), name, data, caption)
 	if err != nil {
 		b.send(chatID, "📄 No pude leerlo: "+err.Error())
 		return

@@ -826,7 +826,11 @@ func (ch *Channel) handleVoice(ctx context.Context, m Message) {
 		_ = ch.sendReply(m.From, "🎙️ "+err.Error())
 		return
 	}
-	rep, err := ch.agent.AnswerVoice(ctx, "whatsapp:"+m.From, voice.Note{
+	// Clon por misión, igual que el texto de la filita (M-450):
+	// el agente base es compartido entre canales y misiones en
+	// paralelo; usarlo directo cruzaba contexto de turno,
+	// confirmaciones y adjuntos entre notas simultáneas.
+	rep, err := ch.agent.CloneForParallelChat().AnswerVoice(ctx, "whatsapp:"+m.From, voice.Note{
 		Audio: data, Filename: "nota.ogg", ContentType: "audio/ogg",
 		DeclaredDuration: time.Duration(m.AudioSeconds) * time.Second})
 	if err != nil {

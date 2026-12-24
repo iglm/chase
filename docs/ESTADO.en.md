@@ -15,9 +15,9 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.63** (installers per stable release), tested with `go vet`, `go test ./...`
+- **Code version 0.64** (installers per stable release), tested with `go vet`, `go test ./...`
   and a `-dry` run in CI. Notes: [version-0.62.en.md](version-0.62.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.63"`); this page must match that value, and
+  (`Version = "0.64"`); this page must match that value, and
   `scripts/verificar-version.sh` enforces it in CI.
 - **One-step OpenRouter auxiliaries and per-class local models (0.62, M-437)**: adding the OpenRouter API is enough for Chase to discover the full catalog, propose the cheap, balanced and quality option per class, and with `/model auxiliares activar` configure the balanced package (embeddings, rerank, decision, transcription, voice, image, video generation, vision, video and audio decision) from the real catalog, with a declared US$5 monthly cap, an auditable log without text or keys, and a privacy gate that never lets credentials or sensitive data reach an auxiliary; without an API, Chase stays in local mode. The same classes can run on the user's machine with per-class downloadable models from Hugging Face, only with confirmation, verified license, exact size and checked SHA-256, with optional external engines and never CGO in the binary. Notes: [version-0.62.en.md](version-0.62.en.md).
 - **Closing the audit delta (0.60, M-398)**: anti-CSRF `Origin`/`Sec-Fetch` guard with capped bodies in the local web panel, allowlisted key-free environment for llama.cpp, strict Bearer with no listener/stream leaks in the desktop API, Hugging Face GGUFs without a SHA-256 fail closed, Go scripts with `GOTOOLCHAIN=local`, and the updater Ed25519 verifier as design with no private key. Notes: [version-0.60.en.md](version-0.60.en.md).

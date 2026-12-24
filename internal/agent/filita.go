@@ -96,16 +96,64 @@ func (cf *chatFilita) currentLabel() string {
 	return best.Label
 }
 
+const (
+	filitaParallelDefecto = 8  // subagentes por chat
+	filitaParallelMax     = 32 // cota dura de CHASE_FILITA_PARALLEL (M-450)
+	filitaGlobalDefecto   = 16 // techo global entre chats (M-450)
+	filitaGlobalMax       = 32 // cota dura del techo global
+)
+
 // filitaParallel: la filita es ORDEN para arrancar y desplegar
 // subagentes en paralelo (Lucas 2026-12-18), nunca una fila
-// serial que secuestra el chat. Defecto 8 subagentes por chat.
+// serial que secuestra el chat. Defecto 8 subagentes por chat;
+// CHASE_FILITA_PARALLEL lo ajusta con cota dura 32 (M-450: antes
+// un valor enorme desplegaba goroutines sin techo por chat).
 func filitaParallel() int {
 	if v := os.Getenv("CHASE_FILITA_PARALLEL"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			if n > filitaParallelMax {
+				return filitaParallelMax
+			}
 			return n
 		}
 	}
-	return 8
+	return filitaParallelDefecto
+}
+
+// filitaGlobalParallel es el techo GLOBAL de misiones en curso
+// entre todos los chats de esta filita (M-450): defecto 16, y
+// subir CHASE_FILITA_PARALLEL por encima del defecto por chat lo
+// sube en la misma proporción (2× por chat) hasta la cota dura
+// 32; bajarlo por chat no baja el techo global del defecto.
+// Los huérfanos cuentan dentro: siguen en runningJobs ocupando
+// su cupo hasta que su goroutine sale de verdad, así que el
+// conteo global los incluye sin caso especial.
+func filitaGlobalParallel() int {
+	g := 2 * filitaParallel()
+	if g < filitaGlobalDefecto {
+		g = filitaGlobalDefecto
+	}
+	if g > filitaGlobalMax {
+		g = filitaGlobalMax
+	}
+	return g
+}
+
+// runningTotalLocked cuenta las misiones en curso de todos los
+// chats, huérfanas incluidas. Caller holds f.mu.
+func (f *Filita) runningTotalLocked() int {
+	n := 0
+	for _, cf := range f.chats {
+		n += len(cf.runningJobs)
+	}
+	return n
+}
+
+// puedeArrancarLocked: cupo por chat Y techo global, ambos.
+// Caller holds f.mu.
+func (f *Filita) puedeArrancarLocked(cf *chatFilita) bool {
+	return len(cf.runningJobs) < filitaParallel() &&
+		f.runningTotalLocked() < filitaGlobalParallel()
 }
 
 // Filita is the per-chat little queue. Safe for concurrent use.
@@ -241,7 +289,7 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 	f.seq++
 	job.Seq = f.seq
 	cf := f.chatLocked(job.Chat)
-	if len(cf.runningJobs) < filitaParallel() {
+	if f.puedeArrancarLocked(cf) {
 		cf.runningJobs[job.Seq] = job
 		f.persistLocked()
 		f.mu.Unlock()
@@ -289,7 +337,11 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 	}
 	if len(cf.queue) >= filitaMaxQueued {
 		f.mu.Unlock()
-		f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Tu filita ya tiene %d peticiones esperando, que es mi tope para no perder el hilo: esta última no la encolé. Cuando baje la fila me la repites y la hago; pregúntame «filita» para ver cómo va.", current, filitaMaxQueued), Route: "filita"})
+		ocupado := fmt.Sprintf("Ando terminando esta misión: «%s».", current)
+		if current == "" {
+			ocupado = fmt.Sprintf("Ya tengo %d misiones en curso entre todos los chats, que es mi techo global.", filitaGlobalParallel())
+		}
+		f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 %s Tu filita ya tiene %d peticiones esperando, que es mi tope para no perder el hilo: esta última no la encolé. Cuando baje la fila me la repites y la hago; pregúntame «filita» para ver cómo va.", ocupado, filitaMaxQueued), Route: "filita"})
 		return
 	}
 	job.queued = true
@@ -316,7 +368,13 @@ func (f *Filita) enqueue(job filitaJob, text bool) {
 	} else if job.Priority == missionqueue.Baja {
 		prioNote = " La marqué sin prisa: va después de lo urgente y lo normal."
 	}
-	f.deliver(job.Chat, Reply{Text: fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Ya hay %d subagentes en paralelo; quedó en la filita en el puesto %d para arrancar en orden apenas se libere uno, no se pierde y no te bloqueo. Si me pides algo rápido y local te lo resuelvo de una sin parar el proceso; pregúntame «filita» para ver cómo va o dime «cancela la filita» para limpiar lo pendiente.%s", current, filitaParallel(), pos, prioNote), Route: "filita"})
+	ack := fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Ya hay %d subagentes en paralelo; quedó en la filita en el puesto %d para arrancar en orden apenas se libere uno, no se pierde y no te bloqueo.", current, filitaParallel(), pos)
+	if current == "" {
+		// Chat libre pero techo global lleno: el acuse nombra el
+		// techo real en vez de una misión inexistente en este chat.
+		ack = fmt.Sprintf("🐶 Ya tengo %d misiones en curso entre todos los chats, que es mi techo global de subagentes; quedó en la filita en el puesto %d para arrancar en orden apenas se libere un cupo, no se pierde y no te bloqueo.", filitaGlobalParallel(), pos)
+	}
+	f.deliver(job.Chat, Reply{Text: ack + " Si me pides algo rápido y local te lo resuelvo de una sin parar el proceso; pregúntame «filita» para ver cómo va o dime «cancela la filita» para limpiar lo pendiente." + prioNote, Route: "filita"})
 }
 
 // quickLocal resolves what a person would answer on the spot
@@ -375,24 +433,50 @@ func (f *Filita) work(chat string, job filitaJob) {
 }
 
 // finishJob frees a slot only on confirmed goroutine exit and
-// starts queued jobs in priority/arrival order.
+// starts queued jobs in priority/arrival order. With the global
+// ceiling (M-450) the freed slot may belong to another chat's
+// queue: the best eligible head across chats starts (priority,
+// then arrival Seq), skipping chats already at their per-chat
+// cap so one full chat never blocks the rest. Orphans keep their
+// slot in runningJobs, so they count against the ceiling until
+// this runs for them on real exit.
 func (f *Filita) finishJob(chat string, job filitaJob) {
 	f.mu.Lock()
 	cf := f.chatLocked(chat)
 	delete(cf.runningJobs, job.Seq)
 	delete(cf.cancels, job.Seq)
-	var start []filitaJob
-	for len(cf.queue) > 0 && len(cf.runningJobs) < filitaParallel() {
-		next := cf.queue[0]
-		cf.queue = cf.queue[1:]
-		cf.runningJobs[next.Seq] = next
-		start = append(start, next)
+	type arranque struct {
+		chat string
+		job  filitaJob
+	}
+	var start []arranque
+	for f.runningTotalLocked() < filitaGlobalParallel() {
+		var bestChat string
+		var bestCF *chatFilita
+		var best *filitaJob
+		for c, q := range f.chats {
+			if len(q.queue) == 0 || len(q.runningJobs) >= filitaParallel() {
+				continue
+			}
+			j := q.queue[0]
+			if best == nil || j.Priority.Rank() < best.Priority.Rank() ||
+				(j.Priority.Rank() == best.Priority.Rank() && j.Seq < best.Seq) {
+				jj := j
+				best, bestChat, bestCF = &jj, c, q
+			}
+		}
+		if best == nil {
+			break
+		}
+		bestCF.queue = bestCF.queue[1:]
+		bestCF.runningJobs[best.Seq] = *best
+		start = append(start, arranque{bestChat, *best})
 	}
 	f.persistLocked()
 	f.mu.Unlock()
 	for _, next := range start {
-		f.deliver(chat, Reply{Text: fmt.Sprintf("🐶 Se liberó un subagente; arranca de tu filita: «%s».", next.Label), Route: "filita"})
-		go f.work(chat, next)
+		f.deliver(next.chat, Reply{Text: fmt.Sprintf("🐶 Se liberó un subagente; arranca de tu filita: «%s».", next.job.Label), Route: "filita"})
+		go f.work(next.chat, next.job)
 	}
 }
 

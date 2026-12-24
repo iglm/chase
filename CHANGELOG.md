@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.64] - 2026-12-24
+
+- Auditoría completa y cosecha Pi (M-450): clon por misión en voz/documentos Telegram, voz WhatsApp y programador; execParalelo con mapa oficial de 13 escrituras y barreras por segmentos; techo global de filita 16 y cota 32; paquete internal/concurrencia (Map, Lote, Cupo, VueloUnico); auxiliares con contexto del turno y plazo del slot; selección de herramientas /tools +nombre -nombre, confianza de proyecto en cuarentena, cola de corrección, compactación estructurada y ramas de sesión reimplementados en Go desde conceptos Pi MIT sin copiar código ni su ausencia de permisos. Notas: [docs/version-0.64.md](docs/version-0.64.md).
+
 ## [0.63] - 2026-12-24
 
 - Catálogo local más allá de Qwen según el equipo (M-441, orden de Lucas): escalones mínimo/equilibrio/calidad con SmolLM2 1.7B, Phi-3.5 mini, Mistral 7B y Granite 3.1 8B de licencia permisiva verificada, tamaño exacto y SHA-256; en 16 GB Chase ya recomienda el escalón 8B y no solo Qwen pequeño. Auxiliares locales ampliados por clase y escalón, con embeddings destacados en varias familias y dimensiones (BGE, Nomic, E5 multilingüe, MXBAI) e índice versionado por modelo y dimensión, decisión local con salida cerrada nunca antes que el modelo principal, rerank, transcripción Whisper por tamaño y voz Piper/Kokoro. Español sin probar se declara. Notas: [docs/version-0.63.md](docs/version-0.63.md).

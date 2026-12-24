@@ -1102,6 +1102,14 @@ func shortErr(err error) string {
 }
 
 func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, maxOutput int, effort string) (string, int, int, error) {
+	return c.askOneClient(ctx, ep, system, user, maxOutput, effort, nil)
+}
+
+// askOneClient es askOne con un cliente HTTP propio para esta
+// llamada (nil = el compartido). Lo usa AskAuxContext para que
+// el plazo del slot auxiliar mande sobre el techo de 60 s del
+// cliente compartido sin mutarlo (es de todos los canales).
+func (c *Client) askOneClient(ctx context.Context, ep Endpoint, system, user string, maxOutput int, effort string, httpClient *http.Client) (string, int, int, error) {
 	msgs := []Message{}
 	if strings.TrimSpace(system) != "" {
 		msgs = append(msgs, Message{Role: "system", Content: system})
@@ -1123,7 +1131,7 @@ func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, m
 			req.Provider = &providerPrefs{Sort: "price"}
 		}
 	}
-	answer, inTok, outTok, err := c.postChat(ctx, ep, req)
+	answer, inTok, outTok, err := c.postChatClient(ctx, ep, req, httpClient)
 	// Some models/APIs reject reasoning_effort or max_tokens with a
 	// 400 that names the field. That is a dialect mismatch, not a
 	// dead endpoint: retry the SAME endpoint once in its dialect
@@ -1134,19 +1142,23 @@ func (c *Client) askOne(ctx context.Context, ep Endpoint, system, user string, m
 		switch {
 		case strings.Contains(low, "reasoning"):
 			req.ReasoningEffort = ""
-			return c.postChat(ctx, ep, req)
+			return c.postChatClient(ctx, ep, req, httpClient)
 		case strings.Contains(low, "tool"):
 			req.Tools = nil
-			return c.postChat(ctx, ep, req)
+			return c.postChatClient(ctx, ep, req, httpClient)
 		case strings.Contains(low, "max_tokens") || strings.Contains(low, "max_completion_tokens"):
 			req.MaxCompletionTokens, req.MaxTokens = req.MaxTokens, 0
-			return c.postChat(ctx, ep, req)
+			return c.postChatClient(ctx, ep, req, httpClient)
 		}
 	}
 	return answer, inTok, outTok, err
 }
 
 func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string, int, int, error) {
+	return c.postChatClient(ctx, ep, req, nil)
+}
+
+func (c *Client) postChatClient(ctx context.Context, ep Endpoint, req chatReq, httpClient *http.Client) (string, int, int, error) {
 	body, _ := json.Marshal(req)
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(ep.BaseURL, "/")+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
@@ -1159,7 +1171,9 @@ func (c *Client) postChat(ctx context.Context, ep Endpoint, req chatReq) (string
 	for k, v := range headersFor(ep.BaseURL) {
 		httpReq.Header.Set(k, v)
 	}
-	httpClient := c.httpClient()
+	if httpClient == nil {
+		httpClient = c.httpClient()
+	}
 	if httpClient == nil {
 		httpClient = httpx.Client(60 * time.Second)
 	}

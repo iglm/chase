@@ -26,3 +26,9 @@ no binaries bundled), reviewed in their sources 2026-12-19:
 ripgrep by BurntSushi (Unlicense or MIT), fd and hyperfine by
 sharkdp (MIT or Apache-2.0), ast-grep (MIT) and tokei
 (MIT or Apache-2.0). Credit in docs/version-0.15.md.
+
+Pi agent (earendil-works/pi, MIT): concepts studied and
+reimplemented in native Go in M-450 (tool selection by name,
+project trust/quarantine, mid-run correction queue, structured
+compaction sections, session branches). No Pi code copied, no
+Node dependency, and Pi's no-permissions stance was NOT adopted.

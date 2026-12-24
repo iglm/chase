@@ -290,8 +290,10 @@ func (a *Agent) execToolModo(tc toolCall, modo modoAgente, confirmado bool) (str
 // (semaphore acquisition is cancellable and a closed turn starts
 // nothing), a recover per sub-tool (one panic never kills the
 // process or its siblings) and a nesting guard (paralelo inside
-// paralelo runs serially, no fan-out explosion). Writes stay
-// serial in declared order, as before. Workers are bounded (4)
+// paralelo runs serially, no fan-out explosion). Since M-450
+// the batch runs in segments with barriers: consecutive reads in
+// parallel, each write (herramientasEscritura, the only source)
+// alone in its declared position. Workers are bounded (4)
 // however many sub-tools arrive: no goroutine avalanche.
 // execSubSeguro aísla el pánico de una sub-herramienta: se
 // declara como TRANSIENT y ni el proceso ni las hermanas caen.
@@ -304,21 +306,73 @@ func execSubSeguro(fn func() (string, string)) (out, clase string) {
 	return fn()
 }
 
+// segmentoParalelo es un tramo del lote declarado: o una racha de
+// lecturas consecutivas que corren en paralelo, o una sola
+// escritura que corre sola en su posición (barrera: nada de lo
+// declarado antes corre después de ella ni al revés).
+type segmentoParalelo struct {
+	escritura bool
+	indices   []int
+}
+
+// segmentosParalelo parte el lote en segmentos usando
+// herramientasEscritura (las 13 oficiales de gobierno_cosecha.go)
+// como ÚNICA fuente de qué es escritura (M-450): antes
+// execParalelo traía su propia lista de 8 y anotar_nota,
+// olvidar_chase, delegar_encargo, comandante_chase y
+// enjambre_chase corrían en paralelo como si fueran lecturas.
+// Anidado (paralelo dentro de paralelo) todo va en serie, en el
+// orden declarado, sin fan-out.
+func segmentosParalelo(tools []toolCall, anidado bool) []segmentoParalelo {
+	var segs []segmentoParalelo
+	for i, sub := range tools {
+		name := sub.Tool
+		if name == "" {
+			name = sub.Herramienta
+		}
+		if anidado || herramientasEscritura[name] {
+			segs = append(segs, segmentoParalelo{escritura: true, indices: []int{i}})
+			continue
+		}
+		if n := len(segs); n > 0 && !segs[n-1].escritura {
+			segs[n-1].indices = append(segs[n-1].indices, i)
+		} else {
+			segs = append(segs, segmentoParalelo{indices: []int{i}})
+		}
+	}
+	return segs
+}
+
 func (a *Agent) execParalelo(tc toolCall, modo modoAgente, confirmado bool) (string, string) {
+	return a.execParaleloCon(tc, modo, confirmado,
+		func(ag *Agent, sub toolCall) (string, string) {
+			return ag.execToolModo(sub, modo, confirmado)
+		})
+}
+
+// execParaleloCon ejecuta el lote por segmentos con barreras
+// (M-450): las lecturas consecutivas corren en paralelo (cada
+// una en su clon), cada escritura corre sola en su posición
+// declarada y el orden de resultados y adjuntos es el declarado.
+// Antes todas las escrituras corrían primero en serie y las
+// lecturas después, así que una lectura declarada antes de una
+// escritura veía el estado ya escrito. exec es inyectable solo
+// para pruebas de orden/concurrencia; producción pasa
+// execToolModo.
+func (a *Agent) execParaleloCon(tc toolCall, modo modoAgente, confirmado bool,
+	exec func(ag *Agent, sub toolCall) (string, string)) (string, string) {
 	type res struct{ out, err string }
 	results := make([]res, len(tc.Herramientas))
-	esEscritura := func(name string) bool {
-		switch name {
-		case "programar_recordatorio", "manos_locales", "guardar_skill", "crear_excel",
-			"herramienta_gestion", "analizar_tabla", "geo_finca", "graficar_datos":
-			return true
-		}
-		return false
-	}
 	clones := make([]*Agent, len(tc.Herramientas))
-	runSub := func(i int, sub toolCall) {
+	cancelada := func() (string, bool) {
 		if err := a.ctxTurno().Err(); err != nil {
-			results[i] = res{"", "CANCELLED: el turno ya cerró declarado (" + err.Error() + "); no ejecuto herramientas tras el cierre"}
+			return "CANCELLED: el turno ya cerró declarado (" + err.Error() + "); no ejecuto herramientas tras el cierre", true
+		}
+		return "", false
+	}
+	runSub := func(i int, sub toolCall) {
+		if clase, ok := cancelada(); ok {
+			results[i] = res{"", clase}
 			return
 		}
 		clone := a.CloneForParallelChat()
@@ -327,42 +381,32 @@ func (a *Agent) execParalelo(tc toolCall, modo modoAgente, confirmado bool) (str
 		clone.paraleloDepth = a.paraleloDepth + 1
 		clones[i] = clone
 		results[i].out, results[i].err = execSubSeguro(func() (string, string) {
-			return clone.execToolModo(sub, modo, confirmado)
+			return exec(clone, sub)
 		})
 	}
-	// runSerial corre escrituras (y el anidado) sobre el propio
-	// agente, en serie: adjuntos (pendingFiles) y estado del
-	// turno quedan donde el turno los entrega, sin carrera
-	// porque nada más corre a la vez en esta vía.
+	// runSerial corre la escritura (o el anidado) sobre el propio
+	// agente, sola en su segmento: adjuntos (pendingFiles) y
+	// estado del turno quedan donde el turno los entrega, sin
+	// carrera porque nada más corre a la vez en ese segmento.
 	runSerial := func(i int, sub toolCall) {
-		if err := a.ctxTurno().Err(); err != nil {
-			results[i] = res{"", "CANCELLED: el turno ya cerró declarado (" + err.Error() + "); no ejecuto herramientas tras el cierre"}
+		if clase, ok := cancelada(); ok {
+			results[i] = res{"", clase}
 			return
 		}
 		a.paraleloDepth++
 		results[i].out, results[i].err = execSubSeguro(func() (string, string) {
-			return a.execToolModo(sub, modo, confirmado)
+			return exec(a, sub)
 		})
 		a.paraleloDepth--
 	}
-	var lecturas []int
-	for i, sub := range tc.Herramientas {
-		if sub.Tool == "" {
-			sub.Tool = sub.Herramienta
-			tc.Herramientas[i] = sub
-		}
-		if esEscritura(sub.Tool) || a.paraleloDepth > 0 {
-			// Escrituras en serie; anidado también en serie
-			// (guarda de anidamiento sin perder capacidad).
-			runSerial(i, sub)
-			continue
-		}
-		lecturas = append(lecturas, i)
-	}
-	if len(lecturas) > 0 {
+	// runLecturas corre una racha de lecturas con trabajadores
+	// acotados (4) y devuelve sus adjuntos/pensamientos al turno
+	// en orden declarado al cerrar el segmento, antes de que la
+	// siguiente escritura arranque.
+	runLecturas := func(indices []int) {
 		workers := 4
-		if workers > len(lecturas) {
-			workers = len(lecturas)
+		if workers > len(indices) {
+			workers = len(indices)
 		}
 		idx := make(chan int)
 		var wg sync.WaitGroup
@@ -375,7 +419,7 @@ func (a *Agent) execParalelo(tc toolCall, modo modoAgente, confirmado bool) (str
 				}
 			}()
 		}
-		for _, i := range lecturas {
+		for _, i := range indices {
 			select {
 			case idx <- i:
 			case <-a.ctxTurno().Done():
@@ -384,13 +428,26 @@ func (a *Agent) execParalelo(tc toolCall, modo modoAgente, confirmado bool) (str
 		}
 		close(idx)
 		wg.Wait()
-		// Adjuntos y pensamientos de los clones vuelven al
-		// turno en orden declarado, sin carrera (ya salieron).
-		for _, i := range lecturas {
+		for _, i := range indices {
 			if clones[i] != nil {
 				a.pendingFiles = append(a.pendingFiles, clones[i].pendingFiles...)
 				a.pendingThoughts = append(a.pendingThoughts, clones[i].pendingThoughts...)
 			}
+		}
+	}
+	for i, sub := range tc.Herramientas {
+		if sub.Tool == "" {
+			sub.Tool = sub.Herramienta
+			tc.Herramientas[i] = sub
+		}
+	}
+	for _, seg := range segmentosParalelo(tc.Herramientas, a.paraleloDepth > 0) {
+		if seg.escritura {
+			for _, i := range seg.indices {
+				runSerial(i, tc.Herramientas[i])
+			}
+		} else {
+			runLecturas(seg.indices)
 		}
 	}
 	var b strings.Builder
@@ -428,6 +485,9 @@ func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool)
 	argName, known := toolArgSchema[tc.Tool]
 	if !known {
 		return "", "PERMISSION_DENIED: herramienta fuera del catálogo cerrado de lectura"
+	}
+	if !a.seleccionHerramientas().Permitida(tc.Tool) {
+		return "", "PERMISSION_DENIED: herramienta apagada por el dueño con /tools -" + tc.Tool + " (cosecha Pi M-450); enciéndela con /tools +" + tc.Tool
 	}
 	raw, present := tc.Args[argName]
 	val, isStr := raw.(string)

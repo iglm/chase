@@ -580,7 +580,11 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 	}
 	defer runMu.Unlock()
 	var out []string
-	if line := a.PeriodicUpdateCheck(ctx); line != "" {
+	// Clon por misión también en el programador (M-450): el
+	// agente base lo comparten los canales en el daemon y un
+	// trabajo programado sobre el base cruzaba su contexto de
+	// turno con el chat que estuviera respondiendo a la vez.
+	if line := a.CloneForParallelChat().PeriodicUpdateCheck(ctx); line != "" {
 		out = append(out, line)
 	}
 	// Reclamo atómico con lease (Frente C, P1): dos procesos
@@ -623,13 +627,18 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 		}(job.ID, job.LeaseToken)
 		var rep Reply
 		var err error
+		// Un clon nuevo por trabajo, igual que el texto de la
+		// filita: contexto de turno, confirmaciones y adjuntos
+		// del trabajo programado nunca son los de un chat.
+		cl := a.CloneForParallelChat()
+		cl.wireRouterInfo()
 		if job.Action == schedule.ActionAprendizaje {
 			// Vía programada distinguida: comprueba cfg.Activo
 			// (pausado no busca ni quema consultas) y ninguna
 			// frase de chat puede falsificarla.
-			rep = a.aprendizajeProgramado(ctx, job.Payload, now)
+			rep = cl.aprendizajeProgramado(ctx, job.Payload, now)
 		} else {
-			rep, err = a.AnswerContext(ctx, msg, false)
+			rep, err = cl.AnswerContext(ctx, msg, false)
 		}
 		close(stopRenew)
 		note := rep.Text
@@ -640,7 +649,7 @@ func (a *Agent) RunDue(ctx context.Context, now time.Time) []string {
 		_, _ = a.Schedule.MarkRunClaimed(job.ID, job.LeaseToken, now, rep.Route, rep.Input, rep.Output, note)
 		// Last fired reminder stays "active" per chat so the owner can
 		// answer "en media hora" / "listo" at 0 tokens (round 2).
-		_ = a.activeStore().SetActive(remind.Reminder{ID: job.ID, ChatID: "cli",
+		_ = cl.activeStore().SetActive(remind.Reminder{ID: job.ID, ChatID: "cli",
 			Text: job.Payload, When: now, JobID: job.ID})
 		out = append(out, fmt.Sprintf("[%s %s] %s", job.ID, rep.Route, note))
 	}

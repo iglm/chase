@@ -146,6 +146,9 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 	case "memory":
 		return det(a.memoriaTexto(arg, sess))
 	case "tools":
+		if txt, ok := a.herramientasSeleccionTexto(arg); ok {
+			return det(txt)
+		}
 		return det(herramientasTexto(arg))
 	case "usage":
 		return det(a.usoTexto())

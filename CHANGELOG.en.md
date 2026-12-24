@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.64] - 2026-12-24
+
+- Full audit and Pi harvest (M-450): per-mission clone for Telegram voice/documents, WhatsApp voice and scheduler; parallel tools with the official 13-write map and segment barriers; global filita cap 16 and hard bound 32; internal/concurrencia package (Map, Lote, Cupo, VueloUnico); auxiliaries with turn context and slot timeout; /tools +name -name selection, project-trust quarantine, correction queue, structured compaction and session branches reimplemented in Go from Pi MIT concepts without copying code or its no-permissions stance. Notes: [docs/version-0.64.en.md](docs/version-0.64.en.md).
+
 ## [0.63] - 2026-12-24
 
 - Local catalog beyond Qwen by hardware (M-441): SmolLM2, Phi-3.5 mini, Mistral 7B and Granite 3.1 8B tiers with permissive licenses, exact size and SHA-256, plus local auxiliaries per class and tier including embeddings in several families/dimensions, decision, rerank, transcription, speech and bring-your-own-model lane without license gate. Notes: [docs/version-0.63.md](docs/version-0.63.md).

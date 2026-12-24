@@ -10,6 +10,10 @@ package agent
 //	«genera una imagen de un shih tzu»  -> image slot
 //	«di en voz alta: hola Lucas»        -> speech slot, mp3 saved
 //	«clasifica esto: <texto>»           -> decision slot
+//
+// Cada llamada pasa a.ctxTurno() a la variante *Context del
+// auxiliar (M-450 carril B): cancelar o vencer el turno cancela
+// la petición, y el plazo del slot pone su propio techo.
 
 import (
 	"fmt"
@@ -106,7 +110,7 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			if err := a.auxSpendCheck(est); err != nil {
 				return det(localImage(prompt) + "\n(No usé el auxiliar de imagen: " + err.Error() + ".)")
 			}
-			url, err := a.Client.GenerateImage(prompt)
+			url, err := a.Client.GenerateImageContext(a.ctxTurno(), prompt)
 			if err != nil {
 				return det(localImage(prompt) + "\n(El auxiliar falló: " + err.Error() + "; por eso cayó a local.)")
 			}
@@ -139,7 +143,7 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			if err := a.auxSpendCheck(est); err != nil {
 				return det(localSpeech(text) + "\n(No usé el auxiliar de voz: " + err.Error() + ".)")
 			}
-			audio, _, err := a.Client.Speech(text, "")
+			audio, _, err := a.Client.SpeechContext(a.ctxTurno(), text, "")
 			if err != nil {
 				return det(localSpeech(text) + "\n(El auxiliar falló: " + err.Error() + "; por eso cayó a local.)")
 			}
@@ -166,7 +170,7 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 			// calibrated in one cheap call; without one, the
 			// daily chat model classifies as before.
 			if slotOK(model.AuxDecision) {
-				answers, inTok, outTok, derr := a.Client.Decide(text, map[string]model.DecisionQuestion{
+				answers, inTok, outTok, derr := a.Client.DecideContext(a.ctxTurno(), text, map[string]model.DecisionQuestion{
 					"categoria": {
 						Type:         "choice",
 						Instructions: "¿En qué categoría cae este texto del dueño?",
@@ -191,7 +195,7 @@ func (a *Agent) auxToolAnswer(trim, low string) (Reply, bool) {
 					return Reply{Text: "Categoría: " + ans.Choice + prob, Route: "aux-decision", Input: inTok, Output: outTok}, true
 				}
 			}
-			ans, inTok, outTok, err := a.Client.AskAux(model.AuxDecision,
+			ans, inTok, outTok, err := a.Client.AskAuxContext(a.ctxTurno(), model.AuxDecision,
 				"Clasifica el texto del dueño en una categoría corta y di por qué en una línea. Sin inventar datos.",
 				text, 200)
 			if err != nil {
