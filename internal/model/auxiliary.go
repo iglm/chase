@@ -207,6 +207,15 @@ func (c *Client) auxEndpoint(class AuxClass) (Endpoint, AuxSlot) {
 			}
 			slot.Model, slot.BaseURL = modelID, base
 			slot.Enabled, slot.Timeout, slot.MaxInputRunes, slot.MaxOutputTokens, slot.ConfigError = auxGuardrails(slot.Env)
+			switch AuxMode(class) {
+			case "apagado":
+				slot.Enabled = false
+			case "local":
+				if !slot.Local {
+					slot.Configured = false
+					slot.ConfigError = "modo local escogido y no hay motor local para " + string(class) + "; descarga el modelo local o cambia a OpenRouter"
+				}
+			}
 			slot.Configured = slot.Enabled && slot.ConfigError == "" && modelID != "" && base != "" &&
 				(key != "" || isLoopbackBase(base))
 			return Endpoint{BaseURL: base, Model: modelID, APIKey: key}, slot
@@ -398,11 +407,25 @@ func (c *Client) AskAux(class AuxClass, system, user string, maxOutput int) (str
 	if maxOutput <= 0 {
 		maxOutput = 1000 // never an uncapped auxiliary call
 	}
+	if !slot.Local {
+		if bad, marker := SensitiveForAux(system + "\n" + user); bad {
+			_ = RecordAuxAudit(AuxAuditRecord{Class: string(class), Model: ep.Model, CostUSD: -1, Result: "bloqueado", Detail: "privacidad: " + marker})
+			return "", 0, 0, fmt.Errorf("dato sensible (%s) no sale a un auxiliar; sigo en modo local", marker)
+		}
+		if err := CheckAuxCap(class); err != nil {
+			return "", 0, 0, err
+		}
+	}
 	c.resetLastAux()
+	start := time.Now()
 	answer, inTok, outTok, err := c.askOne(context.Background(), ep, system, user, maxOutput, "low")
-	if err == nil {
+	result := "ok"
+	if err != nil {
+		result = "error"
+	} else {
 		c.setLastUsed(ep.Model + "@aux-" + string(class))
 	}
+	_ = RecordAuxAudit(AuxAuditRecord{Class: string(class), Model: ep.Model, InputTok: inTok, OutputTok: outTok, CostUSD: -1, LatencyMS: time.Since(start).Milliseconds(), Result: result})
 	return answer, inTok, outTok, err
 }
 
@@ -411,7 +434,26 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 	if !slot.Configured {
 		return nil, "", fmt.Errorf("modelo auxiliar de %s sin configurar: pon %s en chase.env o dime /model %s <número>", class, slot.Env, class)
 	}
+	// Privacy by default on OpenRouter: zero retention and no
+	// training on the person's data, per provider endpoint.
+	if strings.Contains(strings.ToLower(ep.BaseURL), "openrouter.ai") {
+		if m, ok := payload.(map[string]any); ok {
+			if _, has := m["provider"]; !has {
+				m["provider"] = map[string]any{"data_collection": "deny", "zdr": true}
+			}
+		}
+	}
 	body, _ := json.Marshal(payload)
+	if !slot.Local {
+		if bad, marker := SensitiveForAux(string(body)); bad {
+			_ = RecordAuxAudit(AuxAuditRecord{Class: string(class), Model: ep.Model, CostUSD: -1, Result: "bloqueado", Detail: "privacidad: " + marker})
+			return nil, "", fmt.Errorf("dato sensible (%s) no sale a un auxiliar; sigo en modo local", marker)
+		}
+		if err := CheckAuxCap(class); err != nil {
+			return nil, "", err
+		}
+	}
+	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), slot.Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
@@ -432,14 +474,36 @@ func (c *Client) auxPost(class AuxClass, path string, payload any) ([]byte, stri
 	}
 	resp, err := httpc.Do(req)
 	if err != nil {
+		_ = RecordAuxAudit(AuxAuditRecord{Class: string(class), Model: ep.Model, CostUSD: -1, LatencyMS: time.Since(start).Milliseconds(), Result: "error", Detail: "red"})
 		return nil, "", err
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if resp.StatusCode != http.StatusOK {
+		_ = RecordAuxAudit(AuxAuditRecord{Class: string(class), Model: ep.Model, CostUSD: -1, LatencyMS: time.Since(start).Milliseconds(), Result: "error", Detail: fmt.Sprintf("http %d", resp.StatusCode)})
 		return nil, "", &statusError{resp.StatusCode, string(data[:min(len(data), 300)])}
 	}
 	c.setLastUsed(ep.Model + "@aux-" + string(class))
+	// Audit with the usage the API itself reports (OpenRouter
+	// returns usage.cost); unknown cost stays -1, never invented.
+	rec := AuxAuditRecord{Class: string(class), Model: ep.Model, CostUSD: -1, LatencyMS: time.Since(start).Milliseconds(), Result: "ok"}
+	var usage struct {
+		Usage struct {
+			PromptTokens     int      `json:"prompt_tokens"`
+			CompletionTokens int      `json:"completion_tokens"`
+			InputTokens      int      `json:"input_tokens"`
+			OutputTokens     int      `json:"output_tokens"`
+			Cost             *float64 `json:"cost"`
+		} `json:"usage"`
+	}
+	if json.Unmarshal(data, &usage) == nil {
+		rec.InputTok = max(usage.Usage.PromptTokens, usage.Usage.InputTokens)
+		rec.OutputTok = max(usage.Usage.CompletionTokens, usage.Usage.OutputTokens)
+		if usage.Usage.Cost != nil {
+			rec.CostUSD = *usage.Usage.Cost
+		}
+	}
+	_ = RecordAuxAudit(rec)
 	return data, resp.Header.Get("Content-Type"), nil
 }
 
@@ -547,7 +611,11 @@ func (c *Client) Speech(text, voice string) ([]byte, string, error) {
 // (POST /images/generations) and returns its URL or base64 data.
 func (c *Client) GenerateImage(prompt string) (string, error) {
 	ep, _ := c.auxEndpoint(AuxImage)
-	data, _, err := c.auxPost(AuxImage, "/images/generations",
+	path := "/images/generations"
+	if strings.Contains(strings.ToLower(ep.BaseURL), "openrouter.ai") {
+		path = "/images" // endpoint real del catálogo OpenRouter
+	}
+	data, _, err := c.auxPost(AuxImage, path,
 		map[string]any{"model": ep.Model, "prompt": prompt, "n": 1})
 	if err != nil {
 		return "", err
@@ -652,4 +720,44 @@ func (c *Client) rerankViaChat(query string, documents []string) ([]int, []float
 		scores[i] = float64(len(idx)-i) / float64(len(idx))
 	}
 	return idx, scores, nil
+}
+
+// GenerateVideo asks the video-generation slot for one video
+// (POST /videos, the endpoint OpenRouter's catalog publishes).
+// Video generation is asynchronous on most providers: the answer
+// may be a job id/status instead of a finished URL, and Chase
+// declares exactly that instead of pretending it is done.
+func (c *Client) GenerateVideo(prompt string) (string, error) {
+	ep, _ := c.auxEndpoint(AuxVideoGeneration)
+	data, _, err := c.auxPost(AuxVideoGeneration, "/videos", map[string]any{
+		"model": ep.Model, "prompt": prompt,
+	})
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		ID     string `json:"id"`
+		Status string `json:"status"`
+		URL    string `json:"url"`
+		Data   []struct {
+			URL string `json:"url"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(data, &r) != nil {
+		return "", fmt.Errorf("respuesta de video ilegible")
+	}
+	if r.URL != "" {
+		return r.URL, nil
+	}
+	if len(r.Data) > 0 && r.Data[0].URL != "" {
+		return r.Data[0].URL, nil
+	}
+	if r.ID != "" {
+		st := r.Status
+		if st == "" {
+			st = "en proceso"
+		}
+		return fmt.Sprintf("trabajo de video %s (%s): la API lo genera en segundo plano, todavía no es un enlace", r.ID, st), nil
+	}
+	return "", fmt.Errorf("respuesta de video sin enlace ni trabajo")
 }

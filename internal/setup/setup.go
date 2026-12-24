@@ -823,7 +823,7 @@ func (w *wizard) stepAuxiliaries() error {
 			}
 		}
 		if models, err := catalog(base); err == nil {
-			for _, class := range []model.AuxClass{model.AuxVision, model.AuxVideo, model.AuxDecision, model.AuxAudioDecision, model.AuxEmbeddings, model.AuxRerank, model.AuxTranscription, model.AuxSpeech, model.AuxImage} {
+			for _, class := range []model.AuxClass{model.AuxVision, model.AuxVideo, model.AuxDecision, model.AuxAudioDecision, model.AuxEmbeddings, model.AuxRerank, model.AuxTranscription, model.AuxSpeech, model.AuxImage, model.AuxVideoGeneration} {
 				if recs := model.RecommendAux(class, models, 1); len(recs) > 0 {
 					pack[class] = recs[0].Model.ID
 				}
@@ -853,6 +853,15 @@ func (w *wizard) stepAuxiliaries() error {
 	}
 	for class, id := range pack {
 		w.set("CHASE_MODEL_"+strings.ToUpper(string(class)), id, false)
+	}
+	// One-step pack (Lucas 2026-12-24): declared monthly cap and
+	// audit from day one; the owner can raise it or set 0 for no
+	// cap. Putting the API was enough.
+	w.set("CHASE_AUX_MAX_USD_MES", "5", false)
+	for class := range model.DefaultOffClasses {
+		if _, ok := pack[class]; ok {
+			w.set("CHASE_MODEL_"+strings.ToUpper(string(class))+"_ENABLED", "false", false)
+		}
 	}
 	if _, hasText := pack[model.AuxText]; !hasText {
 		w.set("CHASE_MODEL_TEXT", cheap, false)

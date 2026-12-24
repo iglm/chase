@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.61] - 2026-12-24
+
+- Auxiliares OpenRouter en un paso (M-437, orden de Lucas): poner la API basta. Chase descubre el catálogo completo (`output_modalities=all`), propone por clase barata/equilibrada/calidad y `/model auxiliares activar` deja el paquete equilibrado (embeddings, rerank, decisión, transcripción, voz, imagen, generación de video, visión, video, decisión de audio) según el catálogo real. Tope mensual declarado US$5 (`CHASE_AUX_MAX_USD_MES`, por clase o 0 sin tope), registro auditable `~/.chase/aux-audit.jsonl` sin texto ni claves, puerta de privacidad que nunca deja salir credenciales/caso Luisa/salud/derecho a un auxiliar, rutas gratuitas marcadas temporales, imagen por `/images` en OpenRouter y video `/videos` asíncrono declarado. Sin API, Chase sigue en modo local. Notas: [docs/version-0.61.md](docs/version-0.61.md).
+
 ## [0.60] - 2026-12-23
 
 - Cierre del delta de la auditoría independiente (M-398, parches B1–B4 verificados en el código de la 0.59 antes de tocarlo): el panel web local gana guard anti-CSRF reutilizable (`httpx.LoopbackCSRFGuard`: `Origin`/`Sec-Fetch-Site` solo locales en métodos que cambian estado, Host/remoto loopback y cuerpo acotado a 20 MiB con 413), el motor llama.cpp deja de heredar `os.Environ()` entero —claves API incluidas— y recibe solo una lista blanca, la API del desktop exige el prefijo exacto `Bearer `, cierra listener y registro si el arranque no responde al sondeo y corta el stream SSE al desconectarse el cliente, los GGUF de Hugging Face sin huella SHA-256 válida ya no se descargan ni se usan (falla cerrado), los scripts Go aprobados corren con `GOTOOLCHAIN=local`/`GOPROXY=off` sin descargar toolchain, y el actualizador suma el verificador Ed25519 probado con su diseño de activación sin clave privada en el repo ni exigencia activa todavía. Regresiones nuevas para cada hallazgo. Notas: [docs/version-0.60.md](docs/version-0.60.md).

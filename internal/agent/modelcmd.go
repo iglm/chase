@@ -113,6 +113,9 @@ func (a *Agent) modelAnswer(trim, low string) (Reply, bool) {
 		return Reply{}, false
 	}
 
+	if normLow(arg) == "auxiliares activar" || normLow(arg) == "auxiliares openrouter" || low == "activa los auxiliares" || low == "activar auxiliares" {
+		return det(a.applyAuxPack())
+	}
 	if normLow(arg) == "auxiliares" {
 		return det(a.auxListWithRecommendations())
 	}
@@ -350,12 +353,21 @@ func (a *Agent) auxListWithRecommendations() string {
 		if len(r.Reasons) > 0 {
 			line += " — " + strings.Join(r.Reasons, "; ")
 		}
-		fmt.Fprintf(&b, "%s\n  Ponlo con: /model %s 1\n", line, slot.Class)
+		fmt.Fprintf(&b, "%s\n", line)
+		for _, tier := range model.AuxTiers(slot.Class, catalog) {
+			extra := ""
+			if tier.Free {
+				extra = " (gratis temporal: puede limitarse o desaparecer, nunca es la base)"
+			}
+			fmt.Fprintf(&b, "    %s: %s%s\n", tier.Name, tier.Rec.Model.ID, extra)
+		}
+		fmt.Fprintf(&b, "  Ponlo con: /model %s 1\n", slot.Class)
 	}
 	if !any {
 		b.WriteString("Tu API no publica modalidades por clase, así que no puedo recomendar sin inventar 🐶. Igual puedes poner el ID exacto: /model vision <id>.\n")
 	}
-	b.WriteString("Para ver la lista completa de una clase, ya ordenada por mi recomendación y con precios: /model vision (igual imagen, video, voz, transcripcion, embeddings, decisiones, rerank).")
+	b.WriteString("Para ver la lista completa de una clase, ya ordenada por mi recomendación y con precios: /model vision (igual imagen, video, voz, transcripcion, embeddings, decisiones, rerank).\n")
+	b.WriteString("Con solo tu API puesta basta: dime «/model auxiliares activar» y dejo el paquete equilibrado por clase, con tope y registro. " + model.AuxStatusLine())
 	return b.String()
 }
 
@@ -435,6 +447,51 @@ func (a *Agent) listAuxClass(class model.AuxClass, filter, provider string) stri
 	return b.String()
 }
 
+// applyAuxPack is the one-step activation (Lucas 2026-12-24):
+// with the API key already put, Chase reads the full catalog and
+// leaves the balanced pack per class configured, capped and
+// audited. No key or no catalog: Chase stays local and says so.
+func (a *Agent) applyAuxPack() string {
+	if a.Client == nil || !a.Client.Available() {
+		return "Todavía no hay API con clave 🐶. Corre «chase setup», pega tu API de OpenRouter y con eso basta: luego dime «/model auxiliares activar». Mientras tanto sigo en modo local, sin depender de ninguna API."
+	}
+	catalog, err := a.Client.ListModels(a.ctxTurno())
+	if err != nil {
+		return "No pude leer el catálogo completo de tu API 🐶: " + err.Error() + "\nNo cambié nada; sigo en modo local."
+	}
+	pack := model.AuxPack(catalog)
+	if len(pack) == 0 {
+		return "Tu API no publica clases auxiliares que pueda leer 🐶, así que no configuro nada a ciegas. Sigo en modo local."
+	}
+	provider := model.ProviderName(a.Client.Snapshot().BaseURL)
+	var lines []string
+	for _, class := range model.SortedPackClasses(pack) {
+		id := pack[class]
+		a.Client.SetAux(class, id)
+		_, _ = a.guardarEleccionModelo(func(e *eleccionModelo) {
+			if e.Auxiliares == nil {
+				e.Auxiliares = map[string]string{}
+			}
+			e.Auxiliares[string(class)] = id
+		})
+		_ = envfile.Set(envfile.LoadedPath(), "CHASE_MODEL_"+strings.ToUpper(string(class)), id)
+		note := ""
+		if model.DefaultOffClasses[class] {
+			// Capacidad lista con interruptor, apagada por defecto
+			// hasta demostrar valor en un lote medible.
+			_ = os.Setenv("CHASE_MODEL_"+strings.ToUpper(string(class))+"_ENABLED", "false")
+			_ = envfile.Set(envfile.LoadedPath(), "CHASE_MODEL_"+strings.ToUpper(string(class))+"_ENABLED", "false")
+			note = " (apagada por defecto hasta demostrar valor; enciéndela cuando la necesites)"
+		}
+		lines = append(lines, fmt.Sprintf("· %s: %s%s", class, id, note))
+	}
+	warn := ""
+	if kl, err := a.Client.OpenRouterKeyLimit(a.ctxTurno()); err == nil && kl.WarningES != "" {
+		warn = "\n⚠️ " + kl.WarningES
+	}
+	return fmt.Sprintf("Listo 🐶: con solo tu API de %s dejé activado el paquete auxiliar equilibrado por clase:\n%s\nLo local sigue primero; el auxiliar solo entra cuando lo local no alcanza. %s\nLo marcado #privado y los secretos nunca salen a un auxiliar, y pido retención cero y no entrenar con tus datos. Con /model auxiliares ves barata, equilibrada y calidad por clase.%s", provider, strings.Join(lines, "\n"), model.AuxStatusLine(), warn)
+}
+
 // auxLocalList answers "auxiliares locales" (Lucas 2026-12-16):
 // which auxiliary classes run on this machine with Chase's own
 // managed engine — no Ollama, no API — and which honestly do not
@@ -476,6 +533,15 @@ func (a *Agent) auxLocalList() string {
 			fmt.Fprintf(&b, "· %s: %s\n", slot.LabelES, auxLocalGap(class))
 		}
 	}
+	b.WriteString("\nModelos locales descargables por clase (nada precargado; descargo solo con tu confirmación, con licencia, tamaño y huella verificados):\n")
+	for _, la := range localmodel.LocalAuxCatalog {
+		if la.Available {
+			fmt.Fprintf(&b, "· %s: %s (%.0f MB, %s, motor %s, RAM %.0f GB+) — %s\n", la.Class, la.Model.Name, float64(la.Model.SizeBytes)/1e6, la.Model.License, la.Engine, la.MinRAMGB, la.NoteES)
+		} else {
+			fmt.Fprintf(&b, "· %s: no listo en local — %s\n", la.Class, la.NoteES)
+		}
+	}
+	b.WriteString("Por clase escoges: local descargado, OpenRouter con tu API, o apagado (CHASE_AUX_<CLASE>_MODO). Lo local va primero cuando sirve.\n")
 	b.WriteString("\nSi todavía no tienes mi modelo local, dime «modelo local» y te recomiendo el adecuado para tu RAM; con «descárgalo» lo descargo y lo uso yo mismo, igual en Telegram y en terminal. Con /model auxiliares ves también las opciones de tu API con precio.")
 	return b.String()
 }

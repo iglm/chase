@@ -376,3 +376,7 @@ flowchart LR
 | v0.54 · v0.53 · v0.52 | [Releases](https://github.com/iglm/chase/releases) | Download and notes on the linked releases page. |
 
 Author: **Lucas Mateo Tabares Franco** · MIT licence · Repository: [`iglm/chase`](https://github.com/iglm/chase)
+
+## OpenRouter auxiliaries in one step (0.61)
+
+Putting your OpenRouter API key in is enough: Chase discovers the full catalog and `/model auxiliares activar` leaves the balanced per-class pack configured (embeddings, rerank, decisions, transcription, speech, image, video and more), with a declared monthly cap, an audit log and a privacy gate. With no API, Chase stays local. Details: [docs/version-0.61.md](docs/version-0.61.md).

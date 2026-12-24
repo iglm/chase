@@ -336,3 +336,7 @@ flowchart LR
 | v0.54 · v0.53 · v0.52 | [Releases](https://github.com/iglm/chase/releases) | Download und Hinweise auf der verlinkten Releases-Seite. |
 
 Autor: **Lucas Mateo Tabares Franco** · Lizenz MIT · Repository: [`iglm/chase`](https://github.com/iglm/chase)
+
+## OpenRouter auxiliaries (0.61)
+
+`/model auxiliares activar` — one-step optional auxiliary pack (embeddings, rerank, decisions, transcription, speech, image, video), monthly cap, audit log, privacy gate; local mode without an API. [docs/version-0.61.md](docs/version-0.61.md)
