@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.63] - 2026-12-24
+
+- Local catalog beyond Qwen by hardware (M-441): SmolLM2, Phi-3.5 mini, Mistral 7B and Granite 3.1 8B tiers with permissive licenses, exact size and SHA-256, plus local auxiliaries per class and tier including embeddings in several families/dimensions, decision, rerank, transcription, speech and bring-your-own-model lane without license gate. Notes: [docs/version-0.63.md](docs/version-0.63.md).
+
 ## [0.62] - 2026-12-24
 
 - Local text candidate catalogued without recommending it (M-437): the Qwen3.5 4B and 9B uncensored-heretic distills from pengsonal/DeepSeek-V4-All-Devices-GGUF are in `LocalTextCandidates` with exact size, SHA-256 and minimum RAM per quantization, declared not an official DeepSeek V4 and blocked (`Available=false`) until the other/mixed license chain is verified end to end and Spanish quality is tested on real hardware. Nothing preloaded or auto-picked. Notes: [docs/version-0.62.en.md](docs/version-0.62.en.md).
