@@ -43,7 +43,7 @@ func TestPlanAutomaticoSegunEquipo(t *testing.T) {
 	}
 	// RAM suficiente sin motor: Hugging Face probado con licencia.
 	dec = PlanAutomatico(localmodel.Hardware{RAMGB: 8, CPUs: 8, OS: "linux", Arch: "amd64"}, nil, false)
-	if dec.Fuente != "huggingface" || dec.Licencia != "Apache-2.0" || !strings.Contains(dec.Explicacion, "8.0 GB de RAM") {
+	if dec.Fuente != "huggingface" || dec.Licencia != "MIT" || !strings.Contains(dec.Explicacion, "8.0 GB de RAM") {
 		t.Fatalf("con 8 GB debe recomendar Hugging Face probado: %+v", dec)
 	}
 	// RAM corta con API: API honesta.
