@@ -46,7 +46,7 @@ func TestLocalModelQuestionRecommendsAndOffers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rep.Text, "Qwen2.5 1.5B") || !strings.Contains(rep.Text, "descárgalo") {
+	if !strings.Contains(rep.Text, "Granite 3.1 8B") || !strings.Contains(rep.Text, "descárgalo") {
 		t.Fatalf("debe recomendar y ofrecerse: %s", rep.Text)
 	}
 	if strings.Contains(rep.Text, "Ollama") || strings.Contains(rep.Text, "Instalar un runtime") {
@@ -60,7 +60,7 @@ func TestLocalModelQuestionRecommendsAndOffers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rep.Text, "Listo y probado") || a.Client.Cheap != "qwen2.5-1.5b-instruct" ||
+	if !strings.Contains(rep.Text, "Listo y probado") || a.Client.Cheap != "granite-3.1-8b-instruct" ||
 		a.Client.BaseURL == "https://api.example.com/v1" || a.Client.APIKey != "" {
 		t.Fatalf("debe quedar local en vivo: %s / %+v", rep.Text, a.Client)
 	}
@@ -121,7 +121,7 @@ func TestDescargaloTrasReinicioYsinRecomendacion(t *testing.T) {
 	b.Cerebro = dir
 	rep, err = b.Answer("descárgalo", false)
 	if err != nil || !strings.Contains(rep.Text, "Listo y probado") ||
-		b.Client.Cheap != "qwen2.5-1.5b-instruct" {
+		b.Client.Cheap != "granite-3.1-8b-instruct" {
 		t.Fatalf("descárgalo tras reinicio debe descargar: %v %s / %+v", err, rep.Text, b.Client)
 	}
 	// Sin recomendación previa, la frase exacta también descarga
@@ -130,7 +130,7 @@ func TestDescargaloTrasReinicioYsinRecomendacion(t *testing.T) {
 	c.LedgerPath = filepath.Join(t.TempDir(), "ledger.jsonl")
 	rep, err = c.Answer("descárgalo", false)
 	if err != nil || !strings.Contains(rep.Text, "Listo y probado") ||
-		c.Client.Cheap != "qwen2.5-1.5b-instruct" {
+		c.Client.Cheap != "granite-3.1-8b-instruct" {
 		t.Fatalf("descárgalo sin recomendación: %v %s", err, rep.Text)
 	}
 	if !IsLocalModelInstallCommand("descárgalo") {
@@ -171,7 +171,7 @@ func TestDescargaloNoDependeDeQueElModeloInvoqueHerramienta(t *testing.T) {
 	if err != nil || calls != 0 || installs != 1 ||
 		!strings.Contains(rep.Text, "Listo y probado") ||
 		strings.Contains(rep.Text, "no tengo acceso a tu terminal") ||
-		a.Client.Cheap != "qwen2.5-1.5b-instruct" {
+		a.Client.Cheap != "granite-3.1-8b-instruct" {
 		t.Fatalf("descárgalo debe ejecutar sin modelo: err=%v calls=%d installs=%d rep=%+v client=%+v", err, calls, installs, rep, a.Client)
 	}
 

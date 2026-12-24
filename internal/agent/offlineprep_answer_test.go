@@ -21,7 +21,7 @@ func TestOfflinePrepManifestAndSelfTest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Manifiesto offline", "Qwen2.5 1.5B", "RAM: 8.0 GB",
+	for _, want := range []string{"Manifiesto offline", "Phi-3.5 mini", "RAM: 8.0 GB",
 		"Espacio:", "Autoprueba modo avión simulado: 5/5", "Huella del manifiesto:",
 		"¿Lo descargo ahora?"} {
 		if !strings.Contains(rep.Text, want) {
