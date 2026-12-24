@@ -33,7 +33,7 @@ busca en su memoria… y solo si hace falta, habla con el modelo.*
 
 <div align="center">
 
-> **Novedad 0.57 — cosecha GitHub segura:** `chase cosecha ayuda` y `chase doctor --json` traen MCP aprobado por herramienta, memoria BM25 exportable con escaneo de secretos, presupuesto en pesos con caché y failover, navegador aprobado sin evadir muros, vigilancia con debounce, deshacer por snapshot, automatizaciones reanudables y panel local, todo en Go puro sin dependencias nuevas. ChaseOS y la vitrina verifican la autoprueba con `chase doctor --json`.
+> **Novedad 0.58 — escoge la fuente de tu modelo:** `chase modelo ayuda` te deja escoger automático según tu equipo (RAM, núcleos, arquitectura y GPU), Hugging Face descargando el GGUF con su licencia a la vista antes de bajarlo y sin token obligatorio, Ollama o llama.cpp si ya corren, API pegando tu clave o modo determinista sin modelo; y la capa agéntica en Go hace que un modelo sin tool-calling igual trabaje, porque el modelo solo propone texto y Chase ejecuta con lista blanca, aprobación, goroutines acotadas, scripts en alcance y verificación. ChaseOS y el asistente lo leen en `chase doctor --json`.
 
 ## ⬇️ Instalar Chase — un solo comando
 

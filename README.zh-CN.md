@@ -33,7 +33,7 @@
 
 <div align="center">
 
-> **0.57 新功能 — 安全的 GitHub 收获：** `chase cosecha ayuda` 与 `chase doctor --json` 提供逐工具审批的 MCP、可导出且带密钥扫描的 BM25 内存、带缓存与故障转移的比索预算、绝不绕过屏障的已批准浏览器、防抖监视、快照撤销、可恢复自动化和本地面板，全部为纯 Go 且无新依赖。ChaseOS 与展示站可用 `chase doctor --json` 验证自检。
+> **0.58 新功能 — 选择你的模型来源：** `chase modelo ayuda` 可让你选择按设备（RAM、核心、架构和 GPU）自动决定、从 Hugging Face 下载 GGUF 并在下载前展示许可证且不强制令牌、已在运行的 Ollama 或 llama.cpp、粘贴密钥的 API，或无模型的确定性模式；Go 智能体层让没有 tool-calling 的模型也能工作，因为模型只提出文本，而 Chase 以白名单、批准、有界 goroutine、范围脚本和验证来执行。ChaseOS 与助手通过 `chase doctor --json` 读取。
 
 ## ⬇️ 安装 Chase——一条命令
 

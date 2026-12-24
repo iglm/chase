@@ -190,6 +190,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/modelo/proveedor", s.modeloProveedor)
 	mux.HandleFunc("/api/modelo/modelo", s.modeloModelo)
 	mux.HandleFunc("/api/modelo/probar", s.modeloProbar)
+	mux.HandleFunc("/api/modelo/fuentes", s.modeloFuentes)
+	mux.HandleFunc("/api/modelo/fuente", s.modeloFuente)
 	mux.HandleFunc("/api/notes", s.notes)
 	mux.HandleFunc("/api/notes/read", s.readNote)
 	mux.HandleFunc("/api/export", s.exportChat)

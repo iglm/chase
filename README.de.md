@@ -33,7 +33,7 @@ sucht in seinem Gedächtnis… und nur wenn nötig spricht er mit dem Modell.*
 
 <div align="center">
 
-> **Neu in 0.57 — sichere GitHub-Ernte:** `chase cosecha ayuda` und `chase doctor --json` bringen pro Werkzeug genehmigtes MCP, exportierbares BM25-Gedächtnis mit Geheimnis-Scan, Peso-Budget mit Cache und Failover, einen genehmigten Browser, der niemals Mauern umgeht, entprellte Überwachung, Snapshot-Rückgängig, fortsetzbare Automatisierungen und ein lokales Panel, alles in reinem Go ohne neue Abhängigkeiten. ChaseOS und das Schaufenster prüfen den Selbsttest mit `chase doctor --json`.
+> **Neu in 0.58 — wähle die Quelle deines Modells:** `chase modelo ayuda` lässt dich automatisch nach deinem Gerät (RAM, Kerne, Architektur und GPU), Hugging Face mit GGUF-Download und Lizenz vor dem Herunterladen ohne Pflicht-Token, Ollama oder llama.cpp, falls sie schon laufen, eine API per eingefügtem Schlüssel oder den deterministischen Modus ohne Modell wählen; und die agentische Go-Schicht lässt ein Modell ohne Tool-Calling arbeiten, weil das Modell nur Text vorschlägt und Chase mit Allowlist, Genehmigung, begrenzten Goroutines, Scripts im Geltungsbereich und Verifikation ausführt. ChaseOS und der Assistent lesen es in `chase doctor --json`.
 
 ## ⬇️ Chase installieren — ein einziger Befehl
 

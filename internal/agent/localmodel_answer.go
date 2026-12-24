@@ -200,6 +200,12 @@ func localModelDir() string {
 func (a *Agent) localModelAnswer(trim, low string) (Reply, bool) {
 	det := func(s string) (Reply, bool) { return Reply{Text: s, Route: "tool"}, true }
 
+	// Fuentes de modelo y capa agéntica (M-386): escoger fuente
+	// o automático y ejecutar planes de modelos sin tool-calling.
+	if rep, ok := a.fuenteModeloAnswer(trim, low); ok {
+		return rep, true
+	}
+
 	// Frente 6: manifiesto/autoprueba offline, cola idempotente
 	// y sensor con mediana/rechazo, todo local a 0 tokens.
 	if rep, ok := a.offlinePrepAnswer(trim, low); ok {
@@ -322,7 +328,7 @@ func (a *Agent) doInstallLocalModel() string {
 	a.localEngineStop = stop
 	if a.Client == nil {
 		a.Client = model.FromEnv()
-	a.refrescarEleccionModeloForzada()
+		a.refrescarEleccionModeloForzada()
 	}
 	a.Client.ApplyLocalEngine("llamacpp", baseURL, m.ID) // dueño único: un solo movimiento con llave
 	a.wireRouterInfo()

@@ -426,6 +426,22 @@ input,select,textarea{min-width:0!important}
 <button class="cbtn" id="btnProbarApi">Probar conexión</button>
 <button class="cbtn" id="btnRecargarModelos">↻ Recargar modelos</button>
 </div>
+<label>Fuente de modelo<select id="selFuente" aria-label="Escoger fuente de modelo">
+<option value="automatico">Automático según mi equipo (recomendado)</option>
+<option value="huggingface">Hugging Face (descargar GGUF)</option>
+<option value="ollama">Ollama (si ya lo tengo)</option>
+<option value="llamacpp">llama.cpp (motor liviano)</option>
+<option value="api">API remota (pegar mi clave)</option>
+<option value="determinista">Sin modelo (determinista)</option>
+</select></label>
+<label>Repo de Hugging Face (usuario/repo)<input id="hfRepo" type="text" placeholder="Qwen/Qwen2.5-1.5B-Instruct-GGUF" aria-label="Repo de Hugging Face"></label>
+<label>Archivo GGUF<input id="hfArchivo" type="text" placeholder="qwen2.5-1.5b-instruct-q4_k_m.gguf" aria-label="Archivo GGUF de Hugging Face"></label>
+<label><input id="hfConfirmo" type="checkbox"> Confirmo la licencia del modelo que Chase me mostró</label>
+<div class="modelo-btns">
+<button class="cbtn" id="btnFuente">Aplicar fuente de modelo</button>
+<button class="cbtn" id="btnFuentes">Ver fuentes y recomendación automática</button>
+</div>
+<p class="sub" id="fuenteMsg" role="status"></p>
 <p class="sub" id="modeloMsg" role="status"></p>
 </details>
 </div>
@@ -1196,7 +1212,11 @@ if(j.modelos){for(const par of [['selModelo',e.model_daily],['selModeloFuerte',e
 if(j.modelos_error)$('modeloMsg').textContent='No pude listar modelos de la API activa: '+j.modelos_error+' Puedes cambiar de proveedor arriba.';
 }catch(err){$('modeloActivo').textContent='No pude leer el estado del proveedor: '+err.message}}
 $('btnCambiarProveedor').onclick=async()=>{$('modeloMsg').textContent='Cambiando proveedor…';try{const j=await api('/api/modelo/proveedor',{method:'POST',body:JSON.stringify({id:$('selProveedor').value})});
-$('modeloMsg').textContent=j.mensaje;await cargarModelo(true);cargarStatus()}catch(err){$('modeloMsg').textContent=err.message}};
+$('modeloMsg').textContent=j.mensaje;await $('btnFuente').onclick=async()=>{$('fuenteMsg').textContent='Aplicando la fuente escogida…';try{const j=await api('/api/modelo/fuente',{method:'POST',body:JSON.stringify({fuente:$('selFuente').value,repo:$('hfRepo').value.trim(),archivo:$('hfArchivo').value.trim(),confirmo_licencia:$('hfConfirmo').checked})});
+$('fuenteMsg').textContent=j.mensaje;await cargarModelo(false);cargarStatus()}catch(err){$('fuenteMsg').textContent=err.message}};
+$('btnFuentes').onclick=async()=>{$('fuenteMsg').textContent='Mirando tu equipo y las fuentes…';try{const j=await api('/api/modelo/fuentes');const a=j.fuentes.automatico;
+$('fuenteMsg').textContent='Automático recomienda: '+a.fuente+(a.modelo?' · '+a.modelo:'')+'. '+a.explicacion}catch(err){$('fuenteMsg').textContent=err.message}};
+cargarModelo(true);cargarStatus()}catch(err){$('modeloMsg').textContent=err.message}};
 $('btnCambiarModelo').onclick=async()=>{const id=$('selModelo').value;if(!id){$('modeloMsg').textContent='Primero carga la lista de modelos con Probar conexión.';return}
 try{const j=await api('/api/modelo/modelo',{method:'POST',body:JSON.stringify({id:id})});$('modeloMsg').textContent=j.mensaje;await cargarModelo(false)}catch(err){$('modeloMsg').textContent=err.message}};
 $('btnCambiarModeloFuerte').onclick=async()=>{const id=$('selModeloFuerte').value;

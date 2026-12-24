@@ -45,7 +45,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/iglm/chase/internal/agentico"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/fuentemodelo"
 )
 
 // ---------- utilidades ----------
@@ -900,6 +902,9 @@ type InformeDoctor struct {
 	Capacidades map[string]string `json:"capacidades"`
 	Chequeos    []Chequeo         `json:"chequeos"`
 	Contrato    map[string]string `json:"contrato"`
+	// Modelo refleja fuentes, equipo, decisión automática,
+	// runtimes y capa agéntica para ChaseOS y el asistente.
+	Modelo map[string]any `json:"modelo"`
 }
 
 // Doctor corre la autoprueba E2E determinista a cero tokens que
@@ -921,15 +926,18 @@ func Doctor() InformeDoctor {
 			"grafo_memoria":        "relaciones entre recuerdos",
 			"limites_herramientas": "llamadas, bytes y plazo",
 			"modelo_local":         "detección opcional Ollama/LocalAI sin embeber motor",
+			"fuentes_modelo":       "usuario escoge automático, Hugging Face, Ollama, llama.cpp, API o determinista; licencia HF antes de descargar, sin token obligatorio",
+			"capa_agentica":        "modelos sin tool-calling proponen texto y Go ejecuta con lista blanca, aprobación, goroutines acotadas, scripts en alcance, verificación y reintento",
 			"panel_local":          "HTML ligero en loopback con /doctor.json",
 			"verificador":          "independiente del productor, chequeos deterministas",
 			"compresion":           "contexto reversible por hash; respuesta final completa",
 			"formularios_tui":      "formularios de terminal sin dependencias",
 		},
 		Contrato: map[string]string{
-			"chaseos": "binario linux-amd64 en chase-linux-amd64.tar.gz de la release; verificar con `chase doctor --json` (ok=true y version)",
-			"vitrina": "latest.json generado con `chase cosecha latest` o datos de la release: tag, assets y SHA256SUMS.txt",
-			"desktop": "Chase Desktop expone /api/cosecha/doctor y la CLI `chase cosecha …` comparte la misma configuración CHASE_COSECHA_DIR",
+			"chaseos":          "binario linux-amd64 en chase-linux-amd64.tar.gz de la release; verificar con `chase doctor --json` (ok=true y version)",
+			"vitrina":          "latest.json generado con `chase cosecha latest` o datos de la release: tag, assets y SHA256SUMS.txt",
+			"desktop":          "Chase Desktop expone /api/cosecha/doctor y la CLI `chase cosecha …` comparte la misma configuración CHASE_COSECHA_DIR",
+			"asistente_modelo": "ChaseOS y Chase Desktop leen el bloque modelo de este doctor (fuentes, equipo, automático, runtimes, catálogo con licencias) y aplican la elección con chase modelo <fuente> o POST /api/modelo/fuente; GET /api/modelo/fuentes trae el mismo bloque",
 		},
 	}
 	agregar := func(nombre string, ok bool, detalle string) {
@@ -961,6 +969,22 @@ func Doctor() InformeDoctor {
 	agregar("presupuesto_pesos", p.Registrar(60) == nil && p.Registrar(60) != nil, "el tope en pesos frena el gasto")
 	agregar("navegador_sin_evasion", ValidarPlanNavegador(PlanNavegador{URL: "https://example.com", Accion: "captcha bypass", Aprobado: true, Aprobador: "Lucas"}) != nil, "evadir muros se rechaza")
 	agregar("verificador_independiente", !VerificarIndependiente("a", "a", "texto", nil).OK, "quien produce no se aprueba")
+	// Fuentes de modelo y capa agéntica (M-386): autoprueba con
+	// modelo simulado en texto, sin descargar ningún modelo real.
+	ctxDoctor, cancelDoctor := context.WithTimeout(context.Background(), 3*time.Second)
+	inf.Modelo = fuentemodelo.ResumenDoctor(ctxDoctor)
+	cancelDoctor()
+	fuentesOK := len(fuentemodelo.Fuentes) == 6
+	agregar("fuentes_modelo", fuentesOK, "automático, Hugging Face, Ollama, llama.cpp, API y determinista escogibles por el usuario")
+	planFake, errPlan := agentico.ParsePropuesta(`{"objetivo":"prueba","pasos":[{"herramienta":"calcular","args":{"expresion":"2+2"}}]}`)
+	resFake := agentico.Resultado{}
+	if errPlan == nil {
+		regFake := agentico.NuevoRegistro(agentico.Herramienta{Nombre: "calcular", Reintentable: true,
+			Ejecutar: func(ctx context.Context, args map[string]any) (string, error) { return "4", nil }})
+		resFake = agentico.Ejecutar(context.Background(), planFake, regFake, nil, agentico.LimitesPorDefecto(), nil)
+	}
+	agregar("capa_agentica_sin_tool_calling", errPlan == nil && resFake.Verificado,
+		"un modelo sin tool-calling propone texto y Go ejecuta con lista blanca, goroutines acotadas y verificación posterior")
 	return inf
 }
 

@@ -33,7 +33,7 @@ searches his memory… and only if needed does he speak to the model.*
 
 <div align="center">
 
-> **New in 0.57 — safe GitHub harvest:** `chase cosecha ayuda` and `chase doctor --json` bring per-tool approved MCP, exportable BM25 memory with secret scanning, peso budget with cache and failover, an approved browser that never evades walls, debounced watching, snapshot undo, resumable automations and a local panel, all in pure Go with no new dependencies. ChaseOS and the showcase verify the self-test with `chase doctor --json`.
+> **New in 0.58 — choose your model source:** `chase modelo ayuda` lets you pick automatic based on your machine (RAM, cores, architecture and GPU), Hugging Face downloading the GGUF with its license shown before downloading and no mandatory token, Ollama or llama.cpp if they already run, an API by pasting your key, or deterministic mode with no model; and the Go agentic layer makes a model without tool-calling still work, because the model only proposes text and Chase executes with an allowlist, approval, bounded goroutines, scoped scripts and verification. ChaseOS and the assistant read it in `chase doctor --json`.
 
 ## ⬇️ Install Chase — a single command
 

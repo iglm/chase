@@ -75,3 +75,37 @@ func (s *Server) modeloProbar(w http.ResponseWriter, r *http.Request) {
 	defer s.modeloMu.Unlock()
 	writeJSON(w, map[string]any{"mensaje": s.Agent.TestProvider(), "estado": s.Agent.ProviderState()})
 }
+
+// Fuentes de modelo en el asistente (M-386): el usuario escoge
+// automático, Hugging Face, Ollama, llama.cpp, API o
+// determinista también desde Chase Desktop, con la licencia de
+// Hugging Face mostrada antes de descargar. Solo loopback +
+// token del desktop, como el resto del selector.
+func (s *Server) modeloFuentes(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
+		return
+	}
+	writeJSON(w, map[string]any{"fuentes": s.Agent.FuentesModeloEstado()})
+}
+
+type fuenteReq struct {
+	Fuente           string `json:"fuente"`
+	Repo             string `json:"repo"`
+	Archivo          string `json:"archivo"`
+	ConfirmoLicencia bool   `json:"confirmo_licencia"`
+}
+
+func (s *Server) modeloFuente(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	var req fuenteReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&req); err != nil || req.Fuente == "" {
+		http.Error(w, "fuente requerida: automatico, huggingface, ollama, llamacpp, api o determinista", http.StatusBadRequest)
+		return
+	}
+	s.modeloMu.Lock()
+	defer s.modeloMu.Unlock()
+	msg := s.Agent.ElegirFuenteModelo(req.Fuente, req.Repo, req.Archivo, req.ConfirmoLicencia)
+	writeJSON(w, map[string]any{"mensaje": msg, "estado": s.Agent.ProviderState()})
+}

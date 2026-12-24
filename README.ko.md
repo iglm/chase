@@ -33,7 +33,7 @@
 
 <div align="center">
 
-> **0.57 새 기능 — 안전한 GitHub 수확:** `chase cosecha ayuda`와 `chase doctor --json`은 도구별 승인 MCP, 비밀 스캔이 있는 내보내기 가능한 BM25 메모리, 캐시와 장애 조치가 있는 페소 예산, 벽을 절대 우회하지 않는 승인된 브라우저, 디바운스 감시, 스냅샷 실행 취소, 재개 가능한 자동화, 로컬 패널을 모두 새 종속성 없는 순수 Go로 제공합니다. ChaseOS와 쇼케이스는 `chase doctor --json`으로 자가 테스트를 검증합니다.
+> **0.58 새 기능 — 모델 소스 선택:** `chase modelo ayuda`로 기기(RAM, 코어, 아키텍처, GPU)에 맞는 자동, 다운로드 전에 라이선스를 보여주고 토큰 의무 없이 Hugging Face에서 GGUF 다운로드, 이미 실행 중인 Ollama 또는 llama.cpp, 키를 붙여넣는 API, 모델 없는 결정적 모드 중에서 고를 수 있습니다. 그리고 Go 에이전틱 계층은 tool-calling이 없는 모델도 일하게 합니다. 모델은 텍스트만 제안하고 Chase가 허용 목록, 승인, 제한된 goroutine, 범위 내 스크립트, 검증으로 실행하기 때문입니다. ChaseOS와 어시스턴트는 `chase doctor --json`에서 읽습니다.
 
 ## ⬇️ Chase 설치 — 명령 하나
 
