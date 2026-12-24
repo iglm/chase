@@ -18,3 +18,11 @@ func TestLocalAuxCatalogVerified(t *testing.T) {
 		t.Fatal("video local debe declararse no listo")
 	}
 }
+
+func TestLocalTextCandidatesNotRecommended(t *testing.T) {
+	if len(LocalTextCandidates) != 8 { t.Fatalf("candidatos = %d, quiero 8", len(LocalTextCandidates)) }
+	for _, c := range LocalTextCandidates {
+		if c.Available { t.Fatalf("%s no debe estar disponible ni recomendado aun", c.Model.ID) }
+		if c.Model.SizeBytes <= 0 || len(c.Model.SHA256) != 64 || c.MinRAMGB <= 0 { t.Fatalf("%s sin tamano, huella o RAM", c.Model.ID) }
+	}
+}

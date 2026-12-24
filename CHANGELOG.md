@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.62] - 2026-12-24
+
+- Candidato local de texto catalogado sin recomendar (M-437): los destilados Qwen3.5 4B y 9B uncensored-heretic de pengsonal/DeepSeek-V4-All-Devices-GGUF quedan en `LocalTextCandidates` con tamaño exacto, SHA-256 y RAM mínima por cuantización, declarados no DeepSeek V4 oficial y bloqueados (`Available=false`) hasta verificar la licencia other/mixed en la cadena completa y probar el español en equipo real. Nada precargado ni escogido automáticamente. Notas: [docs/version-0.62.md](docs/version-0.62.md).
+
 ## [0.61] - 2026-12-24
 
 - Auxiliares OpenRouter en un paso (M-437, orden de Lucas): poner la API basta. Chase descubre el catálogo completo (`output_modalities=all`), propone por clase barata/equilibrada/calidad y `/model auxiliares activar` deja el paquete equilibrado (embeddings, rerank, decisión, transcripción, voz, imagen, generación de video, visión, video, decisión de audio) según el catálogo real. Tope mensual declarado US$5 (`CHASE_AUX_MAX_USD_MES`, por clase o 0 sin tope), registro auditable `~/.chase/aux-audit.jsonl` sin texto ni claves, puerta de privacidad que nunca deja salir credenciales/caso Luisa/salud/derecho a un auxiliar, rutas gratuitas marcadas temporales, imagen por `/images` en OpenRouter y video `/videos` asíncrono declarado. Sin API, Chase sigue en modo local. Notas: [docs/version-0.61.md](docs/version-0.61.md).

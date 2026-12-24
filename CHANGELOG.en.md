@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.62] - 2026-12-24
+
+- Local text candidate catalogued without recommending it (M-437): the Qwen3.5 4B and 9B uncensored-heretic distills from pengsonal/DeepSeek-V4-All-Devices-GGUF are in `LocalTextCandidates` with exact size, SHA-256 and minimum RAM per quantization, declared not an official DeepSeek V4 and blocked (`Available=false`) until the other/mixed license chain is verified end to end and Spanish quality is tested on real hardware. Nothing preloaded or auto-picked. Notes: [docs/version-0.62.en.md](docs/version-0.62.en.md).
+
 ## [0.61] - 2026-12-24
 
 - One-step OpenRouter auxiliaries (M-437, Lucas's order): adding the API is enough. Chase discovers the full catalog (`output_modalities=all`), proposes per class the cheap, balanced and quality option, and `/model auxiliares activar` configures the balanced package (embeddings, rerank, decision, transcription, voice, image, video generation, vision, video, audio decision) from the real catalog. Declared monthly cap of US$5 (`CHASE_AUX_MAX_USD_MES`, per class or 0 for no cap), auditable log at `~/.chase/aux-audit.jsonl` without text or keys, a privacy gate that never lets credentials or sensitive data reach an auxiliary, free routes marked temporary, image via `/images` on OpenRouter and async video via `/videos` declared as a job. Without an API, Chase stays in local mode. Per-class downloadable local models from Hugging Face, only with confirmation, verified license, exact size and checked SHA-256. Notes: [docs/version-0.61.en.md](docs/version-0.61.en.md).

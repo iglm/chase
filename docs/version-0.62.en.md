@@ -1,0 +1,3 @@
+# Chase 0.62 — local text candidate catalogued, not recommended
+
+The `pengsonal/DeepSeek-V4-All-Devices-GGUF` repo (checked via the Hugging Face API on 2026-12-24: 9 likes, 101 downloads) is not an official DeepSeek V4: its 4B and 9B files are Qwen3.5 distills labelled UNCENSORED-heretic in GGUF. All eight text files are catalogued in `internal/localmodel` (`LocalTextCandidates`) with exact size, SHA-256 and estimated minimum RAM (file + about 2 GB), blocked with `Available=false` until the other/mixed license chain is verified end to end and Spanish quality is tested on real hardware. Nothing is preloaded, recommended or auto-picked.
