@@ -534,9 +534,16 @@ func (a *Agent) auxLocalList() string {
 		}
 	}
 	b.WriteString("\nModelos locales descargables por clase (nada precargado; descargo solo con tu confirmación, con licencia, tamaño y huella verificados):\n")
+	seen := map[string]bool{}
 	for _, la := range localmodel.LocalAuxCatalog {
-		if la.Available {
-			fmt.Fprintf(&b, "· %s: %s (%.0f MB, %s, motor %s, RAM %.0f GB+) — %s\n", la.Class, la.Model.Name, float64(la.Model.SizeBytes)/1e6, la.Model.License, la.Engine, la.MinRAMGB, la.NoteES)
+		if seen[la.Class] {
+			continue
+		}
+		seen[la.Class] = true
+		opts := localmodel.LocalAuxOptions(la.Class, localmodel.Detect())
+		if len(opts) > 0 {
+			best := opts[len(opts)-1]
+			fmt.Fprintf(&b, "· %s: %s (%.0f MB, %s, escalón %s, %d opciones locales por equipo) — %s\n", la.Class, best.Model.Name, float64(best.Model.SizeBytes)/1e6, best.Model.License, best.Tier, len(opts), best.NoteES)
 		} else {
 			fmt.Fprintf(&b, "· %s: no listo en local — %s\n", la.Class, la.NoteES)
 		}

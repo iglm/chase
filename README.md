@@ -388,3 +388,7 @@ Autor: **Lucas Mateo Tabares Franco** · Licencia MIT · Repositorio: [`iglm/cha
 ## Auxiliares OpenRouter en un paso (0.62)
 
 Poner tu API de OpenRouter basta: Chase descubre el catálogo completo y con `/model auxiliares activar` deja el paquete equilibrado por clase (embeddings, rerank, decisión, transcripción, voz, imagen, video y más), con tope mensual declarado, registro auditable y puerta de privacidad. Sin API, Chase sigue en modo local. Detalle: [docs/version-0.62.md](docs/version-0.62.md).
+
+## Local catalog beyond Qwen by hardware (0.63)
+
+Chase recommends local models by RAM tier beyond Qwen (SmolLM2, Phi-3.5 mini, Mistral 7B, Granite 3.1 8B on 16 GB), only permissive licenses with exact size and SHA-256, plus local auxiliaries per class and tier including embeddings in several families/dimensions, decision, rerank, transcription and speech. Nothing preloaded; download only after confirmation. Details: [docs/version-0.63.md](docs/version-0.63.md).

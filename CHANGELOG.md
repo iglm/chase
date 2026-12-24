@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.63] - 2026-12-24
+
+- Catálogo local más allá de Qwen según el equipo (M-441, orden de Lucas): escalones mínimo/equilibrio/calidad con SmolLM2 1.7B, Phi-3.5 mini, Mistral 7B y Granite 3.1 8B de licencia permisiva verificada, tamaño exacto y SHA-256; en 16 GB Chase ya recomienda el escalón 8B y no solo Qwen pequeño. Auxiliares locales ampliados por clase y escalón, con embeddings destacados en varias familias y dimensiones (BGE, Nomic, E5 multilingüe, MXBAI) e índice versionado por modelo y dimensión, decisión local con salida cerrada nunca antes que el modelo principal, rerank, transcripción Whisper por tamaño y voz Piper/Kokoro. Español sin probar se declara. Notas: [docs/version-0.63.md](docs/version-0.63.md).
+
 ## [0.62] - 2026-12-24
 
 - Candidato local de texto catalogado sin recomendar (M-437): los destilados Qwen3.5 4B y 9B uncensored-heretic de pengsonal/DeepSeek-V4-All-Devices-GGUF quedan en `LocalTextCandidates` con tamaño exacto, SHA-256 y RAM mínima por cuantización, declarados no DeepSeek V4 oficial y bloqueados (`Available=false`) hasta verificar la licencia other/mixed en la cadena completa y probar el español en equipo real. Nada precargado ni escogido automáticamente. Notas: [docs/version-0.62.md](docs/version-0.62.md).

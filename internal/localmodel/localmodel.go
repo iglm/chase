@@ -47,10 +47,12 @@ type Model struct {
 	Smarts    string  // plain-language intelligence note
 	VerdictES string
 	VerdictEN string
+	Propio    bool // carril trae-tu-propio-modelo: sin puerta de licencia
 }
 
-// Catalog is ordered smallest to largest. Only models that passed
-// the bench in Spanish AND allow commercial use are recommended.
+// Catalog is ordered smallest to largest (M-441: beyond Qwen,
+// by hardware tier). Only permissive-license models are
+// recommended; Score says honestly when Spanish is untested.
 // Qwen2.5-3B was benched (5/5) but is deliberately EXCLUDED: its
 // weights are Qwen Research License (non-commercial only), unlike
 // 0.5B/1.5B (Apache-2.0). Monetizable by default, no exceptions.
@@ -70,6 +72,34 @@ var Catalog = []Model{
 		SizeBytes: 1117320736, SHA256: "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", MinRAMGB: 4, PeakRAMMB: 1888, Score: "4/5", ParamsB: 1.5, Quant: "Q4_K_M", License: "Apache-2.0", Verified: "2026-12-18", Freedom: "licencia comercial clara, sin filtros propios de Chase", Smarts: "mejor español y juicio que el 0.5B; sigue siendo pequeño",
 		VerdictES: "el equilibrio recomendado para la mayoría",
 		VerdictEN: "the recommended balance for most people",
+	},
+	{
+		ID: "smollm2-1.7b-instruct", Name: "SmolLM2 1.7B (equilibrio abierto)",
+		File:      "smollm2-1.7b-instruct-q4_k_m.gguf",
+		URL:       "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf",
+		SizeBytes: 1055609536, SHA256: "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33", MinRAMGB: 5, PeakRAMMB: 1800, Score: "sin probar en español en Chase", ParamsB: 1.7, Quant: "Q4_K_M", License: "Apache-2.0", Verified: "2026-12-24", Freedom: "licencia comercial clara", Smarts: "familia abierta distinta de Qwen; español por probar",
+		VerdictES: "equilibrio abierto para equipos de 4 GB", VerdictEN: "open balance for 4 GB machines",
+	},
+	{
+		ID: "phi-3.5-mini-instruct", Name: "Phi-3.5 mini 3.8B (calidad media)",
+		File:      "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+		URL:       "https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf",
+		SizeBytes: 2393232672, SHA256: "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5", MinRAMGB: 6, PeakRAMMB: 3400, Score: "sin probar en español en Chase", ParamsB: 3.8, Quant: "Q4_K_M", License: "MIT", Verified: "2026-12-24", Freedom: "licencia comercial clara", Smarts: "razona mejor que los pequeños; español por probar",
+		VerdictES: "calidad media para equipos de 6 a 8 GB", VerdictEN: "mid quality for 6 to 8 GB machines",
+	},
+	{
+		ID: "mistral-7b-instruct-v0.3", Name: "Mistral 7B Instruct v0.3 (calidad)",
+		File:      "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+		URL:       "https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+		SizeBytes: 4372812000, SHA256: "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6", MinRAMGB: 10, PeakRAMMB: 5600, Score: "sin probar en español en Chase", ParamsB: 7, Quant: "Q4_K_M", License: "Apache-2.0", Verified: "2026-12-24", Freedom: "licencia comercial clara", Smarts: "escalón de calidad 7B para equipos con buena memoria",
+		VerdictES: "calidad para equipos de 12 a 16 GB", VerdictEN: "quality for 12 to 16 GB machines",
+	},
+	{
+		ID: "granite-3.1-8b-instruct", Name: "Granite 3.1 8B Instruct (calidad alta)",
+		File:      "granite-3.1-8b-instruct-Q4_K_M.gguf",
+		URL:       "https://huggingface.co/bartowski/granite-3.1-8b-instruct-GGUF/resolve/main/granite-3.1-8b-instruct-Q4_K_M.gguf",
+		SizeBytes: 4942858720, SHA256: "b72cfca8e30f23af77f922ce18d6fe1a5d4925907dddf7249c0cabc2739d48c8", MinRAMGB: 11, PeakRAMMB: 6200, Score: "sin probar en español en Chase", ParamsB: 8, Quant: "Q4_K_M", License: "Apache-2.0", Verified: "2026-12-24", Freedom: "licencia comercial clara", Smarts: "escalón alto 8B; en 16 GB cabe cómodo dejando memoria al sistema",
+		VerdictES: "calidad alta para equipos de 16 GB", VerdictEN: "high quality for 16 GB machines",
 	},
 }
 
@@ -378,9 +408,9 @@ func Describe(h Hardware, lang string) string {
 	}
 	b := BudgetFor(h, m)
 	if en {
-		return fmt.Sprintf("Your machine: %.1f GB RAM, %d CPUs%s. Recommended local model: %s — %s. Download %.0f MB once, then it works offline, no API key, no cost per use. Bench: %s in Spanish. Why this one: file %.0f MB + measured peak %d MB + context %d tokens; memory budget says %s (usable %.1f GB). License %s, verified %s, SHA-256 checked before use. Options: %s",
+		return fmt.Sprintf("Your machine: %.1f GB RAM, %d CPUs%s. Recommended local model: %s — %s. Download %.0f MB once, then it works offline, no API key, no cost per use. Spanish: %s. Why this one: file %.0f MB + measured peak %d MB + context %d tokens; memory budget says %s (usable %.1f GB). License %s, verified %s, SHA-256 checked before use. Options: %s",
 			h.RAMGB, h.CPUs, gpuSuffix(h, true), m.Name, m.VerdictEN, float64(m.SizeBytes)/1e6, m.Score, float64(m.SizeBytes)/1e6, m.PeakRAMMB, b.ContextTokens, b.ClassEN(), b.UsableGB, m.License, m.Verified, OptionsText(h, true))
 	}
-	return fmt.Sprintf("Tu equipo: %.1f GB de RAM, %d núcleos%s. Modelo local recomendado: %s — %s. Descarga de %.0f MB una sola vez y luego trabaja sin internet, sin clave API y sin costo por uso. Prueba real en español: %s. Por qué este: archivo de %.0f MB + pico medido de %d MB + contexto de %d tokens; el presupuesto de memoria dice %s (usable %.1f GB). Licencia %s, verificado el %s, huella SHA-256 comprobada antes de usarlo. Opciones: %s%s",
+	return fmt.Sprintf("Tu equipo: %.1f GB de RAM, %d núcleos%s. Modelo local recomendado: %s — %s. Descarga de %.0f MB una sola vez y luego trabaja sin internet, sin clave API y sin costo por uso. Español: %s. Por qué este: archivo de %.0f MB + pico medido de %d MB + contexto de %d tokens; el presupuesto de memoria dice %s (usable %.1f GB). Licencia %s, verificado el %s, huella SHA-256 comprobada antes de usarlo. Opciones: %s%s",
 		h.RAMGB, h.CPUs, gpuSuffix(h, false), m.Name, m.VerdictES, float64(m.SizeBytes)/1e6, m.Score, float64(m.SizeBytes)/1e6, m.PeakRAMMB, b.ContextTokens, b.ClassES(), b.UsableGB, m.License, m.Verified, OptionsText(h, false), AndroidGuide(h))
 }

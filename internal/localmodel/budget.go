@@ -257,6 +257,18 @@ func ValidateDownloadSource(m Model) error {
 		}
 		return nil
 	}
+	if m.Propio {
+		// Carril propio (Lucas 2026-12-24): cualquier fuente https
+		// o ruta local, sin puerta de licencia; la licencia se
+		// muestra y decide la persona. Seguridad técnica intacta.
+		if u.Scheme != "https" && u.Scheme != "file" && m.URL != "" && !strings.HasPrefix(m.URL, "/") {
+			return fmt.Errorf("fuente propia no segura: usa https o ruta local: %s", m.URL)
+		}
+		if m.File == "" {
+			return fmt.Errorf("modelo propio incompleto: archivo obligatorio")
+		}
+		return nil
+	}
 	if u.Scheme != "https" || u.Host != "huggingface.co" {
 		return fmt.Errorf("fuente de modelo no conocida o no segura: %s", m.URL)
 	}

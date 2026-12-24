@@ -17,8 +17,10 @@ import "fmt"
 
 // LocalAux is one downloadable local model for an auxiliary class.
 type LocalAux struct {
-	Class     string // embeddings | rerank | transcription | speech | decision | text
+	Class     string // embeddings | rerank | transcription | speech | decision | text | vision
 	Engine    string // external engine that serves it
+	Tier      string // minimo | equilibrio | calidad
+	Dimension int    // embeddings only; index is versioned by model_id+dimension
 	MinRAMGB  float64
 	NoteES    string
 	Model     Model
@@ -27,7 +29,7 @@ type LocalAux struct {
 
 var LocalAuxCatalog = []LocalAux{
 	{
-		Class: "embeddings", Engine: "llama.cpp (llama-server --embedding)",
+		Class: "embeddings", Tier: "equilibrio", Dimension: 768, Engine: "llama.cpp (llama-server --embedding)",
 		MinRAMGB: 1, Available: true,
 		NoteES: "memoria por significado en tu equipo, sin API; índice versionado por modelo y dimensión",
 		Model: Model{
@@ -88,6 +90,46 @@ var LocalAuxCatalog = []LocalAux{
 		Class: "video_generation", Engine: "", MinRAMGB: 0, Available: false,
 		NoteES: "generar video local exige GPU dedicada; apagado por defecto, API opcional asíncrona",
 	},
+	// M-441: embeddings ampliados, varias familias abiertas.
+	{Class: "embeddings", Tier: "minimo", Dimension: 384, Engine: "ONNX Runtime (binario externo)", MinRAMGB: 1, Available: true,
+		NoteES: "embeddings pequeños en inglés; índice versionado por modelo y dimensión 384; español débil, declarado",
+		Model:  Model{ID: "bge-small-en-v1.5-onnx", Name: "BGE small EN v1.5 (ONNX)", File: "model.onnx", URL: "https://huggingface.co/BAAI/bge-small-en-v1.5/resolve/main/onnx/model.onnx", SizeBytes: 133093490, SHA256: "828e1496d7fabb79cfa4dcd84fa38625c0d3d21da474a00f08db0f559940cf35", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "embeddings", Tier: "equilibrio", Dimension: 384, Engine: "ONNX Runtime (binario externo)", MinRAMGB: 1, Available: true,
+		NoteES: "embeddings multilingües con español; índice versionado por modelo y dimensión 384",
+		Model:  Model{ID: "multilingual-e5-small-qint8", Name: "Multilingual E5 small qint8 (ONNX)", File: "model_qint8_avx512_vnni.onnx", URL: "https://huggingface.co/intfloat/multilingual-e5-small/resolve/main/onnx/model_qint8_avx512_vnni.onnx", SizeBytes: 118346824, SHA256: "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "embeddings", Tier: "equilibrio", Dimension: 768, Engine: "ONNX Runtime (binario externo)", MinRAMGB: 2, Available: true,
+		NoteES: "embeddings multilingües base con español; índice versionado por modelo y dimensión 768",
+		Model:  Model{ID: "multilingual-e5-base-qint8", Name: "Multilingual E5 base qint8 (ONNX)", File: "model_qint8_avx512_vnni.onnx", URL: "https://huggingface.co/intfloat/multilingual-e5-base/resolve/main/onnx/model_qint8_avx512_vnni.onnx", SizeBytes: 278686411, SHA256: "2523551878658b305550d8759443822dbfda9ed9c8012ef2c354ba2c5b9de503", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "embeddings", Tier: "calidad", Dimension: 1024, Engine: "ONNX Runtime (binario externo)", MinRAMGB: 4, Available: true,
+		NoteES: "embeddings grandes en inglés; índice versionado por modelo y dimensión 1024; español sin probar",
+		Model:  Model{ID: "mxbai-embed-large-v1-q", Name: "MXBAI Embed Large v1 cuantizado (ONNX)", File: "model_quantized.onnx", URL: "https://huggingface.co/mixedbread-ai/mxbai-embed-large-v1/resolve/main/onnx/model_quantized.onnx", SizeBytes: 336983163, SHA256: "11bda26d2ee754b20d46c90d0fae7eb5a71e0f947e74261afd6ad640ebbcfa7f", License: "Apache-2.0", Verified: "2026-12-24"}},
+	{Class: "rerank", Tier: "calidad", Engine: "ONNX Runtime (binario externo)", MinRAMGB: 4, Available: true,
+		NoteES: "rerank multilingüe grande; orden relativo sin umbral fijo; español sin probar en Chase",
+		Model:  Model{ID: "bge-reranker-base-onnx", Name: "BGE Reranker Base (ONNX)", File: "model.onnx", URL: "https://huggingface.co/BAAI/bge-reranker-base/resolve/main/onnx/model.onnx", SizeBytes: 1112459588, SHA256: "15b9a8c3da82eddf263df571281166e00e9308fe19d077084b642ebfcaf06d2b", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "transcription", Tier: "minimo", Engine: "whisper.cpp", MinRAMGB: 1, Available: true,
+		NoteES: "transcripción mínima para equipos humildes; español básico, declarado",
+		Model:  Model{ID: "whisper-tiny-q5_1", Name: "Whisper tiny q5_1 (whisper.cpp)", File: "ggml-tiny-q5_1.bin", URL: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin", SizeBytes: 32152673, SHA256: "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "transcription", Tier: "equilibrio", Engine: "whisper.cpp", MinRAMGB: 1, Available: true,
+		NoteES: "transcripción base en tu equipo, sin subir el audio",
+		Model:  Model{ID: "whisper-base-q5_1", Name: "Whisper base q5_1 (whisper.cpp)", File: "ggml-base-q5_1.bin", URL: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin", SizeBytes: 59707625, SHA256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "transcription", Tier: "calidad", Engine: "whisper.cpp", MinRAMGB: 4, Available: true,
+		NoteES: "transcripción de calidad para equipos con buena memoria, sin subir el audio",
+		Model:  Model{ID: "whisper-large-v3-turbo-q5_0", Name: "Whisper large-v3-turbo q5_0 (whisper.cpp)", File: "ggml-large-v3-turbo-q5_0.bin", URL: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin", SizeBytes: 574041195, SHA256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "speech", Tier: "minimo", Engine: "Piper (binario externo)", MinRAMGB: 1, Available: true,
+		NoteES: "voz en español de México muy liviana; verifica la licencia de la voz antes de redistribuirla",
+		Model:  Model{ID: "piper-es-mx-ald-xlow", Name: "Piper es_MX ald x_low", File: "es_MX-ald-x_low.onnx", URL: "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/x_low/es_MX-ald-x_low.onnx", SizeBytes: 20986952, SHA256: "d8aae54aee9eafb37fb85d6da676facafca31c2d84d11acdca1a5b6dd82b1df6", License: "MIT", Verified: "2026-12-24"}},
+	{Class: "speech", Tier: "calidad", Engine: "Kokoro ONNX (binario externo)", MinRAMGB: 2, Available: true,
+		NoteES: "voz de calidad local; español sin probar en Chase, declarado",
+		Model:  Model{ID: "kokoro-82m-q8f16", Name: "Kokoro 82M q8f16 (ONNX)", File: "model_q8f16.onnx", URL: "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_q8f16.onnx", SizeBytes: 86033585, SHA256: "04c658aec1b6008857c2ad10f8c589d4180d0ec427e7e6118ceb487e215c3cd0", License: "Apache-2.0", Verified: "2026-12-24"}},
+	{Class: "decision", Tier: "equilibrio", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 4, Available: true,
+		NoteES: "tomador de decisiones local con salida cerrada validada, solo como herramienta en puntos cerrados, nunca antes que el modelo principal; modo sombra y registro antes de confiar",
+		Model:  Catalog[1]},
+	{Class: "decision", Tier: "calidad", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 10, Available: true,
+		NoteES: "decisión local de calidad 7B con salida cerrada validada y umbrales; nunca enrutador antes del modelo principal",
+		Model:  Catalog[4]},
+	{Class: "vision", Tier: "equilibrio", Engine: "", MinRAMGB: 8, Available: false,
+		NoteES: "entender imágenes local queda declarado no listo hasta motor y prueba en español verificados; API opcional o modelo principal con visión",
+	},
 }
 
 // LocalTextCandidates are downloadable local text models under
@@ -108,33 +150,56 @@ var LocalAuxCatalog = []LocalAux{
 var LocalTextCandidates = []LocalAux{
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 5, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 4B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-4b-heretic-q3_k_m", Name: "Destilado Qwen3.5 4B uncensored-heretic Q3_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q3_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q3_K_M.gguf", SizeBytes: 2318809152, SHA256: "cdf56f772febcbbde7b282c75b697500a87841ed9f3f0086f970995f5be4225d", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-4b-heretic-q3_k_m", Name: "Destilado Qwen3.5 4B uncensored-heretic Q3_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q3_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q3_K_M.gguf", SizeBytes: 2318809152, SHA256: "cdf56f772febcbbde7b282c75b697500a87841ed9f3f0086f970995f5be4225d", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 5, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 4B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-4b-heretic-q4_k_m", Name: "Destilado Qwen3.5 4B uncensored-heretic Q4_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf", SizeBytes: 2783449152, SHA256: "1f4fc7260a536f3fbbb9bf23fe85f6fe7e544b7a858bedb6fc7f7000e7622b81", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-4b-heretic-q4_k_m", Name: "Destilado Qwen3.5 4B uncensored-heretic Q4_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q4_K_M.gguf", SizeBytes: 2783449152, SHA256: "1f4fc7260a536f3fbbb9bf23fe85f6fe7e544b7a858bedb6fc7f7000e7622b81", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 6, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 4B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-4b-heretic-q6_k", Name: "Destilado Qwen3.5 4B uncensored-heretic Q6_K (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q6_K.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q6_K.gguf", SizeBytes: 3563030592, SHA256: "9a8c0eb8fb8fe19a3d5805b7a477ed04cbeae2cf151139f7360e533521b693d4", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-4b-heretic-q6_k", Name: "Destilado Qwen3.5 4B uncensored-heretic Q6_K (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q6_K.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q6_K.gguf", SizeBytes: 3563030592, SHA256: "9a8c0eb8fb8fe19a3d5805b7a477ed04cbeae2cf151139f7360e533521b693d4", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 7, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 4B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-4b-heretic-q8_0", Name: "Destilado Qwen3.5 4B uncensored-heretic Q8_0 (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q8_0.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q8_0.gguf", SizeBytes: 4610582592, SHA256: "0ddb4fa7bb5fc1766e767b3592d6eae0a912f734b19048089b9ef3d95039d3c8", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-4b-heretic-q8_0", Name: "Destilado Qwen3.5 4B uncensored-heretic Q8_0 (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q8_0.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.Q8_0.gguf", SizeBytes: 4610582592, SHA256: "0ddb4fa7bb5fc1766e767b3592d6eae0a912f734b19048089b9ef3d95039d3c8", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 7, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 9B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-9b-heretic-q3_k_m", Name: "Destilado Qwen3.5 9B uncensored-heretic Q3_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q3_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q3_K_M.gguf", SizeBytes: 4737611616, SHA256: "fc4da244a865eeb4203c86c9b0240e7e181d7723d400d5f2bb6f84ffbdf7d889", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-9b-heretic-q3_k_m", Name: "Destilado Qwen3.5 9B uncensored-heretic Q3_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q3_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q3_K_M.gguf", SizeBytes: 4737611616, SHA256: "fc4da244a865eeb4203c86c9b0240e7e181d7723d400d5f2bb6f84ffbdf7d889", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 8, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 9B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-9b-heretic-q4_k_m", Name: "Destilado Qwen3.5 9B uncensored-heretic Q4_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf", SizeBytes: 5780092768, SHA256: "b4363b5710a29a03cab49bc10df92ca688f891eba1a63cae912e4d96f3fd7a65", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-9b-heretic-q4_k_m", Name: "Destilado Qwen3.5 9B uncensored-heretic Q4_K_M (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q4_K_M.gguf", SizeBytes: 5780092768, SHA256: "b4363b5710a29a03cab49bc10df92ca688f891eba1a63cae912e4d96f3fd7a65", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 10, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 9B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-9b-heretic-q6_k", Name: "Destilado Qwen3.5 9B uncensored-heretic Q6_K (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q6_K.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q6_K.gguf", SizeBytes: 7558903648, SHA256: "a0abb45272377b819c80dcf666e32f5249e7afda1f22cd1bed930baa35a785da", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-9b-heretic-q6_k", Name: "Destilado Qwen3.5 9B uncensored-heretic Q6_K (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q6_K.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q6_K.gguf", SizeBytes: 7558903648, SHA256: "a0abb45272377b819c80dcf666e32f5249e7afda1f22cd1bed930baa35a785da", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 	{Class: "text", Engine: "llama.cpp (motor propio de Chase)", MinRAMGB: 12, Available: false,
 		NoteES: "candidato en evaluación, no recomendado: destilado Qwen3.5 9B uncensored-heretic, no es DeepSeek V4 oficial; licencia other/mixed por verificar en la cadena y español sin probar",
-		Model: Model{ID: "qwen35-9b-heretic-q8_0", Name: "Destilado Qwen3.5 9B uncensored-heretic Q8_0 (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q8_0.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q8_0.gguf", SizeBytes: 9786062688, SHA256: "75109e50a24e435e0670b5d8154f5507207d1566bff85ba58c6f02dcc2fdb840", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
+		Model:  Model{ID: "qwen35-9b-heretic-q8_0", Name: "Destilado Qwen3.5 9B uncensored-heretic Q8_0 (candidato, no DeepSeek V4 oficial)", File: "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q8_0.gguf", URL: "https://huggingface.co/pengsonal/DeepSeek-V4-All-Devices-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.Q8_0.gguf", SizeBytes: 9786062688, SHA256: "75109e50a24e435e0670b5d8154f5507207d1566bff85ba58c6f02dcc2fdb840", License: "other/mixed-mit-apache-2.0 (por verificar)", Verified: "2026-12-24"}},
 }
 
-// LocalAuxFor returns the downloadable local option for a class
-// and whether this machine can carry it.
+// LocalAuxOptions returns every catalogued local option for a
+// class that fits this machine, smallest first, so the person
+// chooses by tier: local downloaded, OpenRouter with their key,
+// or off. Local is preferred when it serves.
+func LocalAuxOptions(class string, h Hardware) []LocalAux {
+	var out []LocalAux
+	for _, la := range LocalAuxCatalog {
+		if la.Class != class || !la.Available {
+			continue
+		}
+		if h.RAMGB > 0 && h.RAMGB+0.3 < la.MinRAMGB {
+			continue
+		}
+		out = append(out, la)
+	}
+	return out
+}
+
+// LocalAuxFor returns the best downloadable local option for a
+// class on this machine (largest tier that fits).
 func LocalAuxFor(class string, h Hardware) (LocalAux, bool, string) {
+	opts := LocalAuxOptions(class, h)
+	if len(opts) > 0 {
+		la := opts[len(opts)-1]
+		return la, true, la.NoteES
+	}
 	for _, la := range LocalAuxCatalog {
 		if la.Class != class {
 			continue
@@ -142,10 +207,7 @@ func LocalAuxFor(class string, h Hardware) (LocalAux, bool, string) {
 		if !la.Available {
 			return la, false, la.NoteES
 		}
-		if h.RAMGB > 0 && h.RAMGB+0.3 < la.MinRAMGB {
-			return la, false, fmt.Sprintf("este equipo tiene %.1f GB de RAM y %s pide %.0f GB; mejor API opcional o herramientas locales", h.RAMGB, la.Model.Name, la.MinRAMGB)
-		}
-		return la, true, la.NoteES
+		return la, false, fmt.Sprintf("este equipo tiene %.1f GB de RAM y %s pide %.0f GB; mejor API opcional o herramientas locales", h.RAMGB, la.Model.Name, la.MinRAMGB)
 	}
 	return LocalAux{}, false, "sin modelo local catalogado para esa clase"
 }

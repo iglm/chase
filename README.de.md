@@ -340,3 +340,7 @@ Autor: **Lucas Mateo Tabares Franco** · Lizenz MIT · Repository: [`iglm/chase`
 ## OpenRouter auxiliaries (0.62)
 
 `/model auxiliares activar` — one-step optional auxiliary pack (embeddings, rerank, decisions, transcription, speech, image, video), monthly cap, audit log, privacy gate; local mode without an API. [docs/version-0.62.md](docs/version-0.62.md)
+
+## Local catalog beyond Qwen by hardware (0.63)
+
+Chase recommends local models by RAM tier beyond Qwen (SmolLM2, Phi-3.5 mini, Mistral 7B, Granite 3.1 8B on 16 GB), only permissive licenses with exact size and SHA-256, plus local auxiliaries per class and tier including embeddings in several families/dimensions, decision, rerank, transcription and speech. Nothing preloaded; download only after confirmation. Details: [docs/version-0.63.md](docs/version-0.63.md).
