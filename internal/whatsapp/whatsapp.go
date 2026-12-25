@@ -372,7 +372,7 @@ func (ch *Channel) sendReply(number, text string) error {
 			Resumen:     "trozo de respuesta por WhatsApp",
 			ArgsHash:    efectos.HashArgs(Digits(number), chunk),
 		}
-		_, err := ch.efectos.Execute(context.Background(), ficha,
+		_, err := ch.efectos.Execute(ch.ctx(), ficha,
 			func(_ context.Context, _ string) (string, error) {
 				if err := ch.sender().Send(number, chunk); err != nil {
 					if esDefinitivo(err) {

@@ -17,8 +17,20 @@ import (
 // exportada sin argumentos. Corre en goroutine con timeout: si el
 // plugin se cuelga, el contexto lo corta.
 func Ejecutar(ctx context.Context, wasm []byte, funcion string, limite time.Duration) (uint64, error) {
+	return EjecutarConOpciones(ctx, wasm, funcion, limite, 256)
+}
+
+// EjecutarConOpciones permite ajustar el tope de páginas WASM (64 KiB
+// por página; 0 usa 256 = 16 MiB; máximo 1024 = 64 MiB).
+func EjecutarConOpciones(ctx context.Context, wasm []byte, funcion string, limite time.Duration, maxPages uint32) (uint64, error) {
 	if limite <= 0 {
 		limite = 5 * time.Second
+	}
+	if maxPages == 0 {
+		maxPages = 256
+	}
+	if maxPages > 1024 {
+		maxPages = 1024
 	}
 	ctx, cancel := context.WithTimeout(ctx, limite)
 	defer cancel()
@@ -35,7 +47,7 @@ func Ejecutar(ctx context.Context, wasm []byte, funcion string, limite time.Dura
 		// interrumpe la ejecución al cancelarse el contexto. El
 		// cierre usa Background porque ctx ya puede estar vencido.
 		runtime := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-			WithMemoryLimitPages(256). // 16 MiB máximo
+			WithMemoryLimitPages(maxPages).
 			WithCloseOnContextDone(true))
 		defer func() { _ = runtime.Close(context.Background()) }()
 		modulo, err := runtime.Instantiate(ctx, wasm)

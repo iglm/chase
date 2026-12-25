@@ -28,10 +28,10 @@ package updater
 //     retirar la vieja; revocación publicando release firmada con
 //     la de respaldo.
 //
-// Mientras releasePubKeyHex esté vacía, verificarFirmaSums no se
-// llama desde Apply: imponerla sin clave ni firma publicada
-// rompería toda actualización legítima. El verificador queda
-// probado con claves de prueba generadas en el test.
+// Mientras releasePubKeyHex esté vacía, Apply omite la firma:
+// en cuanto el dueño embeba la pública y publique SHA256SUMS.txt.sig,
+// Apply la exige y falla cerrado sin tocar el binario. El verificador
+// queda probado con claves de prueba generadas en el test.
 
 import (
 	"crypto/ed25519"

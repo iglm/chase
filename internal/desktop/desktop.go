@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -39,7 +40,9 @@ import (
 	"github.com/iglm/chase/internal/graph"
 	"github.com/iglm/chase/internal/procgroup"
 	"github.com/iglm/chase/internal/ramguard"
+	"github.com/iglm/chase/internal/sandbox"
 	"github.com/iglm/chase/internal/session"
+	"github.com/iglm/chase/internal/turnlog"
 	"github.com/iglm/chase/internal/ui"
 )
 
@@ -55,7 +58,9 @@ type Server struct {
 	// AgentAPIToken is the Bearer token for the OpenAI-compatible
 	// /v1 API (CHASE_AGENT_API_TOKEN). Empty = loopback only.
 	AgentAPIToken string
-	started       time.Time
+	// Traces keeps bounded local-only timing/token traces per turn.
+	Traces  *turnlog.Ring
+	started time.Time
 	// modeloMu serializa cambiar proveedor/modelo contra leer su
 	// estado (status/modelo): el Client compartido no tiene mutex
 	// propio y el sondeo del inspector corría contra el cambio.
@@ -71,7 +76,9 @@ func New(a *agent.Agent) *Server {
 		panic("desktop: sin aleatoriedad para el token: " + err.Error())
 	}
 	return &Server{Agent: a, Token: hex.EncodeToString(b),
-		AgentAPIToken: agentTokenFromEnv(), started: time.Now()}
+		AgentAPIToken: agentTokenFromEnv(),
+		Traces:        turnlog.NewRing(200, ""),
+		started:       time.Now()}
 }
 
 // loopbackHost reports whether a Host/Origin authority names this
@@ -134,7 +141,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			return
 		}
 		allowed := allowedDesktopHost(r.Host) &&
-			(s.tokenOK(r.URL.Query().Get("token")) || s.tokenOK(r.Header.Get("X-Chase-Token")))
+			(s.tokenOK(r.URL.Query().Get("token")) || s.tokenOK(s.requestToken(r)))
 		if !loopbackHost(r.Host) && !allowed {
 			http.Error(w, "host no local", http.StatusForbidden)
 			return
@@ -186,6 +193,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/connectors/test", s.connectorsTest)
 	mux.HandleFunc("/api/graph", s.graph)
 	mux.HandleFunc("/api/status", s.status)
+	mux.HandleFunc("/api/traces", s.traces)
 	mux.HandleFunc("/api/modelo", s.modeloEstado)
 	mux.HandleFunc("/api/modelo/proveedor", s.modeloProveedor)
 	mux.HandleFunc("/api/modelo/modelo", s.modeloModelo)
@@ -228,34 +236,74 @@ func (s *Server) Handler() http.Handler {
 	return s.guard(mux)
 }
 
+const sessionCookieName = "chase_session"
+
+func (s *Server) requestToken(r *http.Request) string {
+	if t := r.Header.Get("X-Chase-Token"); t != "" {
+		return t
+	}
+	if c, err := r.Cookie(sessionCookieName); err == nil && c.Value != "" {
+		return c.Value
+	}
+	return ""
+}
+
 func (s *Server) tokenOK(got string) bool {
 	return subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) == 1
 }
 
 func (s *Server) authed(w http.ResponseWriter, r *http.Request) bool {
-	if !s.tokenOK(r.Header.Get("X-Chase-Token")) {
+	if !s.tokenOK(s.requestToken(r)) {
 		http.Error(w, "token", http.StatusForbidden)
 		return false
 	}
 	return true
 }
 
+func setSessionCookie(w http.ResponseWriter, r *http.Request, token string) {
+	secure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		Secure:   secure,
+	})
+}
+
+func newCSPNonce() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
 // index serves the page only to whoever already holds the token
 // (Run opens the browser with ?token=…): the page embeds the token,
 // so serving it unauthenticated handed control to any local process
-// or rebound web page (C1).
+// or rebound web page (C1). Sets an HttpOnly SameSite=Strict session
+// cookie and applies a per-request CSP nonce (no unsafe-inline scripts).
 func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.tokenOK(r.URL.Query().Get("token")) && !s.tokenOK(r.Header.Get("X-Chase-Token")) {
+	qTok := r.URL.Query().Get("token")
+	if !s.tokenOK(qTok) && !s.tokenOK(s.requestToken(r)) {
 		http.Error(w, "token", http.StatusForbidden)
 		return
 	}
+	setSessionCookie(w, r, s.Token)
+	nonce := newCSPNonce()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy",
+		"default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self' 'nonce-"+nonce+"'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
 	html := strings.ReplaceAll(page, "__TOKEN__", s.Token)
+	html = strings.ReplaceAll(html, "__NONCE__", nonce)
 	// Bienvenida solo para instalación nueva sin proveedor y sin
 	// «ya visto» en el servidor; si no, ni se inyecta.
 	html = s.inyectarPrimerExito(html)
@@ -587,10 +635,23 @@ func (s *Server) deleteChat(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, `{"ok":true}`)
 }
 
+type chatAttachment struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+}
+
 type chatReq struct {
-	ChatID  string `json:"chat_id"`
-	Message string `json:"message"`
-	Strong  bool   `json:"strong"`
+	ChatID      string           `json:"chat_id"`
+	Message     string           `json:"message"`
+	Strong      bool             `json:"strong"`
+	Attachments []chatAttachment `json:"attachments,omitempty"`
+}
+
+func (s *Server) traces(w http.ResponseWriter, r *http.Request) {
+	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
+		return
+	}
+	writeJSON(w, map[string]any{"traces": s.Traces.List(50)})
 }
 
 func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
@@ -628,6 +689,24 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "los canales son solo visualización en desktop", http.StatusForbidden)
 		return
 	}
+	msg := req.Message
+	if len(req.Attachments) > 0 {
+		sbRoot := filepath.Join(s.Agent.Cerebro, ".chase", "sandbox")
+		sandbox.Sweep(sbRoot, time.Now(), 24*time.Hour)
+		var b strings.Builder
+		b.WriteString(msg)
+		for _, att := range req.Attachments {
+			saved, err := sandbox.Ingest(sbRoot, chatID, att.Name, []byte(att.Content), sandbox.DefaultLimits(), 24*time.Hour)
+			if err != nil {
+				http.Error(w, "adjunto rechazado por sandbox: "+err.Error(), http.StatusBadRequest)
+				return
+			}
+			clean := sandbox.StripInjections(att.Content)
+			b.WriteString("\n\n")
+			b.WriteString(sandbox.Fence(saved.Name, clean))
+		}
+		msg = b.String()
+	}
 	kind := "paralelo"
 	if chatID == MainChatID {
 		kind = "principal"
@@ -635,7 +714,20 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	s.sessions().Ensure(chatID, "", kind)
 	// Real parallelism: own agent clone per chat request, so a slow
 	// model answer in one chat never blocks or crosses another.
-	rep, err := s.Agent.CloneForParallelChat().AnswerInSessionContext(r.Context(), chatID, req.Message, req.Strong)
+	t0 := time.Now()
+	rep, err := s.Agent.CloneForParallelChat().AnswerInSessionContext(r.Context(), chatID, msg, req.Strong)
+	tr := turnlog.Trace{
+		ChatID:    chatID,
+		Route:     rep.Route,
+		TotalMs:   time.Since(t0).Milliseconds(),
+		TokensIn:  rep.Input,
+		TokensOut: rep.Output,
+		CacheHit:  rep.Input == 0 && rep.Output == 0 && err == nil,
+	}
+	if err != nil {
+		tr.Error = err.Error()
+	}
+	s.Traces.Record(tr)
 	if err == nil && kind == "paralelo" {
 		// First message names the chat, unless the user named it.
 		s.sessions().SetTitle(chatID, req.Message, true)

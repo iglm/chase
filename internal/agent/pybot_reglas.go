@@ -9,13 +9,10 @@ package agent
 // respuesta existente y la sombra solo deja constancia con un pie
 // veraz que dice exactamente eso.
 //
-// internal/reglas aún NO existe en el repo (verificado 2026-12-18):
-// por eso la evaluación entra por la interfaz local mínima
-// pybotEvaluadorReglas y el evaluador por defecto solo espeja las
-// tres clases existentes con las mismas regex de integridad.go.
-// Cuando internal/reglas exista, el coordinador sustituye
-// pybotEvaluador por un adaptador de ese paquete (misma firma) sin
-// tocar answerInner ni esta envoltura.
+// La evaluación entra por la interfaz local pybotEvaluadorReglas y
+// delega en internal/reglas a través de pybotAdaptador, manteniendo
+// como respaldo las tres clases de integridad.go (negación de
+// fabricar, precio sin buscar y DOI fabricado).
 //
 // Punto exacto de inserción (coordinador, en agent.go): en
 // answerChat, reemplazar las dos llamadas a a.answerInner(msg,
@@ -48,16 +45,16 @@ type pybotDecisionReglas struct {
 	Existente bool   // ya cubierta por una ruta existente
 }
 
-// pybotEvaluadorReglas es la interfaz local mínima compatible con
-// el futuro internal/reglas: entra el mensaje crudo del turno y
-// sale la decisión. Sin error a propósito: la sombra no puede
-// tumbar el turno ni por firma.
+// pybotEvaluadorReglas es la interfaz local mínima sobre
+// internal/reglas: entra el mensaje crudo del turno y sale la
+// decisión. Sin error a propósito: la sombra no puede tumbar el
+// turno ni por firma.
 type pybotEvaluadorReglas interface {
 	EvaluarReglas(msg string) pybotDecisionReglas
 }
 
-// pybotEvaluador es el evaluador vigente; el coordinador lo cambia
-// por el adaptador de internal/reglas cuando ese paquete exista.
+// pybotAdaptador conecta la sombra con internal/reglas y las reglas
+// locales de respaldo en integridad.go.
 type pybotAdaptador struct{}
 
 func (pybotAdaptador) EvaluarReglas(msg string) pybotDecisionReglas {

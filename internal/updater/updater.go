@@ -844,7 +844,9 @@ var (
 func retryRename(oldPath, newPath string) error {
 	var err error
 	for i := 0; i < 5; i++ {
-		_ = os.Chmod(oldPath, 0o666)
+		if runtime.GOOS == "windows" {
+			_ = os.Chmod(oldPath, 0o666)
+		}
 		if err = renameFile(oldPath, newPath); err == nil {
 			return nil
 		}
@@ -858,7 +860,9 @@ func retryRename(oldPath, newPath string) error {
 func retryRemove(p string) error {
 	var err error
 	for i := 0; i < 5; i++ {
-		_ = os.Chmod(p, 0o666)
+		if runtime.GOOS == "windows" {
+			_ = os.Chmod(p, 0o666)
+		}
 		if err = removeFile(p); err == nil || os.IsNotExist(err) {
 			return nil
 		}
@@ -1256,6 +1260,22 @@ func Apply(ctx context.Context, rel Release) error {
 	var sumsBuf strings.Builder
 	if _, err := get(ctx, c, sumsURL, "la lista de checksums SHA256SUMS.txt", maxChecksumsBytes, &sumsBuf); err != nil {
 		return err
+	}
+	if releasePubKeyHex != "" {
+		sigURL, ok := rel.Assets["SHA256SUMS.txt.sig"]
+		if !ok || sigURL == "" {
+			return fmt.Errorf("la release %s no trae SHA256SUMS.txt.sig; sin firma Ed25519 no se instala nada", rel.Tag)
+		}
+		if err := validateURL(sigURL); err != nil {
+			return err
+		}
+		var sigBuf strings.Builder
+		if _, err := get(ctx, c, sigURL, "la firma SHA256SUMS.txt.sig", 4096, &sigBuf); err != nil {
+			return err
+		}
+		if err := verificarFirmaSums(releasePubKeyHex, []byte(sumsBuf.String()), []byte(sigBuf.String())); err != nil {
+			return err
+		}
 	}
 	expected, err := parseChecksums([]byte(sumsBuf.String()), assetName)
 	if err != nil {

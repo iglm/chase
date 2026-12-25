@@ -784,18 +784,65 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> MainActivity.this.copyText(text));
         }
 
+        private static final int MAX_SAVE_TEXT_CHARS = 8 * 1024 * 1024;
+        private static final int MAX_SAVE_BASE64_CHARS = 24 * 1024 * 1024; // ~18 MiB decoded
+
+        private boolean originAllowed() {
+            final boolean[] ok = {false};
+            final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    String url = web != null ? web.getUrl() : null;
+                    ok[0] = url != null && isDesktopUrl(Uri.parse(url));
+                } finally {
+                    latch.countDown();
+                }
+            });
+            try {
+                latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            return ok[0];
+        }
+
+        private String sanitizeDownloadName(String name) {
+            if (name == null || name.isEmpty()) return "chase-export";
+            String clean = name.replace('\\', '/');
+            int slash = clean.lastIndexOf('/');
+            if (slash >= 0) clean = clean.substring(slash + 1);
+            clean = clean.replace("..", "_").replaceAll("[\\x00-\\x1F\\x7F]", "_").trim();
+            if (clean.isEmpty() || ".".equals(clean)) return "chase-export";
+            return clean.length() > 120 ? clean.substring(0, 120) : clean;
+        }
+
         @JavascriptInterface public void setLastAnswer(String text) {
+            if (!originAllowed()) return;
             lastAnswer = text == null ? "" : text;
         }
 
         @JavascriptInterface public void saveTextFile(String name, String content) {
-            saveDownload(name, (content == null ? "" : content).getBytes(StandardCharsets.UTF_8),
+            if (!originAllowed()) return;
+            String body = content == null ? "" : content;
+            if (body.length() > MAX_SAVE_TEXT_CHARS) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "Archivo demasiado grande para guardar desde la app.", Toast.LENGTH_LONG).show());
+                return;
+            }
+            saveDownload(sanitizeDownloadName(name), body.getBytes(StandardCharsets.UTF_8),
                     "text/plain");
         }
 
         @JavascriptInterface public void saveBase64File(String name, String base64, String mimeType) {
+            if (!originAllowed()) return;
             try {
-                saveDownload(name, Base64.decode(base64 == null ? "" : base64, Base64.DEFAULT), mimeType);
+                String b64 = base64 == null ? "" : base64;
+                if (b64.length() > MAX_SAVE_BASE64_CHARS) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "Archivo demasiado grande para decodificar en el teléfono.", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                saveDownload(sanitizeDownloadName(name), Base64.decode(b64, Base64.DEFAULT), mimeType);
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this,
                         "No pude guardar el archivo: " + e.getMessage(), Toast.LENGTH_LONG).show());

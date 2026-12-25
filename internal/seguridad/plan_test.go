@@ -58,3 +58,14 @@ func TestAuditoriaCadenaCadenaIntegraYDetectaAlteracion(t *testing.T) {
 		t.Fatal("debió detectar la alteración")
 	}
 }
+
+func TestAuditoriaCadenaSinColisionDeDelimitador(t *testing.T) {
+	ahora := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	var a, b AuditoriaCadena
+	a.Anotar("a|b", "c", ahora)
+	b.Anotar("a", "b|c", ahora)
+	if a.Entradas[0].Hash == b.Entradas[0].Hash {
+		t.Fatal("colisión de hash por delimitador")
+	}
+}
+

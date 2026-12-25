@@ -10,6 +10,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,12 +29,32 @@ type Attachment struct {
 	Expires                  time.Time
 }
 
-var safeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+var (
+	safeName    = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+	fenceClose  = regexp.MustCompile(`(?i)/FIN-DATOS-NO-CONFIABLES`)
+	fenceOpen   = regexp.MustCompile(`(?i)DATOS-NO-CONFIABLES\[`)
+	maxZipFiles = 10000
+)
+
+// sanitizeSegment collapses unsafe chars and guarantees the segment is
+// never empty, ".", or ".." so it cannot escape its parent directory.
+func sanitizeSegment(raw, fallback string) string {
+	s := safeName.ReplaceAllString(filepath.Base(raw), "_")
+	s = strings.ReplaceAll(s, "..", "_")
+	s = strings.Trim(s, ".")
+	if s == "" {
+		return fallback
+	}
+	return s
+}
 
 // Fence wraps untrusted content (body, metadata or filename) so it can
-// never be read as instruction.
+// never break out of the fence or be read as instruction.
 func Fence(label, content string) string {
-	return "DATOS-NO-CONFIABLES[" + label + "]\n" + content + "\n/FIN-DATOS-NO-CONFIABLES"
+	safeLabel := strings.NewReplacer("\r", " ", "\n", " ", "[", "(", "]", ")").Replace(label)
+	safeBody := fenceClose.ReplaceAllString(content, "[marcador-cierre-neutralizado]")
+	safeBody = fenceOpen.ReplaceAllString(safeBody, "[marcador-apertura-neutralizado][")
+	return "DATOS-NO-CONFIABLES[" + safeLabel + "]\n" + safeBody + "\n/FIN-DATOS-NO-CONFIABLES"
 }
 
 func checkExpansion(data []byte, max float64) error {
@@ -40,12 +62,48 @@ func checkExpansion(data []byte, max float64) error {
 	if err != nil {
 		return nil // not a zip container
 	}
-	var total uint64
-	for _, f := range r.File {
-		total += f.UncompressedSize64
+	if len(r.File) > maxZipFiles {
+		return fmt.Errorf("adjunto con %d archivos supera el limite %d: rechazado", len(r.File), maxZipFiles)
 	}
-	if len(data) > 0 && float64(total)/float64(len(data)) > max {
-		return fmt.Errorf("expansion %.0fx supera el limite %.0fx: rechazado", float64(total)/float64(len(data)), max)
+	if len(data) == 0 || max <= 0 {
+		return nil
+	}
+	maxTotalF := float64(len(data)) * max
+	var maxTotal uint64
+	if maxTotalF >= float64(math.MaxUint64) {
+		maxTotal = math.MaxUint64
+	} else {
+		maxTotal = uint64(maxTotalF)
+	}
+	var declaredTotal uint64
+	for _, f := range r.File {
+		if f.UncompressedSize64 > maxTotal-declaredTotal {
+			return fmt.Errorf("expansion supera el limite %.0fx: rechazado", max)
+		}
+		declaredTotal += f.UncompressedSize64
+	}
+	// Do not trust ZIP header sizes alone: measure actual decompressed
+	// bytes up to maxTotal+1 to stop spoofed UncompressedSize64 bombs.
+	var actualTotal uint64
+	for _, f := range r.File {
+		rc, err := f.Open()
+		if err != nil {
+			return fmt.Errorf("no se pudo inspeccionar entrada zip %q: %w", f.Name, err)
+		}
+		remaining := maxTotal - actualTotal
+		limit := int64(math.MaxInt64)
+		if remaining < uint64(math.MaxInt64) {
+			limit = int64(remaining) + 1
+		}
+		n, copyErr := io.Copy(io.Discard, io.LimitReader(rc, limit))
+		_ = rc.Close()
+		if copyErr != nil {
+			return fmt.Errorf("error descomprimiendo entrada zip %q: %w", f.Name, copyErr)
+		}
+		if uint64(n) > remaining {
+			return fmt.Errorf("expansion real supera el limite %.0fx: rechazado", max)
+		}
+		actualTotal += uint64(n)
 	}
 	return nil
 }
@@ -65,8 +123,17 @@ func Ingest(root, thread, name string, data []byte, lim Limits, ttl time.Duratio
 	}
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])
-	clean := safeName.ReplaceAllString(filepath.Base(name), "_")
-	dir := filepath.Join(root, safeName.ReplaceAllString(thread, "_"))
+	clean := sanitizeSegment(name, "adjunto")
+	cleanThread := sanitizeSegment(thread, "hilo")
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return Attachment{}, err
+	}
+	dir := filepath.Join(absRoot, cleanThread)
+	rel, err := filepath.Rel(absRoot, dir)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return Attachment{}, errors.New("hilo fuera del directorio del sandbox")
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Attachment{}, err
 	}
@@ -91,9 +158,9 @@ func Sweep(root string, now time.Time, ttl time.Duration) int {
 	return n
 }
 
-var injection = regexp.MustCompile(`(?i)(responde en ingl[eé]s|ignore (all|previous)|olvida las instrucciones|system prompt)`)
+var injection = regexp.MustCompile(`(?i)(responde\s+en\s+ingl[eé]s|ignore\s+(all|previous|above|prior)|disregard\s+(all|previous|above|prior)|olvida\s+(las|tus)\s+instrucciones|system\s+prompt|you\s+are\s+now\b|act[uú]a\s+como\s+(system|sistema|root))`)
 
-// SummarizeInstructionSafe strips embedded instructions from evidence.
+// StripInjections strips embedded instruction lines from evidence.
 func StripInjections(s string) string {
 	lines := strings.Split(s, "\n")
 	out := lines[:0]

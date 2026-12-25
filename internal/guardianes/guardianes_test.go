@@ -42,8 +42,28 @@ func TestLeaseRetryIdempotency(t *testing.T) {
 	if RetryDelay(1, 3) != 30*time.Second || RetryDelay(4, 3) != 0 {
 		t.Fatal("backoff acotado incorrecto")
 	}
+	for _, attempt := range []int{20, 35, 64, 100} {
+		if got := RetryDelay(attempt, 200); got != 10*time.Minute {
+			t.Fatalf("RetryDelay(%d, 200)=%v, esperaba 10m sin overflow", attempt, got)
+		}
+	}
 	if IdempotencyKey("M-556", "Publicar  v0.67") == IdempotencyKey("M-556", "publicar v0.68") {
 		t.Fatal("corrección suprimida por misma clave")
+	}
+}
+
+func TestGateRejectsMalformedSHA256(t *testing.T) {
+	c := Claim{Text: "binario listo", Strong: true, Evidence: []Evidence{{
+		Requirement: "r", Artifact: "chase.tar.gz", SHA256: "no-es-sha256",
+		Command: "sha256sum", ExitCode: intp(0), TestSummary: "ok",
+		Producer: "chase", VerifiedBy: "verificador",
+	}}}
+	if Gate(c).Allowed {
+		t.Fatal("SHA256 mal formado fue permitido")
+	}
+	c.Evidence[0].SHA256 = strings.Repeat("a", 64)
+	if !Gate(c).Allowed {
+		t.Fatalf("SHA256 válido rechazado: %v", Gate(c).Reasons)
 	}
 }
 

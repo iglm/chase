@@ -7,10 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Versión coherente (buildinfo = ESTADO = CHANGELOG)
         run: sh scripts/verificar-version.sh
-      - uses: actions/setup-go@v5
+      - name: Gate de alcanzabilidad (sin paquetes huérfanos nuevos)
+        run: python3 scripts/verificar-alcanzabilidad.py
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
       # Sin `go mod tidy`: CI verifica el go.mod commiteado, no lo
@@ -22,14 +24,16 @@ jobs:
           go build -o chase ./cmd/chase
           ./chase -dry "¿cómo ahorro tokens?" | tee smoke.txt
           test -s smoke.txt
+      - name: Auditoría de vulnerabilidades (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
   # H9: 205 goroutines y nunca -race. Subconjunto concurrente
   # acotado para que el costo siga bajo en equipos humildes.
   race:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
       - run: >-
@@ -38,15 +42,17 @@ jobs:
           ./internal/telegram/ ./internal/whatsapp/ ./internal/session/
           ./internal/model/ ./internal/agentico/ ./internal/desktop/
           ./internal/fuentemodelo/ ./internal/localmodel/ ./internal/wasmplugin/
-          ./internal/budget/ ./cmd/chase/
+          ./internal/budget/ ./internal/updater/ ./internal/localhands/
+          ./internal/efectos/ ./internal/guardianes/ ./internal/redsegura/
+          ./internal/sandbox/ ./internal/seguridad/ ./cmd/chase/
   # Página de descarga: la detección se prueba y cada enlace debe
   # existir en la última release (nunca prometer un instalador ausente).
   descarga:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
       - run: node scripts/descargar.test.mjs
@@ -61,8 +67,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
       - run: go build -trimpath -ldflags="-s -w" -o /tmp/chase-ram ./cmd/chase

@@ -102,13 +102,22 @@ type AuditoriaCadena struct {
 	Entradas []RegistroCadena `json:"entradas"`
 }
 
+func hashRegistroCadena(cuando time.Time, accion, detalle, anterior string) string {
+	ts := cuando.UTC().Format(time.RFC3339Nano)
+	var b strings.Builder
+	for _, field := range []string{ts, accion, detalle, anterior} {
+		fmt.Fprintf(&b, "%d:%s;", len(field), field)
+	}
+	suma := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(suma[:])
+}
+
 func (a *AuditoriaCadena) Anotar(accion, detalle string, cuando time.Time) RegistroCadena {
 	anterior := "GENESIS"
 	if n := len(a.Entradas); n > 0 {
 		anterior = a.Entradas[n-1].Hash
 	}
-	suma := sha256.Sum256([]byte(cuando.UTC().Format(time.RFC3339Nano) + "|" + accion + "|" + detalle + "|" + anterior))
-	r := RegistroCadena{Cuando: cuando, Accion: accion, Detalle: detalle, Anterior: anterior, Hash: hex.EncodeToString(suma[:])}
+	r := RegistroCadena{Cuando: cuando, Accion: accion, Detalle: detalle, Anterior: anterior, Hash: hashRegistroCadena(cuando, accion, detalle, anterior)}
 	a.Entradas = append(a.Entradas, r)
 	return r
 }
@@ -119,8 +128,7 @@ func (a AuditoriaCadena) Verificar() error {
 		if r.Anterior != anterior {
 			return fmt.Errorf("cadena rota en entrada %d", i)
 		}
-		suma := sha256.Sum256([]byte(r.Cuando.UTC().Format(time.RFC3339Nano) + "|" + r.Accion + "|" + r.Detalle + "|" + r.Anterior))
-		if hex.EncodeToString(suma[:]) != r.Hash {
+		if hashRegistroCadena(r.Cuando, r.Accion, r.Detalle, r.Anterior) != r.Hash {
 			return fmt.Errorf("entrada %d alterada", i)
 		}
 		anterior = r.Hash

@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
@@ -32,7 +32,7 @@ jobs:
             exit 1
           fi
           echo "Tag verificado: $TAG en $(git rev-parse --short HEAD)"
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod}
       - run: go vet ./...
       - run: go test ./...
@@ -45,7 +45,9 @@ jobs:
           ./internal/telegram/ ./internal/whatsapp/ ./internal/session/
           ./internal/model/ ./internal/agentico/ ./internal/desktop/
           ./internal/fuentemodelo/ ./internal/localmodel/ ./internal/wasmplugin/
-          ./internal/budget/ ./cmd/chase/
+          ./internal/budget/ ./internal/updater/ ./internal/localhands/
+          ./internal/efectos/ ./internal/guardianes/ ./internal/redsegura/
+          ./internal/sandbox/ ./internal/seguridad/ ./cmd/chase/
   build:
     needs: test
     runs-on: ubuntu-latest
@@ -72,10 +74,10 @@ jobs:
           # normalized by normalizeArgs in cmd/chase/main.go.
           - {goos: android, goarch: arm64, label: termux-android-arm64}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod}
       - name: Build
         env:
@@ -136,7 +138,7 @@ jobs:
           Description: Chase, agente liviano en Go con presupuesto de tokens (binario estatico, sin dependencias)
           EOF2
           dpkg-deb --build --root-owner-group "$PKG" "dist/chase-${{ matrix.label }}.deb"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           retention-days: 7
           name: chase-${{ matrix.label }}
@@ -146,12 +148,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with: {go-version-file: go.mod}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: {distribution: temurin, java-version: "17"}
       - name: Install Android SDK packages
         run: |
@@ -192,20 +194,21 @@ jobs:
           umask 077
           printf '%s' "$CHASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/chase-release.keystore"
           test -s "$RUNNER_TEMP/chase-release.keystore"
-          {
-            echo "CHASE_KEYSTORE=$RUNNER_TEMP/chase-release.keystore"
-            echo "CHASE_KEYSTORE_PASS=$CHASE_KEYSTORE_PASS"
-            echo "CHASE_KEY_ALIAS=${CHASE_KEY_ALIAS:-chase}"
-          } >> "$GITHUB_ENV"
+          echo "CHASE_KEYSTORE=$RUNNER_TEMP/chase-release.keystore" >> "$GITHUB_ENV"
       - name: Build APK
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
+          CHASE_KEYSTORE_PASS: ${{ secrets.CHASE_KEYSTORE_PASS }}
+          CHASE_KEY_ALIAS: ${{ secrets.CHASE_KEY_ALIAS || 'chase' }}
         run: CHASE_VERSION="${TAG#v}" bash android/build-apk.sh
+      - name: Limpiar keystore temporal
+        if: always()
+        run: rm -f "$RUNNER_TEMP/chase-release.keystore"
       - name: Verify APK (la ruta que publica, verificada)
         run: |
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify android/dist/Chase.apk
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging android/dist/Chase.apk | head -5
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           retention-days: 7
           name: chase-android-apk
@@ -222,11 +225,15 @@ jobs:
     needs: [build, android]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: {path: dist, merge-multiple: true}
       - name: Assemble USB portable package
         run: |
@@ -265,6 +272,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
+          CHASE_RELEASE_SIGNING_KEY: ${{ secrets.CHASE_RELEASE_SIGNING_KEY }}
         run: |
           cd dist
           # Compuerta de plataformas: sin un instalador de cada
@@ -274,6 +282,16 @@ jobs:
           done
           SUMS="chase-* chaseusb.apkovl.tar.gz Chase.apk"
           sha256sum $SUMS > SHA256SUMS.txt; cat SHA256SUMS.txt
+          ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt Chase.apk Chase.apk.sha256"
+          # Firma Ed25519 opcional hasta que el dueño cargue CHASE_RELEASE_SIGNING_KEY.
+          if [ -n "${CHASE_RELEASE_SIGNING_KEY:-}" ]; then
+            umask 077
+            printf '%s\n' "$CHASE_RELEASE_SIGNING_KEY" > "$RUNNER_TEMP/release-ed25519.pem"
+            openssl pkeyutl -sign -inkey "$RUNNER_TEMP/release-ed25519.pem" -rawin -in SHA256SUMS.txt | base64 -w0 > SHA256SUMS.txt.sig
+            echo "" >> SHA256SUMS.txt.sig
+            rm -f "$RUNNER_TEMP/release-ed25519.pem"
+            ASSETS="$ASSETS SHA256SUMS.txt.sig"
+          fi
           # Notas reales de la versión (informe de mejoras de /update):
           # docs/version-X.Y.Z.md del tag; genérico solo de respaldo.
           NOTES="../docs/version-${TAG#v}.md"
@@ -282,7 +300,6 @@ jobs:
           else
             NOTES_ARG="--notes Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256"
           fi
-          ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt Chase.apk Chase.apk.sha256"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # La release Linux del mismo tag ya existe: se completan
             # los instaladores de las demás plataformas sobre ella
@@ -294,3 +311,11 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
               $NOTES_ARG
           fi
+      - name: Attest build provenance (SLSA)
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            dist/chase-*.tar.gz
+            dist/chase-*.zip
+            dist/chase-*.deb
+            dist/Chase.apk

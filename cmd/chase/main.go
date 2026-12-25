@@ -30,6 +30,7 @@ import (
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/campohibrido"
 	"github.com/iglm/chase/internal/compresion"
+	"github.com/iglm/chase/internal/config"
 	"github.com/iglm/chase/internal/connectors"
 	"github.com/iglm/chase/internal/cosechagithub"
 	"github.com/iglm/chase/internal/desktop"
@@ -420,6 +421,12 @@ func main() {
 				return
 			}
 			os.Args[1] = "/doctor"
+		case "config":
+			cfg := config.FromOS()
+			if data, err := json.MarshalIndent(cfg, "", "  "); err == nil {
+				fmt.Println(string(data))
+			}
+			return
 		}
 	}
 	mode := ""

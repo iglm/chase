@@ -1,6 +1,9 @@
 package localhands
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -41,3 +44,39 @@ func TestSeguridadAllowlistRun(t *testing.T) {
 		t.Fatalf("whoami permitido: %v %q", err, out)
 	}
 }
+
+func TestSeguridadRutasYSymlinkRelativo(t *testing.T) {
+	h := testHands(t)
+	for _, p := range []string{
+		"my_credentials.txt",
+		".docker/config.json",
+		".pgpass",
+		"Login Data",
+		"key4.db",
+	} {
+		if !sensitive(p) {
+			t.Errorf("sensitive(%q) = false, want true", p)
+		}
+	}
+	script := filepath.Join(h.Roots[0], "prueba.py")
+	if err := os.WriteFile(script, []byte("print(1)"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Open(script); err == nil {
+		t.Fatal("Open debió bloquear script .py")
+	}
+	if runtime.GOOS != "windows" {
+		outside := filepath.Join(t.TempDir(), "secreto.txt")
+		if err := os.WriteFile(outside, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(h.Roots[0], "escape")
+		if err := os.Symlink(outside, link); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.Run("echo escape", ""); err == nil {
+			t.Fatal("Run debió rechazar symlink relativo fuera de roots")
+		}
+	}
+}
+

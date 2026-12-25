@@ -32,7 +32,7 @@ var pwaIcon []byte
 // la PWA instalada abre directo al chat sin pedir nada. Sin
 // token válido no hay manifest (el token no se regala).
 func (s *Server) manifest(w http.ResponseWriter, r *http.Request) {
-	if !s.tokenOK(r.URL.Query().Get("token")) && !s.tokenOK(r.Header.Get("X-Chase-Token")) {
+	if !s.tokenOK(r.URL.Query().Get("token")) && !s.tokenOK(s.requestToken(r)) {
 		http.Error(w, "token", http.StatusForbidden)
 		return
 	}

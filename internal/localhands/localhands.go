@@ -11,6 +11,7 @@ package localhands
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -117,6 +118,7 @@ func (h *Hands) KnownFolder(name string) (string, bool) {
 }
 
 var sensitiveParts = []string{".ssh", ".aws", ".gnupg", ".azure", ".kube",
+	".docker/config.json", ".pgpass", "login data", "key4.db",
 	"credentials", "chase.env", "id_rsa", "id_ed25519", ".netrc"}
 
 func sensitive(path string) bool {
@@ -131,6 +133,7 @@ func sensitive(path string) bool {
 		strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") ||
 		strings.HasSuffix(base, ".kdbx") || base == ".envrc" || strings.HasSuffix(base, ".p12") || strings.HasSuffix(base, ".pfx") || strings.HasSuffix(base, ".keystore") || strings.HasSuffix(base, ".jks") || base == ".npmrc" || base == ".git-credentials" ||
 		base == "id_ecdsa" || base == "id_dsa" ||
+		strings.Contains(base, "credentials") ||
 		(strings.Contains(base, "secret") && !strings.HasPrefix(base, "secretaria")) ||
 		strings.Contains(base, "token") && strings.HasSuffix(base, ".json") {
 		return true
@@ -245,6 +248,39 @@ func humanSize(n int64) string {
 	}
 }
 
+// openInRoot opens abs relative to its owning authorized root using
+// os.OpenRoot (Go 1.24+), preventing TOCTOU symlink swaps between
+// Resolve and the actual syscall open.
+func (h *Hands) openInRoot(abs string, flag int, perm os.FileMode) (*os.File, error) {
+	for _, root := range h.Roots {
+		r := root
+		if real, err := filepath.EvalSymlinks(r); err == nil {
+			r = real
+		}
+		if rel, err := filepath.Rel(r, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			rt, err := os.OpenRoot(r)
+			if err != nil {
+				return nil, err
+			}
+			defer rt.Close()
+			return rt.OpenFile(rel, flag, perm)
+		}
+	}
+	return nil, fmt.Errorf("fuera de tus carpetas autorizadas")
+}
+
+func (h *Hands) readFileInRoot(abs string, maxBytes int64) ([]byte, error) {
+	f, err := h.openInRoot(abs, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if maxBytes <= 0 {
+		return io.ReadAll(f)
+	}
+	return io.ReadAll(io.LimitReader(f, maxBytes))
+}
+
 // Read returns text content capped; binary is declared, not dumped.
 func (h *Hands) Read(p string) (string, error) {
 	abs, err := h.Resolve(p)
@@ -264,9 +300,13 @@ func (h *Hands) Read(p string) (string, error) {
 	if info.Size() > 2*1024*1024 {
 		return "", fmt.Errorf("archivo grande (%s); pídeme buscar dentro o leer una parte", humanSize(info.Size()))
 	}
-	data, err := os.ReadFile(abs)
+	// Read regular file via os.OpenRoot to block TOCTOU symlink races.
+	data, err := h.readFileInRoot(abs, 2*1024*1024+1)
 	if err != nil {
 		return "", err
+	}
+	if int64(len(data)) > 2*1024*1024 {
+		return "", fmt.Errorf("archivo grande (>2 MB); pídeme buscar dentro o leer una parte")
 	}
 	if !utf8.Valid(data) {
 		return fmt.Sprintf("«%s» es binario (%s): no lo vuelco como texto. Puedo abrirlo con su programa si me confirmas.", abs, humanSize(info.Size())), nil
@@ -354,7 +394,7 @@ func (h *Hands) Write(p, content string) (string, error) {
 		return "", err
 	}
 	note := "creado"
-	if old, err := os.ReadFile(abs); err == nil {
+	if old, err := h.readFileInRoot(abs, 8*1024*1024); err == nil {
 		if st, lerr := os.Lstat(abs + ".bak-chase"); lerr != nil || st.Mode()&os.ModeSymlink == 0 {
 			_ = os.WriteFile(abs+".bak-chase", old, 0o600)
 		}
@@ -404,12 +444,12 @@ func (h *Hands) Copy(src, dst string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(d), 0o755); err != nil {
 		return "", err
 	}
-	in, err := os.Open(s)
+	in, err := h.openInRoot(s, os.O_RDONLY, 0)
 	if err != nil {
 		return "", err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(d, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	out, err := h.openInRoot(d, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return "", err
 	}
@@ -534,7 +574,8 @@ func (h *Hands) Open(target string) (string, error) {
 		return "", err
 	}
 	switch strings.ToLower(filepath.Ext(abs)) {
-	case ".exe", ".bat", ".cmd", ".msi", ".lnk", ".scr", ".ps1", ".sh", ".com", ".jar", ".desktop", ".appimage", ".vbs", ".js", ".reg", ".deb", ".rpm", ".dmg", ".pkg":
+	case ".exe", ".bat", ".cmd", ".msi", ".lnk", ".scr", ".ps1", ".sh", ".com", ".jar", ".desktop", ".appimage", ".vbs", ".js", ".reg", ".deb", ".rpm", ".dmg", ".pkg",
+		".py", ".pl", ".rb", ".command", ".hta", ".url", ".webloc", ".scpt":
 		return "", fmt.Errorf("eso es un ejecutable, no un documento: abrirlo sería ejecutarlo; pídeme «ejecuta ...» si de verdad quieres correrlo con confirmación")
 	}
 	return h.openWithOS(abs)
@@ -704,17 +745,6 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 	if err := checkAllowedArgs(prog, argv); err != nil {
 		return "", err
 	}
-	// Arguments must not point at sensitive paths or outside roots.
-	for _, arg := range argv[1:] {
-		if sensitive(arg) {
-			return "", fmt.Errorf("ese argumento apunta a una ruta sensible y no lo toco")
-		}
-		if filepath.IsAbs(arg) || strings.Contains(arg, "..") {
-			if _, err := h.Resolve(arg); err != nil {
-				return "", err
-			}
-		}
-	}
 	dir := ""
 	if len(h.Roots) > 0 {
 		dir = h.Roots[0]
@@ -725,6 +755,29 @@ func (h *Hands) Run(command, cwd string) (string, error) {
 	if cwd != "" {
 		if dir, err = h.Resolve(cwd); err != nil {
 			return "", err
+		}
+	}
+	// Arguments must not point at sensitive paths or outside roots
+	// (including relative symlinks without "..").
+	for _, arg := range argv[1:] {
+		if sensitive(arg) {
+			return "", fmt.Errorf("ese argumento apunta a una ruta sensible y no lo toco")
+		}
+		if filepath.IsAbs(arg) || strings.Contains(arg, "..") || strings.ContainsAny(arg, `/\`) {
+			cand := arg
+			if !filepath.IsAbs(cand) && dir != "" {
+				cand = filepath.Join(dir, cand)
+			}
+			if _, err := h.Resolve(cand); err != nil {
+				return "", err
+			}
+		} else if !strings.HasPrefix(arg, "-") && dir != "" {
+			cand := filepath.Join(dir, arg)
+			if _, err := os.Lstat(cand); err == nil {
+				if _, rerr := h.Resolve(cand); rerr != nil {
+					return "", rerr
+				}
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

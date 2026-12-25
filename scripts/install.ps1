@@ -7,20 +7,34 @@ if (-not [Environment]::Is64BitOperatingSystem) { throw "Chase para Windows nece
 if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { throw "Chase aún no publica instalador Windows ARM64 nativo; no instalo el binario amd64 a ciegas." }
 $Dest = Join-Path $env:LOCALAPPDATA "Chase"
 New-Item -ItemType Directory -Force $Dest | Out-Null
-$Url = "https://github.com/iglm/chase/releases/latest/download/chase-windows-amd64.zip"
+$Repo = "iglm/chase"
+try {
+  $Latest = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ "User-Agent" = "chase-installer" }
+  $Tag = $Latest.tag_name
+} catch {
+  throw "No pude resolver la última versión de Chase: $_"
+}
+if (-not $Tag -or -not ($Tag -match '^v')) { throw "Tag de release inválido: '$Tag'" }
+$Base = "https://github.com/$Repo/releases/download/$Tag"
+$Url = "$Base/chase-windows-amd64.zip"
 $Tmp = Join-Path $env:TEMP ("chase-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force $Tmp | Out-Null
 $Zip = Join-Path $Tmp "chase.zip"
-Write-Host "Descargando Chase (windows-amd64)..."
+Write-Host "Descargando Chase $Tag (windows-amd64)..."
 Invoke-WebRequest $Url -OutFile $Zip
-# Verify SHA-256 against the release sums before expanding.
+# Verify SHA-256 against the same pinned release sums before expanding.
 $Sums = Join-Path $Tmp "SHA256SUMS.txt"
-Invoke-WebRequest "https://github.com/iglm/chase/releases/latest/download/SHA256SUMS.txt" -OutFile $Sums
-$SumLine = Select-String -Path $Sums -SimpleMatch "chase-windows-amd64.zip" | Select-Object -First 1
-if (-not $SumLine) { throw "SHA256SUMS.txt no trae la línea de chase-windows-amd64.zip: no instalo un binario sin verificar." }
-$Expected = $SumLine.Line.Split(" ")[0]
+Invoke-WebRequest "$Base/SHA256SUMS.txt" -OutFile $Sums
+$Expected = $null
+foreach ($Line in Get-Content $Sums) {
+  if ($Line -match '^\s*([0-9a-fA-F]{64})\s+\*?chase-windows-amd64\.zip\s*$') {
+    $Expected = $Matches[1].ToLower()
+    break
+  }
+}
+if (-not $Expected) { throw "SHA256SUMS.txt no trae un checksum válido para chase-windows-amd64.zip: no instalo un binario sin verificar." }
 $Actual = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
-if (-not $Expected -or $Actual -ne $Expected.ToLower()) { throw "SHA-256 no coincide: no instalo un binario sin verificar." }
+if ($Actual -ne $Expected) { throw "SHA-256 no coincide: no instalo un binario sin verificar." }
 Expand-Archive $Zip -DestinationPath $Tmp -Force
 # Windows no deja pisar un chase.exe en uso (Access denied): si
 # Chase está abierto desde el destino, pedir cerrarlo en vez de

@@ -27,7 +27,7 @@ const page = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <link rel="manifest" href="/manifest.webmanifest?token=__TOKEN__">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="icon" type="image/png" href="/icon.png">
-<title>Chase Desktop</title><style>
+<title>Chase Desktop</title><style nonce="__NONCE__">
 :root{--bg:#0e1411;--panel:#141c17;--panel2:#1a241d;--card:#1d2620;--line:#2b3d31;--txt:#eef3ee;--mut:#9fb3a4;--acc:#57b96e;--acc2:#245c36;--warn:#ffd54f;--bad:#e57373;--fs:16px}
 body.light{--bg:#f2f5f0;--panel:#ffffff;--panel2:#eef3ee;--card:#ffffff;--line:#cfdccf;--txt:#16211a;--mut:#5b6f60;--acc:#2e8b47;--acc2:#dff0e2}
 *{box-sizing:border-box}html,body{height:100%}body{font-family:system-ui,"Segoe UI",Arial,sans-serif;margin:0;background:var(--bg);color:var(--txt);font-size:var(--fs)}
@@ -721,7 +721,9 @@ secreto de sesión en cada llamada. Nada de esto sale a internet por sí solo.</
 <form method="dialog"><button class="tbtn primary" style="width:100%">Guardar y cerrar</button></form>
 </dialog>
 <div id="toast" aria-hidden="true"></div>
-<script>
+<script nonce="__NONCE__">
+if(window.history&&window.history.replaceState&&/[?&]token=/.test(location.search)){
+ try{const u=new URL(location.href);u.searchParams.delete('token');history.replaceState(null,'',u.pathname+u.search+u.hash)}catch(e){}}
 const TOKEN='__TOKEN__';
 let active='desktop:local',chats={},pending={},unread={},localMsgs={},fuerte=false,tokSesion=0,view='chat';
 let pins=new Set();try{pins=new Set(JSON.parse(localStorage.getItem('chase-pins')||'[]'))}catch(e){}
@@ -789,12 +791,15 @@ function anunciar(t){const a=$('anuncios');if(a)a.textContent=t}
 let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');anunciar(t);
 clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3400)}
 /* safe markdown-lite: escape first, then bold/code/links/blocks */
-function inlineMd(s){const BT=String.fromCharCode(96);
+function inlineMd(s){const BT=String.fromCharCode(96);const links=[];
  s=s.replace(new RegExp(BT+'([^'+BT+'\n]+)'+BT,'g'),'<code>$1</code>');
  s=s.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
  s=s.replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
- s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+ s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,(m,txt,url)=>{
+  links.push('<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+txt+'</a>');
+  return '\u0002'+(links.length-1)+'\u0002'});
  s=s.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g,'$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+ s=s.replace(/\u0002(\d+)\u0002/g,(m,i)=>links[+i]||'');
  return s}
 function md(t){const BT=String.fromCharCode(96);const blocks=[];
  let src=String(t||'').replace(new RegExp(BT+BT+BT+'[a-zA-Z]*\\n?([\\s\\S]*?)'+BT+BT+BT,'g'),

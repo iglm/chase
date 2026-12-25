@@ -40,7 +40,13 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 curl -fL "$BASE/chase-$LABEL.tar.gz" -o "$TMP/chase.tar.gz"
 curl -fL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt"
-EXPECTED=$(awk -v f="chase-$LABEL.tar.gz" '$2 == f {print $1; exit}' "$TMP/SHA256SUMS.txt")
+if [ -n "${CHASE_RELEASE_PUBKEY_PEM:-}" ] && [ -f "$CHASE_RELEASE_PUBKEY_PEM" ]; then
+  curl -fL "$BASE/SHA256SUMS.txt.sig" -o "$TMP/SHA256SUMS.txt.sig"
+  base64 -d "$TMP/SHA256SUMS.txt.sig" > "$TMP/sums.sig.raw"
+  openssl pkeyutl -verify -pubin -inkey "$CHASE_RELEASE_PUBKEY_PEM" -rawin -in "$TMP/SHA256SUMS.txt" -sigfile "$TMP/sums.sig.raw" >/dev/null 2>&1 \
+    || { echo "Firma Ed25519 inválida en SHA256SUMS.txt: no instalo nada."; exit 1; }
+fi
+EXPECTED=$(awk -v f="chase-$LABEL.tar.gz" '$2 == f || $2 == "*"f {print $1; exit}' "$TMP/SHA256SUMS.txt")
 if command -v sha256sum >/dev/null 2>&1; then ACTUAL=$(sha256sum "$TMP/chase.tar.gz" | awk '{print $1}');
 else ACTUAL=$(shasum -a 256 "$TMP/chase.tar.gz" | awk '{print $1}'); fi
 [ -n "$EXPECTED" ] && [ "$ACTUAL" = "$EXPECTED" ] || { echo "SHA-256 no coincide: no instalo un binario sin verificar."; exit 1; }

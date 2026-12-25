@@ -13,8 +13,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/iglm/chase/internal/agentico"
@@ -236,7 +238,9 @@ func runModeloHF(args []string, si bool) error {
 	}
 	dir := dirModelos()
 	ultimo := int64(-1)
-	dst, err := fuentemodelo.DescargarHF(context.Background(), nil, m, dir, func(hecho, total int64) {
+	dlCtx, stopDL := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopDL()
+	dst, err := fuentemodelo.DescargarHF(dlCtx, nil, m, dir, func(hecho, total int64) {
 		if total > 0 {
 			pct := hecho * 100 / total
 			if pct/10 != ultimo/10 {
@@ -330,7 +334,9 @@ func runAgentico(args []string) error {
 			}},
 	)
 	aprobar := func(paso agentico.Paso) bool { return confirmoScript }
-	res := agentico.Ejecutar(context.Background(), plan, reg, aprobar, agentico.LimitesPorDefecto(), nil)
+	agCtx, stopAg := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopAg()
+	res := agentico.Ejecutar(agCtx, plan, reg, aprobar, agentico.LimitesPorDefecto(), nil)
 	fmt.Println(agentico.TextoResultado(res))
 	if !res.Verificado {
 		return fmt.Errorf("la verificación posterior no quedó verde; revisa el motivo de cada paso")

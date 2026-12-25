@@ -40,9 +40,16 @@ func RetryDelay(attempt, maxAttempts int) time.Duration {
 	if attempt < 1 || maxAttempts < 1 || attempt > maxAttempts {
 		return 0
 	}
-	d := time.Duration(1<<uint(attempt-1)) * 30 * time.Second
-	if d > 10*time.Minute {
-		d = 10 * time.Minute
+	const maxDelay = 10 * time.Minute
+	d := 30 * time.Second
+	for i := 1; i < attempt; i++ {
+		if d >= maxDelay/2 {
+			return maxDelay
+		}
+		d *= 2
+	}
+	if d > maxDelay {
+		return maxDelay
 	}
 	return d
 }
@@ -60,7 +67,7 @@ func IdempotencyKey(taskID, intention string) string {
 type Evidence struct {
 	Requirement string // original requirement it maps to
 	Artifact    string // path or URL verified at destination
-	SHA256      string // optional but required for files
+	SHA256      string // optional for URLs; if set, must be 64 hex chars
 	Command     string // verification command actually run
 	ExitCode    *int   // nil = not run
 	TestSummary string // e.g. "go test ./... ok"
@@ -81,6 +88,19 @@ type GateResult struct {
 	Reasons []string
 }
 
+func isHexSHA256(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
 // Gate rejects strong claims without complete, independently verified
 // evidence. A planted bad claim must fail here (canary-tested).
 func Gate(c Claim) GateResult {
@@ -98,6 +118,9 @@ func Gate(c Claim) GateResult {
 		}
 		if strings.TrimSpace(e.Artifact) == "" {
 			r = append(r, p+"sin artefacto verificado en destino")
+		}
+		if sha := strings.TrimSpace(e.SHA256); sha != "" && !isHexSHA256(sha) {
+			r = append(r, p+"SHA256 inválido (se esperan 64 caracteres hexadecimales)")
 		}
 		if strings.TrimSpace(e.Command) == "" || e.ExitCode == nil {
 			r = append(r, p+"sin comando de verificación con código de salida")
