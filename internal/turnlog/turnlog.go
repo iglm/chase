@@ -4,6 +4,7 @@
 package turnlog
 
 import (
+	"bufio"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -52,12 +53,40 @@ type Ring struct {
 	logPath string
 }
 
-// NewRing creates a ring buffer keeping up to max traces (default 200).
+// NewRing creates a ring buffer keeping up to max traces (default 200)
+// and reloads existing records if logPath already exists on disk.
 func NewRing(max int, logPath string) *Ring {
 	if max <= 0 {
 		max = 200
 	}
-	return &Ring{buf: make([]Trace, max), max: max, logPath: logPath}
+	r := &Ring{buf: make([]Trace, max), max: max, logPath: logPath}
+	if logPath != "" {
+		r.LoadFile(logPath)
+	}
+	return r
+}
+
+// LoadFile imports persisted JSONL traces into the ring without re-writing them.
+func (r *Ring) LoadFile(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 16*1024), 256*1024)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for sc.Scan() {
+		var t Trace
+		if json.Unmarshal(sc.Bytes(), &t) == nil {
+			r.buf[r.next] = t
+			r.next = (r.next + 1) % r.max
+			if r.next == 0 {
+				r.full = true
+			}
+		}
+	}
 }
 
 // Record stores a trace in the ring buffer and, if logPath is set,

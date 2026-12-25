@@ -36,3 +36,12 @@ func TestLoadInvalidRangeWarns(t *testing.T) {
 		t.Fatalf("expected defaults + 2 warnings, got %+v", cfg)
 	}
 }
+
+func TestSuggestVar(t *testing.T) {
+	if got := SuggestVar("CHASE_DESKTP_PORT"); got != "CHASE_DESKTOP_PORT" {
+		t.Fatalf("SuggestVar typo=%q want CHASE_DESKTOP_PORT", got)
+	}
+	if got := SuggestVar("COMPLETELY_UNRELATED_VAR"); got != "" {
+		t.Fatalf("SuggestVar unrelated=%q want empty", got)
+	}
+}

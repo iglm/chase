@@ -32,3 +32,11 @@ func mergeStopwords(extra ...string) map[string]bool {
 	}
 	return out
 }
+
+func init() {
+	for _, dst := range []map[string]bool{stopConsulta, rellenoConsulta, hiloStopwords, heavyStop} {
+		for k := range baseStopwordsES {
+			dst[k] = true
+		}
+	}
+}

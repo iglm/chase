@@ -53,6 +53,8 @@ func KnownSpecs() []VarSpec {
 		{Name: "CHASE_RELEASE_PUBKEY_PEM", Type: "string", Description: "Ruta PEM pública Ed25519 opcional en install.sh"},
 		{Name: "CHASE_TASKER_EMIT", Type: "string", Description: "Envoltorio local opcional para eventos Tasker"},
 		{Name: "CHASE_EFECTOS_DIR", Type: "string", Description: "Directorio del WAL durable de efectos inciertos"},
+		{Name: "CHASE_DEV_VERIFY_ROOT", Type: "string", Description: "Carpeta habilitada para verificar_codigo (opt-in)"},
+		{Name: "CHASE_RELEASE_SIGNING_KEY", Type: "string", Secret: true, Description: "Clave privada Ed25519 para firmar releases en CI"},
 	}
 }
 
@@ -159,4 +161,46 @@ func splitCSV(raw, sep string) []string {
 		}
 	}
 	return out
+}
+
+// SuggestVar returns the closest KnownSpecs variable name when edit distance <= 3.
+func SuggestVar(unknown string) string {
+	best, bestDist := "", 4
+	for _, s := range KnownSpecs() {
+		if d := levenshtein(strings.ToUpper(unknown), s.Name); d < bestDist {
+			best, bestDist = s.Name, d
+		}
+	}
+	return best
+}
+
+func levenshtein(a, b string) int {
+	ra, rb := []rune(a), []rune(b)
+	prev := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur := make([]int, len(rb)+1)
+		cur[0] = i
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			del := prev[j] + 1
+			ins := cur[j-1] + 1
+			sub := prev[j-1] + cost
+			m := del
+			if ins < m {
+				m = ins
+			}
+			if sub < m {
+				m = sub
+			}
+			cur[j] = m
+		}
+		prev = cur
+	}
+	return prev[len(rb)]
 }

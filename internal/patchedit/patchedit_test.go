@@ -1,6 +1,7 @@
 package patchedit
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,5 +40,33 @@ func TestPrepareApplyRollback(t *testing.T) {
 	restored, _ := os.ReadFile(p)
 	if !strings.Contains(string(restored), "var v = 1") {
 		t.Fatalf("rollback failed: %q", restored)
+	}
+}
+
+func TestRollbackFromFile(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(p, []byte("antes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := Prepare(dir, []Edit{{Path: "a.txt", Old: "antes", New: "despues"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := plan.Apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapPath := filepath.Join(dir, "snap.json")
+	b, _ := json.Marshal(snap)
+	if err := os.WriteFile(snapPath, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RollbackFromFile(snapPath); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(p)
+	if string(got) != "antes" {
+		t.Fatalf("got %q want antes", got)
 	}
 }

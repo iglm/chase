@@ -443,8 +443,16 @@ func main() {
 			fmt.Print(repomap.Render(sums, 1600))
 			return
 		case "patch":
+			if len(os.Args) >= 4 && os.Args[2] == "rollback" {
+				if err := patchedit.RollbackFromFile(os.Args[3]); err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				fmt.Println("Rollback completado desde:", os.Args[3])
+				return
+			}
 			if len(os.Args) < 4 || (os.Args[2] != "preview" && os.Args[2] != "apply") {
-				fmt.Fprintln(os.Stderr, "uso: chase patch <preview|apply> <edits.json> [root]")
+				fmt.Fprintln(os.Stderr, "uso: chase patch <preview|apply> <edits.json> [root] | chase patch rollback <snapshot.json>")
 				os.Exit(2)
 			}
 			root := "."
@@ -478,6 +486,15 @@ func main() {
 					fmt.Println("Respaldo rollback:", os.Args[3]+".rollback.json")
 				}
 			}
+			return
+		case "filosofia":
+			if len(os.Args) > 2 && strings.EqualFold(os.Args[2], "json") {
+				if b, err := json.MarshalIndent(agent.CatalogoFilosofia100(), "", "  "); err == nil {
+					fmt.Println(string(b))
+				}
+				return
+			}
+			fmt.Print(agent.ResumenFilosofia())
 			return
 		case "compact":
 			if len(os.Args) < 3 {

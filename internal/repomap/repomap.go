@@ -45,6 +45,7 @@ var (
 	reJSSym = regexp.MustCompile(`(?m)^(?:export\s+)?(?:default\s+)?(?:class|interface|type|async\s+function|function)\s+([A-Za-z_$][A-Za-z0-9_$]*)`)
 	reRsSym = regexp.MustCompile(`(?m)^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:fn|struct|enum|trait)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	reJvSym = regexp.MustCompile(`(?m)^\s*(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?(?:class|interface|enum|record)\s+([A-Za-z_][A-Za-z0-9_]*)`)
+	reCSym  = regexp.MustCompile(`(?m)^(?:static\s+|inline\s+|extern\s+|virtual\s+)?(?:struct|class|enum|void|int|long|char|bool|float|double|size_t)\s+\*?([A-Za-z_][A-Za-z0-9_]*)\s*[({;]`)
 )
 
 type repoCandidate struct {
@@ -220,6 +221,8 @@ func langForExt(ext string) string {
 		return "rs"
 	case ".java":
 		return "java"
+	case ".c", ".h", ".cpp", ".hpp", ".cc":
+		return "c"
 	default:
 		return ""
 	}
@@ -278,6 +281,8 @@ func extractRegex(lang, text string) []string {
 		re = reRsSym
 	case "java":
 		re = reJvSym
+	case "c":
+		re = reCSym
 	default:
 		return nil
 	}

@@ -28,4 +28,8 @@ func TestStatsAndPersistence(t *testing.T) {
 	if st.Count != 3 || st.CacheHits != 1 || st.Errors != 1 || st.P50Ms != 20 || st.P95Ms < 20 {
 		t.Fatalf("unexpected stats: %+v", st)
 	}
+	r2 := NewRing(10, p)
+	if st2 := r2.Stats(); st2.Count != 3 || st2.Errors != 1 {
+		t.Fatalf("expected reload of 3 traces, got %+v", st2)
+	}
 }

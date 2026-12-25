@@ -4,6 +4,7 @@
 package patchedit
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -150,6 +151,19 @@ func (s *Snapshot) Rollback() error {
 		}
 	}
 	return nil
+}
+
+// RollbackFromFile loads a saved Snapshot JSON file and restores its files.
+func RollbackFromFile(snapshotPath string) error {
+	raw, err := os.ReadFile(snapshotPath)
+	if err != nil {
+		return err
+	}
+	var snap Snapshot
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		return fmt.Errorf("snapshot inválido: %w", err)
+	}
+	return snap.Rollback()
 }
 
 func writeAtomicInRoot(rt *os.Root, rel string, data []byte) error {

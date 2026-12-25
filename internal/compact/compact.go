@@ -86,15 +86,33 @@ func Compact(msgs []Message, opts Options) Result {
 	if len(older) > 0 {
 		var sb strings.Builder
 		sb.WriteString("Resumen compacto de turnos anteriores:\n")
+		var important []string
+		var rest []string
 		for _, m := range older {
 			line := strings.TrimSpace(strings.ReplaceAll(m.Content, "\n", " "))
+			if line == "" {
+				dropped++
+				continue
+			}
 			if len(line) > 120 {
 				line = line[:120] + "…"
 			}
-			if line != "" {
-				fmt.Fprintf(&sb, "- [%s] %s\n", m.Role, line)
+			low := strings.ToLower(line)
+			entry := fmt.Sprintf("- [%s] %s\n", m.Role, line)
+			if strings.Contains(low, "error") || strings.Contains(low, "fail") ||
+				strings.Contains(low, "panic") || strings.Contains(low, "sha") ||
+				strings.Contains(low, ".go") || strings.Contains(low, ".md") {
+				important = append(important, entry)
+			} else {
+				rest = append(rest, entry)
 			}
 			dropped++
+		}
+		for _, e := range important {
+			sb.WriteString(e)
+		}
+		for _, e := range rest {
+			sb.WriteString(e)
 		}
 		summary := sb.String()
 		maxSummaryChars := opts.MaxTokens * 2

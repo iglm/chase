@@ -19,3 +19,9 @@ android/app/src/main/assets/tessdata/*.traineddata
 # Poda auditada: residuos movidos, nunca al repo
 _archivo/
 internal/agent/eleccion-pendiente.json
+
+# Artefactos locales / CI
+__pycache__/
+*.pyc
+sbom-modules.txt
+sbom-cyclonedx.json
