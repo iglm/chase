@@ -29,6 +29,7 @@ jobs:
           unzip -l android/dist/Chase.apk | grep -E "libchase|classes.dex|AndroidManifest"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: Chase-apk
           path: |
             android/dist/Chase.apk
