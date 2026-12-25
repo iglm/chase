@@ -75,9 +75,13 @@ func New(a *agent.Agent) *Server {
 		// token predecible (hallazgo B1).
 		panic("desktop: sin aleatoriedad para el token: " + err.Error())
 	}
+	tracePath := ""
+	if a != nil && a.Cerebro != "" {
+		tracePath = filepath.Join(a.Cerebro, ".chase", "traces.jsonl")
+	}
 	return &Server{Agent: a, Token: hex.EncodeToString(b),
 		AgentAPIToken: agentTokenFromEnv(),
-		Traces:        turnlog.NewRing(200, ""),
+		Traces:        turnlog.NewRing(200, tracePath),
 		started:       time.Now()}
 }
 
@@ -651,7 +655,7 @@ func (s *Server) traces(w http.ResponseWriter, r *http.Request) {
 	if !s.authed(w, r) || !requireMethod(w, r, http.MethodGet) {
 		return
 	}
-	writeJSON(w, map[string]any{"traces": s.Traces.List(50)})
+	writeJSON(w, map[string]any{"summary": s.Traces.Stats(), "traces": s.Traces.List(50)})
 }
 
 func (s *Server) chat(w http.ResponseWriter, r *http.Request) {

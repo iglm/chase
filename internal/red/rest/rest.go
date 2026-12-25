@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 	"net/url"
 	"strings"
 
@@ -103,7 +104,7 @@ func (c *Cliente) Pedir(ctx context.Context, metodo, ruta string, query url.Valu
 	} else {
 		hc := c.HTTP
 		if hc == nil {
-			hc = http.DefaultClient
+			hc = &http.Client{Timeout: 30 * time.Second}
 		}
 		resp, err = hc.Do(req)
 	}

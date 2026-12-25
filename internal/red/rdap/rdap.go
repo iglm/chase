@@ -164,7 +164,7 @@ func (c *Cliente) base() string {
 func (c *Cliente) pedir(ctx context.Context, ruta string) (io.ReadCloser, error) {
 	hc := c.HTTP
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base()+ruta, nil)
 	if err != nil {

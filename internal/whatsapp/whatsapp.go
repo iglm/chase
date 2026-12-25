@@ -881,7 +881,7 @@ func publicHTTPSURL(raw string) bool {
 func (ch *Channel) audioClient() *http.Client {
 	base := ch.cfg.HTTP
 	if base == nil {
-		base = http.DefaultClient
+		base = &http.Client{Timeout: 30 * time.Second}
 	}
 	clone := *base
 	clone.CheckRedirect = func(req *http.Request, via []*http.Request) error {

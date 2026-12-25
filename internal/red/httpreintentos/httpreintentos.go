@@ -77,7 +77,7 @@ func (c *Cliente) Do(req *http.Request) (*http.Response, error) {
 	}
 	hc := c.HTTP
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	if req.Body != nil && req.GetBody == nil {
 		datos, err := io.ReadAll(io.LimitReader(req.Body, 32<<20+1))

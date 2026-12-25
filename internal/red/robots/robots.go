@@ -190,7 +190,7 @@ func Descargar(ctx context.Context, hc *http.Client, origen string) (*Reglas, er
 		return nil, err
 	}
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

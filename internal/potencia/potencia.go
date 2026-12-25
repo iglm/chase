@@ -332,7 +332,7 @@ func (c Config) Ejecutar(ctx context.Context, tarea Tarea, instruccion string) (
 
 	cliente := c.HTTP
 	if cliente == nil {
-		cliente = http.DefaultClient
+		cliente = &http.Client{Timeout: 120 * time.Second}
 	}
 	resp, err := cliente.Do(req)
 	if err != nil {

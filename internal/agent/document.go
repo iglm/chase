@@ -261,7 +261,7 @@ func (a *Agent) answerFromDocument(name, ficha, text, question string, strong bo
 	return Reply{Text: ficha + "\n\n" + strings.TrimSpace(ans), Route: "document+cheap", Input: in, Output: out}
 }
 
-var docStop = map[string]bool{"como": true, "va": true, "segun": true, "este": true, "ese": true, "documento": true, "archivo": true, "que": true, "dice": true, "en": true, "el": true, "la": true, "de": true, "los": true, "las": true, "un": true, "una": true, "por": true, "para": true, "con": true}
+var docStop = mergeStopwords("va", "segun", "documento", "archivo", "dice")
 
 func relevantFragments(text, question string, limit int) []string {
 	var keys []string

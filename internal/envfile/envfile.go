@@ -223,3 +223,19 @@ func Load(path string) error {
 	}
 	return sc.Err()
 }
+
+// PermissionsWarning reports if a Unix env file is readable or writable
+// by group/others (mode & 0077 != 0), where API keys should stay 0600.
+func PermissionsWarning(path string) string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	if perm := info.Mode().Perm(); perm&0o077 != 0 {
+		return "⚠️ " + path + " tiene permisos abiertos (" + perm.String() + "); ejecuta: chmod 600 " + path
+	}
+	return ""
+}

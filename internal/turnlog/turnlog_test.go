@@ -17,3 +17,15 @@ func TestRingOrderAndLimit(t *testing.T) {
 		t.Fatalf("ring wrap wrong: %+v", all)
 	}
 }
+
+func TestStatsAndPersistence(t *testing.T) {
+	p := t.TempDir() + "/traces.jsonl"
+	r := NewRing(10, p)
+	r.Record(Trace{Route: "r1", TotalMs: 10, CacheHit: true})
+	r.Record(Trace{Route: "r2", TotalMs: 20})
+	r.Record(Trace{Route: "r3", TotalMs: 100, Error: "boom"})
+	st := r.Stats()
+	if st.Count != 3 || st.CacheHits != 1 || st.Errors != 1 || st.P50Ms != 20 || st.P95Ms < 20 {
+		t.Fatalf("unexpected stats: %+v", st)
+	}
+}

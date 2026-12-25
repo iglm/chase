@@ -19,6 +19,20 @@ StartLimitIntervalSec=300
 StartLimitBurst=5
 NoNewPrivileges=true
 ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
+# Recomendado en despliegues dedicados: crear usuario no-root y descomentar:
+# User=chase
 # /opt/chase escribible solo para que /update pueda reemplazar el binario
 # (sin esto ProtectSystem=strict lo deja en read-only y /update falla).
 ReadWritePaths=/opt/chase /var/lib/chase /srv/gembridge-fork-ws/encargos

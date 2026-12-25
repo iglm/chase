@@ -47,6 +47,17 @@ int OnInit()
       Print("ChaseBridge: el Token es obligatorio y debe tener al menos 16 caracteres. EA detenido.");
       return INIT_FAILED;
    }
+   string urlLower = BridgeURL;
+   StringToLower(urlLower);
+   bool urlOK = (StringFind(urlLower, "https://") == 0) ||
+                (StringFind(urlLower, "http://127.0.0.1") == 0) ||
+                (StringFind(urlLower, "http://localhost") == 0) ||
+                (StringFind(urlLower, "http://[::1]") == 0);
+   if(!urlOK)
+   {
+      Print("ChaseBridge: BridgeURL insegura (", BridgeURL, "). Usa loopback http://127.0.0.1 o https:// para no exponer el Token.");
+      return INIT_FAILED;
+   }
    EventSetTimer(MathMax(1, PollSeconds));
    Print("ChaseBridge MT5 iniciado en ", _Symbol, " ", TimeframeStr(),
          ReadOnly ? " (SOLO LECTURA)" : " (TRADING HABILITADO)");

@@ -34,9 +34,29 @@ function headers() {
   return h;
 }
 
+function isSecureOrLocal(url) {
+  var u = String(url || "").toLowerCase();
+  return u.indexOf("https://") === 0 ||
+    /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u);
+}
+
+function fetchWithTimeout(url, opts, ms) {
+  if (typeof AbortController === "undefined") return fetch(url, opts);
+  var ctrl = new AbortController();
+  var t = setTimeout(function () { ctrl.abort(); }, ms);
+  var cfg = Object.assign({}, opts || {}, { signal: ctrl.signal });
+  return fetch(url, cfg).then(function (r) { clearTimeout(t); return r; },
+    function (e) { clearTimeout(t); throw e; });
+}
+
 function probe() {
+  var base = server();
+  if ($("token").value.trim() && !isSecureOrLocal(base)) {
+    setStatus("Advertencia: usa HTTPS para no enviar el token sin cifrar.", false);
+    return Promise.resolve();
+  }
   setStatus("Probando conexión…", false);
-  return fetch(server() + "/models", { headers: headers() })
+  return fetchWithTimeout(base + "/models", { headers: headers() }, 15000)
     .then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
@@ -50,14 +70,19 @@ function probe() {
 function send(text) {
   text = (text || "").trim();
   if (!text) return;
+  var base = server();
+  if ($("token").value.trim() && !isSecureOrLocal(base)) {
+    setStatus("Advertencia: usa HTTPS para no enviar el token sin cifrar.", false);
+    return;
+  }
   addMsg(text, "user");
   history.push({ role: "user", content: text });
   var pending = addMsg("Chase está pensando…", "chase");
-  fetch(server() + "/chat/completions", {
+  fetchWithTimeout(base + "/chat/completions", {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({ model: "chase", messages: history.slice(-20) })
-  })
+  }, 60000)
     .then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();

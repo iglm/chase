@@ -251,3 +251,60 @@ func trigrams(tok string) []string {
 	}
 	return out
 }
+
+// SearchBM25 incrementally indexes markdown notes in s.dir into
+// <dir>/.chase/bm25-index.json and returns the topK BM25+trigram hits.
+func (s *Store) SearchBM25(query string, topK int) []BM25Hit {
+	if s == nil || s.dir == "" {
+		return nil
+	}
+	idxPath := filepath.Join(s.dir, ".chase", "bm25-index.json")
+	idx := LoadBM25Index(idxPath)
+	seen := make(map[string]bool)
+	dirty := false
+	_ = filepath.WalkDir(s.dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".chase" || d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
+			return nil
+		}
+		info, ierr := d.Info()
+		if ierr != nil || info.Size() > 2<<20 {
+			return nil
+		}
+		rel, rerr := filepath.Rel(s.dir, p)
+		if rerr != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		seen[rel] = true
+		if ex, ok := idx.Docs[rel]; ok && ex.ModTime == info.ModTime().UnixNano() {
+			return nil
+		}
+		data, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return nil
+		}
+		if idx.Upsert(rel, info.ModTime().UnixNano(), data) {
+			dirty = true
+		}
+		return nil
+	})
+	for rel := range idx.Docs {
+		if !seen[rel] {
+			idx.Remove(rel)
+			dirty = true
+		}
+	}
+	if dirty {
+		_ = idx.Save(idxPath)
+	}
+	return idx.Search(query, topK)
+}

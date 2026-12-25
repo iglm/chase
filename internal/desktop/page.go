@@ -670,6 +670,7 @@ vive colapsado en la barra lateral, en «Avanzado: proveedor y modelo», para qu
 <div><h2>Modelo</h2><div id="inspModelo"></div></div>
 <div><h2>Cerebro y chats</h2><div id="inspCerebro"></div></div>
 <div><h2>Filita</h2><div id="inspFilita"></div></div>
+<div><h2>Trazas recientes</h2><div id="inspTrazas"><p class="sub">Sin trazas aún.</p></div></div>
 <p class="sub" id="inspActualizado" role="status"></p>
 <button class="bigbtn" id="inspRefrescar">↻ Actualizar panel</button>
 <button class="bigbtn" id="inspActualizaciones">⬇ Buscar y aplicar actualizaciones</button>
@@ -1618,6 +1619,14 @@ async function cargarStatus(){try{statusCache=await api('/api/status')}catch(e){
  $('inspFilita').innerHTML=
   kv('Pendientes',st.filita_pendientes||0)+kv('En progreso',st.filita_en_progreso||0)+
   kv('Pausadas',st.filita_pausadas||0)+kv('Bloqueadas',st.filita_bloqueadas||0);
+ if($('inspTrazas'))api('/api/traces').then(tr=>{
+  const sm=tr.summary||{},arr=tr.traces||[];
+  let h=kv('Turnos / caché',fmtN(sm.count||0)+' / '+fmtN(sm.cache_hits||0))+
+   kv('Latencia p50 / p95',(sm.p50_ms||0)+' ms / '+(sm.p95_ms||0)+' ms');
+  if(sm.errors)h+=kv('Errores',sm.errors);
+  for(const t of arr.slice(0,5))h+=kv(t.route||'turno',(t.total_ms||0)+' ms · '+(t.tokens_in||0)+'→'+(t.tokens_out||0));
+  $('inspTrazas').innerHTML=h;
+ }).catch(()=>{});
  $('inspActualizado').textContent='Actualizado '+
   new Date(st.updated_at||Date.now()).toLocaleTimeString('es-CO')+' · estado real, 0 tokens.'}
 function togglePanel(){const el=$('inspector');el.classList.toggle('show');

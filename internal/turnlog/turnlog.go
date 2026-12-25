@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 )
+
+const maxLogBytes = 1 << 20 // 1 MiB rotativo
 
 // Span records the duration of a single named pipeline stage.
 type Span struct {
@@ -28,6 +31,15 @@ type Trace struct {
 	CacheHit  bool      `json:"cache_hit,omitempty"`
 	Error     string    `json:"error,omitempty"`
 	Spans     []Span    `json:"spans,omitempty"`
+}
+
+// Summary aggregates recent latency/cache stats.
+type Summary struct {
+	Count     int   `json:"count"`
+	P50Ms     int64 `json:"p50_ms"`
+	P95Ms     int64 `json:"p95_ms"`
+	CacheHits int   `json:"cache_hits"`
+	Errors    int   `json:"errors"`
 }
 
 // Ring stores the most recent N traces in memory safely across goroutines.
@@ -49,7 +61,7 @@ func NewRing(max int, logPath string) *Ring {
 }
 
 // Record stores a trace in the ring buffer and, if logPath is set,
-// appends it as a single JSON line with 0600 permissions.
+// appends it as a single JSON line with 0600 permissions (rotating at 1 MiB).
 func (r *Ring) Record(t Trace) {
 	if r == nil {
 		return
@@ -68,6 +80,9 @@ func (r *Ring) Record(t Trace) {
 
 	if path != "" {
 		_ = os.MkdirAll(filepath.Dir(path), 0o700)
+		if info, err := os.Stat(path); err == nil && info.Size() >= maxLogBytes {
+			_ = os.Rename(path, path+".1")
+		}
 		if b, err := json.Marshal(t); err == nil {
 			if f, ferr := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); ferr == nil {
 				_, _ = f.Write(append(b, '\n'))
@@ -97,4 +112,28 @@ func (r *Ring) List(limit int) []Trace {
 		out = append(out, r.buf[idx])
 	}
 	return out
+}
+
+// Stats returns p50/p95 latency, cache hits, and error counts over the ring.
+func (r *Ring) Stats() Summary {
+	items := r.List(0)
+	if len(items) == 0 {
+		return Summary{}
+	}
+	lats := make([]int64, len(items))
+	var s Summary
+	s.Count = len(items)
+	for i, t := range items {
+		lats[i] = t.TotalMs
+		if t.CacheHit {
+			s.CacheHits++
+		}
+		if t.Error != "" {
+			s.Errors++
+		}
+	}
+	sort.Slice(lats, func(i, j int) bool { return lats[i] < lats[j] })
+	s.P50Ms = lats[(len(lats)-1)*50/100]
+	s.P95Ms = lats[(len(lats)-1)*95/100]
+	return s
 }

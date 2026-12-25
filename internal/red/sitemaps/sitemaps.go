@@ -146,7 +146,7 @@ func fecha(v string) time.Time {
 // maxURLs o profundidad 3, sin revisitar.
 func Descargar(ctx context.Context, hc *http.Client, url string, maxURLs int) ([]Entrada, error) {
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	if maxURLs <= 0 {
 		maxURLs = 50000

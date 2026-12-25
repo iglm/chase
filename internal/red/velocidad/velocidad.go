@@ -30,7 +30,7 @@ func medida(bytes int64, d time.Duration) Medida {
 // Descarga baja la URL entera contando bytes (tope maxBytes, 0 = 256 MiB).
 func Descarga(ctx context.Context, hc *http.Client, url string, maxBytes int64) (Medida, error) {
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	if maxBytes <= 0 {
 		maxBytes = 256 << 20
@@ -55,7 +55,7 @@ func Descarga(ctx context.Context, hc *http.Client, url string, maxBytes int64) 
 // Subida envía n bytes aleatorios (no compresibles) por POST.
 func Subida(ctx context.Context, hc *http.Client, url string, n int64) (Medida, error) {
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, io.LimitReader(rand.Reader, n))
 	if err != nil {
@@ -79,7 +79,7 @@ func Subida(ctx context.Context, hc *http.Client, url string, n int64) (Medida, 
 // Latencia hace n GET (HEAD si se pide) y devuelve mínimo y promedio.
 func Latencia(ctx context.Context, hc *http.Client, url string, n int) (minimo, promedio time.Duration, err error) {
 	if hc == nil {
-		hc = http.DefaultClient
+		hc = &http.Client{Timeout: 30 * time.Second}
 	}
 	if n <= 0 {
 		n = 5
