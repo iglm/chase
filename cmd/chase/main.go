@@ -29,6 +29,7 @@ import (
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/campohibrido"
+	"github.com/iglm/chase/internal/compact"
 	"github.com/iglm/chase/internal/compresion"
 	"github.com/iglm/chase/internal/config"
 	"github.com/iglm/chase/internal/connectors"
@@ -43,10 +44,12 @@ import (
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/mejoras"
 	"github.com/iglm/chase/internal/model"
+	"github.com/iglm/chase/internal/patchedit"
 	"github.com/iglm/chase/internal/platformexpert"
 	"github.com/iglm/chase/internal/potencia"
 	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/reinicio"
+	"github.com/iglm/chase/internal/repomap"
 	"github.com/iglm/chase/internal/rustyard"
 	"github.com/iglm/chase/internal/seguridad"
 	"github.com/iglm/chase/internal/setup"
@@ -424,6 +427,75 @@ func main() {
 		case "config":
 			cfg := config.FromOS()
 			if data, err := json.MarshalIndent(cfg, "", "  "); err == nil {
+				fmt.Println(string(data))
+			}
+			return
+		case "repomap":
+			dir := "."
+			if len(os.Args) > 2 {
+				dir = os.Args[2]
+			}
+			sums, err := repomap.Build(dir, repomap.Options{MaxTokens: 1600})
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Print(repomap.Render(sums, 1600))
+			return
+		case "patch":
+			if len(os.Args) < 4 || (os.Args[2] != "preview" && os.Args[2] != "apply") {
+				fmt.Fprintln(os.Stderr, "uso: chase patch <preview|apply> <edits.json> [root]")
+				os.Exit(2)
+			}
+			root := "."
+			if len(os.Args) > 4 {
+				root = os.Args[4]
+			}
+			raw, err := os.ReadFile(os.Args[3])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			var edits []patchedit.Edit
+			if err := json.Unmarshal(raw, &edits); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			plan, err := patchedit.Prepare(root, edits)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Print(plan.Preview)
+			if os.Args[2] == "apply" {
+				snap, err := plan.Apply()
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				if b, err := json.Marshal(snap); err == nil {
+					_ = os.WriteFile(os.Args[3]+".rollback.json", b, 0o600)
+					fmt.Println("Respaldo rollback:", os.Args[3]+".rollback.json")
+				}
+			}
+			return
+		case "compact":
+			if len(os.Args) < 3 {
+				fmt.Fprintln(os.Stderr, "uso: chase compact <messages.json>")
+				os.Exit(2)
+			}
+			raw, err := os.ReadFile(os.Args[2])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			var msgs []compact.Message
+			if err := json.Unmarshal(raw, &msgs); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			res := compact.Compact(msgs, compact.Options{MaxTokens: 4000, KeepLast: 6})
+			if data, err := json.MarshalIndent(res, "", "  "); err == nil {
 				fmt.Println(string(data))
 			}
 			return
