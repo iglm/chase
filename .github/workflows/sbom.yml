@@ -9,4 +9,6 @@ jobs:
         with: { go-version-file: go.mod }
       - run: sh scripts/sbom.sh
       - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
         with: { name: sbom, path: sbom-modules.txt }
