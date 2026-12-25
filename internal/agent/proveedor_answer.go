@@ -46,7 +46,7 @@ func (a *Agent) pendingChoicePath() string {
 		dir = a.Cerebro
 	}
 	if dir == "" {
-		dir = "."
+		return filepath.Join(os.TempDir(), "chase-eleccion-pendiente.json")
 	}
 	return filepath.Join(dir, "eleccion-pendiente.json")
 }
