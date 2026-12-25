@@ -4,7 +4,7 @@ import "testing"
 
 func TestCatalogo(t *testing.T) {
 	idx, err := Load()
-	if err != nil || len(idx.Skills) != 25 {
+	if err != nil || len(idx.Skills) != 30 {
 		t.Fatalf("catálogo: %v %d", err, len(idx.Skills))
 	}
 	seen := map[string]bool{}

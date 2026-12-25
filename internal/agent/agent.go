@@ -1029,9 +1029,17 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// «ahorro de tokens», «recuperar <puntero>») antes del modelo;
 	// la conversación abierta no se secuestra.
 	if rep, ok := a.toonRustyardAnswer(msg); ok {
+		a.registrarUsoAutomejora(rep.Route, true, "")
+		return rep, nil
+	}
+	// Herramientas de código, privacidad, tokens, honestidad, frenos y
+	// hardware ejecutables a 0 tokens sin depender de ningún modelo de IA.
+	if rep, ok := a.sinIAToolsAnswer(msg); ok {
+		a.registrarUsoAutomejora(rep.Route, true, "")
 		return rep, nil
 	}
 	if rep, ok := deviceDiagAnswer(msg); ok {
+		a.registrarUsoAutomejora(rep.Route, true, "")
 		return rep, nil
 	}
 	// Descubrimiento de herramientas locales (0.33): forma

@@ -49,6 +49,75 @@ func (a *Agent) automejoraAnswer(msg string, sess *session.Session) (Reply, bool
 		return Reply{Text: b.String(), Route: "skills"}, true
 	}
 
+	if trim == "mi uso" || trim == "estadisticas de uso" || trim == "estadísticas de uso" || trim == "automejora uso" || trim == "/uso" {
+		if a.Cerebro == "" {
+			return Reply{Text: "Sin carpeta cerebro configurada para registrar uso todavía.", Route: "automejora"}, true
+		}
+		ut, err := automejora.OpenUsage(filepath.Join(a.Cerebro, "automejora"))
+		if err != nil {
+			return Reply{Text: "No pude leer uso.json: " + err.Error(), Route: "automejora"}, true
+		}
+		return Reply{Text: ut.Summary(), Route: "automejora"}, true
+	}
+
+	if payload, ok := cutAnyPrefix(strings.TrimSpace(msg), "recuerda preferir:", "aprende:"); ok {
+		if a.Cerebro == "" {
+			return Reply{Text: "Sin carpeta cerebro configurada para guardar aprendizajes.", Route: "automejora"}, true
+		}
+		dir := filepath.Join(a.Cerebro, "automejora")
+		ut, err := automejora.OpenUsage(dir)
+		if err != nil {
+			return Reply{Text: "No pude abrir uso.json: " + err.Error(), Route: "automejora"}, true
+		}
+		if strings.Contains(payload, "=") {
+			kv := strings.SplitN(payload, "=", 2)
+			if err := ut.SetPreference(kv[0], kv[1]); err != nil {
+				return Reply{Text: "Preferencia rechazada: " + err.Error(), Route: "automejora"}, true
+			}
+			return Reply{Text: fmt.Sprintf("Preferencia guardada (redactada, reversible en uso.json): %s = %s", strings.TrimSpace(kv[0]), automejora.Redact(strings.TrimSpace(kv[1]))), Route: "automejora"}, true
+		}
+		count, err := ut.RecordCorrection(payload)
+		if err != nil {
+			return Reply{Text: "Aprendizaje rechazado: " + err.Error(), Route: "automejora"}, true
+		}
+		msgOut := fmt.Sprintf("Corrección registrada (repetición #%d, redactada en uso.json).", count)
+		if reg, err := automejora.Open(dir); err == nil {
+			_ = reg.RecordCorrection(payload)
+			if props, err := ut.GenerateProposals(reg); err == nil && len(props) > 0 {
+				msgOut += fmt.Sprintf(" Se generó %d propuesta(s) lista(s) para tu revisión (nunca se auto-aplican).", len(props))
+			}
+		}
+		return Reply{Text: msgOut, Route: "automejora"}, true
+	}
+
+	if trim == "automejora proponer" || trim == "/automejora proponer" {
+		if a.Cerebro == "" {
+			return Reply{Text: "Sin carpeta cerebro configurada.", Route: "automejora"}, true
+		}
+		dir := filepath.Join(a.Cerebro, "automejora")
+		ut, err := automejora.OpenUsage(dir)
+		if err != nil {
+			return Reply{Text: "No pude abrir uso.json: " + err.Error(), Route: "automejora"}, true
+		}
+		reg, err := automejora.Open(dir)
+		if err != nil {
+			return Reply{Text: "No pude abrir registro de automejora: " + err.Error(), Route: "automejora"}, true
+		}
+		props, err := ut.GenerateProposals(reg)
+		if err != nil {
+			return Reply{Text: "Error generando propuestas: " + err.Error(), Route: "automejora"}, true
+		}
+		if len(props) == 0 {
+			return Reply{Text: "Aún no hay patrones nuevos que superen los umbrales (fallos >=3, correcciones >=2, uso >=5).", Route: "automejora"}, true
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Propuestas nuevas generadas (%d, pendientes de tu aprobación):\n", len(props))
+		for _, p := range props {
+			fmt.Fprintf(&b, "- %s (hash %s…): %s\n", p.Name, p.Hash[:8], p.Case)
+		}
+		return Reply{Text: strings.TrimSpace(b.String()), Route: "automejora"}, true
+	}
+
 	if strings.Contains(low, "auto-mejora") || strings.Contains(low, "automejora") ||
 		strings.Contains(low, "que has aprendido") || strings.Contains(low, "qué has aprendido") ||
 		strings.Contains(low, "que hay en cuarentena") || strings.Contains(low, "qué hay en cuarentena") {
@@ -61,7 +130,20 @@ func (a *Agent) automejoraAnswer(msg string, sess *session.Session) (Reply, bool
 				}
 			}
 		}
-		return Reply{Text: "Auto-mejora tipo Hermes con frenos y registro real: " + parte + ". Registro append-only redactado sin secretos con cadena de hashes, propuesta con caso originario y prueba, puerta de regresión con cuarentena si no pasa, aprobación solo con tu palabra, aplicación reversible con respaldo y rollback por hash, curaduría 14/30 días. Nunca me reescribo en silencio ni aflojo seguridad.", Route: "automejora"}, true
+		return Reply{Text: "Auto-mejora tipo Hermes con frenos y registro real: " + parte + ". Registro append-only redactado sin secretos con cadena de hashes, propuesta con caso originario y prueba, puerta de regresión con cuarentena si no pasa, aprobación solo con tu palabra, aplicación reversible con respaldo y rollback por hash, curaduría 14/30 días. Nunca me reescribo en silencio ni aflojo seguridad. Usa `mi uso`, `aprende: <texto>` o `automejora proponer`.", Route: "automejora"}, true
 	}
 	return Reply{}, false
+}
+
+// registrarUsoAutomejora alimenta uso.json de forma fail-safe y a 0 tokens.
+func (a *Agent) registrarUsoAutomejora(route string, ok bool, errMsg string) {
+	if a.Cerebro == "" || route == "" {
+		return
+	}
+	dir := filepath.Join(a.Cerebro, "automejora")
+	ut, err := automejora.OpenUsage(dir)
+	if err != nil {
+		return
+	}
+	_ = ut.ObserveTurn(route, ok, errMsg)
 }

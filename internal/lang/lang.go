@@ -141,8 +141,38 @@ func SystemInstruction(code string) string {
 	if code == "" || code == "es" {
 		return ""
 	}
-	return " Idioma configurado por el dueño en chase setup: " + DisplayName(code) +
-		". Responde por defecto en ese idioma, natural y completo; si el usuario escribe claramente en otro idioma o pide cambiar de idioma, responde en ese otro idioma."
+	return " Configured default language (CHASE_LANG): " + DisplayName(code) +
+		". Reply by default in that language, naturally and completely; if the user clearly writes in another language or asks to switch, follow their language."
+}
+
+// T picks English when code starts with "en", Spanish otherwise.
+func T(code, es, en string) string {
+	if Normalize(code) == "en" {
+		return en
+	}
+	return es
+}
+
+// Diagnostic reports honestly what is translated for the active CHASE_LANG.
+func Diagnostic(code string) string {
+	norm := Normalize(code)
+	if norm == "" {
+		norm = "es"
+	}
+	if norm == "en" {
+		return "Active language: " + DisplayName(norm) + "\n" +
+			"- Setup wizard & terminal banner: translated (20 languages supported).\n" +
+			"- Model replies (AI): instructed via CHASE_LANG system rule.\n" +
+			"- Honest limit: most 0-token deterministic replies are still Spanish-first; English is available on core hints."
+	}
+	sup := "sí (entre los 20 idiomas traducidos en setup y banner)"
+	if !IsSupported(norm) {
+		sup = "no (se guarda en CHASE_LANG para el modelo; el asistente usa inglés)"
+	}
+	return "Idioma activo (CHASE_LANG): " + DisplayName(norm) + "\n" +
+		"- Asistente `chase setup` y banner de terminal: " + sup + ".\n" +
+		"- Respuestas con IA: se instruye al modelo a responder en " + DisplayName(norm) + ".\n" +
+		"- Límite honesto: la mayoría de respuestas deterministas a 0 tokens siguen escritas en español (con soporte base `es`/`en` en helpers)."
 }
 
 // TerminalHint is the one-line terminal-chat banner hint.

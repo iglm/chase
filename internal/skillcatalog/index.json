@@ -175,6 +175,41 @@
       "category": "Campo y territorio",
       "requires_cloud": "opcional",
       "entrypoint": "skills/tierra-y-satelite/SKILL.md"
+    },
+    {
+      "name": "ahorro-tokens-0",
+      "description": "Reduce tokens y ruido antes de invocar modelos usando normalización, deduplicación, recorte cabeza+cola y TOON medido",
+      "category": "Eficiencia",
+      "requires_cloud": "no",
+      "entrypoint": "skills/ahorro-tokens-0/SKILL.md"
+    },
+    {
+      "name": "auditoria-codigo-segura",
+      "description": "Audita código y repositorios buscando secretos, escapes de ruta, inyección de prompt y brechas de seguridad sin exponer valores",
+      "category": "Seguridad",
+      "requires_cloud": "no",
+      "entrypoint": "skills/auditoria-codigo-segura/SKILL.md"
+    },
+    {
+      "name": "automejora-por-uso",
+      "description": "Aprende hábitos, correcciones y fallos recurrentes del usuario en uso.json generando propuestas reversibles con frenos",
+      "category": "Casa",
+      "requires_cloud": "no",
+      "entrypoint": "skills/automejora-por-uso/SKILL.md"
+    },
+    {
+      "name": "depuracion-y-pruebas",
+      "description": "Depura fallos con reproducción mínima, go test -race y evidencia nombrada de comando y código de salida",
+      "category": "Programación",
+      "requires_cloud": "no",
+      "entrypoint": "skills/depuracion-y-pruebas/SKILL.md"
+    },
+    {
+      "name": "edicion-parche-rollback",
+      "description": "Flujo seguro de edición de código con mapa AST, búsqueda paralela, vista previa diff y rollback atómico",
+      "category": "Programación",
+      "requires_cloud": "no",
+      "entrypoint": "skills/edicion-parche-rollback/SKILL.md"
     }
   ]
 }

@@ -296,7 +296,56 @@ Eficiencia de tokens como forma de vida; hardware humilde primero (PC viejo, Ter
 
 ## Capacidades y conteo honesto
 
-Conteo real y verificable: `Catalog()` trae **133 entradas**; una despacha el maestro de 120 subherramientas, así que hay **252 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md).
+Conteo real y verificable: `Catalog()` trae **133 entradas**; una despacha el maestro de 120 subherramientas, así que hay **252 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md) · [100 mejoras filosóficas](docs/filosofia-100-mejoras.md).
+
+## ⚡ Herramientas útiles sin depender de la IA (0 tokens)
+
+Sin clave de API, sin nube y sin gastar tokens, Chase ejecuta directo en Go:
+
+| Qué necesitas | En chat | En terminal (CLI) |
+|---|---|---|
+| Ver el menú completo sin IA | `/sinia` o `herramientas sin ia` | `chase filosofia` |
+| Perfil real de tu equipo (RAM/CPU) | `perfil equipo` | `chase modelo ayuda` |
+| Detectar y redactar secretos (sin mostrar valores) | `revisar secretos: <texto>` | — |
+| Ocultar correos y rutas `/home/<user>` | `redactar pii: <texto>` | — |
+| Limpiar URLs de tracking y query keys sensibles | `limpiar url: <url>` | — |
+| Normalizar, deduplicar y medir ahorro real | `compactar texto: <texto>` | `chase compact <messages.json>` |
+| Auditar afirmaciones sin evidencia, `TODO` y SHA-256 | `chequear honestidad: <texto>` | `/guardianes` |
+| Verificar si una acción exige confirmación humana | `evaluar freno: <verbo> <ruta>` | — |
+| Mapa AST acotado del repositorio | `mapa repo [ruta]` | `chase repomap [ruta]` |
+| Búsqueda paralela de texto en código | `buscar codigo: <patron>` | — |
+| Búsqueda AST de símbolos Go | `buscar simbolo: <nombre>` | — |
+| Inspección git segura (sin shell) | `inspeccionar git [status\|diff\|log]` | — |
+| Parches con vista previa diff y rollback | `previsualizar_parche` (tool) | `chase patch preview\|apply\|rollback` |
+| Configuración tipada y sugerencia de typos | — | `chase config` |
+
+## 🧠 Automejora real según tu uso (estilo Hermes con frenos)
+
+Chase aprende de **cómo lo usas**, sin reescribirse en silencio y sin tocar la seguridad:
+
+1. **Observar (0 tokens, redactado):** cada ruta o herramienta queda registrada en `<cerebro>/automejora/uso.json` (`0600`, escritura atómica y secretos redactados) junto al registro append-only `automejora.jsonl` encadenado por SHA-256.
+2. **Umbrales deterministas:** cuando una herramienta falla **≥ 3 veces**, una corrección se repite **≥ 2 veces**, o una ruta se usa **≥ 5 veces**, Chase puede emitir una **propuesta** concreta con caso originario y prueba.
+3. **Aprobar o revertir:** ninguna propuesta se auto-aplica. Todo pasa por cuarentena/prueba, aprobación explícita del dueño y rollback por hash.
+
+Comandos directos en chat (0 tokens):
+- `mi uso` (o `/uso`) — ver rutas más usadas, tasas ok/fallos y preferencias activas.
+- `aprende: <preferencia clave = valor>` o `aprende: <corrección>` — guardar una preferencia o corrección redactada.
+- `automejora proponer` — evaluar `uso.json` y generar propuestas listas para revisión.
+- `auto-mejora` — ver el resumen del registro encadenado por SHA-256.
+
+## 🔌 Conectores y MCPs diversos (`connectors.json`)
+
+Chase incluye soporte para servidores MCP por **stdio** y **Streamable HTTP (JSON-RPC 2.0)**, además de CLI y APIs externas. Los secretos **nunca** se guardan en `connectors.json`: solo el **nombre** de la variable de entorno (`token_env` o `env_from`).
+
+- `lista mcp` / `conectores` — ver conectores activos (0 tokens).
+- `mcp presets` — ver 8 plantillas diversas listas para agregar (`filesystem-ro`, `git-ro`, `sqlite-ro`, `github-mcp`, `fetch-http`, `postgres-ro`, `brave-search`, `http-mcp-custom`), todas desactivadas por defecto.
+- `mcp agregar <id> [url] [TOKEN_ENV]` — guardar la plantilla en `connectors.json` (`0600`).
+- `mcp quitar <id>` — eliminar un conector de usuario.
+
+## 🧩 Skills embebidas y soporte multi-idioma honesto
+
+- **30 skills embebidas** en `internal/automejora/skills/` (validadas por `ValidatePack()` y consultables con `/skills` o `/skills buscar <tema>`), incluyendo las nuevas `ahorro-tokens-0`, `auditoria-codigo-segura`, `automejora-por-uso`, `depuracion-y-pruebas` y `edicion-parche-rollback`.
+- **Multi-idioma (`CHASE_LANG`, comando `/idioma`):** `chase setup` y el banner de terminal están traducidos en **20 idiomas**, y el modelo recibe la instrucción del idioma elegido. **Límite honesto:** la mayoría de las respuestas deterministas a 0 tokens del agente siguen en español primero (con soporte base `es`/`en` en helpers); si el idioma se usa con IA, responde en el idioma configurado.
 
 ## Conectar Chase a tu plataforma (API o CLI)
 

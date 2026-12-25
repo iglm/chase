@@ -25,6 +25,39 @@ var (
 func (a *Agent) connectorsAnswer(msg string) (Reply, bool) {
 	trimmed := strings.TrimSpace(msg)
 	low := normLow(trimmed)
+	if low == "mcp presets" || low == "conectores presets" || low == "plantillas mcp" || low == "/mcp presets" {
+		return Reply{Text: connectors.FormatPresets(), Route: "tool"}, true
+	}
+	if strings.HasPrefix(low, "mcp agregar ") || strings.HasPrefix(low, "mcp añadir ") || strings.HasPrefix(low, "mcp add ") {
+		fields := strings.Fields(trimmed)
+		if len(fields) < 3 {
+			return Reply{Text: "Uso: `mcp agregar <id> [url] [TOKEN_ENV]` (lista con `mcp presets`).", Route: "tool"}, true
+		}
+		id := fields[2]
+		overrideURL, tokenEnv := "", ""
+		if len(fields) > 3 {
+			overrideURL = fields[3]
+		}
+		if len(fields) > 4 {
+			tokenEnv = fields[4]
+		}
+		saved, err := connectors.AddPreset(id, overrideURL, tokenEnv)
+		if err != nil {
+			return Reply{Text: "No pude agregar el conector: " + err.Error(), Route: "tool"}, true
+		}
+		return Reply{Text: fmt.Sprintf("Conector MCP guardado desactivado en %s: %s (%s). Configura el secreto en tu entorno (%s) y revísalo en `lista mcp`.",
+			connectors.UserFilePath(), saved.ID, saved.Transport, saved.TokenEnv), Route: "tool"}, true
+	}
+	if strings.HasPrefix(low, "mcp quitar ") || strings.HasPrefix(low, "mcp remove ") {
+		fields := strings.Fields(trimmed)
+		if len(fields) < 3 {
+			return Reply{Text: "Uso: `mcp quitar <id>`", Route: "tool"}, true
+		}
+		if err := connectors.DeleteUserEntry(fields[2]); err != nil {
+			return Reply{Text: "No pude quitar el conector: " + err.Error(), Route: "tool"}, true
+		}
+		return Reply{Text: "Conector MCP eliminado de " + connectors.UserFilePath() + ": " + fields[2], Route: "tool"}, true
+	}
 	if connListRe.MatchString(trimmed) {
 		filter := ""
 		if strings.Contains(low, "mcp") && !strings.Contains(low, "conectores") {
@@ -38,7 +71,7 @@ func (a *Agent) connectorsAnswer(msg string) (Reply, bool) {
 		id, tool, argText := m[1], m[2], strings.TrimSpace(m[3])
 		entry, ok := connectors.Find(id)
 		if !ok || entry.Kind != connectors.KindMCP {
-			return Reply{Text: "Ese MCP no está en mi lista 🐶. Mira «lista mcp» y configúralo en CHASE_CONNECTORS_JSON si es tuyo.", Route: "tool"}, true
+			return Reply{Text: "Ese MCP no está en mi lista 🐶. Mira «lista mcp» o «mcp presets» para agregar uno en connectors.json.", Route: "tool"}, true
 		}
 		allowExtra := ""
 		if tool != "" {

@@ -126,12 +126,12 @@ func TestPackDeSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := BundledSkills()
-	if len(names) != 25 {
-		t.Fatalf("pack con %d skills, esperaba 25", len(names))
+	if len(names) != 30 {
+		t.Fatalf("pack con %d skills, esperaba 30", len(names))
 	}
 	cerebro := t.TempDir()
 	installed, err := InstallBundled(cerebro, false)
-	if err != nil || len(installed) != 25 {
+	if err != nil || len(installed) != 30 {
 		t.Fatalf("instaladas %d err %v", len(installed), err)
 	}
 	// Sin overwrite no pisa edición del dueño.
