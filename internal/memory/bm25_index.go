@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 	"unicode"
 )
 
@@ -307,4 +310,81 @@ func (s *Store) SearchBM25(query string, topK int) []BM25Hit {
 		_ = idx.Save(idxPath)
 	}
 	return idx.Search(query, topK)
+}
+
+// SearchHybrid runs Store.Search and Store.SearchBM25 in parallel (2 bounded
+// goroutines with panic recovery) and fuses both rankings via Reciprocal Rank
+// Fusion (RRF, k=60). Zero LLM tokens.
+func (s *Store) SearchHybrid(query string, maxBytes, topK int) []BM25Hit {
+	if s == nil {
+		return nil
+	}
+	if topK <= 0 {
+		topK = 8
+	}
+	var lex []Snippet
+	var bm []BM25Hit
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		defer func() { _ = recover() }()
+		lex = s.Search(query, maxBytes)
+	}()
+	go func() {
+		defer wg.Done()
+		defer func() { _ = recover() }()
+		bm = s.SearchBM25(query, topK*2)
+	}()
+	wg.Wait()
+
+	const rrfK = 60.0
+	scores := make(map[string]float64)
+	for i, sn := range lex {
+		p := filepath.ToSlash(sn.Path)
+		scores[p] += 1.0 / (rrfK + float64(i+1))
+	}
+	for i, h := range bm {
+		p := filepath.ToSlash(h.Path)
+		scores[p] += 1.0 / (rrfK + float64(i+1))
+	}
+	out := make([]BM25Hit, 0, len(scores))
+	for p, sc := range scores {
+		out = append(out, BM25Hit{Path: p, Score: sc})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		return out[i].Path < out[j].Path
+	})
+	if len(out) > topK {
+		out = out[:topK]
+	}
+	return out
+}
+
+// StartBM25Indexer runs ONE background goroutine that refreshes the BM25
+// index on disk periodically until ctx is cancelled.
+func (s *Store) StartBM25Indexer(ctx context.Context, interval time.Duration) {
+	if s == nil || s.dir == "" {
+		return
+	}
+	if interval <= 0 {
+		interval = 10 * time.Second
+	}
+	go func() {
+		defer func() { _ = recover() }()
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				// Incremental sync only re-reads changed files.
+				_ = s.SearchBM25("", 1)
+			}
+		}
+	}()
 }

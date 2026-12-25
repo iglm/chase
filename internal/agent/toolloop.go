@@ -157,6 +157,12 @@ var toolArgSchema = map[string]string{
 	"previsualizar_parche":    "consulta",
 	"compactar_contexto":      "consulta",
 	"buscar_memoria_bm25":     "consulta",
+	"buscar_codigo":           "consulta",
+	"buscar_simbolo_go":       "consulta",
+	"planear_renombre_go":     "consulta",
+	"inspeccionar_git":        "consulta",
+	"verificar_codigo":        "consulta",
+	"buscar_memoria_hibrida":  "consulta",
 }
 
 // parseToolCall extracts a tool request. ok=false means plain
@@ -920,6 +926,18 @@ func (a *Agent) execToolModoInner(tc toolCall, modo modoAgente, confirmado bool)
 		return a.compactarContextoTool(val)
 	case "buscar_memoria_bm25":
 		return a.buscarMemoriaBM25Tool(val)
+	case "buscar_codigo":
+		return a.buscarCodigoTool(val)
+	case "buscar_simbolo_go":
+		return a.buscarSimboloGoTool(val)
+	case "planear_renombre_go":
+		return a.planearRenombreGoTool(val)
+	case "inspeccionar_git":
+		return a.inspeccionarGitTool(val)
+	case "verificar_codigo":
+		return a.verificarCodigoTool(val)
+	case "buscar_memoria_hibrida":
+		return a.buscarMemoriaHibridaTool(val)
 	case "manos_locales":
 		if rep, ok := a.handsAnswer(val); ok {
 			return rep.Text, ""

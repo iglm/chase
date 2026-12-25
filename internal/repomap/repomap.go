@@ -11,8 +11,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // FileSummary holds extracted symbols for a single source file.
@@ -30,6 +32,7 @@ type Options struct {
 	MaxTokens int // rough estimate (1 token ≈ 4 chars); default 1600
 	MaxFiles  int // default 80
 	MaxSyms   int // per-file cap; default 24
+	Workers   int // bounded worker pool; 0 = min(GOMAXPROCS, 4)
 }
 
 var skipDirs = map[string]bool{
@@ -44,8 +47,14 @@ var (
 	reJvSym = regexp.MustCompile(`(?m)^\s*(?:public|protected|private)?\s*(?:static\s+)?(?:final\s+)?(?:class|interface|enum|record)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 )
 
-// Build walks root, extracts symbols, ranks files by centrality/symbol
-// density, and returns summaries ordered by relevance.
+type repoCandidate struct {
+	full string
+	rel  string
+	lang string
+}
+
+// Build walks root, extracts symbols with a bounded worker pool, ranks
+// files by centrality/symbol density, and returns summaries ordered deterministically.
 func Build(root string, opts Options) ([]FileSummary, error) {
 	if opts.MaxTokens <= 0 {
 		opts.MaxTokens = 1600
@@ -56,13 +65,21 @@ func Build(root string, opts Options) ([]FileSummary, error) {
 	if opts.MaxSyms <= 0 {
 		opts.MaxSyms = 24
 	}
+	workers := opts.Workers
+	if workers <= 0 {
+		workers = runtime.GOMAXPROCS(0)
+		if workers > 4 {
+			workers = 4
+		}
+		if workers < 1 {
+			workers = 1
+		}
+	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
 	}
-	var out []FileSummary
-	importCount := map[string]int{}
-
+	var cands []repoCandidate
 	err = filepath.WalkDir(absRoot, func(p string, d os.DirEntry, werr error) error {
 		if werr != nil {
 			return nil
@@ -81,45 +98,73 @@ func Build(root string, opts Options) ([]FileSummary, error) {
 		if ierr != nil || info.Size() > 1<<20 {
 			return nil
 		}
-		ext := strings.ToLower(filepath.Ext(name))
-		lang := langForExt(ext)
+		lang := langForExt(strings.ToLower(filepath.Ext(name)))
 		if lang == "" {
 			return nil
 		}
-		data, rerr := os.ReadFile(p)
-		if rerr != nil {
-			return nil
-		}
 		rel, _ := filepath.Rel(absRoot, p)
-		rel = filepath.ToSlash(rel)
-		lines := strings.Count(string(data), "\n") + 1
-		var syms, imps []string
-		if lang == "go" {
-			syms, imps = extractGo(data)
-			for _, imp := range imps {
-				importCount[imp]++
-			}
-		} else {
-			syms = extractRegex(lang, string(data))
-		}
-		if len(syms) == 0 {
-			return nil
-		}
-		if len(syms) > opts.MaxSyms {
-			syms = syms[:opts.MaxSyms]
-		}
-		out = append(out, FileSummary{
-			Path:    rel,
-			Lang:    lang,
-			Lines:   lines,
-			Symbols: syms,
-			Imports: imps,
-			Score:   len(syms),
-		})
+		cands = append(cands, repoCandidate{full: p, rel: filepath.ToSlash(rel), lang: lang})
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if workers > len(cands) && len(cands) > 0 {
+		workers = len(cands)
+	}
+	jobs := make(chan repoCandidate, workers*2)
+	results := make(chan FileSummary, len(cands))
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			defer func() { _ = recover() }()
+			for c := range jobs {
+				data, rerr := os.ReadFile(c.full)
+				if rerr != nil {
+					continue
+				}
+				lines := strings.Count(string(data), "\n") + 1
+				var syms, imps []string
+				if c.lang == "go" {
+					syms, imps = extractGo(data)
+				} else {
+					syms = extractRegex(c.lang, string(data))
+				}
+				if len(syms) == 0 {
+					continue
+				}
+				if len(syms) > opts.MaxSyms {
+					syms = syms[:opts.MaxSyms]
+				}
+				results <- FileSummary{
+					Path:    c.rel,
+					Lang:    c.lang,
+					Lines:   lines,
+					Symbols: syms,
+					Imports: imps,
+					Score:   len(syms),
+				}
+			}
+		}()
+	}
+	for _, c := range cands {
+		jobs <- c
+	}
+	close(jobs)
+	wg.Wait()
+	close(results)
+
+	var out []FileSummary
+	importCount := map[string]int{}
+	for fs := range results {
+		if fs.Lang == "go" {
+			for _, imp := range fs.Imports {
+				importCount[imp]++
+			}
+		}
+		out = append(out, fs)
 	}
 	// Boost files whose directory/package name is imported frequently.
 	for i := range out {

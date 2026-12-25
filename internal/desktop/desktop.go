@@ -187,6 +187,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/sw.js", s.serviceWorker)
 	mux.HandleFunc("/icon.png", s.icon)
 	mux.HandleFunc("/api/chat", s.chat)
+	mux.HandleFunc("/api/chat/stream", s.chatStream)
 	mux.HandleFunc("/api/chats", s.chats)
 	mux.HandleFunc("/api/chats/new", s.newChat)
 	mux.HandleFunc("/api/chats/rename", s.renameChat)
@@ -746,6 +747,96 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		"text": rep.Text, "route": rep.Route, "input": rep.Input, "output": rep.Output,
 		"chat_id": chatID,
 	})
+}
+
+// chatStream streams Server-Sent Events (status + final result) while
+// running the turn in a goroutine bound to r.Context().
+func (s *Server) chatStream(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	if !s.authed(w, r) {
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming no soportado", http.StatusInternalServerError)
+		return
+	}
+	var req chatReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, ramguard.InputCapBytes(nil))).Decode(&req); err != nil {
+		http.Error(w, "petición inválida", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.Message) == "" {
+		http.Error(w, "mensaje vacío", http.StatusBadRequest)
+		return
+	}
+	chatID := req.ChatID
+	if chatID == "" {
+		chatID = MainChatID
+	}
+	if chatID != MainChatID && !strings.HasPrefix(chatID, parallelPrefix) {
+		http.Error(w, "los canales son solo visualización en desktop", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Connection", "keep-alive")
+	sendEvent := func(event string, payload any) {
+		b, _ := json.Marshal(payload)
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b)
+		flusher.Flush()
+	}
+	sendEvent("status", map[string]string{"stage": "iniciando"})
+	type outMsg struct {
+		rep agent.Reply
+		err error
+	}
+	ch := make(chan outMsg, 1)
+	t0 := time.Now()
+	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				ch <- outMsg{err: fmt.Errorf("pánico interno: %v", rec)}
+			}
+		}()
+		rep, err := s.Agent.CloneForParallelChat().AnswerInSessionContext(r.Context(), chatID, req.Message, req.Strong)
+		ch <- outMsg{rep: rep, err: err}
+	}()
+	ticker := time.NewTicker(1500 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+			sendEvent("status", map[string]string{"stage": "procesando"})
+		case res := <-ch:
+			tr := turnlog.Trace{
+				ChatID:    chatID,
+				Route:     res.rep.Route,
+				TotalMs:   time.Since(t0).Milliseconds(),
+				TokensIn:  res.rep.Input,
+				TokensOut: res.rep.Output,
+				CacheHit:  res.rep.Input == 0 && res.rep.Output == 0 && res.err == nil,
+			}
+			if res.err != nil {
+				tr.Error = res.err.Error()
+				s.Traces.Record(tr)
+				sendEvent("error", map[string]string{"error": res.err.Error()})
+				return
+			}
+			s.Traces.Record(tr)
+			sendEvent("result", map[string]any{
+				"text": res.rep.Text, "route": res.rep.Route,
+				"input": res.rep.Input, "output": res.rep.Output,
+				"chat_id": chatID,
+			})
+			return
+		}
+	}
 }
 
 // Run listens on loopback only and opens the browser unless
