@@ -7,6 +7,7 @@ import (
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/repomap"
+	"github.com/iglm/chase/internal/semsearch"
 )
 
 // sinIAToolsAnswer ejecuta herramientas deterministas de código, seguridad,
@@ -37,9 +38,62 @@ func (a *Agent) sinIAToolsAnswer(msg string) (Reply, bool) {
 			"- `buscar codigo: <patron>` — búsqueda paralela de texto en código.\n" +
 			"- `buscar simbolo: <nombre>` — búsqueda AST de símbolos Go.\n" +
 			"- `inspeccionar git [status|diff|log]` — inspección git segura sin shell.\n" +
+			"- `rerank: <consulta> || <doc1> | <doc2> | ...` — re-ranking híbrido local (embedding + BM25 + RRF + MMR).\n" +
+			"- `decidir: <consulta> || <op1> | <op2> | ...` — tomador de decisiones calibrado con evidencia y margen.\n" +
 			"- `mi uso` / `aprende: <texto>` / `automejora proponer` — automejora gobernada por uso.\n" +
 			"CLI adicional: `chase filosofia`, `chase config`, `chase repomap`, `chase patch preview|apply|rollback`, `chase compact`."
 		return Reply{Text: txt, Route: "sinia"}, true
+	}
+
+	// Re-ranking híbrido local (embeddings + BM25 + RRF + MMR) a 0 tokens
+	if payload, ok := cutAnyPrefix(raw, "rerank:", "/rerank "); ok {
+		parts := strings.SplitN(payload, "||", 2)
+		if len(parts) != 2 {
+			return Reply{Text: "Uso: `rerank: <consulta> || <doc1> | <doc2> | <doc3>`", Route: "sinia-rerank"}, true
+		}
+		q := strings.TrimSpace(parts[0])
+		rawDocs := strings.Split(parts[1], "|")
+		var docs []string
+		for _, d := range rawDocs {
+			if t := strings.TrimSpace(d); t != "" {
+				docs = append(docs, t)
+			}
+		}
+		if q == "" || len(docs) == 0 {
+			return Reply{Text: "Uso: `rerank: <consulta> || <doc1> | <doc2> | <doc3>`", Route: "sinia-rerank"}, true
+		}
+		ranked := semsearch.RerankHybridMMR(q, docs, len(docs), 0.72)
+		var b strings.Builder
+		fmt.Fprintf(&b, "Re-ranking híbrido local (RRF+MMR, 0 tokens) para «%s»:\n", q)
+		for i, r := range ranked {
+			fmt.Fprintf(&b, "%d. [score=%.2f · vec=%.2f · bm25=%.2f] %s\n", i+1, r.Score, r.VectorSim, r.BM25Score, r.Text)
+		}
+		return Reply{Text: strings.TrimSpace(b.String()), Route: "sinia-rerank"}, true
+	}
+
+	// Tomador de decisiones calibrado local a 0 tokens
+	if payload, ok := cutAnyPrefix(raw, "decidir:", "decide:", "/decidir "); ok {
+		parts := strings.SplitN(payload, "||", 2)
+		if len(parts) != 2 {
+			return Reply{Text: "Uso: `decidir: <consulta> || <opcion1> | <opcion2> | <opcion3>`", Route: "sinia-decidir"}, true
+		}
+		q := strings.TrimSpace(parts[0])
+		rawOpts := strings.Split(parts[1], "|")
+		var cands []semsearch.DecisionCandidate
+		for _, o := range rawOpts {
+			if t := strings.TrimSpace(o); t != "" {
+				cands = append(cands, semsearch.DecisionCandidate{
+					Name:        t,
+					Description: t,
+					HasEvidence: true,
+					Risk:        "bajo",
+				})
+			}
+		}
+		res := semsearch.Decide(q, cands)
+		txt := fmt.Sprintf("Veredicto: %s · Ganador: %s · Confianza: %.0f%% (score=%.2f, margen=%.2f)\n%s",
+			strings.ToUpper(res.Verdict), res.Winner, res.Confidence*100, res.Score, res.Margin, res.Reason)
+		return Reply{Text: txt, Route: "sinia-decidir"}, true
 	}
 
 	// Perfil de equipo real (RAM/CPU)

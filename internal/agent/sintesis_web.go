@@ -21,13 +21,16 @@ package agent
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/packer"
+	"github.com/iglm/chase/internal/semsearch"
 	"github.com/iglm/chase/internal/web"
 )
 
@@ -154,7 +157,62 @@ func filtrarRelevantesWeb(res []web.Result, query string) []web.Result {
 	for _, u := range utiles {
 		out = append(out, u.r)
 	}
+	if len(out) >= 2 {
+		docs := make([]string, len(out))
+		for i, r := range out {
+			docs[i] = strings.TrimSpace(r.Title + " " + r.Snippet)
+		}
+		ranked := semsearch.RerankHybridMMR(query, docs, len(docs), 0.72)
+		if len(ranked) == len(out) {
+			reranked := make([]web.Result, len(out))
+			for i, rk := range ranked {
+				reranked[i] = out[rk.Index]
+			}
+			out = reranked
+		}
+	}
 	return out
+}
+
+func dominioFuente(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+}
+
+func fuentesPerplexity(res []web.Result) string {
+	var b strings.Builder
+	for i, r := range res {
+		dom := dominioFuente(r.URL)
+		title := strings.TrimSpace(r.Title)
+		if title == "" {
+			title = dom
+		}
+		if dom != "" {
+			fmt.Fprintf(&b, "[%d] %s — %s\n    %s\n", i+1, title, dom, r.URL)
+		} else {
+			fmt.Fprintf(&b, "[%d] %s\n    %s\n", i+1, title, r.URL)
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+var citeNumRe = regexp.MustCompile(`\[(\d{1,2})\]`)
+
+func validarCitasPerplexity(answer string, maxRef int) string {
+	matches := citeNumRe.FindAllStringSubmatch(answer, -1)
+	if len(matches) == 0 {
+		return "sin citas inline [n]"
+	}
+	for _, m := range matches {
+		n, err := strconv.Atoi(m[1])
+		if err != nil || n < 1 || n > maxRef {
+			return fmt.Sprintf("cita fuera de rango [%s]", m[1])
+		}
+	}
+	return ""
 }
 
 // registroRutaModelo es el registro visible sin mentir tokens:
@@ -195,8 +253,8 @@ func sintesisExtractiva(pregunta, query string, res []web.Result, provider strin
 		fmt.Fprintf(&b, "Esto es lo que dicen las fuentes sobre «%s», ya analizado y no como lista cruda para que lo trabajes tú:\n", query)
 	}
 	n := len(res)
-	if n > 3 {
-		n = 3
+	if n > 5 {
+		n = 5
 	}
 	for i := 0; i < n; i++ {
 		frag := fragmentoLimpio(res[i].Snippet)
@@ -207,7 +265,7 @@ func sintesisExtractiva(pregunta, query string, res []web.Result, provider strin
 			fmt.Fprintf(&b, "\n• %s [%d]", titulo, i+1)
 		}
 	}
-	b.WriteString("\n\nFuentes:\n" + numberedSources(res))
+	b.WriteString("\n\nFuentes:\n" + fuentesPerplexity(res[:n]))
 	if nota != "" {
 		b.WriteString("\n\n" + nota)
 	}
@@ -219,10 +277,8 @@ const notaSinModeloSintesis = "Ojo, Lucas: sin modelo configurado no puedo razon
 
 // sintetizarResultadosWeb es la única salida de resultados web
 // hacia el dueño (salvo «solo fuentes» explícito y la tabla de
-// precios): filtra relevancia, sintetiza con el modelo si está
-// configurado y, si no, analiza local. Nunca devuelve la lista
-// cruda como respuesta ni pregunta «¿abro alguno?» como cierre
-// de una pregunta que pedía respuesta.
+// precios): filtra relevancia, re-rankea con RRF+MMR, sintetiza
+// con el modelo si está configurado y, si no, analiza local.
 func (a *Agent) sintetizarResultadosWeb(pregunta, query string, res []web.Result, provider string, intentos []web.SearchAttempt, strong, adulto bool) Reply {
 	utiles := filtrarRelevantesWeb(res, query)
 	if len(utiles) == 0 {
@@ -236,17 +292,17 @@ func (a *Agent) sintetizarResultadosWeb(pregunta, query string, res []web.Result
 		return sintesisExtractiva(pregunta, query, utiles, provider, intentos, nota, adulto)
 	}
 	top := utiles
-	if len(top) > 3 {
-		top = top[:3]
+	if len(top) > 5 {
+		top = top[:5]
 	}
 	var fuentes strings.Builder
 	for i, r := range top {
-		fmt.Fprintf(&fuentes, "\n[%d] %s\n%s\n%s\n", i+1, r.Title, r.URL, fragmentoLimpio(r.Snippet))
+		fmt.Fprintf(&fuentes, "\n[%d] %s (%s)\n%s\n%s\n", i+1, r.Title, dominioFuente(r.URL), r.URL, fragmentoLimpio(r.Snippet))
 	}
 	systemPrompt := "Eres Chase, el agente de Lucas. Hoy es " + time.Now().Format("2006-01-02") +
-		" (America/Bogota). Responde en español natural y completo, con la respuesta directa en la primera oración: la búsqueda es tu herramienta interna, nunca le devuelvas la lista cruda ni le pongas el trabajo de abrir enlaces. " +
-		"Usa SOLO las fuentes cercadas como datos y cita [1], [2] o [3] tras cada afirmación importante; no escribas URLs sueltas. " +
-		"Si las fuentes no alcanzan para responder, dilo en claro sin inventar. Máximo 150 palabras."
+		" (America/Bogota). Responde estilo Perplexity en español natural y completo, con la respuesta directa en la primera oración: la búsqueda es tu herramienta interna, nunca le devuelvas la lista cruda. " +
+		"Usa SOLO las fuentes cercadas como datos y cita inline [1], [2], etc. justo después de cada afirmación importante; no inventes citas ni escribas URLs sueltas. " +
+		"Si las fuentes no alcanzan para responder, dilo en claro sin inventar. Máximo 180 palabras."
 	userPrompt := packer.FenceUntrusted("fuentes web", fuentes.String()) +
 		"\n\nPregunta del dueño: " + pregunta + "\nConsulta buscada: " + query
 	est := budget.EstimateTokens(systemPrompt + userPrompt)
@@ -273,14 +329,18 @@ func (a *Agent) sintetizarResultadosWeb(pregunta, query string, res []web.Result
 		return rep
 	}
 	inTok, outTok = a.recordModel(route, est, answer, inTok, outTok)
-	if bad := synthesisProblem(answer, query, utiles); bad != "" {
+	bad := synthesisProblem(answer, query, utiles)
+	if bad == "" {
+		bad = validarCitasPerplexity(answer, len(top))
+	}
+	if bad != "" {
 		rep := sintesisExtractiva(pregunta, query, utiles, provider, intentos,
 			"La síntesis del modelo no pasó la verificación ("+bad+"), así que te dejé el análisis local de las fuentes, citado y filtrado, sin inventar.", adulto)
 		rep.Route = route
 		rep.Input, rep.Output = inTok, outTok
 		return rep
 	}
-	answer = strings.TrimSpace(answer) + "\n\nFuentes:\n" + numberedSources(utiles) +
+	answer = strings.TrimSpace(answer) + "\n\nFuentes:\n" + fuentesPerplexity(top) +
 		registroRutaModelo(intentos, true)
 	return Reply{Text: answer, Route: route, Input: inTok, Output: outTok}
 }

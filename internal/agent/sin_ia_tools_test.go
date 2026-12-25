@@ -67,4 +67,19 @@ func TestAutomejoraUsoCommands(t *testing.T) {
 	if rep, ok := a.connectorsAnswer("mcp presets"); !ok || !strings.Contains(rep.Text, "github-mcp") {
 		t.Fatalf("expected mcp presets: ok=%v rep=%+v", ok, rep)
 	}
+	if rep, ok := a.sinIAToolsAnswer("rerank: cafe en ladera || fertilizacion de cafe en ladera | receta de pastel"); !ok || !strings.Contains(rep.Text, "RRF+MMR") {
+		t.Fatalf("expected rerank output: ok=%v rep=%+v", ok, rep)
+	}
+	if rep, ok := a.sinIAToolsAnswer("decidir: servidor ligero || binario go ligero | cluster pesado"); !ok || !strings.Contains(rep.Text, "Veredicto:") {
+		t.Fatalf("expected decidir output: ok=%v rep=%+v", ok, rep)
+	}
+	if bad := validarCitasPerplexity("Sin citas aquí.", 3); bad == "" {
+		t.Fatal("expected error for missing inline citation")
+	}
+	if bad := validarCitasPerplexity("Afirmación inventada [9].", 3); bad == "" {
+		t.Fatal("expected error for out-of-range citation")
+	}
+	if bad := validarCitasPerplexity("Afirmación respaldada [1] y [2].", 3); bad != "" {
+		t.Fatalf("unexpected validation error: %s", bad)
+	}
 }
