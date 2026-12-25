@@ -93,6 +93,9 @@ var Registro = []Comando{
 	{Nombre: "redsegura", Alias: []string{"red-segura", "auditoria"}, Frases: []string{"red segura", "puerta de auditoria", "audita candidatos"},
 		Descripcion: "Red segura y puerta de auditoria: reputacion declarada, fallar cerrado, velocidad no es confianza, siete candidatos con licencia verificada; nada se instala sin confirmacion",
 		DescEN:      "Safe network and audit gate: declared reputation, fail-closed, speed is not trust, seven candidates with verified licenses; nothing installs without confirmation", Argumento: "[pedido]"},
+	{Nombre: "guardianes", Alias: []string{"guardian", "evidencia"}, Frases: []string{"guardianes estado", "puerta de evidencia", "no afirmes sin evidencia"},
+		Descripcion: "Guardianes de evidencia: latido con lease y estado desconocido, puerta de evidencia con canario, juez contra log real, QA con regresion, permisos sin autoaprobacion y cuota con frescura",
+		DescEN:      "Evidence guardians: lease heartbeat with formal unknown state, evidence gate with planted canary, judge against the real log, QA with regression, permissions with no auto-approval and quota with declared freshness", Argumento: "[pedido]"},
 	{Nombre: "gain", Alias: []string{"ahorro"}, Frases: []string{"ahorro de tokens", "tablero de ahorro"},
 		Descripcion: "Tablero de ahorro de tokens medido en casa: compresión por familia y contexto aislado, sin porcentajes ajenos", DescEN: "Home-measured token savings board: per-family compression and isolated context, no borrowed percentages"},
 }

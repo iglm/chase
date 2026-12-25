@@ -40,3 +40,11 @@ Lieflat Less AI Tone: CC BY-NC 4.0, idea only; Remotion: special
 license, idea only): concepts studied and reimplemented in native
 Go in internal/redsegura (M-545). No code copied, nothing installed
 or executed, no third-party proxy or accounts.
+
+Ten guardian projects reviewed 2026-12-25 (muse-active-learning,
+no-bluff-muse-skills, Alex ACT ONE, myths-labs/muse,
+muse-agent-operations-kit, sparkguard: MIT; metacog: Apache-2.0;
+muse-guardian and MuseBridge: no license, rejected; usage:
+AGPL-3.0, idea only): concepts studied and reimplemented in native
+Go in internal/guardianes (M-556/M-560). No code copied, nothing
+installed or executed, no auto-approval adopted.

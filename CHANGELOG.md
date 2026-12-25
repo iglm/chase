@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.67] - 2026-12-25
+
+- Guardianes de evidencia (M-556/M-560, orden de Lucas): paquete internal/guardianes en Go propio, determinista a 0 tokens, con latido/lease y estado desconocido formal, reintento acotado con idempotencia, puerta de evidencia con canario malo plantado, juez contra log real, QA por rondas con regresion que bloquea entrega, guardia de permisos sin autoaprobacion y rollback obligatorio, cuota con frescura declarada y aprendizaje activo con confirmacion antes de persistir; comando /guardianes (35 comandos). Diez repos analizados con licencia: MIT/Apache concepto reescrito con credito, sin licencia y AGPL rechazados para instalar, ninguno instalado ni ejecutado. Instaladores completos e ISO ChaseOS. Notas: [docs/version-0.67.md](docs/version-0.67.md).
+
 ## [0.66] - 2026-12-25
 
 - Red segura y puerta de auditoria (M-545, orden de Lucas): paquete internal/redsegura en Go propio con reputacion declarada no verificada, fallar cerrado, patrulla por observacion, velocidad separada de confianza, procedencia/fecha y cuota honesta con caducidad; comando /redsegura (34 comandos) y puerta de los siete candidatos con licencia verificada. Sin proxy residencial, sin multicuenta, sin crear cuentas, nada de terceros instalado. Solo instalador Linux hoy; resto 19:00. Notas: [docs/version-0.66.md](docs/version-0.66.md).

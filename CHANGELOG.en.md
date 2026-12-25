@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.67] - 2026-12-25
+
+- Evidence guardians (M-556/M-560): own Go internal/guardianes package, deterministic at 0 tokens, with lease heartbeat and formal unknown state, bounded idempotent retry, evidence gate with planted bad canary, judge against the real log, QA rounds where regression blocks delivery, permission guard with no auto-approval and mandatory rollback, quota with declared freshness and active learning confirmed before persisting; /guardianes command (35 commands). Ten repos license-checked: MIT/Apache concepts rewritten with credit, no-license and AGPL rejected for installation, none installed or executed. Full installers and ChaseOS ISO. Notes: [docs/version-0.67.en.md](docs/version-0.67.en.md).
+
 ## [0.66] - 2026-12-25
 
 - Safe network and audit gate (M-545): own Go internal/redsegura package with declared unverified reputation, fail-closed, observation patrol, speed separated from trust, provenance/date and honest expiring quotas; /redsegura command (34 commands) and the seven-candidate license gate. No residential proxy, no multi-account, no account creation, no third-party code installed. Linux installer only today; rest at 19:00. Notes: [docs/version-0.66.en.md](docs/version-0.66.en.md).

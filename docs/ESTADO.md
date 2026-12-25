@@ -15,10 +15,11 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.66** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.66.md](version-0.66.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.66"`); esta página debe
+- **Versión del código 0.67** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.67.md](version-0.67.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.67"`); esta página debe
   coincidir con ese valor, y `scripts/verificar-version.sh` lo exige en CI.
+- **Guardianes de evidencia (0.67, M-556/M-560)**: `internal/guardianes` Go propio, comando `/guardianes` (35 comandos), latido con lease y estado desconocido, puerta de evidencia con canario, juez contra log real, QA con regresion, permisos sin autoaprobacion, cuota con frescura y aprendizaje con confirmacion; diez repos con licencia verificada, ninguno instalado. Notas: [version-0.67.md](version-0.67.md).
 - **Red segura y puerta de auditoria (0.66, M-545)**: `internal/redsegura` Go propio, comando `/redsegura`, reputacion declarada, fallar cerrado, patrulla, cuota con caducidad y puerta de siete candidatos; sin proxy de terceros ni multicuenta. Notas: [version-0.66.md](version-0.66.md).
 - **Auxiliares OpenRouter en un paso y modelos locales por clase (0.62, M-437)**: poner la API de OpenRouter basta para que Chase descubra el catálogo completo, proponga por clase la opción barata, la equilibrada y la de calidad, y con `/model auxiliares activar` deje el paquete equilibrado (embeddings, rerank, decisión, transcripción, voz, imagen, generación de video, visión, video y decisión de audio) según el catálogo real, con tope mensual declarado de US$5, registro auditable sin texto ni claves y puerta de privacidad que nunca deja salir credenciales ni datos sensibles a un auxiliar; sin API, Chase sigue en modo local. Las mismas clases pueden correr en el equipo con modelos descargables por clase desde Hugging Face, solo con confirmación, licencia verificada, tamaño exacto y SHA-256 comprobado, con motores externos opcionales y nunca CGO en el binario. Notas: [version-0.63.md](version-0.63.md).
 - **Cierre del delta de la auditoría (0.60, M-398)**: guard anti-CSRF `Origin`/`Sec-Fetch` con cuerpo acotado en el panel web local, entorno de lista blanca sin claves para llama.cpp, Bearer estricto sin fugas de listener/stream en la API desktop, GGUF de Hugging Face sin huella SHA-256 falla cerrado, scripts Go con `GOTOOLCHAIN=local` y verificador Ed25519 del actualizador en diseño sin clave privada. Notas: [version-0.60.md](version-0.60.md).
