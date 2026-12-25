@@ -47,9 +47,9 @@ def update_readme(path: Path, tag: str, date: str, sizes: dict[str, int], check_
         rf"\g<1>{tag}",
         text,
     )
-    # Update standalone Chase version references (keeping ChaseOS untouched).
+    # Update standalone Chase version references (keeping ChaseOS preloaded untouched).
     text = re.sub(
-        r"(\[?Chase\s+)v0\.\d+(\]?)",
+        r"(\[?Chase\s+)v0\.\d+\b(\]?)(?!\s+(?:precargado|preloaded))",
         lambda m: f"{m.group(1)}{tag}{m.group(2)}",
         text,
     )

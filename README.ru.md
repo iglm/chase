@@ -104,16 +104,16 @@ Telegram необязателен, никогда не требование. П�
 
 </div>
 
-## 📊 Chase v0.67 и ChaseOS v0.52: реальные версии, платформы и установщики
+## 📊 Chase v0.67 и ChaseOS v0.67-debian: реальные версии, платформы и установщики
 
-Data verified against the real releases on 2026-12-23: [Chase v0.67](https://github.com/iglm/chase/releases/tag/v0.67) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.52](https://github.com/iglm/chase-os/releases/tag/v0.52) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.67 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
+Data verified against the real releases on 2026-12-23: [Chase v0.67](https://github.com/iglm/chase/releases/tag/v0.67) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.67 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
 
 ### Current versions compared
 
 | Piece | Version and date | What it is | Where |
 |---|---|---|---|
 | **Chase** | v0.67 · 2026-12-25 | The lightweight personal agent (single Go binary) for your everyday system | [iglm/chase](https://github.com/iglm/chase) · [release v0.67](https://github.com/iglm/chase/releases/tag/v0.67) |
-| **ChaseOS** | v0.53 · 2026-12-23 | Bootable Alpine diskless operating system with Chase v0.67 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.53](https://github.com/iglm/chase-os/releases/tag/v0.53) |
+| **ChaseOS** | v0.67-debian · 2026-12-25 | Bootable Debian operating system with Chase v0.67 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) |
 | **Vitrina / Showcase** | 2026-12-23 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
 ### Every Chase v0.67 installer (21 files, real sizes)
@@ -147,7 +147,7 @@ Data verified against the real releases on 2026-12-23: [Chase v0.67](https://git
 | What you want | Where | How |
 |---|---|---|
 | Chase v0.67 (Windows/Linux/macOS/Android/Termux) | [release v0.67](https://github.com/iglm/chase/releases/tag/v0.67) | `chase setup` → `chase` |
-| ISO ChaseOS v0.53 | [release v0.53](https://github.com/iglm/chase-os/releases/tag/v0.53) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
+| ISO ChaseOS v0.67-debian | [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
 | `chaseusb.apkovl.tar.gz` | [Chase v0.67](https://github.com/iglm/chase/releases/download/v0.67/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
 | `chase-usb-portable.zip` | [Chase v0.67](https://github.com/iglm/chase/releases/download/v0.67/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
 | Vitrina / Showcase | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) | [site/](https://github.com/iglm/chase-os/tree/main/site) |
@@ -184,19 +184,19 @@ From Lucas's live report ("chase is not answering"): one turn requested the same
 
 ## 🚀 What's new in 0.49 — TOON, Rustyard and the performance harvest
 
-Chase spends fewer tokens and gains Rust hands: tabular data passed to the model goes as TOON only when it measures smaller than compact JSON (home-measured: price table 539→288 bytes), large tool outputs are compressed per family keeping failures and evidence with the original recoverable, the "gain" board sums home measurements only, and concision is internal only, because with you it is always complete sentences. With Rustyard it searches and compares Rust alternatives read-only ("busca alternativa rust para grep") and installs only with your exact phrase naming the app ("confirmo instalar ripgrep con rustyard"), checksum verified. Try `/toon`, `/rustyard`, `/gain` or in the terminal `chase toon`, `chase rustyard`, `chase gain`. Honest: not yet tested on the real Reno7, Rustyard requires its CLI installed, ChaseOS remains at 0.39 until its front. Detail: [docs/version-0.49.en.md](docs/version-0.49.en.md).
+Chase spends fewer tokens and gains Rust hands: tabular data passed to the model goes as TOON only when it measures smaller than compact JSON (home-measured: price table 539→288 bytes), large tool outputs are compressed per family keeping failures and evidence with the original recoverable, the "gain" board sums home measurements only, and concision is internal only, because with you it is always complete sentences. With Rustyard it searches and compares Rust alternatives read-only ("busca alternativa rust para grep") and installs only with your exact phrase naming the app ("confirmo instalar ripgrep con rustyard"), checksum verified. Try `/toon`, `/rustyard`, `/gain` or in the terminal `chase toon`, `chase rustyard`, `chase gain`. Honest: not yet tested on the real Reno7, Rustyard requires its CLI installed, ChaseOS is at v0.53 (with Chase v0.67 preloaded) until its front. Detail: [docs/version-0.49.en.md](docs/version-0.49.en.md).
 
 ## 🚀 What's new in 0.48 — scheduled autonomous learning
 
-Chase learns on its own, long-term: at 08:00 and 20:00 it searches for quality Muse content on X and its web mirror (Spanish, English, Chinese and Japanese, 12-hour window), filters duplicates, ads and already-mastered material, reads sources at destination, keeps a categorized knowledge base with real links, proposes skills in quarantine installing nothing, and delivers the 22:00 report with unverified items apart. Turn it on with «activa el aprendizaje autonomo», pause it with «pausa aprendizaje», change topics with «aprendizaje temas: …». Honest: without the X API, X itself may not be visible and some findings are web mirrors; not yet tested on the real Reno7, ChaseOS remains at 0.39. Detail: [docs/version-0.48.en.md](docs/version-0.48.en.md).
+Chase learns on its own, long-term: at 08:00 and 20:00 it searches for quality Muse content on X and its web mirror (Spanish, English, Chinese and Japanese, 12-hour window), filters duplicates, ads and already-mastered material, reads sources at destination, keeps a categorized knowledge base with real links, proposes skills in quarantine installing nothing, and delivers the 22:00 report with unverified items apart. Turn it on with «activa el aprendizaje autonomo», pause it with «pausa aprendizaje», change topics with «aprendizaje temas: …». Honest: without the X API, X itself may not be visible and some findings are web mirrors; not yet tested on the real Reno7, ChaseOS is at v0.53 (with Chase v0.67 preloaded). Detail: [docs/version-0.48.en.md](docs/version-0.48.en.md).
 
 ## 🚀 What's new in 0.47 — button pruning: six controls and a single menu
 
-From the owner's screenshot: the app was full of duplicated buttons (139 + 15 cards, the same action up to six times). The main screen now has six controls (☰, New chat, Panel, Dictate, Photo/Attach, Send) and everything else lives in a single list inside ☰, with the Ctrl+K palette on desktop; misleading buttons are gone (📊 Status that opened Budget, Restart as an unconfirmed card) and no capability is lost. The “Start now, no key” welcome no longer reappears with a provider configured (the “already seen” flag lives on the server) and a network failure shows “Chase is restarting…” with retry, never the raw “Failed to fetch” error. Honest: not yet tested on the real Reno7, ChaseOS remains at 0.39. Detail: [docs/version-0.47.en.md](docs/version-0.47.en.md).
+From the owner's screenshot: the app was full of duplicated buttons (139 + 15 cards, the same action up to six times). The main screen now has six controls (☰, New chat, Panel, Dictate, Photo/Attach, Send) and everything else lives in a single list inside ☰, with the Ctrl+K palette on desktop; misleading buttons are gone (📊 Status that opened Budget, Restart as an unconfirmed card) and no capability is lost. The “Start now, no key” welcome no longer reappears with a provider configured (the “already seen” flag lives on the server) and a network failure shows “Chase is restarting…” with retry, never the raw “Failed to fetch” error. Honest: not yet tested on the real Reno7, ChaseOS is at v0.53 (with Chase v0.67 preloaded). Detail: [docs/version-0.47.en.md](docs/version-0.47.en.md).
 
 ## 🚀 0.46 — independent verifier
 
-Chase produces, another process verifies as an adversary and no delivery put through the gate ships as finished unless it passes deterministic criteria with evidence: producer different from verifier, local zero-token layer ruling over any model (it can block, never approve alone), claim without evidence and external effect without receipt block, secret blocked without showing the value, `pass`/`fail`/`needs_human` verdicts and at most two automatic rounds. Activation: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` and `herramienta_verificador`. Honest: PDF pages approximate, adversarial model off by default, ChaseOS remains at 0.39. Detail: [docs/version-0.46.en.md](docs/version-0.46.en.md) · [docs/verificador-independiente.en.md](docs/verificador-independiente.en.md).
+Chase produces, another process verifies as an adversary and no delivery put through the gate ships as finished unless it passes deterministic criteria with evidence: producer different from verifier, local zero-token layer ruling over any model (it can block, never approve alone), claim without evidence and external effect without receipt block, secret blocked without showing the value, `pass`/`fail`/`needs_human` verdicts and at most two automatic rounds. Activation: `chase verificar ejemplo`, `chase verificar <caso.json>`, `/verificar` and `herramienta_verificador`. Honest: PDF pages approximate, adversarial model off by default, ChaseOS is at v0.53 (with Chase v0.67 preloaded). Detail: [docs/version-0.46.en.md](docs/version-0.46.en.md) · [docs/verificador-independiente.en.md](docs/verificador-independiente.en.md).
 
 ## 🚀 0.45 — phone boost by offloading heavy work
 
@@ -319,7 +319,6 @@ flowchart LR
 | Исходный код | [`internal/`](internal/) | Откройте связанную папку или файл и следуйте его README или руководству. |
 | USB-накопитель или ISO | [`portable-os/`](portable-os/) | Откройте связанную папку или файл и следуйте его README или руководству. |
 | USB-накопитель или ISO | [`portable/`](portable/) | Откройте связанную папку или файл и следуйте его README или руководству. |
-
 | Домашние скрипты (scripts/) | [`scripts/`](scripts/) | Откройте связанную папку или файл и следуйте его README или руководству. |
 | Метод и документированные ошибки | [`strategies/`](strategies/) | Откройте связанную папку или файл и следуйте его README или руководству. |
 | Шаблоны и инструменты | [`tools/`](tools/) | Откройте связанную папку или файл и следуйте его README или руководству. |

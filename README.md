@@ -33,7 +33,7 @@ busca en su memoria… y solo si hace falta, habla con el modelo.*
 
 <div align="center">
 
-> **Novedad 0.58 — escoge la fuente de tu modelo:** `chase modelo ayuda` te deja escoger automático según tu equipo (RAM, núcleos, arquitectura y GPU), Hugging Face descargando el GGUF con su licencia a la vista antes de bajarlo y sin token obligatorio, Ollama o llama.cpp si ya corren, API pegando tu clave o modo determinista sin modelo; y la capa agéntica en Go hace que un modelo sin tool-calling igual trabaje, porque el modelo solo propone texto y Chase ejecuta con lista blanca, aprobación, goroutines acotadas, scripts en alcance y verificación. ChaseOS y el asistente lo leen en `chase doctor --json`.
+> **Novedad 0.67 — guardianes de evidencia y capa agéntica reforzada:** `/guardianes` exige evidencia independiente antes de declarar entregas completas; `chase repomap`, `chase patch` (vista previa diff + rollback), `chase compact`, `chase config`, `buscar_codigo`/`buscar_simbolo_go` (`fastfind`), `inspeccionar_git`, `buscar_memoria_hibrida` (BM25 + RRF), cliente MCP stdio/HTTP y SSE `/api/chat/stream` corren en Go puro sin dependencias extra. Además `chase modelo ayuda` te deja escoger automático según tu equipo (RAM, núcleos, arquitectura y GPU), Hugging Face, Ollama/llama.cpp, API o modo determinista sin modelo.
 
 ## ⬇️ Instalar Chase — un solo comando
 
@@ -104,16 +104,16 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 </div>
 
-## 📊 Chase v0.67 y ChaseOS v0.53: versiones, plataformas e instaladores reales
+## 📊 Chase v0.67 y ChaseOS v0.67-debian: versiones, plataformas e instaladores reales
 
-Datos verificados contra las releases reales el 2026-12-25: [Chase v0.67](https://github.com/iglm/chase/releases/tag/v0.67) (2026-12-25, 21 archivos) es el agente suelto; [ChaseOS v0.53](https://github.com/iglm/chase-os/releases/tag/v0.53) (2026-12-23, 5 archivos) es el sistema operativo booteable y trae Chase v0.67 precargado. Son versiones distintas y no se mezclan. Todos los enlaces son directos y versionados, con el tamaño real en bytes de cada archivo.
+Datos verificados contra las releases reales el 2026-12-25: [Chase v0.67](https://github.com/iglm/chase/releases/tag/v0.67) (2026-12-25, 21 archivos) es el agente suelto; [ChaseOS v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) (2026-12-25, 2 archivos) es el sistema operativo booteable y trae Chase v0.67 precargado. Son versiones distintas y no se mezclan. Todos los enlaces son directos y versionados, con el tamaño real en bytes de cada archivo.
 
 ### Comparativa de versiones vigentes
 
 | Pieza | Versión y fecha | Qué es | Dónde |
 |---|---|---|---|
 | **Chase** | v0.67 · 2026-12-25 | El agente personal liviano (binario Go único) para tu sistema de siempre | [iglm/chase](https://github.com/iglm/chase) · [release v0.67](https://github.com/iglm/chase/releases/tag/v0.67) |
-| **ChaseOS** | v0.53 · 2026-12-23 | Sistema operativo booteable Alpine diskless con Chase v0.67 precargado | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.53](https://github.com/iglm/chase-os/releases/tag/v0.53) |
+| **ChaseOS** | v0.67-debian · 2026-12-25 | Sistema operativo booteable Debian con Chase v0.67 precargado | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) |
 | **Vitrina / Showcase** | 2026-12-23 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
 ### Todos los instaladores de Chase v0.67 (21 archivos, tamaños reales)
@@ -147,7 +147,7 @@ Datos verificados contra las releases reales el 2026-12-25: [Chase v0.67](https:
 | Qué quieres | Dónde | Cómo |
 |---|---|---|
 | Chase v0.67 (Windows/Linux/macOS/Android/Termux) | [release v0.67](https://github.com/iglm/chase/releases/tag/v0.67) | `chase setup` → `chase` |
-| ISO ChaseOS v0.53 | [release v0.53](https://github.com/iglm/chase-os/releases/tag/v0.53) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
+| ISO ChaseOS v0.67-debian | [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
 | `chaseusb.apkovl.tar.gz` | [Chase v0.67](https://github.com/iglm/chase/releases/download/v0.67/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
 | `chase-usb-portable.zip` | [Chase v0.67](https://github.com/iglm/chase/releases/download/v0.67/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
 | Vitrina / Showcase | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) | [site/](https://github.com/iglm/chase-os/tree/main/site) |
@@ -260,7 +260,7 @@ Cierre conjunto declarado de las oleadas 5 a 9, integradas en secuencia y verifi
 - **Oleada 8, datos/GIS/editorial:** Parquet/Arrow, GeoTIFF/NDVI/DEM, SQL espacial propio, tablas PDF, plásmidos Typst/Graphviz/qpdf, pipeline editorial con compuertas, bibliografía con contradicciones, finanzas por centro libre, plugins Wasm revocables, espacios multiusuario, Vega-Lite/Mermaid.
 - **Oleada 9, autonomía con compuertas:** auto-mejora gobernada, GLMM, ARIMA/SARIMA, overlay GIS exacto, escenarios Monte Carlo con procedencia, puerta ONNX y contratos dron/sandbox/modelo local/riego solo simulación e interlocks: la actuación real es imposible por construcción.
 
-Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). En su momento los instaladores quedaron en espera; hoy la release vigente es la 0.47 con instaladores para todas las plataformas.
+Todo cableado: herramientas del modelo en palabras ordinarias (`herramienta_nucleo`, `herramienta_ciencia`, `herramienta_campovivo`, `herramienta_datosgis`, `herramienta_autonomia`), despacho explícito por familia (`nucleo: rag: … ?? …`, `ciencia: diversidad: …`, `campovivo: mercado neto …`, `datosgis: area POLYGON(…)`, `autonomia: arima: …`) también sin modelo, y catálogo actualizado. La conversación abierta no se secuestra. Detalle: [docs/version-0.31.md](docs/version-0.31.md). En su momento los instaladores quedaron en espera; hoy la release vigente es la 0.67 con instaladores para todas las plataformas.
 
 ## 🚀 Novedades 0.30 — oleadas 2, 3 y 4: 117 capacidades nuevas
 
@@ -308,7 +308,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.47 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.67)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS sigue en 0.39 y su ISO no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.67 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.67)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS va en v0.53 (con Chase v0.67 precargado) y su ISO aún no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 
@@ -327,7 +327,7 @@ MIT. Autor: **Lucas Mateo Tabares Franco**.
 
 [![Last commit](https://img.shields.io/github/last-commit/iglm/chase?style=flat-square)](https://github.com/iglm/chase/commits) [![Repo size](https://img.shields.io/github/repo-size/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![Top language](https://img.shields.io/github/languages/top/iglm/chase?style=flat-square)](https://github.com/iglm/chase) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE) [![CI](https://github.com/iglm/chase/actions/workflows/ci.yml/badge.svg)](https://github.com/iglm/chase/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/iglm/chase?style=flat-square)](https://github.com/iglm/chase/releases/latest)
 
-Este mapa resume solo lo que el repositorio contiene de verdad hoy: 2310 archivos en el árbol, lenguaje principal Go y licencia MIT. Los distintivos de arriba son dinámicos de GitHub (último commit, tamaño y lenguaje), no cifras escritas a mano; si algo cambia en el repo, el distintivo cambia solo.
+Este mapa resume lo que el repositorio contiene hoy (~2 030 archivos versionados en el árbol, lenguaje principal Go y licencia MIT). Los distintivos de arriba son dinámicos de GitHub (último commit, tamaño y lenguaje), no cifras escritas a mano; si algo cambia en el repo, el distintivo cambia solo.
 
 ### Arquitectura y flujo, de un vistazo
 
@@ -353,25 +353,24 @@ flowchart LR
 
 | Qué quieres | Dónde está | Cómo se usa / cómo entrar |
 |---|---|---|
-| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Canales: terminal, Android, API/CLI | [`android/`](android/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Recursos e iconos (assets/) | [`assets/`](assets/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Verificación y evidencia | [`benchmarks/`](benchmarks/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Canales: terminal, Android, API/CLI | [`bridges/`](bridges/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Código fuente | [`cmd/`](cmd/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Contenedor Docker aislado | [`deploy/`](deploy/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Documentación (docs/) | [`docs/`](docs/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Ejemplos | [`examples/`](examples/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| `go.mod` | [`go.mod`](go.mod) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Código fuente | [`internal/`](internal/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| USB o ISO grabada | [`portable-os/`](portable-os/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| USB o ISO grabada | [`portable/`](portable/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-
-| Scripts de la casa (scripts/) | [`scripts/`](scripts/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Método y errores documentados | [`strategies/`](strategies/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Plantillas y herramientas | [`tools/`](tools/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
-| Juego en el navegador (PWA) | [`xbox/`](xbox/) | Abrir la carpeta o archivo enlazado y seguir su propio README o guía. |
+| `START_HERE.en.md` | [`START_HERE.en.md`](START_HERE.en.md) | Guía rápida de inicio en inglés. |
+| `START_HERE.md` | [`START_HERE.md`](START_HERE.md) | Guía rápida de inicio en español. |
+| App Android nativa (APK) | [`android/`](android/) | Compila `Chase.apk` sin Gradle; ver `build-apk.sh`. |
+| Recursos e iconos | [`assets/`](assets/) | Iconos y recursos gráficos de Chase. |
+| Verificación y evidencia | [`benchmarks/`](benchmarks/) | Baterías y resultados reproducibles de evaluación. |
+| Puentes MetaTrader MT4/MT5 | [`bridges/`](bridges/) | `ChaseBridge.mq4` / `ChaseBridge.mq5` (loopback o HTTPS). |
+| Punto de entrada CLI/Daemon | [`cmd/`](cmd/) | Binario único `chase` (`cmd/chase`). |
+| Unidades `systemd` endurecidas | [`deploy/`](deploy/) | `chase-daemon`, `chase-scheduler` y `chase-telegram`. |
+| Documentación | [`docs/`](docs/) | Guías, estado vigente y notas por versión. |
+| Ejemplos | [`examples/`](examples/) | Cerebro de ejemplo y skills embebidas. |
+| Dependencias Go | [`go.mod`](go.mod) | Go 1.25.0 con solo 3 módulos externos. |
+| Código fuente interno | [`internal/`](internal/) | Núcleo, herramientas, memoria, canales y seguridad. |
+| Mini sistema operativo USB | [`portable-os/`](portable-os/) | Overlay Alpine mínimo (`chaseusb.apkovl.tar.gz`). |
+| Lanzadores USB portables | [`portable/`](portable/) | Scripts Windows/Linux/macOS para uso desde USB. |
+| Scripts de utilidad e instalación | [`scripts/`](scripts/) | Instaladores, verificación de enlaces, SBOM y gates CI. |
+| Estrategias y método | [`strategies/`](strategies/) | Método y errores documentados. |
+| Plantillas y herramientas | [`tools/`](tools/) | Generador de panel LLM y utilidades. |
+| App UWP nativa para Xbox | [`xbox/`](xbox/) | Proyecto y manifiesto para Xbox en Modo Desarrollador. |
 
 ### Formas, plataformas y versiones reales
 
@@ -381,7 +380,7 @@ flowchart LR
 | Android APK + Termux | [Releases](https://github.com/iglm/chase/releases/latest) | Descarga y notas en la página de releases enlazada. |
 | Linux / macOS (install.sh) | [scripts/](scripts/) | Detalle paso a paso en las secciones de arriba de este README. |
 | USB portable / ChaseOS | [iglm/chase-os](https://github.com/iglm/chase-os) | Detalle paso a paso en las secciones de arriba de este README. |
-| v0.67 · v0.54 · v0.53 · v0.52 | [Releases](https://github.com/iglm/chase/releases) | Descarga y notas en la página de releases enlazada. |
+| v0.67 · v0.66 · v0.65 · v0.64 | [Releases](https://github.com/iglm/chase/releases) | Descarga y notas en la página de releases enlazada. |
 
 Autor: **Lucas Mateo Tabares Franco** · Licencia MIT · Repositorio: [`iglm/chase`](https://github.com/iglm/chase)
 
@@ -389,9 +388,9 @@ Autor: **Lucas Mateo Tabares Franco** · Licencia MIT · Repositorio: [`iglm/cha
 
 Poner tu API de OpenRouter basta: Chase descubre el catálogo completo y con `/model auxiliares activar` deja el paquete equilibrado por clase (embeddings, rerank, decisión, transcripción, voz, imagen, video y más), con tope mensual declarado, registro auditable y puerta de privacidad. Sin API, Chase sigue en modo local. Detalle: [docs/version-0.62.md](docs/version-0.62.md).
 
-## Local catalog beyond Qwen by hardware (0.63)
+## Catálogo local más allá de Qwen según tu equipo (0.63)
 
-Chase recommends local models by RAM tier beyond Qwen (SmolLM2, Phi-3.5 mini, Mistral 7B, Granite 3.1 8B on 16 GB), only permissive licenses with exact size and SHA-256, plus local auxiliaries per class and tier including embeddings in several families/dimensions, decision, rerank, transcription and speech. Nothing preloaded; download only after confirmation. Details: [docs/version-0.63.md](docs/version-0.63.md).
+Chase recomienda modelos locales según tu nivel de RAM más allá de Qwen (SmolLM2, Phi-3.5 mini, Mistral 7B, Granite 3.1 8B en 16 GB), solo licencias permisivas con tamaño exacto y SHA-256, más auxiliares locales por clase y nivel (embeddings en varias familias/dimensiones, decisión, rerank, transcripción y voz). Nada precargado; se descarga solo tras tu confirmación. Detalle: [docs/version-0.63.md](docs/version-0.63.md).
 
 ## Auditoría y cosecha Pi (0.64)
 
