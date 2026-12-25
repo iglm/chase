@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iglm/chase/internal/buildinfo"
 	"github.com/iglm/chase/internal/efectos"
 	"github.com/iglm/chase/internal/gembridge"
 )
@@ -94,7 +95,7 @@ func (c *stdioClient) call(ctx context.Context, method string, params any) (json
 	one, two := 1, 2
 	if err := send(&one, "initialize", map[string]any{
 		"protocolVersion": "2024-11-05", "capabilities": map[string]any{},
-		"clientInfo": map[string]any{"name": "chase", "version": "0.19.0"},
+		"clientInfo": map[string]any{"name": "chase", "version": buildinfo.Version},
 	}); err != nil {
 		return nil, err
 	}
