@@ -138,6 +138,7 @@ jobs:
           dpkg-deb --build --root-owner-group "$PKG" "dist/chase-${{ matrix.label }}.deb"
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: chase-${{ matrix.label }}
           path: dist/chase-*
   android:
@@ -206,6 +207,7 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging android/dist/Chase.apk | head -5
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: chase-android-apk
           path: |
             android/dist/Chase.apk
