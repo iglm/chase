@@ -42,6 +42,7 @@ import (
 	"github.com/iglm/chase/internal/notes"
 	"github.com/iglm/chase/internal/packer"
 	"github.com/iglm/chase/internal/plan"
+	"github.com/iglm/chase/internal/premortem"
 	"github.com/iglm/chase/internal/project"
 	"github.com/iglm/chase/internal/ramguard"
 	"github.com/iglm/chase/internal/remind"
@@ -114,14 +115,14 @@ type Agent struct {
 	// deadline/cancellation really stops the work instead of
 	// only stopping the wait. Per-clone state: never shared.
 	turnCtx          context.Context
-	paraleloDepth    int                // >0 inside herramienta paralelo: no nested fan-out
-	swarmDepth       int                // >0 inside a subagent: no nested swarm
-	reasoningPref    *bool              // visible-thoughts toggle, nil = persisted/default
-	lastVerifyFailed bool               // señal de escalación: el verificador rechazó el turno previo
-	auditMu          *sync.Mutex        // puntero: CloneForParallelChat comparte la cadena
-	auditChain       *audit.Chain       // cadena SHA-256 perezosa junto al ledger
-	reserva          *reservaCompartida // holder compartido por todos los clones (paquetes_nuevos.go)
-	docsFilita       *documentosHolder  // preflight+filita de documentos, compartido por clones (documentos_filita.go)
+	paraleloDepth    int                 // >0 inside herramienta paralelo: no nested fan-out
+	swarmDepth       int                 // >0 inside a subagent: no nested swarm
+	reasoningPref    *bool               // visible-thoughts toggle, nil = persisted/default
+	lastVerifyFailed bool                // señal de escalación: el verificador rechazó el turno previo
+	auditMu          *sync.Mutex         // puntero: CloneForParallelChat comparte la cadena
+	auditChain       *audit.Chain        // cadena SHA-256 perezosa junto al ledger
+	reserva          *reservaCompartida  // holder compartido por todos los clones (paquetes_nuevos.go)
+	docsFilita       *documentosHolder   // preflight+filita de documentos, compartido por clones (documentos_filita.go)
 	modeloEleccion   *modeloEstadoHolder // elección de modelo compartida entre canales (modelo_estado.go)
 	reservaBloqueada bool
 	modeloFalloLocal bool // modelo falló: modo degradado, sin sustituirlo por recuerdo/memoria/caché
@@ -1624,6 +1625,9 @@ func (a *Agent) answerModelFirst(msg string, strong bool, sess *session.Session)
 	contextTrace += "; " + a.registrarPrefijo(estable)
 	systemPrompt += estable
 	systemPrompt += a.selfConfigContext() + a.activeGoalContext()
+	if premortem.NecesitaPremortem(msg) {
+		systemPrompt += premortem.InstruccionAutomatica()
+	}
 	var ahorradosTecho int
 	systemPrompt, userPrompt, ahorradosTecho = aplicarTechoContexto(systemPrompt, userPrompt, packLimit)
 	est = budget.EstimateTokens(systemPrompt + userPrompt)

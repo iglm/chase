@@ -27,6 +27,7 @@ import (
 	"github.com/iglm/chase/internal/comandos"
 	"github.com/iglm/chase/internal/envfile"
 	"github.com/iglm/chase/internal/memory"
+	"github.com/iglm/chase/internal/premortem"
 	"github.com/iglm/chase/internal/reinicio"
 	"github.com/iglm/chase/internal/session"
 	"github.com/iglm/chase/internal/termuxbridge"
@@ -213,6 +214,8 @@ func (a *Agent) comandosAnswer(msg string, sess *session.Session) (Reply, bool) 
 			return rep, true
 		}
 		return det("📚 Uso: /aprendizaje [estado|ciclo|informe|activar|pausar], o en palabras ordinarias: «activa aprendizaje», «ejecuta ciclo de aprendizaje», «informe de aprendizaje», «aprendizaje temas: a; b; c».")
+	case "premortem":
+		return det(premortem.Plantilla(arg))
 	case "toon", "rustyard", "gain":
 		consulta := msg
 		if cmd.Nombre == "rustyard" && arg != "" {

@@ -388,3 +388,7 @@ Chase recommends local models by RAM tier beyond Qwen (SmolLM2, Phi-3.5 mini, Mi
 ## Audit and Pi harvest (0.64)
 
 Chase fixes real concurrency (per-mission clone, write barriers, global filita cap, auxiliaries with context and timeout) and harvests Pi concepts (MIT) reimplemented in Go: `/tools -name` disables a tool and `/tools +name` re-enables it without bypassing permissions, project-trust quarantine, correction queue, structured compaction and session branches. No Node code copied and Pi no-permissions stance not adopted. Details: [docs/version-0.64.en.md](docs/version-0.64.en.md).
+
+## Automatic premortem (0.65)
+
+Chase imagines failure 6 months ahead before long or irreversible missions: it auto-activates with deterministic 0-token detection and also via `/premortem <plan>`. It requires 5 to 7 scored failure stories, early signal, prevention, contingency, owner, hidden assumption, a cheap test of at most 7 days and measurable kill criteria. Own Go package `internal/premortem`, inspired by Gary Klein's method and the MIT premortem project without copying text. Linux installer only today; remaining installers at 19:00. Details: [docs/version-0.65.en.md](docs/version-0.65.en.md).

@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.65] - 2026-12-25
+
+- Automatic premortem (M-536): own Go internal/premortem package, /premortem command and deterministic auto-activation before long or irreversible missions, with scored failure stories, early signals, hidden assumption, cheap test and kill criteria. Linux installer only today; rest at 19:00. Notes: [docs/version-0.65.en.md](docs/version-0.65.en.md).
+
 ## [0.64] - 2026-12-24
 
 - Full audit and Pi harvest (M-450): per-mission clone for Telegram voice/documents, WhatsApp voice and scheduler; parallel tools with the official 13-write map and segment barriers; global filita cap 16 and hard bound 32; internal/concurrencia package (Map, Lote, Cupo, VueloUnico); auxiliaries with turn context and slot timeout; /tools +name -name selection, project-trust quarantine, correction queue, structured compaction and session branches reimplemented in Go from Pi MIT concepts without copying code or its no-permissions stance. Notes: [docs/version-0.64.en.md](docs/version-0.64.en.md).

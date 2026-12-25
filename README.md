@@ -396,3 +396,7 @@ Chase recommends local models by RAM tier beyond Qwen (SmolLM2, Phi-3.5 mini, Mi
 ## Auditoría y cosecha Pi (0.64)
 
 Chase corrige concurrencia real (clon por misión, barreras de escritura, techo global de filita, auxiliares con contexto y plazo) y cosecha conceptos de Pi (MIT) reimplementados en Go: `/tools -nombre` apaga una herramienta y `/tools +nombre` la enciende sin saltar permisos, confianza de proyecto en cuarentena, cola de corrección, compactación estructurada y ramas de sesión. Sin copiar código Node ni la ausencia de permisos de Pi. Detalles: [docs/version-0.64.md](docs/version-0.64.md).
+
+## Pre-mortem automatico (0.65)
+
+Chase imagina el fracaso a 6 meses antes de misiones largas o irreversibles: se activa solo por deteccion determinista a 0 tokens y tambien con `/premortem <plan>`. Exige 5 a 7 historias de fallo puntuadas, senal temprana, prevencion, contingencia, dueno, supuesto oculto, prueba barata de maximo 7 dias y criterios de parada medibles. Paquete `internal/premortem` en Go propio, inspirado en el metodo de Gary Klein y en premortem MIT sin copiar texto. Hoy solo instalador Linux; resto de instaladores a las 19:00. Detalles: [docs/version-0.65.md](docs/version-0.65.md).

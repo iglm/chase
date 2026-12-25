@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.65] - 2026-12-25
+
+- Pre-mortem automatico (M-536, orden de Lucas): paquete internal/premortem en Go propio, comando /premortem y activacion automatica determinista antes de misiones largas o irreversibles, con historias de fallo puntuadas, senales tempranas, supuesto oculto, prueba barata y criterios de parada. Solo instalador Linux hoy; resto 19:00. Notas: [docs/version-0.65.md](docs/version-0.65.md).
+
 ## [0.64] - 2026-12-24
 
 - Auditoría completa y cosecha Pi (M-450): clon por misión en voz/documentos Telegram, voz WhatsApp y programador; execParalelo con mapa oficial de 13 escrituras y barreras por segmentos; techo global de filita 16 y cota 32; paquete internal/concurrencia (Map, Lote, Cupo, VueloUnico); auxiliares con contexto del turno y plazo del slot; selección de herramientas /tools +nombre -nombre, confianza de proyecto en cuarentena, cola de corrección, compactación estructurada y ramas de sesión reimplementados en Go desde conceptos Pi MIT sin copiar código ni su ausencia de permisos. Notas: [docs/version-0.64.md](docs/version-0.64.md).

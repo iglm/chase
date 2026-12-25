@@ -88,6 +88,8 @@ var Registro = []Comando{
 		Descripcion: "TOON capa de prompt: datos tabulares al modelo solo si miden menos que JSON, convertir y comparar con cifras medidas", DescEN: "TOON prompt layer: tabular data to the model only when smaller than JSON, convert and compare with measured figures", Argumento: "[{json}]"},
 	{Nombre: "rustyard", Frases: []string{"rustyard estado"},
 		Descripcion: "Alternativas Rust con Rustyard: buscar y comparar lectura libre, instalar solo con tu frase exacta y checksum verificado (solo dueño instala)", DescEN: "Rust alternatives with Rustyard: search and compare read-only, install only with your exact phrase and verified checksum (owner only installs)", Dueno: true, Argumento: "[estado|buscar <programa>|comparar <app> <app>]"},
+	{Nombre: "premortem", Alias: []string{"pre-mortem", "premortem"}, Frases: []string{"haz un premortem", "haz un pre-mortem", "premortem de esto"},
+		Descripcion: "Pre-mortem: imaginar el fracaso a 6 meses, riesgos puntuados, senales tempranas y criterios de parada; tambien se activa solo antes de misiones largas o irreversibles", DescEN: "Premortem: imagine failure in 6 months, scored risks, early signals and kill criteria; also auto-activates before long or irreversible missions", Argumento: "[plan]"},
 	{Nombre: "gain", Alias: []string{"ahorro"}, Frases: []string{"ahorro de tokens", "tablero de ahorro"},
 		Descripcion: "Tablero de ahorro de tokens medido en casa: compresión por familia y contexto aislado, sin porcentajes ajenos", DescEN: "Home-measured token savings board: per-family compression and isolated context, no borrowed percentages"},
 }
