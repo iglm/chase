@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.66] - 2026-12-25
+
+- Red segura y puerta de auditoria (M-545, orden de Lucas): paquete internal/redsegura en Go propio con reputacion declarada no verificada, fallar cerrado, patrulla por observacion, velocidad separada de confianza, procedencia/fecha y cuota honesta con caducidad; comando /redsegura (34 comandos) y puerta de los siete candidatos con licencia verificada. Sin proxy residencial, sin multicuenta, sin crear cuentas, nada de terceros instalado. Solo instalador Linux hoy; resto 19:00. Notas: [docs/version-0.66.md](docs/version-0.66.md).
+
 ## [0.65] - 2026-12-25
 
 - Pre-mortem automatico (M-536, orden de Lucas): paquete internal/premortem en Go propio, comando /premortem y activacion automatica determinista antes de misiones largas o irreversibles, con historias de fallo puntuadas, senales tempranas, supuesto oculto, prueba barata y criterios de parada. Solo instalador Linux hoy; resto 19:00. Notas: [docs/version-0.65.md](docs/version-0.65.md).

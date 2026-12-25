@@ -49,7 +49,7 @@ func TestRegistroCompletoYSalidas(t *testing.T) {
 	esperados := []string{"help", "commands", "status", "doctor", "restart", "new",
 		"compact", "sessions", "memory", "tools", "usage", "stop", "undo",
 		"export", "logs", "version", "whoami", "model", "provider", "api",
-		"cli", "update", "goal", "skills", "termux", "potencia", "verificar", "arnes", "aprendizaje", "toon", "rustyard", "premortem", "gain"}
+		"cli", "update", "goal", "skills", "termux", "potencia", "verificar", "arnes", "aprendizaje", "toon", "rustyard", "premortem", "redsegura", "gain"}
 	if len(Registro) != len(esperados) {
 		t.Fatalf("registro %d comandos, quiero %d", len(Registro), len(esperados))
 	}

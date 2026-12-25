@@ -1,5 +1,9 @@
 # Changelog — Chase
 
+## [0.66] - 2026-12-25
+
+- Safe network and audit gate (M-545): own Go internal/redsegura package with declared unverified reputation, fail-closed, observation patrol, speed separated from trust, provenance/date and honest expiring quotas; /redsegura command (34 commands) and the seven-candidate license gate. No residential proxy, no multi-account, no account creation, no third-party code installed. Linux installer only today; rest at 19:00. Notes: [docs/version-0.66.en.md](docs/version-0.66.en.md).
+
 ## [0.65] - 2026-12-25
 
 - Automatic premortem (M-536): own Go internal/premortem package, /premortem command and deterministic auto-activation before long or irreversible missions, with scored failure stories, early signals, hidden assumption, cheap test and kill criteria. Linux installer only today; rest at 19:00. Notes: [docs/version-0.65.en.md](docs/version-0.65.en.md).

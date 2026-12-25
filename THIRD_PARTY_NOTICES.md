@@ -32,3 +32,11 @@ reimplemented in native Go in M-450 (tool selection by name,
 project trust/quarantine, mid-run correction queue, structured
 compaction sections, session branches). No Pi code copied, no
 Node dependency, and Pi's no-permissions stance was NOT adopted.
+
+free-home-line (Jonnyhlkw/free-home-line, MIT) and the seven
+candidates reviewed 2026-12-25 (muse-active-learning, muse-xkit,
+vercel-labs/skills, muse-video-prompt-skill, Agent Reach: MIT;
+Lieflat Less AI Tone: CC BY-NC 4.0, idea only; Remotion: special
+license, idea only): concepts studied and reimplemented in native
+Go in internal/redsegura (M-545). No code copied, nothing installed
+or executed, no third-party proxy or accounts.

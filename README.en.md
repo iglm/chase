@@ -392,3 +392,7 @@ Chase fixes real concurrency (per-mission clone, write barriers, global filita c
 ## Automatic premortem (0.65)
 
 Chase imagines failure 6 months ahead before long or irreversible missions: it auto-activates with deterministic 0-token detection and also via `/premortem <plan>`. It requires 5 to 7 scored failure stories, early signal, prevention, contingency, owner, hidden assumption, a cheap test of at most 7 days and measurable kill criteria. Own Go package `internal/premortem`, inspired by Gary Klein's method and the MIT premortem project without copying text. Linux installer only today; remaining installers at 19:00. Details: [docs/version-0.65.en.md](docs/version-0.65.en.md).
+
+## Safe network and audit gate (0.66)
+
+Chase applies the safe free-home-line pattern without third-party proxies: unmeasured reputation is declared unverified, if no verified and patrolled source passes it fails closed, speed is not trust, sensitive use never goes through a third-party exit, and free quotas declare their expiry. The `/redsegura` command (34 commands) carries the audit gate for the seven candidates verified on 2026-12-25: MIT harvests a rewritten concept with credit, CC BY-NC and special licenses are idea-only, no license means blocked, and nothing installs or runs without audit and owner confirmation. Own Go package `internal/redsegura`, no network, no credentials. No residential proxy, no multi-account, no account creation. Linux installer only today; remaining installers at 19:00. Details: [docs/version-0.66.en.md](docs/version-0.66.en.md).
