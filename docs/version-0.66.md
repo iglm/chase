@@ -8,4 +8,4 @@ Paquete `internal/redsegura`, sin red ni credenciales, a 0 tokens: reputacion no
 
 Puerta de los siete candidatos verificados el 2026-12-25: muse-active-learning, muse-xkit, find-skills, muse-video-prompt-skill y Agent Reach (MIT) cosechan concepto reescrito con credito; Lieflat Less AI Tone (CC BY-NC 4.0) y Remotion (licencia especial) solo idea; sin licencia clara, bloqueado. Nada se instala ni se ejecuta sin auditoria de seguridad y confirmacion del dueno por pieza.
 
-No entra: proxy residencial de terceros, multicuenta para multiplicar gratis, crear cuentas, obtener API ajenas ni filtrar nodos. Hoy solo instalador Linux por orden de Lucas; resto de instaladores a las 19:00 America/Bogota.
+No entra: proxy residencial de terceros, multicuenta para multiplicar gratis, crear cuentas, obtener API ajenas ni filtrar nodos. Instaladores completos publicados el 2026-12-25 por orden de Lucas: Linux, Windows, macOS, Termux, APK Android y USB portable con SHA-256.
