@@ -50,7 +50,7 @@ func TestStatusPanelSinSecretos(t *testing.T) {
 	}
 	rec := get(t, s, "/api/status", true)
 	body := rec.Body.String()
-	if rec.Code != 200 || !strings.Contains(body, `"notes":2`) || !strings.Contains(body, `"version"`) {
+	if rec.Code != 200 || !strings.Contains(body, `"notes":32`) || !strings.Contains(body, `"skills":30`) || !strings.Contains(body, `"version"`) {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
 	for _, bad := range []string{"api_key", "APIKey", "sk-"} {

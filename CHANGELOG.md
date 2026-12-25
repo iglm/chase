@@ -1,5 +1,11 @@
 # Changelog — Chase
 
+## [0.68] - 2026-12-25
+
+- Rerank híbrido RRF+MMR, tomador de decisiones calibrado y citas web estilo Perplexity: `internal/semsearch` (`RerankHybridMMR`, `Decide`) en Go puro (0 tokens), `sintesis_web.go` con hasta 5 fuentes numeradas `[1]..[5]`, dominio real y validación estricta de citas inline.
+- Herramientas locales sin IA (`internal/agent/sin_ia_tools.go`), catálogo ejecutable de 100 mejoras filosóficas (`chase filosofia` / `filosofia_chase`), automejora por uso redactada con umbrales y aprobación del dueño (`internal/automejora/aprendizaje_uso.go`), 8 plantillas MCP desactivadas por defecto sin secretos (`internal/connectors/presets.go`), pack ampliado de 25 a 30 skills embebidas y diagnóstico honesto de idioma (`/idioma`).
+- Seguridad y CI/CD reforzados: CSP con nonce, cookie `HttpOnly SameSite=Strict`, SSE `/api/chat/stream`, trazas `p50`/`p95`, `repomap` AST, `patchedit` con rollback, `compact`, `fastfind`, MCP stdio/HTTP, SHA pinning en workflows, `sbom.yml` reparado, job `lint` con `actionlint` (SC2086 corregido en `release.yml`) y `TestStatusPanelSinSecretos` ajustado a 30 skills. Notas: [docs/version-0.68.md](docs/version-0.68.md).
+
 ## [0.67] - 2026-12-25
 
 - Guardianes de evidencia (M-556/M-560, orden de Lucas): paquete internal/guardianes en Go propio, determinista a 0 tokens, con latido/lease y estado desconocido formal, reintento acotado con idempotencia, puerta de evidencia con canario malo plantado, juez contra log real, QA por rondas con regresion que bloquea entrega, guardia de permisos sin autoaprobacion y rollback obligatorio, cuota con frescura declarada y aprendizaje activo con confirmacion antes de persistir; comando /guardianes (35 comandos). Diez repos analizados con licencia: MIT/Apache concepto reescrito con credito, sin licencia y AGPL rechazados para instalar, ninguno instalado ni ejecutado. Instaladores completos e ISO ChaseOS. Notas: [docs/version-0.67.md](docs/version-0.67.md).

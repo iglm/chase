@@ -280,9 +280,9 @@ jobs:
           for f in chase-windows-amd64.zip chase-linux-amd64.tar.gz chase-macos-amd64.tar.gz chase-macos-arm64.tar.gz chase-termux-android-arm64.tar.gz Chase.apk; do
             if [ ! -f "$f" ]; then echo "ERROR: falta $f; versión incompleta, no se publica como completa" >&2; exit 1; fi
           done
-          SUMS="chase-* chaseusb.apkovl.tar.gz Chase.apk"
-          sha256sum $SUMS > SHA256SUMS.txt; cat SHA256SUMS.txt
-          ASSETS="chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt Chase.apk Chase.apk.sha256"
+          SUMS=(chase-* chaseusb.apkovl.tar.gz Chase.apk)
+          sha256sum "${SUMS[@]}" > SHA256SUMS.txt; cat SHA256SUMS.txt
+          ASSETS=(chase-* chaseusb.apkovl.tar.gz SHA256SUMS.txt Chase.apk Chase.apk.sha256)
           # Firma Ed25519 opcional hasta que el dueño cargue CHASE_RELEASE_SIGNING_KEY.
           if [ -n "${CHASE_RELEASE_SIGNING_KEY:-}" ]; then
             umask 077
@@ -290,26 +290,26 @@ jobs:
             openssl pkeyutl -sign -inkey "$RUNNER_TEMP/release-ed25519.pem" -rawin -in SHA256SUMS.txt | base64 -w0 > SHA256SUMS.txt.sig
             echo "" >> SHA256SUMS.txt.sig
             rm -f "$RUNNER_TEMP/release-ed25519.pem"
-            ASSETS="$ASSETS SHA256SUMS.txt.sig"
+            ASSETS+=(SHA256SUMS.txt.sig)
           fi
           # Notas reales de la versión (informe de mejoras de /update):
           # docs/version-X.Y.Z.md del tag; genérico solo de respaldo.
           NOTES="../docs/version-${TAG#v}.md"
           if [ -f "$NOTES" ]; then
-            NOTES_ARG="--notes-file $NOTES"
+            NOTES_ARGS=(--notes-file "$NOTES")
           else
-            NOTES_ARG="--notes Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256"
+            NOTES_ARGS=(--notes "Chase-$TAG-instaladores-Linux-Windows-macOS-Termux-y-APK-Android-con-checksums-SHA-256")
           fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             # La release Linux del mismo tag ya existe: se completan
             # los instaladores de las demás plataformas sobre ella
             # (autorizado por Lucas 2026-12-17), sin crear otra.
-            gh release upload "$TAG" $ASSETS --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Chase $TAG"
           else
-            gh release create "$TAG" $ASSETS \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --repo "$GITHUB_REPOSITORY" --title "Chase $TAG" \
-              $NOTES_ARG
+              "${NOTES_ARGS[@]}"
           fi
       - name: Attest build provenance (SLSA)
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
