@@ -15,10 +15,11 @@ mini sistema operativo: [sistema-operativo-chase.md](sistema-operativo-chase.md)
 
 ## Versión y base
 
-- **Versión del código 0.72** (instaladores por versión estable), probada con `go vet`, `go test ./...`
-  y corrida `-dry` en CI. Notas: [version-0.72.md](version-0.72.md). La versión
-  vive en `internal/buildinfo` (`Version = "0.72"`); esta página debe
+- **Versión del código 0.73** (instaladores por versión estable), probada con `go vet`, `go test ./...`
+  y corrida `-dry` en CI. Notas: [version-0.73.md](version-0.73.md). La versión
+  vive en `internal/buildinfo` (`Version = "0.73"`); esta página debe
   coincidir con ese valor, y `go run ./tools/checkversion` lo exige en CI.
+- **Ola de 20 módulos Go puro cableada y guardia de secretos en adjuntos (0.73)**: `sparkline-svg`, `area-svg`, `mann-whitney`, `saas-nrr`, `van-tir`, `var-paper` (solo análisis/paper) y `pine-plantilla` (`bollinger`/`macd`/`donchian`/`supertrend` + validador v5); `CheckAttachableText` en `crear_pdf`; `salidasTTLFromEnv()` (`CHASE_OUTPUT_TTL_DAYS`) en `carpetaSalidas()`. Conteo real: 163 entradas / 282 nombres invocables locales a 0 tokens. Notas: [version-0.73.md](version-0.73.md).
 - **Suite ofimática real, gráficos embebidos en PDF, RAG persistente y catálogo de 105 mejoras (0.72)**: nuevas herramientas `crear_pdf` (con directiva `GRAFICO:` vía `internal/graficos` → JPEG), `crear_word` (`.docx`) y `crear_pptx` (`.pptx`) adjuntas en `a.pendingFiles`; test de regresión anti falsa negativa; limpieza automática TTL de `<Cerebro>/salidas` (`salidas_gc.go`); `semsearch.LocalStore` cableado al agente (`rag-store.jsonl`); `AdaptiveBatchWorkers(ramMiB, cpus)` en `internal/tools/parallel_batch.go`; constantes de seguridad PDF alineadas (`internal/documentos/pdf/limits_unify.go`); y hoja de ruta en [100-mejoras-proxima-generacion.md](100-mejoras-proxima-generacion.md). Notas: [version-0.72.md](version-0.72.md).
 - **Híbrido local+API y auxiliares propios (0.71)**: lo diario corre con el modelo local descargado a 0 costo y la API paga queda como modelo fuerte y primer respaldo (`CHASE_HYBRID=local-api`); al instalar el modelo local también baja el paquete auxiliar propio (~360 MB: embeddings Nomic, transcripción Whisper small, voz Piper es y rerank MS MARCO en `auxiliares/`), embeddings arranca en su propio motor y `/status` declara modo híbrido y paquete medido en disco. Descarga con progreso real: variantes «como vam», estado atómico con frescura/velocidad/estimación, anti-duplicado, latido cada minuto y plazo propio de 6 horas. Notas: [version-0.71.md](version-0.71.md).
 - **Diez frentes Go puro a 0 tokens (0.70)**: automejora reforzada, RAG persistente concurrente, `fuzzy-match`, `simhash-dup`, `extraer-claves`, `json-patch`, `grafico-svg` con dispersión, `walkforward-paper` (solo análisis), `cola-mmc` y `html-a-md`; conteo real 156 entradas / 275 nombres invocables locales. Notas: [version-0.70.md](version-0.70.md).

@@ -1,5 +1,11 @@
 # Changelog — Chase
 
+## [0.73] - 2026-12-26
+
+- 20-module pure-Go wave wired in `internal/tools/wave20_suite.go`: `sparkline-svg`, `area-svg`, `mann-whitney`, `saas-nrr`, `van-tir`, `var-paper` (VaR/CVaR/Sharpe/bootstrap drawdown *paper*), and `pine-plantilla` (`bollinger`, `macd`, `donchian`, `supertrend` + v5 validator). Real count: 163 entries / 282 local invocable names at 0 tokens.
+- Secret leak guard `CheckAttachableText` wired into `crear_pdf`, and `salidasTTLFromEnv()` (`CHASE_OUTPUT_TTL_DAYS`) wired into `carpetaSalidas()`.
+- Includes pure-Go modules in `internal/documents/export_pdf.go`, `internal/office/docx_hf.go`, `internal/graficos/{apiladas,spark_confusion,png_extra}.go`, `internal/estadistica/{noparam,ab_mde}.go`, `internal/biz/{pivot_saas,fin_mc}.go`, `internal/semsearch/{cite,manifest}.go`, `internal/automejora/informe_eficiencia.go`, `internal/tools/{resilience_go,text_polish_go}.go`. Notes: [docs/version-0.73.en.md](docs/version-0.73.en.md).
+
 ## [0.72] - 2026-12-26
 
 - Real pure-Go office suite (0 tokens, attached via `a.pendingFiles`): `crear_pdf` (A4 with tables, bullets, and `GRAFICO:` directive via `internal/graficos` → JPEG), `crear_word` (`.docx`), and `crear_pptx` (16:9 `.pptx`).

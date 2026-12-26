@@ -93,6 +93,9 @@ func parsearFilaTablaMD(line string) []string {
 // genera el PDF real con internal/documentos/pdf y lo deja adjunto en
 // a.pendingFiles.
 func (a *Agent) crearPDFAnswer(spec string) (string, string) {
+	if ok, reason := CheckAttachableText(spec); !ok {
+		return "", "PERMISSION_DENIED: " + reason
+	}
 	archivo := ""
 	titulo := ""
 	var contentLines []string

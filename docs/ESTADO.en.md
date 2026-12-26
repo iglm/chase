@@ -15,10 +15,11 @@ system: [sistema-operativo-chase.en.md](sistema-operativo-chase.en.md).
 
 ## Version and base
 
-- **Code version 0.72** (installers per stable release), tested with `go vet`, `go test ./...`
-  and a `-dry` run in CI. Notes: [version-0.72.en.md](version-0.72.en.md). The version lives in `internal/buildinfo`
-  (`Version = "0.72"`); this page must match that value, and
+- **Code version 0.73** (installers per stable release), tested with `go vet`, `go test ./...`
+  and a `-dry` run in CI. Notes: [version-0.73.en.md](version-0.73.en.md). The version lives in `internal/buildinfo`
+  (`Version = "0.73"`); this page must match that value, and
   `go run ./tools/checkversion` enforces it in CI.
+- **20-module pure-Go wave wired and attachment secret guard (0.73)**: `sparkline-svg`, `area-svg`, `mann-whitney`, `saas-nrr`, `van-tir`, `var-paper` (analysis/paper only), and `pine-plantilla` (`bollinger`/`macd`/`donchian`/`supertrend` + v5 validator); `CheckAttachableText` in `crear_pdf`; `salidasTTLFromEnv()` (`CHASE_OUTPUT_TTL_DAYS`) in `carpetaSalidas()`. Real count: 163 entries / 282 local invocable names at 0 tokens. Notes: [version-0.73.en.md](version-0.73.en.md).
 - **Real office suite, embedded PDF charts, persistent RAG and 105-improvement roadmap (0.72)**: new `crear_pdf` (with `GRAFICO:` directive via `internal/graficos` → JPEG), `crear_word` (`.docx`) and `crear_pptx` (`.pptx`) tools attached via `a.pendingFiles`; no-false-refusal regression test; automatic TTL cleanup of `<Cerebro>/salidas` (`salidas_gc.go`); `semsearch.LocalStore` wired into the agent (`rag-store.jsonl`); `AdaptiveBatchWorkers(ramMiB, cpus)` in `internal/tools/parallel_batch.go`; aligned PDF safety constants (`internal/documentos/pdf/limits_unify.go`); and roadmap in [100-mejoras-proxima-generacion.md](100-mejoras-proxima-generacion.md). Notes: [version-0.72.en.md](version-0.72.en.md).
 - **Local+API hybrid and own auxiliaries (0.71)**: daily work runs on the downloaded local model at 0 cost and the paid API stays as strong tier and first fallback (`CHASE_HYBRID=local-api`); installing the local model also downloads the own auxiliary pack (~360 MB: Nomic embeddings, Whisper small transcription, Piper es speech, MS MARCO rerank in `auxiliares/`), embeddings starts on its own engine and `/status` declares hybrid mode and the disk-measured pack. Download with real progress: "como vam" variants, atomic state with freshness/speed/ETA, anti-duplicate, one-minute heartbeat and its own 6-hour deadline. Notes: [version-0.71.en.md](version-0.71.en.md).
 - **Ten pure-Go 0-token fronts (0.70)**: reinforced self-improvement, concurrent persistent RAG, `fuzzy-match`, `simhash-dup`, `extraer-claves`, `json-patch`, `grafico-svg` with scatter, `walkforward-paper` (analysis only), `cola-mmc` and `html-a-md`; real count 156 entries / 275 local invocable names. Notes: [version-0.70.en.md](version-0.70.en.md).

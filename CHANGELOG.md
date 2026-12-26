@@ -1,5 +1,11 @@
 # Changelog — Chase
 
+## [0.73] - 2026-12-26
+
+- Ola de 20 módulos Go puro cableada en `internal/tools/wave20_suite.go`: `sparkline-svg`, `area-svg`, `mann-whitney`, `saas-nrr`, `van-tir`, `var-paper` (VaR/CVaR/Sharpe/bootstrap drawdown *paper*) y `pine-plantilla` (`bollinger`, `macd`, `donchian`, `supertrend` + validador v5). Conteo real: 163 entradas / 282 nombres invocables locales a 0 tokens.
+- Guardia de secretos `CheckAttachableText` integrada en `crear_pdf`, y `salidasTTLFromEnv()` (`CHASE_OUTPUT_TTL_DAYS`) integrado en `carpetaSalidas()`.
+- Incluidos los módulos base de `internal/documents/export_pdf.go`, `internal/office/docx_hf.go`, `internal/graficos/{apiladas,spark_confusion,png_extra}.go`, `internal/estadistica/{noparam,ab_mde}.go`, `internal/biz/{pivot_saas,fin_mc}.go`, `internal/semsearch/{cite,manifest}.go`, `internal/automejora/informe_eficiencia.go`, `internal/tools/{resilience_go,text_polish_go}.go`. Notas: [docs/version-0.73.md](docs/version-0.73.md).
+
 ## [0.72] - 2026-12-26
 
 - Suite ofimática real en Go puro (0 tokens, adjuntos en `a.pendingFiles`): `crear_pdf` (A4 con tablas, viñetas y directiva `GRAFICO:` vía `internal/graficos` → JPEG), `crear_word` (`.docx`) y `crear_pptx` (`.pptx` 16:9).
