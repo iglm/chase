@@ -133,16 +133,15 @@ func TestToolFirstSynthesisProblemCitations(t *testing.T) {
 // questions and ordinary conversation fall through untouched.
 func TestToolFirstToolsTry(t *testing.T) {
 	claimed := map[string]string{
-		"cuánto es (15+5)*3":            "= 60",
-		"10 arrobas a kg":               "125 kg",
-		"cuántos kg son 2 cargas":       "250 kg",
-		"15% de 200":                    "es 30",
-		"densidad de siembra 1,5 x 1 m": "6.667 plantas/ha",
-		"qué día es 2026-12-25":         "viernes 25 de diciembre de 2026",
-		"sha256 de abc":                 "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-		"calcula 5/0":                   "división entre cero",  // intención clara, dato inválido
-		`json válido: {"a":}`:           "No es un JSON válido", // ídem: error local, no modelo
-		"convierte 5 kg a km":           "magnitudes distintas", // ídem
+		"cuánto es (15+5)*3":      "= 60",
+		"10 arrobas a kg":         "125 kg",
+		"cuántos kg son 2 cargas": "250 kg",
+		"15% de 200":              "es 30",
+		"qué día es 2026-12-25":   "viernes 25 de diciembre de 2026",
+		"sha256 de abc":           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+		"calcula 5/0":             "división entre cero",  // intención clara, dato inválido
+		`json válido: {"a":}`:     "No es un JSON válido", // ídem: error local, no modelo
+		"convierte 5 kg a km":     "magnitudes distintas", // ídem
 	}
 	for msg, want := range claimed {
 		out, ok := tools.Try(msg)
@@ -176,12 +175,11 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 	a.Web = &web.Client{NoDefaultSearch: true}
 
 	toolCases := map[string]string{
-		"cuánto es (15+5)*3":            "= 60",
-		"cuántos kg son 2 cargas":       "250 kg", // la herramienta local manda
-		"10 arrobas a kg":               "125 kg",
-		"15% de 200":                    "es 30",
-		"densidad de siembra 1,5 x 1 m": "6.667 plantas/ha",
-		"herramientas":                  "calculadora",
+		"cuánto es (15+5)*3":      "= 60",
+		"cuántos kg son 2 cargas": "250 kg", // la herramienta local manda
+		"10 arrobas a kg":         "125 kg",
+		"15% de 200":              "es 30",
+		"herramientas":            "calculadora",
 	}
 	for msg, want := range toolCases {
 		rep, err := a.Answer(msg, false)
@@ -192,6 +190,16 @@ func TestToolFirstAgentIntegrationNoNetwork(t *testing.T) {
 			t.Errorf("Answer(%q) = ruta %q, %d+%d tokens, %q; esperaba ruta tool, 0 tokens, con %q",
 				msg, rep.Route, rep.Input, rep.Output, rep.Text, want)
 		}
+	}
+
+	// Cálculo cerrado de campo en lenguaje natural: ruta determinista
+	// sinia-modulos a 0 tokens (natural_intent.go), valor correcto.
+	repDensidad, err := a.Answer("densidad de siembra 1,5 x 1 m", false)
+	if err != nil {
+		t.Fatalf("Answer(densidad): %v", err)
+	}
+	if repDensidad.Route != "sinia-modulos" || repDensidad.Input+repDensidad.Output != 0 || !strings.Contains(repDensidad.Text, "6667 plantas/ha") {
+		t.Errorf("Answer(densidad) = ruta %q, %d+%d tokens, %q; esperaba sinia-modulos, 0 tokens, con 6667 plantas/ha", repDensidad.Route, repDensidad.Input, repDensidad.Output, repDensidad.Text)
 	}
 
 	// Factual común: conversación, jamás buscador por defecto
