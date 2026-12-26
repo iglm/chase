@@ -2,12 +2,13 @@ package tools
 
 import (
 	"fmt"
-	"html"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/iglm/chase/internal/graficos"
 )
 
 // LocalPowerSuiteCatalog declares 5 deterministic 0-token tools covering
@@ -31,7 +32,7 @@ func LocalPowerSuiteCatalog() []Tool {
 		{
 			Name:        "grafico-svg",
 			Aliases:     []string{"chart-svg", "generar-grafico"},
-			Description: "Genera un gráfico SVG autocontenido (barras o línea) desde datos pegados, a 0 tokens y sin librerías externas. Uso: «grafico-svg: tipo=barras | título=Ventas | Ene=10, Feb=25, Mar=18».",
+			Description: "Genera un gráfico SVG autocontenido (barras, línea o dispersión) desde datos pegados, a 0 tokens y sin librerías externas. Uso: «grafico-svg: tipo=barras | título=Ventas | Ene=10, Feb=25, Mar=18».",
 			Examples:    []string{"grafico-svg: tipo=barras | titulo=Ventas | Ene=10, Feb=25, Mar=18"},
 		},
 		{
@@ -371,9 +372,12 @@ func runGraficoSVG(body string) string {
 			low := strings.ToLower(s)
 			if strings.HasPrefix(low, "tipo=") {
 				t := strings.TrimSpace(low[5:])
-				if t == "linea" || t == "line" {
+				switch t {
+				case "linea", "línea", "line":
 					chartType = "linea"
-				} else {
+				case "dispersion", "dispersión", "scatter":
+					chartType = "dispersion"
+				default:
 					chartType = "barras"
 				}
 			} else if strings.HasPrefix(low, "titulo=") || strings.HasPrefix(low, "título=") {
@@ -411,72 +415,38 @@ func runGraficoSVG(body string) string {
 		vals = vals[:64]
 	}
 
-	const w, h = 560, 260
-	const padL, padR, padT, padB = 48, 20, 36, 40
-	plotW := w - padL - padR
-	plotH := h - padT - padB
-
-	minV, maxV := vals[0], vals[0]
-	for _, v := range vals {
-		if v < minV {
-			minV = v
-		}
-		if v > maxV {
-			maxV = v
-		}
-	}
-	if chartType == "barras" && minV > 0 {
-		minV = 0
-	}
-	span := maxV - minV
-	if span == 0 {
-		span = 1
+	op := graficos.Opciones{
+		Titulo: title,
+		Ancho:  560,
+		Alto:   260,
 	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" font-family="sans-serif">`, w, h, w, h)
-	fmt.Fprintf(&b, `<rect width="%d" height="%d" fill="#ffffff" rx="8"/>`, w, h)
-	fmt.Fprintf(&b, `<text x="%d" y="22" font-size="14" font-weight="600" fill="#111827">%s</text>`, padL, html.EscapeString(title))
-	fmt.Fprintf(&b, `<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#d1d5db" stroke-width="1"/>`, padL, padT+plotH, w-padR, padT+plotH)
-	fmt.Fprintf(&b, `<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="#d1d5db" stroke-width="1"/>`, padL, padT, padL, padT+plotH)
-	fmt.Fprintf(&b, `<text x="%d" y="%d" font-size="10" text-anchor="end" fill="#6b7280">%.1f</text>`, padL-6, padT+4, maxV)
-	fmt.Fprintf(&b, `<text x="%d" y="%d" font-size="10" text-anchor="end" fill="#6b7280">%.1f</text>`, padL-6, padT+plotH+4, minV)
-
-	if chartType == "linea" {
-		pts := make([]string, len(vals))
+	toPoints := func() []graficos.Punto {
+		pts := make([]graficos.Punto, len(vals))
 		for i, v := range vals {
-			x := float64(padL)
-			if len(vals) > 1 {
-				x += float64(i) * float64(plotW) / float64(len(vals)-1)
-			} else {
-				x += float64(plotW) / 2
+			x := float64(i + 1)
+			if parsedX, err := strconv.ParseFloat(labels[i], 64); err == nil && !math.IsNaN(parsedX) && !math.IsInf(parsedX, 0) {
+				x = parsedX
 			}
-			y := float64(padT+plotH) - ((v-minV)/span)*float64(plotH)
-			pts[i] = fmt.Sprintf("%.1f,%.1f", x, y)
-			if len(vals) <= 16 {
-				fmt.Fprintf(&b, `<text x="%.1f" y="%d" font-size="10" text-anchor="middle" fill="#4b5563">%s</text>`, x, padT+plotH+16, html.EscapeString(labels[i]))
-			}
+			pts[i] = graficos.Punto{X: x, Y: v}
 		}
-		fmt.Fprintf(&b, `<polyline fill="none" stroke="#2563eb" stroke-width="2.2" points="%s"/>`, strings.Join(pts, " "))
-		for _, pt := range pts {
-			xy := strings.Split(pt, ",")
-			fmt.Fprintf(&b, `<circle cx="%s" cy="%s" r="3" fill="#1d4ed8"/>`, xy[0], xy[1])
-		}
-	} else {
-		slot := float64(plotW) / float64(len(vals))
-		barW := slot * 0.68
-		for i, v := range vals {
-			x := float64(padL) + float64(i)*slot + (slot-barW)/2
-			barH := ((v - minV) / span) * float64(plotH)
-			y := float64(padT+plotH) - barH
-			fmt.Fprintf(&b, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#2563eb" rx="2"/>`, x, y, barW, barH)
-			if len(vals) <= 16 {
-				fmt.Fprintf(&b, `<text x="%.1f" y="%d" font-size="10" text-anchor="middle" fill="#4b5563">%s</text>`, x+barW/2, padT+plotH+16, html.EscapeString(labels[i]))
-			}
-		}
+		return pts
 	}
-	b.WriteString(`</svg>`)
-	return b.String()
+
+	var svg []byte
+	var err error
+	switch chartType {
+	case "linea":
+		svg, err = graficos.LineasSVG([]graficos.SerieXY{{Nombre: title, Puntos: toPoints()}}, op)
+	case "dispersion":
+		svg, err = graficos.DispersionSVG([]graficos.SerieXY{{Nombre: title, Puntos: toPoints()}}, false, op)
+	default:
+		svg, err = graficos.BarrasSVG(labels, []graficos.Serie{{Nombre: title, Valores: vals}}, op)
+	}
+	if err != nil {
+		return fmt.Sprintf("Error en `grafico-svg`: %v", err)
+	}
+	return strings.TrimSpace(string(svg))
 }
 
 // ---- 4. analitica-negocio ----

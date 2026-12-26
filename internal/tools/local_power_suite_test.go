@@ -34,6 +34,13 @@ func TestLocalPowerSuite(t *testing.T) {
 		}
 	})
 
+	t.Run("grafico-svg dispersion", func(t *testing.T) {
+		out, ok := Try("grafico-svg: tipo=dispersion | titulo=Correlacion | 1=2, 2=4, 3=5, 4=8")
+		if !ok || !strings.HasPrefix(out, "<svg ") || !strings.Contains(out, `<circle class="punto"`) || !strings.Contains(out, "Correlacion") {
+			t.Fatalf("grafico-svg dispersion inesperado: ok=%v out=%q", ok, out)
+		}
+	})
+
 	t.Run("analitica-negocio", func(t *testing.T) {
 		out, ok := Try("analitica-negocio: arpu=50, margen=0.8, churn=0.05, cac=300, caja=60000, burn=10000, embudo=1000/200/50")
 		if !ok || !strings.Contains(out, "LTV estimado: 800.00") || !strings.Contains(out, "LTV/CAC: 2.67x") || !strings.Contains(out, "Runway estimado: 6.0 meses") || !strings.Contains(out, "5.00%") {
