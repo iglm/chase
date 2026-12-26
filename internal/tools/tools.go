@@ -93,6 +93,7 @@ func buildCatalog() []Tool {
 	out = append(out, ZeroAIExtraCatalog()...)
 	out = append(out, LocalPowerSuiteCatalog()...)
 	out = append(out, WiredSuiteCatalog()...)
+	out = append(out, BlueprintSuiteCatalog()...)
 	out = append(out, Tool{Name: "catalogo-maestro-120", Aliases: []string{"catalogo-120", "herramientas 120"}, Description: "120 herramientas deterministas en Go en 12 familias (contexto, decisión, búsqueda local, código, datos, documentos, tiempo, finanzas, salud referencia, viajes, aprendizaje, seguridad), despacho por nombre explícito «nombre: datos», 0 tokens. Escribe «catalogo-120» para la lista completa.", Examples: []string{"catalogo-120", "matriz-decision-ponderada: pesos=0.6,0.4 | A:9,6 | B:7,10"}})
 	out = append(out,
 		Tool{Name: "chase-negocios", Aliases: []string{"valor ganado", "ruta crítica", "kpi", "pareto", "rfm", "punto de equilibrio", "salud del proyecto"},
@@ -365,6 +366,9 @@ func TryIn(text, allowedRoot string) (ans string, matched bool) {
 		return out, true
 	}
 	if out, ok := tryWiredSuite(payload, folded); ok {
+		return out, true
+	}
+	if out, ok := tryBlueprintSuite(payload, folded); ok {
 		return out, true
 	}
 	if out, ok := tryOleadas234(payload, folded); ok {

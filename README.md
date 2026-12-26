@@ -296,7 +296,7 @@ Eficiencia de tokens como forma de vida; hardware humilde primero (PC viejo, Ter
 
 ## Capacidades y conteo honesto
 
-Conteo real y verificable: `Catalog()` trae **147 entradas**; una despacha el maestro de 120 subherramientas, así que hay **266 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md) · [100 mejoras filosóficas](docs/filosofia-100-mejoras.md).
+Conteo real y verificable: `Catalog()` trae **149 entradas**; una despacha el maestro de 120 subherramientas, así que hay **268 nombres invocables** locales a 0 tokens, más las herramientas del modelo descubribles. Guías: [proveedores](docs/proveedores.md) · [instalación](docs/instalacion.md) · [Termux experto](docs/termux-experto.md) · [plataformas](docs/plataformas-experto.md) · [estado](docs/ESTADO.md) · [100 mejoras filosóficas](docs/filosofia-100-mejoras.md).
 
 ## ⚡ Herramientas útiles sin depender de la IA (0 tokens)
 

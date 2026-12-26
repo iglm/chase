@@ -6,7 +6,7 @@ Fecha: 2026-12-26
 
 Verificado con `go vet ./internal/tools/...` y `go test -race -count=1 ./internal/tools/...`:
 
-- **Catálogo vivo**: `ToolCounts()` reporta ahora **147 entradas** en `Catalog()` y **120 subherramientas** en `MasterCatalog120()` → **266 nombres invocables** locales a **0 tokens** (alineado con la arquitectura de 3 niveles del *Master Playbook Zero-Token*: Go puro + WASM `wazero` + sidecar opcional `internal/pybridge`).
+- **Catálogo vivo**: `ToolCounts()` reporta ahora **149 entradas** en `Catalog()` y **120 subherramientas** en `MasterCatalog120()` → **268 nombres invocables** locales a **0 tokens** (alineado con la arquitectura de 3 niveles del *Master Playbook Zero-Token* y *Master Blueprint*: Go puro + WASM `wazero` + sidecar opcional `internal/pybridge`).
 - **Ejecución determinista real**: `TestAll120ToolsExecuteDeterministically` ejecuta las 120 herramientas maestras con su ejemplo real y verifica el despacho vía `TryMasterCatalog120`.
 - **Conteo honesto fijado por test**: `TestReadmeToolCountMatchesCatalog` obliga a que `README.md` y `README.en.md` coincidan exactamente con `ToolCounts()`.
 
