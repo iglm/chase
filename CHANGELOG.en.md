@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.70] - 2026-12-26
+
+- Ten pure-Go 0-token fronts wired from the shipped binary (Antigravity work closed by the house, M-617): reinforced self-improvement with per-route rates and idempotent proposals, concurrent persistent RAG with SHA-256 dedup and `SearchHybrid`, `fuzzy-match` (Levenshtein/Jaro-Winkler/Soundex), `simhash-dup` (SimHash64 + Bloom), `extraer-claves` (Aho-Corasick), `json-patch` (RFC 6901/6902), unified `grafico-svg` with scatter, `walkforward-paper` (analysis only, no real money), `cola-mmc` (Erlang-C) and `html-a-md`. Real count: 156 entries / 275 local invocable names.
+- Closing verification: `go vet`, `go test -race`, `checkversion` and `checkreach` green, with a real `fuzzy-match` exercise from chat at 0 tokens. Notes: [docs/version-0.70.en.md](docs/version-0.70.en.md).
+
 ## [0.69] - 2026-12-26
 
 - 115 pure-Go modules wired (`internal/modulos`, `chase modulos`) across 10 parallel batches, shrinking `scripts/paquetes-experimentales.txt` from 117 to 2 test-only packages (`internal/datosgis`, `internal/fakemodel`).

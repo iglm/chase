@@ -1,5 +1,10 @@
 # Changelog — Chase
 
+## [0.70] - 2026-12-26
+
+- Diez frentes Go puro a 0 tokens cableados desde el binario (trabajo Antigravity cerrado por la casa, M-617): automejora reforzada con tasas por ruta y propuestas idempotentes, RAG persistente concurrente con deduplicación SHA-256 y `SearchHybrid`, `fuzzy-match` (Levenshtein/Jaro-Winkler/Soundex), `simhash-dup` (SimHash64 + Bloom), `extraer-claves` (Aho-Corasick), `json-patch` (RFC 6901/6902), `grafico-svg` unificado con dispersión, `walkforward-paper` (solo análisis, sin dinero real), `cola-mmc` (Erlang-C) y `html-a-md`. Conteo real: 156 entradas / 275 nombres invocables locales.
+- Verificación de cierre: `go vet`, `go test -race`, `checkversion` y `checkreach` en verde, con ejercicio real de `fuzzy-match` desde el chat a 0 tokens. Notas: [docs/version-0.70.md](docs/version-0.70.md).
+
 ## [0.69] - 2026-12-26
 
 - 115 módulos Go puros cableados (`internal/modulos`, `chase modulos`) en 10 lotes paralelos, bajando `scripts/paquetes-experimentales.txt` de 117 a solo 2 paquetes de pruebas (`internal/datosgis`, `internal/fakemodel`).
