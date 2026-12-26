@@ -1,30 +1,16 @@
-# Deuda estructural y hoja de ruta de limpieza
+# Deuda estructural y estado real de alcanzabilidad
 
-Inventario honesto generado sobre el grafo real de `go list` en **`v0.68`** (2026-12-25):
+Inventario honesto verificado sobre el grafo real de `go list` (2026-12-26):
 
-- Paquetes `internal/` alcanzables transitivamente desde `cmd/chase`: **193** (22 paquetes cableados vía `internal/modulos`)
-- Paquetes `internal/` declarados en `scripts/paquetes-experimentales.txt`: **95** (0 entradas obsoletas, 0 huérfanos nuevos)
-- Gates de CI en **Go puro** (sin Python obligatorio):
-  - `go run ./tools/checkreach` — verifica alcanzabilidad real con `go list`
-  - `go run ./tools/checkversion` — verifica coherencia de versión entre `internal/buildinfo`, `docs/ESTADO*.md` y `CHANGELOG*.md`
+- **Paquetes de producción cableados vía `internal/modulos` (`chase modulos`):** **115/115** (lotes `batch1`, `batch2` y `lote_01`–`lote_10`, todos con llamadas reales exportadas y pruebas `-race`, cero imports en blanco `_`).
+- **Paquetes `internal/` restantes en `scripts/paquetes-experimentales.txt`:** **2** (ambos exclusivamente de pruebas):
+  1. `internal/datosgis` — solo contiene `resto_test.go` (sin código Go importable).
+  2. `internal/fakemodel` — mock de pruebas; intencionalmente excluido del binario de producción.
+- **Gates de CI en Go puro (sin Python obligatorio):**
+  - `go run ./tools/checkreach` — verifica alcanzabilidad real con `go list`.
+  - `go run ./tools/checkversion` — verifica coherencia de versión entre `internal/buildinfo`, `docs/ESTADO*.md` y `CHANGELOG*.md`.
 
-## Agrupación de los 95 paquetes no enlazados desde `cmd/chase`
+## Siguiente mejora estructural recomendada
 
-| Familia | Cantidad | Plan seguro |
-|---|---|---|
-| `internal/nuevas/*` | 15 | Evaluar uno a uno: conectar al catálogo maestro o mover a biblioteca externa |
-| `internal/formatos/*` | 11 | Consolidar utilidades de parsing/serialización y exponer solo lo usado |
-| `internal/red/*` | 11 | Unificar clientes HTTP/red en `internal/web` o `internal/connectors` |
-| `internal/nucleo/*` | 7 | Revisar solape con `internal/memory`, `internal/semsearch` y `internal/turnlog` |
-| `internal/datosgis` y `internal/datosgis/*` | 7 | Mantener como módulo opcional hasta requerirse desde CLI/desktop |
-| `internal/campovivo/*` | 6 | Mantener aislados en modo simulación/opt-in |
-| `internal/media/*` | 5 | Mantener detrás de adaptadores sin CGO |
-| `internal/autonomia/*` | 3 | Permanecen aislados (solo simulación con interlocks) |
-| `internal/documentos/*` | 3 | Unificar progresivamente con `internal/documents` |
-| Otros sueltos (`androidaudit`, `cerebro`, `chainlog`, `concurrencia`, `contextpack`, `cosechap1`, `costbasket`, `costrouter`, `datos`, `debloat`, `deploy`, `docdata`, `fakemodel`, `fuentes`, `guardrail`, `memoryledger`, `missionruntime`, `ml`, `ocr`, `optimizacion`, `parsers`, `regresion`, `storage`, `telemetry`, `trading/mtbridge`, `wasmplugin`, `webladder`) | 26 | Reducir por lotes pequeños de 2–3 paquetes por PR con `ci` en verde |
-
-## Regla de trabajo
-
-1. **Nunca** mover masivamente los paquetes de `internal/` en un solo commit.
-2. Cada cambio debe pasar `go run ./tools/checkreach`, `go run ./tools/checkversion`, `go vet ./...` y `go test -race`.
-3. `internal/agent/` tiene 253 archivos: extraer nuevas capacidades en paquetes enfocados en vez de seguir engordando `agent/`.
+- `internal/agent/` sigue concentrando >250 archivos: mantener las nuevas capacidades en paquetes enfocados (como `internal/modulos`, `internal/repomap`, `internal/patchedit`, `internal/compact`, `internal/turnlog`).
+- Revisar periódicamente los 6 PRs de Dependabot y mantener `go vet`, `go test -race` y `checkreach` en verde.

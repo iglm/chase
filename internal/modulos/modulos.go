@@ -33,7 +33,9 @@ func Help() string {
 		"- chase modulos agua-ras <na> <ca> <mg>\n" +
 		"- chase modulos cal <alMeq100g> <factor>\n" +
 		"- chase modulos poblacion <entreSurcosM> <entrePlantasM>\n" +
-		"- chase modulos suelo-textura <arena> <limo> <arcilla>" + helpBatch2
+		"- chase modulos suelo-textura <arena> <limo> <arcilla>" +
+		helpBatch2 + helpLote01 + helpLote02 + helpLote03 + helpLote04 +
+		helpLote05 + helpLote06 + helpLote07 + helpLote08 + helpLote09 + helpLote10
 }
 
 // Run dispatches a pure-Go module command with real validation.
@@ -44,8 +46,14 @@ func Run(args []string) (string, error) {
 	cmd := strings.ToLower(strings.TrimSpace(args[0]))
 	rest := args[1:]
 
-	if out, ok, err := runBatch2(cmd, rest); ok {
-		return out, err
+	for _, fn := range []func(string, []string) (string, bool, error){
+		runBatch2,
+		runLote01, runLote02, runLote03, runLote04, runLote05,
+		runLote06, runLote07, runLote08, runLote09, runLote10,
+	} {
+		if out, ok, err := fn(cmd, rest); ok {
+			return out, err
+		}
 	}
 
 	switch cmd {
