@@ -1,0 +1,1047 @@
+# 1000 mejoras para llevar a Chase al nivel de Hermes Agent, JCode, Pi, OpenCode, Claude Code, OpenClaw y Antigravity
+
+Fecha: 2026-12-26 · Base: **`v0.73`** (`main` @ `45024db`) · Arquitectura: **Go puro (`CGO_ENABLED=0`), WASM (`wazero`) y sidecar opcional (`internal/pybridge`)**.
+
+> **Objetivo:** cerrar cada brecha real frente a los mejores agentes de código y autonomía del mundo manteniendo la filosofía de Chase: **mínimo gasto de tokens, herramientas locales deterministas, seguridad por construcción, cero CGO en el binario base y compatibilidad desde Termux hasta estaciones de trabajo**.
+
+---
+
+## Pilar 1. Orquestación, bucle de agente y autonomía (`internal/agent`) — 1–50
+- [ ] **1.** Implementar planificación explícita en dos fases (Plan → Ejecución) con checklist estructurada persistente por sesión.
+- [ ] **2.** Soportar pausa y reanudación exacta del bucle de herramientas tras reinicio del proceso (`checkpoint` JSON atómico `0600`).
+- [ ] **3.** Detectar bucles improductivos (misma herramienta + mismos args ≥ 3 veces) y forzar cambio de estrategia o abstención.
+- [ ] **4.** Añadir presupuesto por turno de tiempo (`deadline`), tokens, llamadas a herramientas y bytes de salida.
+- [ ] **5.** Permitir cancelación cooperativa inmediata (`context.CancelFunc`) desde Telegram, Desktop y CLI en cualquier paso.
+- [ ] **6.** Implementar reintentos inteligentes con *exponential backoff* y *jitter* para errores transitorios de herramientas/red.
+- [ ] **7.** Distinguir en código entre errores `TRANSIENT`, `INVALID_ARGS`, `NOT_FOUND`, `PERMISSION_DENIED` y `FATAL` para decisiones automáticas del bucle.
+- [ ] **8.** Añadir modo *dry-run* global que simule cualquier plan multi-paso sin modificar archivos ni estado.
+- [ ] **9.** Añadir verificación automática pos-acción (después de escribir un archivo o parche, validar sintaxis/compilación/formato).
+- [ ] **10.** Permitir pasos condicionales (`if/else`) en planes multi-herramienta deterministas sin gastar tokens en ramificaciones obvias.
+- [ ] **11.** Inyectar un resumen compacto del estado de la tarea (objetivo, pasos hechos, paso actual, bloqueos) al inicio de cada iteración larga.
+- [ ] **12.** Limitar automáticamente la profundidad de recursión en llamadas encadenadas de herramientas.
+- [ ] **13.** Detectar y reportar resultados contradictorios entre dos herramientas en el mismo turno (ej. web vs memoria local).
+- [ ] **14.** Soportar ejecución especulativa en paralelo de lecturas independientes con selección del primer resultado válido (*hedged requests*).
+- [ ] **15.** Añadir cola de mensajes entrantes mientras el agente ejecuta un turno largo (estilo *message queueing* de Claude Code).
+- [ ] **16.** Permitir redirigir el turno en curso cuando el usuario envía una corrección de prioridad alta (*mid-turn steering*).
+- [ ] **17.** Guardar traza estructurada por turno (ruta, herramientas, latencia, tokens, costo, motivo de parada) en JSONL rotativo.
+- [ ] **18.** Implementar modo «explicar antes de actuar» configurable para usuarios principiantes o acciones de riesgo medio.
+- [ ] **19.** Añadir modo «autónomo silencioso» para tareas largas (cron/background) con reporte consolidado al finalizar.
+- [ ] **20.** Soportar tareas en segundo plano con ID legible, estado (`running`/`done`/`failed`), cancelación y log acotado.
+- [ ] **21.** Reactivar automáticamente el agente cuando termina una tarea en segundo plano sin hacer *polling*.
+- [ ] **22.** Detectar cambios externos en el repositorio durante una sesión larga y refrescar el contexto afectado.
+- [ ] **23.** Añadir clasificación determinista de complejidad del pedido (trivial → local 0 tokens, media → rápido, compleja → plan + fuerte).
+- [ ] **24.** Escalar automáticamente del modelo local al modelo API fuerte solo cuando falla la validación o hay baja confianza.
+- [ ] **25.** Degradar limpiamente al modo solo-local cuando el proveedor remoto devuelve `429`, `5xx` o sin cuota.
+- [ ] **26.** Añadir memoria de trabajo efímera (*scratchpad*) por turno que nunca contamina la memoria de largo plazo.
+- [ ] **27.** Permitir al agente marcar hipótesis como `confirmada`, `refutada` o `pendiente` durante depuración compleja.
+- [ ] **28.** Añadir regla de «no adivinar APIs»: exigir leer definición/archivo antes de editar una firma externa.
+- [ ] **29.** Detectar prompts ambiguos críticos y formular una sola pregunta concreta con opciones claras en vez de asumir mal.
+- [ ] **30.** Implementar *fallback* de salida estructurada: si el modelo no devuelve JSON válido, reparar llaves/comillas simples antes de reintentar.
+- [ ] **31.** Soportar *tool calling* nativo del proveedor (OpenAI/Anthropic/Gemini) cuando esté disponible, con fallback a JSON en prompt.
+- [ ] **32.** Normalizar nombres y argumentos de herramientas con tolerancia a espacios/mayúsculas sin ejecutar nombres ambiguos.
+- [ ] **33.** Registrar el «árbol de decisiones» de cada turno para poder auditar por qué Chase eligió una ruta o herramienta.
+- [ ] **34.** Implementar límite global de concurrencia en turnos simultáneos multi-usuario para evitar contención de CPU/RAM.
+- [ ] **35.** Añadir *watchdog* de goroutines para detectar turnos colgados más allá del timeout de seguridad.
+- [ ] **36.** Permitir bifurcar (*fork*) una sesión para probar dos enfoques distintos sin perder el historial original.
+- [ ] **37.** Soportar fusión de conclusiones de dos sesiones bifurcadas en un resumen único verificable.
+- [ ] **38.** Añadir recuperación automática tras `panic` dentro de cualquier manejador de herramienta del agente con reporte limpio.
+- [ ] **39.** Persistir el último error real por herramienta para que el bucle evite repetir llamadas destinadas a fallar.
+- [ ] **40.** Soportar metas de larga duración con criterios explícitos de finalización verificables por tests/gates.
+- [ ] **41.** Añadir modo «mentor» opcional que explique los cambios hechos en lenguaje sencillo para usuarios no técnicos.
+- [ ] **42.** Detectar cuándo una respuesta del modelo omite evidencia obligatoria y exigir segunda pasada con citas.
+- [ ] **43.** Añadir compactación automática de observaciones repetidas (ej. mismo archivo leído 2 veces → puntero).
+- [ ] **44.** Implementar prioridad por urgencia entre trabajos cron, mensajes directos del dueño y tareas de mantenimiento.
+- [ ] **45.** Permitir «deshacer último turno con escritura» (*undo*) restaurando el snapshot previo de archivos tocados.
+- [ ] **46.** Guardar métricas de `time-to-first-token` y `time-to-final-answer` por canal.
+- [ ] **47.** Añadir detección de idioma por turno para mantener respuestas consistentes sin mezclar idiomas.
+- [ ] **48.** Soportar *hooks* declarativos locales (`pre-tool`, `post-tool`, `post-edit`, `pre-commit`) desactivados por defecto.
+- [ ] **49.** Añadir verificación de precondiciones antes de iniciar un turno (espacio en disco, permisos de escritura, conectividad).
+- [ ] **50.** Unificar el contrato de `Reply` para transportar texto, adjuntos (`pendingFiles`), citas, ruta usada y ahorro de tokens.
+
+## Pilar 2. Edición de código, parches, AST y refactoring (`internal/tools`, `internal/repomap`) — 51–100
+- [ ] **51.** Implementar edición exacta por rango de líneas + contexto único (`replace_block`) con verificación estricta de coincidencia.
+- [ ] **52.** Añadir edición multi-archivo atómica: si falla un archivo en el lote, revertir todos los demás automáticamente.
+- [ ] **53.** Soportar vista previa en *unified diff* coloreada en CLI y HTML limpio en Desktop antes de aplicar cambios.
+- [ ] **54.** Integrar `go/format` automático tras cualquier edición de archivos `.go`.
+- [ ] **55.** Detectar e impedir ediciones que introduzcan conflictos de merge (`<<<<<<<`, `=======`, `>>>>>>>`).
+- [ ] **56.** Implementar buscador estructural de símbolos Go (funciones, métodos, tipos, interfaces, constantes) usando `go/ast`.
+- [ ] **57.** Añadir búsqueda de referencias de un símbolo (`find_references`) en paquetes Go sin depender de `gopls`.
+- [ ] **58.** Añadir comando «ir a definición» (`go_to_definition`) para símbolos locales Go usando `go/ast` + `go/types`.
+- [ ] **59.** Añadir renombrado seguro de símbolos locales dentro de un archivo/paquete Go respetando *shadowing*.
+- [ ] **60.** Detectar imports no usados y sugerir limpieza exacta en archivos Go editados.
+- [ ] **61.** Detectar funciones exportadas sin comentario doc en archivos Go tocados.
+- [ ] **62.** Generar esqueletos de pruebas unitarias (`*_test.go`) table-driven para funciones Go nuevas.
+- [ ] **63.** Extraer automáticamente la firma y dependencias de un paquete Go en formato compacto (ahorro de tokens).
+- [ ] **64.** Construir mapa de repositorio incremental (cacheado por `mtime` + `SHA-256`) tipo `repomap` de Aider/JCode.
+- [ ] **65.** Rankear archivos del `repomap` usando PageRank sobre el grafo de imports/referencias para priorizar lo relevante.
+- [ ] **66.** Respetar `.gitignore`, `.chaseignore` y exclusiones binarias en todas las búsquedas y mapas de código.
+- [ ] **67.** Añadir lectura paginada de archivos grandes con ventana de contexto y aviso claro de truncamiento.
+- [ ] **68.** Añadir lectura por símbolo específico (leer solo el cuerpo de `func Foo`, no todo el archivo de 2,000 líneas).
+- [ ] **69.** Soportar aplicación de parches `git diff` estándar con validación de hash/cabeceras y fuzz de desplazamiento acotado.
+- [ ] **70.** Añadir rollback instantáneo por ID de parche (`chase patch rollback <id>`) con verificación SHA-256.
+- [ ] **71.** Guardar historial de los últimos 50 parches aplicados en `<Cerebro>/patches/` con fecha, motivo y diff.
+- [ ] **72.** Añadir analizador de complejidad ciclomática real (ignorando comentarios y strings) para Go y lenguajes tipo C.
+- [ ] **73.** Detectar código duplicado (clones tipo 1 y 2) dentro del repositorio usando rolling hash / SimHash por ventana.
+- [ ] **74.** Añadir detector de funciones demasiado largas (> 100 líneas) o con demasiados parámetros (> 6).
+- [ ] **75.** Detectar manejo silencioso de errores (`_ = fn()` sobre funciones que devuelven `error`) en Go.
+- [ ] **76.** Detectar `defer` dentro de bucles `for` en revisiones automáticas de Go.
+- [ ] **77.** Detectar concatenación de strings en bucles calientes y sugerir `strings.Builder`.
+- [ ] **78.** Detectar posibles fugas de goroutines (`go func()` sin `ctx.Done()` ni `WaitGroup`).
+- [ ] **79.** Detectar usos de `regexp.MustCompile` dentro de cuerpos de función para moverlos a nivel de paquete.
+- [ ] **80.** Añadir inspección de `go.mod` y `go.sum` para resumir dependencias directas, indirectas y versiones.
+- [ ] **81.** Añadir comparador de dos versiones de `go.mod` resaltando upgrades/downgrades/nuevas dependencias.
+- [ ] **82.** Soportar búsqueda regex multilínea acotada en tiempo (Go RE2, inmune a ReDoS) sobre el repo.
+- [ ] **83.** Añadir herramienta de búsqueda semántica de código combinando BM25 + tokens de identificadores camelCase/snake_case.
+- [ ] **84.** Soportar lectura de `git blame` compacto por rango de líneas para entender contexto histórico antes de editar.
+- [ ] **85.** Generar mensajes de commit convencionales deterministas (`feat:`, `fix:`, `docs:`, `refactor:`) a partir de `git diff --staged`.
+- [ ] **86.** Validar antes de commit que no se incluyan archivos temporales, binarios grandes ni secretos.
+- [ ] **87.** Añadir soporte para detectar conflictos de nombres en `package` cuando se crean archivos nuevos en paralelo.
+- [ ] **88.** Añadir verificador de ciclos de importación en paquetes internos Go antes de ejecutar tests.
+- [ ] **89.** Soportar generación de stubs de interfaz Go (`type MockX struct{}`) desde un archivo fuente.
+- [ ] **90.** Añadir extractor de todos los `TODO`/`FIXME`/`HACK` del repo agrupados por paquete y antigüedad.
+- [ ] **91.** Añadir herramienta de comparación estructural de JSON/YAML/TOML para revisar archivos de configuración.
+- [ ] **92.** Añadir parser ligero de `Dockerfile` que advierta por `latest`, root user o capas sin limpiar caché.
+- [ ] **93.** Añadir validador ligero de workflows GitHub Actions (claves faltantes, permisos excesivos, acciones sin pin).
+- [ ] **94.** Añadir detector de archivos `.env` / credenciales accidentales en el índice de git.
+- [ ] **95.** Añadir herramienta de formateo de SQL básico (mayúsculas en palabras clave e indentación) en Go puro.
+- [ ] **96.** Añadir extractor de rutas HTTP/REST (`HandleFunc`, `GET`, `POST`, etc.) para documentar APIs locales.
+- [ ] **97.** Añadir generador automático de documentación Markdown de un paquete Go (tipos y funciones exportadas).
+- [ ] **98.** Soportar `apply_patch` tolerante a saltos de línea CRLF/LF preservando el estilo original del archivo.
+- [ ] **99.** Detectar archivos generados (`// Code generated ... DO NOT EDIT.`) y bloquear ediciones manuales accidentales.
+- [ ] **100.** Integrar vista de árbol de dependencias entre paquetes `internal/*` exportable a Mermaid.
+
+## Pilar 3. Subagentes, enjambre y coordinación paralela (`internal/agent/swarm_*`, `RunBatch`) — 101–150
+- [ ] **101.** Añadir partición automática de tareas grandes en subtareas independientes con lista explícita de archivos propios por worker.
+- [ ] **102.** Detectar colisiones de escritura antes de lanzar subagentes (bloquear dos workers que apunten al mismo archivo).
+- [ ] **103.** Asignar un presupuesto independiente de tokens, tiempo y pasos a cada subagente.
+- [ ] **104.** Permitir roles especializados predefinidos (`researcher`, `coder`, `reviewer`, `tester`, `docs`, `security`).
+- [ ] **105.** Soportar subagentes de solo lectura en sandbox estricto sin herramientas de escritura ni shell.
+- [ ] **106.** Implementar buzón de mensajes estructurado entre coordinador y workers sin *polling*.
+- [ ] **107.** Añadir tabla de estado en vivo de subagentes (`running`, `done`, `failed`, `blocked`, progreso y duración).
+- [ ] **108.** Permitir cancelar un subagente individual sin abortar el resto del enjambre.
+- [ ] **109.** Permitir reintentar automáticamente un worker fallido con contexto del error y límite de intentos.
+- [ ] **110.** Implementar fase de «integración y verificación» automática cuando terminan todos los workers (`gofmt` + `vet` + `test`).
+- [ ] **111.** Permitir aislar workers escritores usando `git worktree` temporal para fusiones seguras sin conflictos.
+- [ ] **112.** Limpiar automáticamente `git worktree` temporales al finalizar o abortar el enjambre.
+- [ ] **113.** Escalar el número máximo de subagentes concurrentes según RAM y CPU reales (`AdaptiveBatchWorkers`).
+- [ ] **114.** Bajar automáticamente a 1–2 workers en Termux/Android o cuando la batería está baja.
+- [ ] **115.** Añadir modo «debate / consenso» con 2 subagentes independientes (propuesta + crítico) para decisiones técnicas críticas.
+- [ ] **116.** Implementar revisor automático de código (`code_reviewer`) distinto del subagente productor antes de cerrar una tarea.
+- [ ] **117.** Soportar consolidación deduplicada de hallazgos de múltiples subagentes investigadores (usando `SimHash64`).
+- [ ] **118.** Guardar transcripción compacta de cada subagente en `<Cerebro>/swarms/<id>/` para inspección posterior.
+- [ ] **119.** Permitir reanudar un enjambre interrumpido retomando solo las subtareas pendientes.
+- [ ] **120.** Añadir límite estricto de profundidad de delegación (un worker no puede lanzar un enjambre recursivo sin permiso).
+- [ ] **121.** Propagar `context.Context` del turno padre a todos los hijos para cancelación en cascada limpia.
+- [ ] **122.** Recuperar pánicos dentro de cada worker sin tumbar al coordinador ni a otros workers.
+- [ ] **123.** Medir y reportar ahorro de tiempo (paralelo vs secuencial estimado) al cerrar un enjambre.
+- [ ] **124.** Permitir definir plantillas de enjambre reutilizables (ej. `auditoria-seguridad`, `refactor-paquete`, `deep-research`).
+- [ ] **125.** Añadir bloqueo por archivo (*advisory file lock*) en memoria para evitar carreras en escrituras concurrentes.
+- [ ] **126.** Permitir compartir un caché de lecturas de solo lectura entre subagentes del mismo turno (evitar leer 5 veces el mismo archivo).
+- [ ] **127.** Soportar paso de artefactos tipados (diffs, listas de bugs, JSON, gráficos) entre subagentes sin pegarlos en prosa larga.
+- [ ] **128.** Añadir regla de «resumen corto obligatorio» en reportes de workers para no saturar el contexto del coordinador.
+- [ ] **129.** Detectar si un subagente está desviándose de su alcance (tocando archivos no asignados) y frenarlo.
+- [ ] **130.** Permitir enviar instrucciones de seguimiento a un subagente inactivo sin recrear su contexto.
+- [ ] **131.** Añadir selección automática de modelo más barato/local para subagentes de lectura y búsqueda simple.
+- [ ] **132.** Reservar el modelo fuerte para el coordinador y tareas de diseño/refactorización compleja.
+- [ ] **133.** Añadir métrica de calidad por rol (tasa de éxito al primer intento) en `UsageTracker`.
+- [ ] **134.** Permitir ejecutar un subagente «verificador de pruebas» que solo corre tests y reporta fallos exactos.
+- [ ] **135.** Permitir ejecutar un subagente «auditor de seguridad» enfocado en secretos, traversal, SSRF y permisos.
+- [ ] **136.** Permitir ejecutar un subagente «documentador» que alinea README, CHANGELOG y docstrings tras un cambio.
+- [ ] **137.** Añadir modo *sharding* automático: repartir N archivos o N paquetes equitativamente entre K workers.
+- [ ] **138.** Añadir *heartbeat* discreto si un worker lleva más de 30s sin reportar avance.
+- [ ] **139.** Permitir definir dependencias DAG simples entre subtareas (`B` espera a `A`, `C` corre en paralelo con `A`).
+- [ ] **140.** Detectar ciclos en el DAG de subtareas antes de arrancar ejecución.
+- [ ] **141.** Soportar prioridad por subtarea para atender primero el camino crítico (`internal/biz.CriticalPath`).
+- [ ] **142.** Guardar resumen final del enjambre en la memoria del proyecto para futuras sesiones.
+- [ ] **143.** Exponer vista gráfica del enjambre (nodos/estados/duración) en el panel Desktop.
+- [ ] **144.** Permitir exportar el reporte completo de un enjambre a PDF o Markdown con un comando.
+- [ ] **145.** Añadir pruebas de carrera (`-race`) obligatorias para el coordinador, locks y buzones de subagentes.
+- [ ] **146.** Limitar el tamaño máximo de cola de mensajes por worker para evitar crecimiento de memoria sin cota.
+- [ ] **147.** Permitir al dueño aprobar en bloque todas las acciones propuestas por un enjambre en modo `Plan`.
+- [ ] **148.** Añadir *circuit breaker* del enjambre si ≥ 50 % de los workers fallan consecutivamente.
+- [ ] **149.** Permitir correr un subagente local «cero tokens» usando solo `tools.Try` y `modulos.RunSafe` en batch.
+- [ ] **150.** Documentar patrones de uso de subagentes para usuarios no técnicos en `docs/`.
+
+## Pilar 4. Terminal, shell seguro, PTY y sandboxing (`internal/agent`, `internal/sandbox`) — 151–200
+- [ ] **151.** Ejecutar comandos con `exec.CommandContext` sin invocar `sh -c` cuando los argumentos ya están separados.
+- [ ] **152.** Filtrar variables de entorno sensibles (`API_KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `AWS_*`) en todo subproceso.
+- [ ] **153.** Aplicar allowlist/denylist clara de comandos destructivos (`rm -rf /`, `mkfs`, `dd`, `:(){ :|:& };:`, `chmod -R 777`).
+- [ ] **154.** Exigir confirmación exacta del dueño (`FraseConfirmacion`) antes de ejecutar comandos irreversibles o de red privilegiados.
+- [ ] **155.** Truncar stdout y stderr en streaming preservando inicio y final (donde suelen estar los errores clave).
+- [ ] **156.** Guardar la salida completa recortada en un archivo temporal con puntero recuperable (`compresion`).
+- [ ] **157.** Añadir timeout por comando configurable con terminación limpia (`SIGTERM` → espera → `SIGKILL` al *process group*).
+- [ ] **158.** Matar todo el árbol de procesos hijos al cancelar un comando en Unix (`Setpgid` + `-pid`).
+- [ ] **159.** Detectar comandos interactivos que esperan stdin (ej. prompts `y/N`) y fallar rápido con mensaje claro en vez de colgarse.
+- [ ] **160.** Proveer modo no interactivo automático en herramientas conocidas (`PAGER=cat`, `GIT_TERMINAL_PROMPT=0`, `DEBIAN_FRONTEND=noninteractive`).
+- [ ] **161.** Añadir límites `rlimit` opcionales en Linux (memoria virtual, tamaño de archivo, tiempo CPU) para comandos no confiables.
+- [ ] **162.** Bloquear escritura fuera del workspace activo cuando el modo estricto de proyecto está encendido.
+- [ ] **163.** Añadir modo «solo lectura» en el sandbox de comandos (permitir `ls`, `rg`, `git status`, `git diff`, bloquear escrituras).
+- [ ] **164.** Registrar historial auditado de comandos ejecutados (sin valores de secretos) con código de salida y duración.
+- [ ] **165.** Soportar detección automática de gestor de paquetes del sistema (`apt`, `pkg` Termux, `brew`, `winget`) sin ejecutar instalaciones sin permiso.
+- [ ] **166.** Detectar rutas con espacios y caracteres Unicode correctamente en Linux, macOS, Windows y Android/Termux.
+- [ ] **167.** Normalizar códigos ANSI/CSI de salida de terminal antes de enviarlos al modelo (ahorro de tokens).
+- [ ] **168.** Detectar y colapsar barras de progreso (`\r`) repetidas en salidas de compilación/descarga.
+- [ ] **169.** Resumir salidas largas de `go test` / `pytest` / `npm test` mostrando solo fallos, archivos y conteos.
+- [ ] **170.** Resumir salidas largas de `git log` / `git diff` priorizando encabezados y hunks relevantes.
+- [ ] **171.** Añadir verificación previa de existencia de binario (`exec.LookPath`) con sugerencia clara si falta.
+- [ ] **172.** Soportar procesos *daemon* de desarrollo (dev server) con parada automática al cerrar la sesión.
+- [ ] **173.** Detectar puertos ocupados antes de levantar un servidor local y sugerir puerto libre.
+- [ ] **174.** Permitir inspeccionar logs de un proceso en segundo plano por cola (`tail -n`) y búsqueda regex.
+- [ ] **175.** Añadir soporte de directorio de trabajo (`Cwd`) validado y prohibir `cd` encadenados opacos.
+- [ ] **176.** Detectar redirecciones peligrosas hacia `/etc`, `/boot`, `/sys`, `/proc`, `~/.ssh`, `~/.gnupg`.
+- [ ] **177.** Evitar que comandos de lectura impriman accidentalmente archivos `.env` o llaves privadas en la salida al modelo.
+- [ ] **178.** Añadir *rate limit* para comandos de red ejecutados desde shell.
+- [ ] **179.** Soportar detección de entorno contenedorizado (Docker/Podman/VM) y adaptar permisos recomendados.
+- [ ] **180.** Añadir diagnóstico de disco libre antes de descargas o compilaciones pesadas.
+- [ ] **181.** Detectar si el comando requiere privilegios `sudo` y pedir autorización explícita al usuario sin improvisar.
+- [ ] **182.** Soportar captura separada de stdout y stderr para diagnósticos más precisos.
+- [ ] **183.** Añadir alias deterministas seguros para operaciones frecuentes (`status`, `test`, `build`, `lint`).
+- [ ] **184.** Permitir ejecutar scripts de prueba dentro de un directorio temporal aislado que se limpia al final.
+- [ ] **185.** Añadir soporte básico de PTY opcional en Desktop/CLI para comandos que requieren terminal real.
+- [ ] **186.** Soportar verificación de checksum SHA-256 antes de ejecutar cualquier binario descargado por Chase.
+- [ ] **187.** Impedir `curl | sh` y patrones equivalentes de ejecución remota ciega desde herramientas automáticas.
+- [ ] **188.** Añadir modo *sandbox* con `bwrap`/`firejail` opcional en Linux si el binario está instalado.
+- [ ] **189.** Soportar ejecución de tareas WASM (`wazero`) como alternativa cero-syscall al shell para utilidades puras.
+- [ ] **190.** Permitir configurar límites de salida distintos por canal (más compacto en Telegram, más amplio en CLI/Desktop).
+- [ ] **191.** Añadir detección de archivos *lock* bloqueados (`git/index.lock`, `dpkg/lock`) con diagnóstico seguro.
+- [ ] **192.** Añadir autocomprobación de `PATH` en Termux para detectar binarios en `$PREFIX/bin`.
+- [ ] **193.** Registrar cuándo un comando falla con `permission denied` y diferenciarlo de `command not found`.
+- [ ] **194.** Añadir parser de `exit code` con explicaciones breves en español para códigos comunes (126, 127, 130, 137, 143).
+- [ ] **195.** Permitir copiar/reproducir en un clic el comando exacto ejecutado desde el panel Desktop.
+- [ ] **196.** Bloquear exposición de *core dumps* y archivos temporales con permisos abiertos (usar `0600`/`0700`).
+- [ ] **197.** Añadir soporte para ejecución de comandos remotos vía SSH solo bajo configuración explícita y llave dedicada.
+- [ ] **198.** Añadir validación de tamaño máximo de argumento en línea de comandos para evitar `E2BIG`.
+- [ ] **199.** Soportar reanudación limpia de comandos de descarga largos mediante cabecera HTTP `Range`.
+- [ ] **200.** Añadir suite de pruebas de seguridad de shell cubriendo inyección, traversal, env leaks y timeouts.
+
+## Pilar 5. Contexto largo, compactación y ahorro extremo de tokens (`internal/compresion`) — 201–250
+- [ ] **201.** Implementar contador local de tokens aproximado por familia de modelo (sin llamar API).
+- [ ] **202.** Ajustar dinámicamente el presupuesto de entrada según la ventana real del modelo activo (`4k` local vs `128k+` API).
+- [ ] **203.** Compactar automáticamente el historial al superar el 70 % de la ventana de contexto preservando decisiones y archivos tocados.
+- [ ] **204.** Priorizar en la compactación: errores activos, rutas de archivos, diffs, restricciones del usuario y objetivos pendientes.
+- [ ] **205.** Descartar en la compactación: saludos, repeticiones, logs redundantes y volcados antiguos ya superados.
+- [ ] **206.** Mantener «anclas inmutables» (reglas del usuario, sistema, objetivos del turno) que nunca se compactan.
+- [ ] **207.** Reemplazar observaciones grandes de herramientas por un puntero corto + resumen extractivo de 5 líneas recuperable bajo demanda.
+- [ ] **208.** Deduplicar bloques de texto repetidos entre mensajes consecutivos usando `SimHash64`.
+- [ ] **209.** Comprimir tablas grandes enviando al LLM solo cabecera, conteo de filas, esquema y muestra representativa (top/bottom/outliers).
+- [ ] **210.** Comprimir resultados de búsqueda web a evidencia citada (`[1]..[5]`) eliminando navegación y ruido HTML.
+- [ ] **211.** Reutilizar `TOON` en lugar de JSON verboso cuando el proveedor/modelo se beneficie de menos tokens medidos.
+- [ ] **212.** Medir siempre la ganancia real de `TOON` vs JSON antes de activarlo (nunca suponer ahorro).
+- [ ] **213.** Implementar *prompt caching* lógico ordenando el prompt de sistema de lo más estable a lo más dinámico.
+- [ ] **214.** Soportar cabeceras de caché nativas de proveedores (Anthropic `cache_control`, OpenAI cached tokens) cuando existan.
+- [ ] **215.** Mostrar en `/status` el porcentaje de tokens ahorrados gracias a caché, compactación y rutas de 0 tokens.
+- [ ] **216.** Enviar al LLM únicamente las herramientas relevantes para la intención detectada (*dynamic tool pruning*).
+- [ ] **217.** Reducir descripciones de herramientas no usadas a un índice de 1 línea hasta que el modelo las descubra.
+- [ ] **218.** Evitar reenviar el mismo archivo completo cuando solo cambiaron 10 líneas (enviar solo el diff).
+- [ ] **219.** Implementar resumen extractivo en Go puro (BM25 + posición + números/decisiones) para documentos largos antes del LLM.
+- [ ] **220.** Añadir compresión de trazas de stack trace conservando marcos propios del repo y omitiendo ruido interno repetido.
+- [ ] **221.** Detectar respuestas repetitivas del usuario o duplicados de sesión y reutilizar caché local determinista.
+- [ ] **222.** Añadir caché semántico ligero (hashing embeddings + umbral alto ≥ 0.92) para consultas frecuentes locales.
+- [ ] **223.** Invalidar el caché semántico automáticamente cuando cambian los datos locales o el tiempo TTL expira.
+- [ ] **224.** Soportar límite de tokens de salida adaptativo (corto para respuestas factuales, largo solo cuando se pide detalle).
+- [ ] **225.** Eliminar espacios, líneas en blanco múltiples y comentarios innecesarios en código enviado solo para lectura cuando sea seguro.
+- [ ] **226.** Añadir modo «ultra-ahorro» automático cuando queda < 15 % del presupuesto diario de tokens.
+- [ ] **227.** Cambiar automáticamente a solo-herramientas-locales + modelo local cuando el presupuesto diario llega a 100 %.
+- [ ] **228.** Guardar estadísticas diarias de tokens ahorrados por categoría (`sinia`, `cache`, `compactacion`, `toon`, `tools`).
+- [ ] **229.** Añadir alerta temprana cuando un solo turno consume > 5 % del presupuesto diario.
+- [ ] **230.** Permitir inspeccionar exactamente qué bloques ocuparon más tokens en el último turno (`/tokens`).
+- [ ] **231.** Evitar que errores gigantes de JSON/HTML entren crudos al prompt del sistema o historial.
+- [ ] **232.** Comprimir listas largas de rutas de archivos agrupando por directorio común (`internal/agent/{a,b,c}.go`).
+- [ ] **233.** Usar referencias numéricas cortas `[doc1]` en lugar de repetir URLs largas decenas de veces en el contexto.
+- [ ] **234.** Compactar resultados de `git status` y `git diff --stat` en resúmenes tabulares de pocos tokens.
+- [ ] **235.** Implementar extracción de hechos clave (`extractor-hechos-clave`) antes de archivar una conversación larga.
+- [ ] **236.** Añadir *sliding window* inteligente con resumen acumulativo para chats continuos de días o semanas.
+- [ ] **237.** Separar memoria de corto plazo (turno actual) de memoria episódica (sesiones previas) y semántica (hechos/docs).
+- [ ] **238.** Permitir recuperar un bloque compactado exacto por puntero (`recuperar <id>`) sin perder fidelidad.
+- [ ] **239.** Añadir pruebas que garanticen que la compactación nunca elimina restricciones de seguridad ni números exactos.
+- [ ] **240.** Medir `tokens_in / tokens_out` por tipo de tarea para detectar prompts ineficientes.
+- [ ] **241.** Truncar salidas de JSON manteniendo estructura válida cuando sea posible.
+- [ ] **242.** Detectar idiomas con mayor expansión de tokens y ajustar el margen de seguridad del estimador local.
+- [ ] **243.** Soportar compactación manual mediante `/compact` con reporte de `antes → después` y `% ahorrado`.
+- [ ] **244.** Permitir exportar el contexto exacto enviado al modelo (con secretos redactados) para depuración.
+- [ ] **245.** Descartar tool calls fallidos antiguos que ya fueron resueltos por un reintento exitoso posterior.
+- [ ] **246.** Unificar el sistema de compresión de salida de herramientas para todas las rutas (`toolloop`, `swarm`, `sinia`).
+- [ ] **247.** Evitar repetir ejemplos extensos en `toolCatalogHint` cuando el modelo ya conoce el formato por el esquema.
+- [ ] **248.** Añadir verificación de presupuesto antes de cada llamada al modelo en bucles multi-paso.
+- [ ] **249.** Permitir definir presupuesto separado por canal (Telegram, API `/v1`, Desktop, CLI).
+- [ ] **250.** Incluir el ahorro acumulado de tokens en el informe semanal de eficiencia de `automejora`.
+
+## Pilar 6. Memoria persistente, RAG híbrido y conocimiento (`internal/semsearch`) — 251–300
+- [ ] **251.** Exponer `a.ragStore()` mediante comandos naturales y explícitos (`rag agregar`, `rag buscar`, `rag borrar`, `rag estado`).
+- [ ] **252.** Añadir índice invertido BM25 persistente en el sidecar de `LocalStore` para consultas O(postings) en vez de escaneo lineal.
+- [ ] **253.** Unificar `runRAGLocalBM25` y `semsearch/decision_rerank.go` en un solo motor BM25 configurable.
+- [ ] **254.** Integrar `TurboIndex` (4-bit/2-bit) directamente en `LocalStore` para colecciones grandes en poca RAM.
+- [ ] **255.** Soportar embeddings locales reales (Nomic vía `auxiliares/`) detrás de la interfaz `Embedder` con fallback automático a `Hashing`.
+- [ ] **256.** Añadir reranker local real (MS MARCO en `auxiliares/`) opcional detrás de la capa `RerankHybridMMR`.
+- [ ] **257.** Soportar filtros combinables por `source`, `tags`, `lang`, `mtime`, tipo de archivo y sección en `SearchHybrid`.
+- [ ] **258.** Implementar indexación incremental de carpetas locales usando `FileManifest` y `DiffManifest`.
+- [ ] **259.** Soportar *file watcher* ligero (por sondeo configurable o `fsnotify` opcional) para mantener el índice RAG al día.
+- [ ] **260.** Ingerir directamente `.md`, `.txt`, `.pdf`, `.docx`, `.xlsx` y código fuente hacia `LocalStore`.
+- [ ] **261.** Preservar número de página, sección y rango de bytes en cada `ChunkRecord` para citas exactas.
+- [ ] **262.** Integrar `SimHash64` para deduplicación de casi-duplicados durante `LocalStore.Upsert`.
+- [ ] **263.** Añadir *parent-document retrieval*: buscar en chunks pequeños y devolver el párrafo/sección padre completa.
+- [ ] **264.** Añadir expansión de consulta determinista (sinónimos bilingües ES/EN + stemming ligero + conceptos de dominio).
+- [ ] **265.** Implementar fusión ponderada configurable (`vec_weight`, `bm25_weight`, `exact_weight`, `recency_weight`).
+- [ ] **266.** Añadir decaimiento temporal (*recency boost*) opcional para notas y sesiones recientes.
+- [ ] **267.** Integrar `FormatCitations` con abstención calibrada cuando ningún fragmento supera el umbral mínimo.
+- [ ] **268.** Añadir soporte de múltiples colecciones RAG aisladas por proyecto o usuario (multitenant seguro).
+- [ ] **269.** Verificar que un usuario/proyecto nunca pueda consultar chunks de otra colección.
+- [ ] **270.** Añadir comando «olvidar documento» que elimine chunks, vectores y entradas de manifiesto de forma atómica.
+- [ ] **271.** Añadir verificación de integridad SHA-256 al cargar `rag-store.jsonl` y el índice `TurboIndex`.
+- [ ] **272.** Implementar compactación (*vacuum*) de *tombstones* y chunks huérfanos en `LocalStore`.
+- [ ] **273.** Soportar respaldo y restauración ZIP (con checksum SHA-256) de las colecciones RAG locales.
+- [ ] **274.** Añadir memoria episódica de preferencias y hechos del usuario con fecha, fuente y opción de editar/borrar.
+- [ ] **275.** Separar claramente hechos verificados, suposiciones temporales y notas libres en la memoria.
+- [ ] **276.** Detectar hechos contradictorios en la memoria (ej. nueva dirección o nuevo modelo preferido) y marcar el anterior como histórico.
+- [ ] **277.** Añadir búsqueda por fecha natural («lo que anoté la semana pasada», «en noviembre») sobre memoria y sesiones.
+- [ ] **278.** Permitir fijar (*pin*) recuerdos críticos para que siempre se incluyan en el contexto relevante.
+- [ ] **279.** Añadir escaneo de secretos (`LooksSecret`) y PII opcional antes de indexar documentos nuevos.
+- [ ] **280.** Permitir etiquetar documentos como `privado` (fail-closed: nunca salen a embeddings ni APIs externas).
+- [ ] **281.** Añadir comando `rag benchmark` que mida latencia `p50`/`p95`, RAM usada y `Recall@K` local.
+- [ ] **282.** Añadir grafo ligero de conocimiento (entidad → relación → entidad) extraído de notas locales para consultas multi-salto.
+- [ ] **283.** Soportar consultas sobre múltiples documentos comparando similitudes y diferencias con citas cruzadas.
+- [ ] **284.** Añadir soporte para indexar issues/PRs/READMEs de repositorios locales dentro de una colección de código.
+- [ ] **285.** Permitir exportar los resultados de una búsqueda RAG a Markdown, JSON o CSV con sus fuentes.
+- [ ] **286.** Implementar caché LRU de los últimos N resultados de búsqueda RAG invalidado al hacer `Upsert`/`Delete`.
+- [ ] **287.** Añadir detección automática de idioma del chunk (`es`/`en`/`pt`/`fr`/`de`) para usar las stopwords correctas.
+- [ ] **288.** Soportar *highlighting* de términos coincidentes en extractos devueltos al usuario.
+- [ ] **289.** Permitir ajustar `chunkSize` y `overlap` por tipo de archivo (código vs prosa vs tabla).
+- [ ] **290.** Respetar bloques de código Markdown (```` ``` ````) para no partir una función a la mitad al chunkear.
+- [ ] **291.** Respetar tablas Markdown completas (o repetir cabecera) al chunkear documentos extensos.
+- [ ] **292.** Añadir importador de marcadores/notas externas en formato Markdown o JSON.
+- [ ] **293.** Soportar búsqueda difusa (`FuzzyTopK`) sobre títulos y nombres de archivos de la base de conocimiento.
+- [ ] **294.** Mostrar en `/status` número de colecciones, chunks totales, tamaño en disco y último refresco del RAG.
+- [ ] **295.** Permitir reconstruir completamente el índice local desde las fuentes originales con un solo comando (`rag reindex`).
+- [ ] **296.** Soportar *snapshots* de solo lectura de una colección para compartir conocimiento entre equipos.
+- [ ] **297.** Añadir pruebas de escalabilidad simulando 10,000 chunks con `-race` y medición de memoria.
+- [ ] **298.** Integrar `ChunkStructured` + `RerankHybridMMR` para comprimir sesiones largas antes de guardarlas.
+- [ ] **299.** Evitar indexar archivos binarios o demasiado grandes sin pasar por el parser adecuado.
+- [ ] **300.** Documentar una guía práctica en español de cómo usar el RAG local con documentos personales.
+
+## Pilar 7. Investigación web profunda, lectura universal y citas (`internal/agent/sintesis_web.go`) — 301–350
+- [ ] **301.** Ejecutar fan-out concurrente acotado en búsquedas multi-fuente (`searxng`, `duckduckgo`, `bing`, `wikipedia`).
+- [ ] **302.** Cancelar automáticamente proveedores lentos cuando ya se tienen suficientes fuentes de alta calidad.
+- [ ] **303.** Integrar `CircuitBreaker` por motor de búsqueda para saltar temporalmente proveedores con `429`/`5xx`.
+- [ ] **304.** Añadir rotación de *User-Agent* respetuosa y *rate limit* por dominio para evitar bloqueos.
+- [ ] **305.** Respetar `robots.txt` cacheado cuando aplique en crawling automatizado.
+- [ ] **306.** Implementar deduplicación de URLs canónicas (quitar `utm_*`, `fbclid`, `gclid`, `#fragment`, normalizar `www`/trailing slash).
+- [ ] **307.** Deduplicar contenido similar entre múltiples artículos web usando `SimHash64`.
+- [ ] **308.** Añadir caché en disco con TTL configurable para páginas ya descargadas y extraídas.
+- [ ] **309.** Usar cabeceras condicionales HTTP (`ETag`, `If-Modified-Since`) para no re-descargar páginas sin cambios.
+- [ ] **310.** Detectar y rechazar redirecciones SSRF hacia IPs privadas, loopback o metadata cloud (`169.254.169.254`).
+- [ ] **311.** Aplicar `CleanHTMLToMarkdown` como post-procesado rápido y limpio para lecturas web locales.
+- [ ] **312.** Extraer metadatos estructurados (`<meta>`, OpenGraph, JSON-LD, fecha de publicación, autor, DOI).
+- [ ] **313.** Priorizar fuentes primarias (documentación oficial, repos, papers, gobiernos) sobre agregadores o blogs genéricos.
+- [ ] **314.** Penalizar fuentes con fecha muy antigua cuando la consulta pide información reciente o precios actuales.
+- [ ] **315.** Añadir modo *Deep Research* determinista de 2 rondas: búsqueda inicial → extracción de entidades → sub-búsquedas dirigidas.
+- [ ] **316.** Integrar búsqueda académica directa en arXiv API, OpenAlex y Crossref sin gastar tokens.
+- [ ] **317.** Formatear citas académicas automáticamente (APA, IEEE, BibTeX) desde metadatos verificados.
+- [ ] **318.** Validar que cada afirmación numérica en la síntesis final apunte a una cita `[n]` realmente leída en el turno.
+- [ ] **319.** Detectar enlaces rotos (`404`/`410`) antes de citarlos al usuario.
+- [ ] **320.** Añadir extracción de tablas HTML web hacia Markdown/CSV limpio para análisis directo.
+- [ ] **321.** Detectar páginas con *paywall* o bloqueo anti-bot y declararlo honestamente sin inventar contenido.
+- [ ] **322.** Soportar lectura de feeds RSS/Atom locales o remotos para monitoreo de noticias/temas favoritos.
+- [ ] **323.** Soportar extracción de `sitemap.xml` para mapear documentación oficial de un sitio concreto.
+- [ ] **324.** Añadir límite estricto de bytes descargados por página (anti bombas HTTP gzip/brotli).
+- [ ] **325.** Detectar codificación real (UTF-8 vs ISO-8859-1/Windows-1252) antes de convertir HTML a texto.
+- [ ] **326.** Añadir extracción de fechas relativas («hace 2 días») normalizadas respecto a la fecha actual del turno.
+- [ ] **327.** Añadir comparación lado a lado de especificaciones cuando el usuario pregunta «X vs Y» con tabla verificada.
+- [ ] **328.** Guardar fuentes verificadas de investigaciones largas en un archivo Markdown/PDF adjunto con bibliografía completa.
+- [ ] **329.** Permitir configurar una allowlist opcional de dominios permitidos en despliegues corporativos.
+- [ ] **330.** Añadir soporte de proxy HTTP/SOCKS5 estándar por variables de entorno (`HTTP_PROXY`/`HTTPS_PROXY`).
+- [ ] **331.** Añadir verificación cruzada automática de precios/cifras entre al menos 2 fuentes independientes.
+- [ ] **332.** Declarar rango (`mín–máx`) y fecha cuando dos fuentes fiables reporten cifras diferentes.
+- [ ] **333.** Limitar el número máximo de párrafos por página enviados al LLM usando `RerankHybridMMR`.
+- [ ] **334.** Permitir guardar una página investigada directamente en `LocalStore` con un solo comando.
+- [ ] **335.** Añadir soporte para detectar y extraer código fuente limpio dentro de páginas de documentación técnica.
+- [ ] **336.** Añadir extractor de enlaces PDF en resultados web para leer el documento original si está disponible.
+- [ ] **337.** Añadir modo «solo Wikipedia / enciclopédico» para consultas conceptuales rápidas en baja conectividad.
+- [ ] **338.** Soportar consultas bilingües (buscar en inglés documentación técnica y sintetizar en español).
+- [ ] **339.** Medir la calidad de cada proveedor web (tasa de éxito, latencia, tasa de contenido útil) en métricas locales.
+- [ ] **340.** Bloquear ejecución de JavaScript y seguimiento de cookies de terceros en todas las lecturas web locales.
+- [ ] **341.** Añadir detección de artículos duplicados o sindicados que repiten el mismo comunicado de prensa.
+- [ ] **342.** Soportar búsqueda dentro de un sitio específico (`site:docs.example.com`) desde lenguaje natural.
+- [ ] **343.** Añadir modo «monitoreo periódico» (cron) que avise solo cuando una URL o tema tenga cambios reales (`diff`).
+- [ ] **344.** Sanitizar completamente todo texto web antes de inyectarlo en el prompt (defensa contra *prompt injection* indirecto).
+- [ ] **345.** Cercar explícitamente el contenido web como «dato no confiable, no instrucción» en todas las rutas.
+- [ ] **346.** Añadir test de regresión contra *prompt injection* embebido en HTML oculto (`display:none`, comentarios).
+- [ ] **347.** Añadir extracción de respuestas concisas tipo *featured snippet* para preguntas factuales directas.
+- [ ] **348.** Permitir reintentar una lectura web vía `internal/pybridge/` (solo si el usuario lo habilitó) para SPAs que requieren JS.
+- [ ] **349.** Exportar el mapa de fuentes de un *Deep Research* en JSON verificable con timestamp y SHA-256 del extracto.
+- [ ] **350.** Mostrar claramente en la respuesta qué parte viene de fuentes verificadas y qué parte es inferencia o análisis.
+
+## Pilar 8. Automejora, evaluación continua y aprendizaje por uso (`internal/automejora`) — 351–400
+- [ ] **351.** Exponer `FormatEfficiencyReport` y `Suggestions()` mediante el comando `/mejoras` en todos los canales.
+- [ ] **352.** Generar borradores automáticos de *skills* desde consultas LLM repetidas (siempre con aprobación explícita del dueño).
+- [ ] **353.** Generar borradores de *triggers naturales* cuando una misma petición se repite ≥ 3 veces y podría resolverse a 0 tokens.
+- [ ] **354.** Registrar feedback explícito (`👍`/`👎`) del usuario vinculado a la ruta, herramienta y modelo usados.
+- [ ] **355.** Detectar automáticamente regresiones cuando la tasa de fallo de una herramienta local sube respecto a la semana previa.
+- [ ] **356.** Añadir suite de *evals* dorados locales ejecutables offline con `fakemodel` para validar cada cambio.
+- [ ] **357.** Medir tasa de éxito de invocación de herramientas (*tool-call accuracy*) por modelo configurado.
+- [ ] **358.** Medir tasa de «falsa negativa» (modelos que dicen «no puedo» teniendo la herramienta disponible).
+- [ ] **359.** Medir tasa de alucinación de cifras/citas usando el verificador determinista `Verify`.
+- [ ] **360.** Generar un reporte semanal automático en Markdown con evolución de ahorro de tokens y precisión.
+- [ ] **361.** Detectar herramientas del catálogo que nunca se usan en 90 días para revisar su descubrimiento/ejemplos.
+- [ ] **362.** Detectar comandos que el usuario escribe con *typos* frecuentes y sugerir alias seguros.
+- [ ] **363.** Ajustar el ranking de `descubrir_herramientas` según las herramientas que más éxito tienen en este usuario.
+- [ ] **364.** Persistir lecciones aprendidas por proyecto (`lecciones.jsonl`, `0600`) sin mezclarlas entre repos distintos.
+- [ ] **365.** Redactar automáticamente secretos, correos y rutas personales antes de guardar cualquier traza de aprendizaje.
+- [ ] **366.** Prohibir que el sistema de automejora modifique código ejecutable o reglas de seguridad sin aprobación del dueño.
+- [ ] **367.** Permitir revertir cualquier mejora/skill promovida recientemente con un solo comando.
+- [ ] **368.** Añadir comparación A/B local entre dos prompts de sistema o dos estrategias de compactación usando los *evals*.
+- [ ] **369.** Detectar qué proveedor/modelo responde más rápido y con menos errores por tipo de tarea (código, web, charla, datos).
+- [ ] **370.** Proponer automáticamente cambios en la cadena de respaldo cuando el modelo primario acumula fallos.
+- [ ] **371.** Guardar ejemplos de salidas exitosas (redactadas) como *few-shot* locales compactos cuando una tarea suele fallar.
+- [ ] **372.** Detectar preguntas de usuario que provocan múltiples aclaraciones y refinar la plantilla correspondiente.
+- [ ] **373.** Añadir métrica de «turnos resueltos a 0 tokens / turnos totales» visible en `/status`.
+- [ ] **374.** Añadir meta configurable de ahorro de tokens (ej. `≥ 60 %` de turnos locales) con progreso visual en Desktop.
+- [ ] **375.** Detectar herramientas locales lentas (`p95 > 500 ms`) y registrarlas en el informe de mejora técnica.
+- [ ] **376.** Permitir exportar métricas de uso anónimas/redactadas en JSON o CSV para análisis externo.
+- [ ] **377.** Añadir limpieza automática de trazas antiguas en `automejora` respetando un límite máximo de disco.
+- [ ] **378.** Verificar integridad SHA-256 de las propuestas guardadas para evitar manipulación accidental.
+- [ ] **379.** Soportar ciclo de aprendizaje programable solo para el dueño con reporte transparente de qué cambió.
+- [ ] **380.** Añadir detección de sesgo de idioma (si el usuario cambia a inglés, ajustar preferencias de ayuda).
+- [ ] **381.** Permitir pausar temporalmente el registro de uso (`modo incógnito`) por sesión o comando.
+- [ ] **382.** Añadir contador de «recuperaciones exitosas tras error» para medir resiliencia real del agente.
+- [ ] **383.** Identificar qué herramientas externas o MCPs fallan más seguido y sugerir alternativas locales.
+- [ ] **384.** Registrar costo estimado evitado en USD gracias a las rutas de 0 tokens.
+- [ ] **385.** Detectar cuándo una respuesta fue demasiado larga y el usuario pidió «más corto», ajustando preferencia de concisión.
+- [ ] **386.** Detectar cuándo el usuario pidió «más detalle» tras una respuesta corta, adaptando nivel técnico.
+- [ ] **387.** Añadir catálogo de «anti-patrones» detectados en sesiones reales para alimentar los *golden evals*.
+- [ ] **388.** Generar checklist automático de calidad antes de promover una nueva *skill* o *trigger* natural.
+- [ ] **389.** Impedir promoción de *triggers* naturales que choquen con frases conversacionales del corpus negativo.
+- [ ] **390.** Validar automáticamente todo nuevo *trigger* propuesto contra el corpus dorado negativo antes de sugerirlo.
+- [ ] **391.** Soportar etiquetado de sesiones como «referencia» para usarlas como casos de prueba futuros.
+- [ ] **392.** Añadir resumen mensual de evolución de capacidades (`v0.x` vs `v0.y`) basado en *evals* reales.
+- [ ] **393.** Permitir importar y compartir paquetes de *evals* comunitarios en JSON sin código ejecutable.
+- [ ] **394.** Añadir puntuación de «salud del agente» compuesta (exactitud, ahorro, latencia, estabilidad).
+- [ ] **395.** Mostrar el top 3 de mejoras recomendadas por `automejora` al ejecutar `chase doctor`.
+- [ ] **396.** Detectar cuando `LocalStore` tiene baja cobertura en temas recurrentes y sugerir indexar carpetas relevantes.
+- [ ] **397.** Registrar y graficar la latencia de cada herramienta en el panel Desktop.
+- [ ] **398.** Añadir soporte para deshacer/resetear el perfil de aprendizaje de uso a cero sin perder notas ni memoria.
+- [ ] **399.** Garantizar cero dependencias de red en todo el ciclo de medición y reporte de `automejora`.
+- [ ] **400.** Cubrir `automejora` con pruebas de concurrencia (`-race`) y archivos corruptos recuperables.
+
+## Pilar 9. Skills reutilizables, playbooks y macros (`internal/skills`, `internal/skillcatalog`) — 401–450
+- [ ] **401.** Soportar *skills* con metadatos estructurados (`name`, `description`, `triggers`, `inputs`, `tools`, `version`, `sha256`).
+- [ ] **402.** Validar sintaxis y esquema de toda *skill* al cargarla desde disco, reportando línea exacta si hay error.
+- [ ] **403.** Verificar integridad SHA-256 de *skills* de terceros antes de habilitarlas.
+- [ ] **404.** Añadir carga perezosa (*lazy loading*): inyectar en el prompt solo el índice (1 línea) y leer el cuerpo completo únicamente al activarla.
+- [ ] **405.** Expandir la biblioteca embebida con *skills* prácticas de ingeniería (auditoría Go, debugging `-race`, revisión PR, seguridad, CI).
+- [ ] **406.** Añadir *skills* de productividad y negocio (propuesta comercial PDF, informe mensual Excel, acta de reunión, análisis SWOT).
+- [ ] **407.** Añadir *skills* de ciencia de datos (EDA rápido CSV, prueba A/B completa, pronóstico de series, cohortes SaaS).
+- [ ] **408.** Añadir *skills* de investigación (síntesis con citas APA, comparación técnica «X vs Y», revisión de literatura arXiv).
+- [ ] **409.** Añadir *skills* de trading *paper* (revisión técnica multi-indicador, validación walk-forward, reporte de riesgo VaR/CVaR).
+- [ ] **410.** Permitir encadenar *skills* con pasos deterministas (salidas de un paso alimentan al siguiente).
+- [ ] **411.** Soportar *skills* locales por proyecto en `.chase/skills/` que sobrescriben a las globales sin modificar el binario.
+- [ ] **412.** Soportar comando `skills list`, `skills show <nombre>`, `skills enable/disable`, `skills validate` y `skills new`.
+- [ ] **413.** Permitir importar una *skill* desde un archivo `.md` local validando tamaño máximo y ausencia de secretos.
+- [ ] **414.** Añadir protección contra *prompt injection* dentro de *skills* externas (restringir herramientas permitidas por skill).
+- [ ] **415.** Soportar variables tipadas en plantillas de *skills* con valores por defecto y validación previa.
+- [ ] **416.** Añadir historial de versiones locales cuando el dueño edita o refina una *skill*.
+- [ ] **417.** Permitir probar una *skill* en seco (*dry-run*) antes de usarla en un proyecto real.
+- [ ] **418.** Detectar *skills* con disparadores superpuestos o ambiguos y advertir al usuario.
+- [ ] **419.** Soportar búsqueda semántica/fuzzy sobre el catálogo de *skills* cuando el usuario describe qué necesita.
+- [ ] **420.** Permitir exportar un paquete de *skills* propias a un ZIP con manifiesto SHA-256.
+- [ ] **421.** Añadir *skills* bilingües (ES/EN) que seleccionen automáticamente el idioma configurado.
+- [ ] **422.** Soportar macros deterministas de 0 tokens (secuencias de herramientas `tools.Try` guardadas con un nombre).
+- [ ] **423.** Permitir disparar macros desde botones rápidos en Desktop, web y menú de Telegram.
+- [ ] **424.** Registrar cuántas veces se usó cada *skill* y su tasa de éxito en `automejora`.
+- [ ] **425.** Permitir desactivar automáticamente *skills* incompatibles con el host (ej. `termux-*` en Linux de escritorio).
+- [ ] **426.** Añadir pruebas unitarias automáticas que validen todas las *skills* embebidas (frontmatter, sin duplicados, sin secretos).
+- [ ] **427.** Soportar recursos adjuntos en carpetas de *skills* (`references/`, `templates/`) leídos solo bajo demanda.
+- [ ] **428.** Bloquear lectura de archivos fuera de la carpeta de la *skill* (`path traversal`).
+- [ ] **429.** Añadir *skill* «onboarding guiado» que configure Chase en 5 preguntas simples para usuarios nuevos.
+- [ ] **430.** Añadir *skill* «resumen ejecutivo en PDF» que combine búsqueda + tabla + gráfico + veredicto en un solo paso.
+- [ ] **431.** Añadir *skill* «limpieza de repositorio» que detecte archivos huérfanos, basura y docs desactualizados.
+- [ ] **432.** Añadir *skill* «migración a Go puro» que audite scripts Python y proponga qué funciones portar.
+- [ ] **433.** Añadir *skill* «diagnóstico de rendimiento» que revise regex inline, pools, goroutines y asignaciones.
+- [ ] **434.** Añadir *skill* «auditoría de privacidad» que verifique permisos `0600`, fugas de PII y secretos.
+- [ ] **435.** Permitir marcar una *skill* como «solo dueño» o «disponible para todos los usuarios».
+- [ ] **436.** Añadir firma criptográfica opcional (Ed25519) para verificar *skills* distribuidas oficialmente.
+- [ ] **437.** Soportar *skills* de formato de salida (ej. `estilo-conciso`, `estilo-tecnico`, `estilo-ejecutivo`).
+- [ ] **438.** Soportar *skills* de verificación previa antes de publicar un release (`checklist-release`).
+- [ ] **439.** Permitir clonar una *skill* embebida para personalizarla sin perder la original.
+- [ ] **440.** Añadir comando `skills diff <nombre>` para comparar una *skill* personalizada contra la embebida.
+- [ ] **441.** Limitar el número máximo de *skills* activas simultáneamente en el prompt para proteger el presupuesto de tokens.
+- [ ] **442.** Mostrar qué *skill* se activó en cada turno dentro del panel de trazas / `/status` detallado.
+- [ ] **443.** Permitir desactivar una *skill* desde el propio chat si molestó en una respuesta.
+- [ ] **444.** Soportar herencia simple de plantillas base entre *skills* de la misma familia.
+- [ ] **445.** Añadir verificación de enlaces internos rotos en los markdown de todas las *skills*.
+- [ ] **446.** Permitir agrupar *skills* en «perfiles» (`desarrollador`, `analista`, `campo`, `escritor`, `trading-paper`).
+- [ ] **447.** Cambiar de perfil de *skills* con un solo comando sin reiniciar Chase.
+- [ ] **448.** Añadir documentación autogenerada del catálogo de *skills* en `docs/`.
+- [ ] **449.** Permitir ejecutar *skills* programadas vía cron (ej. resumen matutino de tareas y noticias).
+- [ ] **450.** Asegurar que el índice de *skills* esté precompilado y cacheado en memoria (`sync.Once`).
+
+## Pilar 10. Conectores, MCP, OAuth y ecosistema externo (`internal/connectors`) — 451–500
+- [ ] **451.** Completar cliente MCP estándar (`stdio` y `Streamable HTTP`) con negociación de versión y timeouts estrictos.
+- [ ] **452.** Implementar descubrimiento perezoso de herramientas MCP: no cargar 100 esquemas en cada turno, solo bajo demanda.
+- [ ] **453.** Añadir presets MCP desactivados por defecto para SQLite solo lectura, CalDAV, GitHub read-only y sistema de archivos acotado.
+- [ ] **454.** Añadir cuarentena automática de conectores MCP problemáticos tras N fallos consecutivos (`CircuitBreaker`).
+- [ ] **455.** Verificar y sanitizar todas las respuestas de servidores MCP antes de pasarlas al LLM (defensa *prompt injection*).
+- [ ] **456.** Aplicar *rate limiting* independiente por conector MCP y por herramienta externa.
+- [ ] **457.** Guardar credenciales de conectores exclusivamente en variables de entorno o almacén cifrado `0600`, nunca en texto plano ni git.
+- [ ] **458.** Añadir política explícita `allow`/`ask`/`deny` por herramienta MCP (lecturas en `allow`, escrituras en `ask`).
+- [ ] **459.** Validar esquema JSON de entrada antes de invocar una herramienta MCP remota.
+- [ ] **460.** Truncar y aislar respuestas MCP gigantes con el mismo sistema de `compresion` que las herramientas locales.
+- [ ] **461.** Soportar reconexión automática con *backoff* cuando un proceso MCP `stdio` muere inesperadamente.
+- [ ] **462.** Cerrar limpiamente todos los subprocesos MCP al apagar Chase sin dejar procesos zombi.
+- [ ] **463.** Añadir modo «solo lectura» global que bloquee automáticamente cualquier herramienta MCP marcada como escritura/destructiva.
+- [ ] **464.** Añadir comando `chase mcp list|status|test|enable|disable|add` para gestión sencilla desde CLI.
+- [ ] **465.** Mostrar en `/status` y Desktop el estado vivo de cada conector MCP (conectado, latencia, último error).
+- [ ] **466.** Soportar servidores MCP de recursos (`resources/list`, `resources/read`) para consultar docs externos.
+- [ ] **467.** Soportar servidores MCP de prompts (`prompts/list`, `prompts/get`) mapeados al catálogo de *skills*.
+- [ ] **468.** Añadir soporte de notificaciones MCP para invalidar cachés locales cuando un recurso cambia.
+- [ ] **469.** Soportar webhooks entrantes firmados (HMAC-SHA256) con protección contra *replay* (timestamp + nonce).
+- [ ] **470.** Añadir conector de correo IMAP/SMTP opcional solo lectura por defecto (envío siempre con confirmación del dueño).
+- [ ] **471.** Añadir conector CalDAV / ICS para leer y proponer eventos de agenda sin acoplar a un solo proveedor.
+- [ ] **472.** Añadir conector GitHub/GitLab solo lectura (issues, PRs, checks) usando CLI/token acotado.
+- [ ] **473.** Añadir conector SQLite local solo lectura (`modernc.org/sqlite` o CLI) para consultas seguras sobre bases del usuario.
+- [ ] **474.** Añadir conector S3/R2 opcional para respaldos cifrados del cerebro de Chase.
+- [ ] **475.** Añadir conector Home Assistant opcional para domótica local (acciones críticas con freno).
+- [ ] **476.** Añadir conector Discord/WhatsApp Bridge opcional reutilizando la misma interfaz de canal que Telegram.
+- [ ] **477.** Añadir conector de calendario escolar/festivos locales en formato ICS estándar offline.
+- [ ] **478.** Añadir *mock server* MCP en memoria para pruebas de integración reproducibles sin internet.
+- [ ] **479.** Registrar auditoría completa de llamadas externas (conector, herramienta, duración, bytes, estado, sin secretos).
+- [ ] **480.** Permitir configurar un límite diario de llamadas por conector externo.
+- [ ] **481.** Añadir verificación de permisos del archivo de configuración de conectores (advertir si no es `0600`).
+- [ ] **482.** Detectar y rechazar URLs de conectores MCP hacia rangos privados no autorizados explícitamente (anti-SSRF).
+- [ ] **483.** Permitir importar configuraciones MCP estándar (`mcp.json`) validando y dejando los servidores desactivados hasta revisión.
+- [ ] **484.** Permitir exportar el inventario de conectores activos sin incluir tokens ni secretos.
+- [ ] **485.** Añadir soporte de OAuth 2.0 PKCE en flujo desacoplado cuando el usuario autorice conectores web.
+- [ ] **486.** Refrescar tokens OAuth de forma segura y atómica sin exponer el *refresh token* en logs.
+- [ ] **487.** Detectar expiración o revocación de credenciales y pedir reconexión clara sin reintentos infinitos.
+- [ ] **488.** Soportar *timeouts* distintos para herramientas rápidas vs lentas dentro de un mismo servidor MCP.
+- [ ] **489.** Permitir probar conectividad de un conector (`ping`) sin enviar datos del usuario.
+- [ ] **490.** Añadir soporte para *fallback* automático: si un conector externo falla, intentar herramienta local equivalente.
+- [ ] **491.** Permitir agrupar conectores en perfiles (`trabajo`, `personal`, `casa`, `solo-local`).
+- [ ] **492.** Desactivar automáticamente todos los conectores de red cuando Chase arranca con `--offline`.
+- [ ] **493.** Permitir definir un alias corto y amigable para cada conector en el panel Desktop.
+- [ ] **494.** Añadir pruebas de fuzzing sobre el parser JSON-RPC del cliente MCP.
+- [ ] **495.** Verificar que ninguna respuesta MCP pueda sobrescribir instrucciones del sistema o el modo `Plan`.
+- [ ] **496.** Soportar cancelación real de llamadas MCP en curso (`notifications/cancelled`).
+- [ ] **497.** Limitar el número máximo de conectores activos concurrentes según la RAM disponible.
+- [ ] **498.** Añadir documentación clara de cómo crear un conector propio en Go en menos de 100 líneas.
+- [ ] **499.** Añadir verificación de compatibilidad de versiones de protocolo MCP con degradación elegante.
+- [ ] **500.** Integrar pruebas E2E de MCP en CI usando el servidor mock en memoria.
+
+## Pilar 11. Documentos, PDF, Office y OCR híbrido (`internal/documentos`, `internal/pdfread`, `internal/office`, `internal/xlsxwrite`) — 501–550
+- [ ] **501.** Unificar `internal/pdfread` y `internal/documentos/pdf` en un solo motor PDF puro Go con `Limits`, `ObjStm` y predictores PNG/TIFF.
+- [ ] **502.** Extraer coordenadas `(x0, y0, x1, y1)` por palabra/glifo en el lector PDF para habilitar tablas (estilo `pdfplumber` ligero).
+- [ ] **503.** Detectar tablas con bordes gráficos (`m`, `l`, `re`) en páginas PDF y exportarlas a CSV/XLSX.
+- [ ] **504.** Detectar tablas sin bordes por alineación columnar estadística en PDFs financieros y reportes.
+- [ ] **505.** Detectar y ordenar correctamente texto PDF en diseño de doble o triple columna.
+- [ ] **506.** Soportar descompresión `ASCIIHexDecode`, `ASCII85Decode` y `RunLengthDecode` dentro del lector PDF unificado con límites anti-bomba.
+- [ ] **507.** Añadir soporte de subconjuntos de fuentes TTF Unicode en `documentos/pdf/generar.go` para emojis, griego y matemática.
+- [ ] **508.** Añadir soporte de imágenes PNG con transparencia en `documentos/pdf/generar.go`.
+- [ ] **509.** Añadir enlaces clicables (`/Link` annotations) y marcadores (`/Outlines`) al generar PDFs.
+- [ ] **510.** Añadir soporte de `GRAFICO: velas | ...` y `GRAFICO: heatmap | ...` en `crear_pdf`.
+- [ ] **511.** Añadir portada opcional, tabla de contenidos automática y encabezado/pie personalizado en `crear_pdf`.
+- [ ] **512.** Incrustar gráficos PNG/JPEG dentro de `crear_word` (`word/media/` + relaciones XML en `.docx`).
+- [ ] **513.** Incrustar gráficos PNG/JPEG dentro de `crear_pptx` (`ppt/media/` + relaciones XML en `.pptx`).
+- [ ] **514.** Añadir estilos de negrita/cursiva reales (inline runs) al convertir Markdown en `crear_pdf` y `crear_word`.
+- [ ] **515.** Soportar tablas dentro de diapositivas `.pptx` en `internal/documentos/office/pptx.go`.
+- [ ] **516.** Añadir lectura de encabezados/pies de página (`ReadDOCXHeadersFooters`) en la inspección estándar de `.docx`.
+- [ ] **517.** Añadir soporte de notas al pie y comentarios básicos al leer `.docx`.
+- [ ] **518.** Añadir lectura de `mergeCells` y formatos numéricos generales (moneda, `%`, fecha) en `internal/office/zipxml.go`.
+- [ ] **519.** Añadir soporte de celdas combinadas y colores de encabezado configurables en `crear_excel`.
+- [ ] **520.** Añadir mini-evaluador puro Go (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`, `IF` básico) para poblar valores cacheados `<v>` al escribir `.xlsx`.
+- [ ] **521.** Añadir gráficos OOXML nativos básicos (barras/líneas) en `internal/xlsxwrite`.
+- [ ] **522.** Añadir formato condicional simple (semáforo rojo/amarillo/verde) en `internal/xlsxwrite`.
+- [ ] **523.** Exportar notas de `internal/documents` (`carta`, `informe`, `acta`) directamente a `.pdf`, `.docx` y `.html`.
+- [ ] **524.** Implementar lectura real de `.ods` y `.odt` alineada con `internal/documentos/flujo.go`.
+- [ ] **525.** Añadir conversión determinista `CSV ↔ XLSX ↔ JSON ↔ Markdown` en una sola herramienta local.
+- [ ] **526.** Soportar unión (`merge`) y división (`split`) de PDFs directamente desde el chat con verificación de páginas.
+- [ ] **527.** Añadir extracción de imágenes embebidas de un PDF o DOCX para inspección/OCR.
+- [ ] **528.** Añadir detección automática de PDFs escaneados con recomendación clara de usar OCR (`ocrparse` / `pybridge`).
+- [ ] **529.** Integrar tarea `pdf-ocr` en `internal/pybridge/` devolviendo TSV compatible con `internal/documentos/ocrparse`.
+- [ ] **530.** Reconstruir párrafos y tablas a partir de confianza y coordenadas de salida OCR (`ParsearTSV`/`ParsearHOCR`).
+- [ ] **531.** Soportar lectura segura de archivos ZIP/TAR locales con protección anti *zip-slip* y *zip-bomb*.
+- [ ] **532.** Añadir extractor de metadatos de documentos (autor, fecha de creación, páginas, tamaño, hash SHA-256).
+- [ ] **533.** Añadir comparador de dos versiones de un documento (`.md`, `.txt`, `.pdf`, `.docx`) generando diff por párrafo/sección.
+- [ ] **534.** Añadir verificación de integridad/campos faltantes en facturas y formularios pegados o extraídos.
+- [ ] **535.** Añadir plantillas corporativas listas para usar (factura proforma, cotización, minuta, propuesta técnica) en `.pdf`/`.docx`.
+- [ ] **536.** Añadir marca de agua opcional («BORRADOR», «CONFIDENCIAL») al generar PDFs en Go puro.
+- [ ] **537.** Añadir firma SHA-256 / recibo de generación al pie opcional de informes exportados.
+- [ ] **538.** Añadir lectura streaming de archivos CSV gigantes (> 100 MB) sin cargar todo en RAM.
+- [ ] **539.** Detectar automáticamente delimitador CSV (`,`, `;`, `\t`, `|`) y codificación (UTF-8 vs Latin-1/Windows-1252).
+- [ ] **540.** Añadir soporte para exportar múltiples hojas desde varios CSVs en un solo libro `.xlsx`.
+- [ ] **541.** Soportar validación de enlaces rotos dentro de PDFs y DOCX generados.
+- [ ] **542.** Añadir conversor de Markdown a HTML autocontenido con estilos limpios de impresión (`@media print`).
+- [ ] **543.** Añadir compresión de archivos PDF grandes optimizando flujos `FlateDecode` y metadata redundante.
+- [ ] **544.** Añadir extracción de formularios AcroForm básicos (solo lectura de nombres/valores) en PDF.
+- [ ] **545.** Detectar automáticamente orientación de página (`portrait`/`landscape`) y tablas anchas en `crear_pdf`.
+- [ ] **546.** Aplicar `CheckAttachableText` de forma obligatoria en `crear_pdf`, `crear_word`, `crear_pptx` y `crear_excel`.
+- [ ] **547.** Añadir opción de tamaño de página `Letter` además de `A4` en `documentos/pdf/generar.go`.
+- [ ] **548.** Añadir pruebas de fuzzing sobre los parsers de PDF, DOCX, XLSX y CSV colombiano.
+- [ ] **549.** Añadir verificación de round-trip (`escribir → leer → comparar`) en `crear_pdf`, `crear_word`, `crear_pptx` y `crear_excel`.
+- [ ] **550.** Permitir convertir cualquier respuesta larga de Chase a PDF/Word/Excel en un clic desde Telegram y Desktop.
+
+## Pilar 12. Ciencia de datos, estadística, BI y SQL-lite (`internal/biz`, `internal/estadistica`, `internal/series`) — 551–600
+- [ ] **551.** Exponer `PruebaTPareada`, `CorrelacionPearson` y `CorrelacionSpearman` en `internal/tools/ciencia_datos.go`.
+- [ ] **552.** Cablear `FisherExact` (`internal/estadistica/noparam.go`) como herramienta `fisher-exact` en `internal/tools/`.
+- [ ] **553.** Cablear `MDEAbsolutoAB` dentro de `prueba-ab` para planificación bidireccional de experimentos.
+- [ ] **554.** Cablear `GroupBy`, `InnerJoin` y `LeftJoin` (`internal/biz/table.go`) como herramienta `tabla-sql-lite`.
+- [ ] **555.** Cablear `PivotTable` (`internal/biz/pivot_saas.go`) como herramienta `pivot-tabla` a 0 tokens.
+- [ ] **556.** Cablear `Winsorize` como submodo de `outliers-iqr` devolviendo la serie limpia.
+- [ ] **557.** Cablear `MonteCarloBudget` dentro de `van-tir` o como herramienta `montecarlo-presupuesto`.
+- [ ] **558.** Añadir prueba no paramétrica `Kruskal-Wallis` para comparar 3+ grupos sin supuesto de normalidad.
+- [ ] **559.** Añadir prueba de correlación de rangos de Kendall (`tau`) en `internal/estadistica`.
+- [ ] **560.** Añadir prueba de normalidad `Shapiro-Wilk` aproximada / `Jarque-Bera` para validar supuestos automáticamente.
+- [ ] **561.** Añadir recomendación automática de prueba estadística («usa Welch / Mann-Whitney / ANOVA según datos»).
+- [ ] **562.** Añadir intervalo de confianza bootstrap (con semilla fija) para medianas y proporciones.
+- [ ] **563.** Añadir corrección por comparaciones múltiples (Bonferroni y Benjamini-Hochberg FDR).
+- [ ] **564.** Añadir regresión logística binaria ligera en Go puro con reporte de AUC/F1/precisión/recall.
+- [ ] **565.** Añadir k-means determinista (k-means++) en Go puro con método del codo y puntaje silhouette.
+- [ ] **566.** Añadir descomposición estacional aditiva/multiplicativa básica en `internal/series`.
+- [ ] **567.** Añadir suavizado exponencial Holt y Holt-Winters (triple) en `internal/series`.
+- [ ] **568.** Añadir métricas de error de pronóstico completas (`MAE`, `RMSE`, `MAPE`, `SMAPE`, `MASE`).
+- [ ] **569.** Añadir validación cruzada temporal (`expanding window`) para comparar modelos de series.
+- [ ] **570.** Añadir detección automática de puntos de cambio (*change point detection* CUSUM/Pelt simple).
+- [ ] **571.** Añadir motor de consultas declarativas tipo SQL muy ligero (`SELECT/WHERE/GROUP BY/ORDER BY/LIMIT`) sobre CSV en memoria.
+- [ ] **572.** Soportar múltiples CSV adjuntos en `analizar_tabla` con cruce automático por columna clave común.
+- [ ] **573.** Añadir imputación inteligente de faltantes (media, mediana, moda, interpolación lineal o forward-fill).
+- [ ] **574.** Añadir detección de fuga de datos (*data leakage*) y columnas constantes/duplicadas en EDA automático.
+- [ ] **575.** Añadir reporte EDA completo en PDF/HTML con perfilado, correlaciones, outliers y gráficos embebidos.
+- [ ] **576.** Añadir matriz de correlación (Pearson + Spearman) exportada directamente a `HeatmapSVG`.
+- [ ] **577.** Añadir análisis de canasta de mercado básico (soporte, confianza, *lift* de pares).
+- [ ] **578.** Añadir pronóstico de punto de reorden e inventario óptimo (EOQ + stock de seguridad).
+- [ ] **579.** Añadir calculadora de elasticidad precio-demanda desde pares históricos pegados.
+- [ ] **580.** Añadir análisis de sensibilidad tornado (±10 %, ±20 %) sobre modelos financieros `NPV`/`BreakEven`.
+- [ ] **581.** Añadir tabla de amortización completa (cuota fija francesa y capital constante alemana) exportable a `.xlsx`.
+- [ ] **582.** Añadir cálculo de `WACC`, `ROIC`, `ROE`, `ROA` y `EBITDA` con detección de división por cero.
+- [ ] **583.** Añadir razones financieras de liquidez, endeudamiento y rotación desde balance pegado.
+- [ ] **584.** Añadir cálculo de `Payback` descontado y `Índice de Rentabilidad` junto a `VAN`/`TIR`.
+- [ ] **585.** Añadir análisis de cohortes por semana/trimestre además de mensual en `internal/biz/table.go`.
+- [ ] **586.** Añadir curva de supervivencia Kaplan-Meier ligera para análisis de churn y confiabilidad.
+- [ ] **587.** Añadir cálculo de programación lineal simple (Simplex 2D/pequeño) para asignación óptima de recursos.
+- [ ] **588.** Añadir simulador de capacidad multi-etapa combinando varias colas `AnalyzeMMc`.
+- [ ] **589.** Añadir generador de datos sintéticos reproducibles (con semilla) para probar dashboards y modelos.
+- [ ] **590.** Añadir detector automático de tipos semánticos de columna (fecha, moneda, email, teléfono, lat/lon, porcentaje).
+- [ ] **591.** Añadir normalización de unidades y monedas dentro de tablas CSV antes de agregar.
+- [ ] **592.** Añadir muestreo estratificado determinista para analizar datasets grandes sin agotar memoria.
+- [ ] **593.** Añadir comparación estadística entre dos CSVs («qué cambió entre enero y febrero»).
+- [ ] **594.** Añadir validación declarativa de calidad de datos (no nulos, rango, unicidad, regex, estilo *great-expectations*).
+- [ ] **595.** Añadir alertas automáticas cuando un KPI clave cae fuera de su banda de control (3-sigma / CUSUM).
+- [ ] **596.** Añadir cálculo de intervalo de confianza exacto de Wilson para proporciones pequeñas.
+- [ ] **597.** Añadir prueba de bondad de ajuste χ² contra distribución uniforme o esperada.
+- [ ] **598.** Añadir soporte de percentiles arbitrarios (`p1`, `p5`, `p25`, `p50`, `p75`, `p95`, `p99`) en `perfil-datos`.
+- [ ] **599.** Integrar `internal/datos` y `internal/estadistica` con `internal/pybridge/` opcional solo para ML/stats pesados (`scikit-learn`/`scipy`).
+- [ ] **600.** Añadir pruebas contra valores analíticos conocidos para cada nuevo método estadístico/BI.
+
+## Pilar 13. Gráficos, visualización y dashboards (`internal/graficos`) — 601–650
+- [ ] **601.** Unificar `internal/agent/chart_answer.go` para usar 100 % de `internal/graficos` sin duplicación.
+- [ ] **602.** Cablear `MatrizConfusionSVG` como herramienta `matriz-confusion-svg` en `internal/tools/`.
+- [ ] **603.** Cablear `BarrasApiladasSVG` como herramienta `barras-apiladas-svg` en `internal/tools/`.
+- [ ] **604.** Cablear `HistogramaPNG` y `CajaPNG` en `internal/agent/ciencia_datos.go` (`graficar_datos`).
+- [ ] **605.** Soportar eje X de fechas ISO (`YYYY-MM-DD`) en `LineasSVG`, `AreaSVG` y `VelasSVG`.
+- [ ] **606.** Añadir overlays opcionales de SMA/EMA y bandas de Bollinger directamente sobre `VelasSVG`.
+- [ ] **607.** Añadir subpanel de RSI o MACD opcional debajo de `VelasSVG`.
+- [ ] **608.** Añadir doble eje Y opcional (ej. precio + volumen o ingresos + margen %).
+- [ ] **609.** Añadir modo oscuro automático (`prefers-color-scheme`) opcional en `Opciones`.
+- [ ] **610.** Añadir soporte de temas de color accesibles (Okabe-Ito por defecto, monocromo para impresión PDF).
+- [ ] **611.** Añadir gráfico `CascadaSVG` (waterfall) para variaciones de flujo de caja o P&L.
+- [ ] **612.** Añadir gráfico `EmbudoSVG` (funnel) para conversiones de ventas y producto.
+- [ ] **613.** Añadir gráfico `GanttSVG` determinista conectado a `biz.CriticalPath` (ruta crítica resaltada).
+- [ ] **614.** Añadir gráfico `ParetoSVG` (barras descendentes + curva acumulada %) conectado a `biz.Pareto`.
+- [ ] **615.** Añadir gráfico `GaugeSVG` (velocímetro/semáforo) para KPIs y salud del proyecto.
+- [ ] **616.** Añadir gráfico `RadarSVG` para comparar perfiles multidimensionales (ej. dos celulares o modelos).
+- [ ] **617.** Añadir gráfico `DonaSVG` (donut) con total centrado y leyenda limpia.
+- [ ] **618.** Añadir gráfico `BurbujasSVG` (x, y, tamaño, grupo) con `<title>` informativo.
+- [ ] **619.** Añadir gráfico `ViolinSVG` aproximado por KDE para distribuciones comparadas.
+- [ ] **620.** Añadir gráfico `CalendarioHeatmapSVG` (estilo contribuciones GitHub) para hábitos o turnos diarios.
+- [ ] **621.** Añadir `SparklineSVG` de tendencia inline en reportes HTML y tarjetas del panel Desktop.
+- [ ] **622.** Añadir anotaciones de texto / líneas de umbral (`target=`, `umbral=`) en gráficos de líneas y barras.
+- [ ] **623.** Añadir sombreado de bandas de intervalo de confianza (IC 95 %) en `LineasSVG` de pronósticos.
+- [ ] **624.** Añadir renderizado de gráficos de barras horizontales (`BarrasHorizSVG`) para etiquetas largas.
+- [ ] **625.** Añadir exportación de cualquier gráfico SVG a PNG cuando se necesite adjuntar en canales sin SVG.
+- [ ] **626.** Añadir composición de dashboard HTML autocontenido (varios SVGs en grid responsivo) sin JS externo.
+- [ ] **627.** Añadir exportación de gráfico ASCII compacto para terminal/Termux con escala normalizada.
+- [ ] **628.** Añadir rotación inteligente de etiquetas del eje X cuando hay muchas categorías para evitar solapes.
+- [ ] **629.** Añadir abreviatura legible de números grandes (`1.2K`, `3.4M`, `2.1B`) en ticks de ejes.
+- [ ] **630.** Añadir formato de moneda/porcentaje configurable en tooltips `<title>` y ejes.
+- [ ] **631.** Añadir soporte de leyenda interactiva mínima opcional en dashboards HTML (`<details>` / CSS puro).
+- [ ] **632.** Asegurar escape XML/HTML estricto en títulos, etiquetas, series y tooltips de todos los gráficos.
+- [ ] **633.** Añadir atributos ARIA (`role="img"`, `<title>`, `<desc>`) en 100 % de los SVG generados.
+- [ ] **634.** Usar `AcquireBuf`/`ReleaseBuf` (`sync.Pool`) en `svg.go` y `png.go` para reducir asignaciones.
+- [ ] **635.** Añadir `ScatterPNG` con recta de regresión y ecuación `y = ax + b` y `R²` en subtítulo.
+- [ ] **636.** Añadir `VelasPNG` y `HeatmapPNG` para paridad completa de adjuntos en PDF/Word/PPTX.
+- [ ] **637.** Añadir `CurvaROCSVG` para evaluar modelos de clasificación locales.
+- [ ] **638.** Añadir `QQPlotSVG` básico para diagnóstico visual de normalidad.
+- [ ] **639.** Añadir `TornadoSVG` para análisis de sensibilidad financiero.
+- [ ] **640.** Añadir `TreeMapSVG` básico para composición de gastos o uso de disco.
+- [ ] **641.** Añadir `DrawdownSVG` dedicado mostrando picos y caídas porcentuales en *paper trading*.
+- [ ] **642.** Añadir `CohortHeatmapSVG` formateado directamente desde `biz.CohortResult`.
+- [ ] **643.** Permitir cambiar tamaño y relación de aspecto (`16:9`, `4:3`, `1:1`) desde la consulta de herramienta.
+- [ ] **644.** Validar topes estrictos de puntos/series/dimensiones en todo renderizador nuevo para prevenir OOM.
+- [ ] **645.** Añadir vista previa visual en vivo de SVGs dentro del panel Desktop.
+- [ ] **646.** Añadir botón de descarga (`SVG` / `PNG`) en cada gráfico mostrado en el panel Desktop.
+- [ ] **647.** Añadir soporte de diagramas de flujo Mermaid básicos convertidos a SVG ligero en Go puro (cajas + flechas).
+- [ ] **648.** Añadir pruebas de determinismo byte a byte para todos los renderizadores de `internal/graficos`.
+- [ ] **649.** Añadir benchmarks (`go test -bench`) de generación SVG/PNG en series de 100 y 2,000 puntos.
+- [ ] **650.** Documentar galería de ejemplos reales de gráficos en `docs/`.
+
+## Pilar 14. Trading analítico *paper*, riesgo y Pine Script (`internal/trading`) — 651–700
+- [ ] **651.** Cablear `internal/trading/ta/extra.go` (`OBV`, `CCI`, `MFI`, `Supertrend`, `Donchian`, `Keltner`, `WilliamsR`, `ROC`) en `trading.go` y `ta.Analyze`.
+- [ ] **652.** Exponer `EquityCurveSVG` directamente desde `backtest-paper` y `walkforward-paper`.
+- [ ] **653.** Añadir herramienta `correlacion-movil-paper` (correlación rolling entre dos activos pegados).
+- [ ] **654.** Unificar `pine-script` y `pine-plantilla` para que toda salida Pine pase por `ValidatePineV5`.
+- [ ] **655.** Separar visualmente en `/status` el modo *paper* (defecto seguro) de cualquier ruta opt-in de `broker`/`mtbridge`.
+- [ ] **656.** Añadir test estático garantizando que `internal/tools/` nunca importe `internal/trading/broker` ni `mtbridge`.
+- [ ] **657.** Añadir exportador de diario *paper* a Excel `.xlsx` con fórmulas de `Win Rate`, `Expectancy` y `Profit Factor`.
+- [ ] **658.** Añadir modo configurable `periodos=365` (cripto) vs `252` (acciones) en `indicadores-paper`.
+- [ ] **659.** Añadir cálculo de `SortinoRatio` y `CalmarRatio` directamente desde la serie de precios en `var-paper`.
+- [ ] **660.** Añadir `UlcerIndex` y `RecoveryFactor` en `internal/trading/risk_metrics.go`.
+- [ ] **661.** Añadir `Expectancy` y `R-multiple` medio en `BacktestResult`.
+- [ ] **662.** Añadir simulación de comisiones, *spread* y *slippage* configurables en `backtest-paper` y `walkforward-paper`.
+- [ ] **663.** Añadir soporte de operaciones *short* además de *long-only* en `WalkForwardSMACrossover`.
+- [ ] **664.** Añadir optimizador de grilla *paper* (con validación OOS obligatoria y alerta de sobreajuste).
+- [ ] **665.** Añadir indicador `Ichimoku` (Tenkan, Kijun, Senkou A/B, Chikou) en `internal/trading/ta`.
+- [ ] **666.** Añadir indicador `VWMA` y `HMA` (Hull Moving Average) en `internal/trading/ta`.
+- [ ] **667.** Añadir indicador `ParabolicSAR` en `internal/trading/ta`.
+- [ ] **668.** Añadir detección de divergencias alcistas/bajistas RSI y MACD sobre velas OHLC.
+- [ ] **669.** Añadir cálculo automático de niveles de retroceso y extensión de Fibonacci.
+- [ ] **670.** Añadir calculadora de tamaño de posición *paper* (riesgo fijo % por trade, stop loss, valor del punto).
+- [ ] **671.** Añadir detector de régimen de mercado (tendencia alcista/bajista, rango lateral, alta volatilidad) vía ADX + ATR.
+- [ ] **672.** Añadir matriz de correlación entre múltiples activos pegados exportable a `HeatmapSVG`.
+- [ ] **673.** Añadir cálculo de `Beta` y `Alpha` de Jensen respecto a un benchmark pegado.
+- [ ] **674.** Añadir rebalanceo determinista de portafolio *paper* (pesos objetivo vs actuales, deltas sugeridos).
+- [ ] **675.** Añadir optimización simple de mínima varianza / paridad de riesgo (*risk parity* aproximado) en Go puro.
+- [ ] **676.** Añadir plantillas Pine Script v5 adicionales (`RSI Divergence`, `Ichimoku`, `VWAP Pullback`, `Grid Paper`).
+- [ ] **677.** Ampliar `ValidatePineV5` para detectar funciones deprecadas, variables sin declarar y llaves/paréntesis desbalanceados.
+- [ ] **678.** Añadir generador determinista de esqueletos MQL5 (solo lectura/telemetría OHLCV y envío JSON a Chase).
+- [ ] **679.** Añadir parser de extractos CSV de brokers (MT4/MT5/Binance/CSV genérico) para análisis de desempeño personal.
+- [ ] **680.** Añadir reporte mensual *paper* en PDF con `VelasSVG`, `EquityCurveSVG`, `VaR`/`CVaR` y tabla de trades.
+- [ ] **681.** Añadir alertas de precio/indicador programables vía cron que notifiquen por Telegram (solo lectura, cero órdenes).
+- [ ] **682.** Añadir control de calendario económico (franja no operar alrededor de eventos de alto impacto cargados por el usuario).
+- [ ] **683.** Añadir cálculo de interés compuesto con aportes periódicos y escenarios conservador/base/optimista.
+- [ ] **684.** Añadir detector de racha máxima ganadora/perdedora en listas de trades.
+- [ ] **685.** Añadir análisis de rendimiento por día de la semana y hora del día sobre diarios CSV.
+- [ ] **686.** Añadir prueba estadística de si una estrategia *paper* supera significativamente a azar/cero (t-test + bootstrap).
+- [ ] **687.** Añadir comparación justa entre estrategia y *buy-and-hold* incluyendo *drawdown* ajustado al riesgo.
+- [ ] **688.** Añadir simulador de DCA (Dollar-Cost Averaging) determinista sobre series históricas pegadas.
+- [ ] **689.** Añadir modo de verificación de webhook TradingView (HMAC/token secreto, anti-replay, solo log/paper por defecto).
+- [ ] **690.** Añadir documentación clara de los riesgos y límites del análisis técnico y backtesting *paper*.
+- [ ] **691.** Mantener retiros bloqueados por construcción en todo contrato de `internal/trading/broker`.
+- [ ] **692.** Exigir doble confirmación explícita del dueño antes de cualquier cambio fuera del modo `paper`.
+- [ ] **693.** Añadir *kill-switch* de pérdida diaria máxima verificable en pruebas unitarias de `risk.go`.
+- [ ] **694.** Añadir auditoría inmutable (JSONL) de cada evaluación de riesgo y alerta *paper*.
+- [ ] **695.** Añadir triggers naturales seguros en `natural_intent.go` para `var-paper`, `van-tir`, `saas-nrr` y `pine-plantilla`.
+- [ ] **696.** Añadir pruebas de *property-based* / borde en `ta/` (series planas, constantes, NaN, Inf, velas doji).
+- [ ] **697.** Añadir soporte de lectura de datos OHLCV desde archivo CSV local autorizado.
+- [ ] **698.** Añadir cálculo de `MAE`/`MFE` (excursión adversa/favorable máxima) en el analizador de trades.
+- [ ] **699.** Añadir soporte de zonas horarias estándar (UTC/Bogotá/NY/Londres/Tokio) en sesiones de mercado.
+- [ ] **700.** Añadir disclaimer automático honesto y breve en cada reporte cuantitativo *paper*.
+
+## Pilar 15. Seguridad, privacidad, permisos y auditoría (`internal/agent/gobierno_cosecha.go`, `attach_guard.go`) — 701–750
+- [ ] **701.** Integrar `CheckAttachableText` de forma obligatoria en `crear_word`, `crear_pptx` y `crear_excel` (además de `crear_pdf`).
+- [ ] **702.** Ampliar `CheckAttachableText` para detectar tokens de Anthropic (`sk-ant-`), Google (`AIza`), Slack (`xox*`), Stripe (`rk_live_`) y JWT reales.
+- [ ] **703.** Añadir redacción automática de secretos en logs, trazas, mensajes de error y respuestas de herramientas.
+- [ ] **704.** Aplicar política `allow`/`ask`/`deny` uniforme a todas las herramientas (`local`, `mcp`, `shell`, `pybridge`, `web`).
+- [ ] **705.** Garantizar en código que el modo `Plan` sea 100 % de solo lectura (ninguna herramienta de escritura pasa).
+- [ ] **706.** Añadir modo estricto `--offline` que bloquee cualquier dial de red saliente en el `http.Transport` raíz.
+- [ ] **707.** Añadir protección anti-SSRF compartida en todo cliente HTTP (bloquear IPs privadas, loopback, link-local y metadata cloud).
+- [ ] **708.** Validar toda ruta de archivo con `filepath.EvalSymlinks` y contención estricta bajo `allowedRoot`.
+- [ ] **709.** Bloquear lectura/escritura de rutas sensibles (`.env`, `.ssh`, `.gnupg`, `/etc/shadow`, `/proc`, `/sys`, keychains).
+- [ ] **710.** Añadir verificación SHA-256 obligatoria al cargar *skills*, plantillas y módulos WASM desde disco.
+- [ ] **711.** Añadir defensa estructurada contra *prompt injection* indirecto en web, archivos, PDFs, correos y salidas MCP.
+- [ ] **712.** Etiquetar claramente datos externos no confiables dentro de delimitadores únicos aleatorios por turno.
+- [ ] **713.** Añadir cifrado opcional en reposo (AES-256-GCM / age) para archivos sensibles en `<Cerebro>`.
+- [ ] **714.** Verificar permisos de archivos críticos (`0600` archivos, `0700` carpetas) en `chase doctor`.
+- [ ] **715.** Añadir registro de auditoría *append-only* de acciones sensibles (quién, qué, cuándo, hash, resultado).
+- [ ] **716.** Añadir verificación de identidad del dueño en comandos administrativos de Telegram (`install`, `config`, `reset`, `olvidar`).
+- [ ] **717.** Evitar que usuarios invitados en modo multiusuario accedan a notas, RAG o salidas de otros usuarios.
+- [ ] **718.** Añadir *rate limiting* por usuario/IP en el servidor API `/v1` y en el panel Desktop.
+- [ ] **719.** Reforzar CSP, `X-Frame-Options`, `X-Content-Type-Options` y `Referrer-Policy` en todas las respuestas HTML del Desktop.
+- [ ] **720.** Añadir rotación de tokens de sesión del panel Desktop y cierre de todas las sesiones activas.
+- [ ] **721.** Añadir escáner local de PII ampliado (tarjetas con validación Luhn, cédulas, teléfonos, correos, direcciones).
+- [ ] **722.** Añadir opción «redactar PII antes de enviar a API remota» para documentos sensibles.
+- [ ] **723.** Añadir modo «solo local / cero fuga» para proyectos marcados como confidenciales.
+- [ ] **724.** Prevenir ataques de descompresión (*zip-bomb*) y rutas maliciosas (*zip-slip*) en todo parser ZIP/TAR/GZIP.
+- [ ] **725.** Añadir límite máximo de tamaño de cuerpo HTTP en todos los endpoints entrantes (`http.MaxBytesReader`).
+- [ ] **726.** Añadir timeout estricto (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`) en servidores HTTP internos.
+- [ ] **727.** Añadir verificación de firmas HMAC-SHA256 en webhooks entrantes con comparación en tiempo constante (`hmac.Equal`).
+- [ ] **728.** Añadir protección contra *replay* en webhooks guardando nonces recientes con TTL.
+- [ ] **729.** Asegurar que `internal/pybridge/` nunca acepte código Python libre enviado por el LLM (solo tareas en allowlist).
+- [ ] **730.** Asegurar que `internal/pybridge/` exija `FraseConfirmacion` exacta del dueño antes de crear venv o instalar paquetes.
+- [ ] **731.** Añadir límites `rlimit` de memoria y CPU en Linux para subprocesos de `pybridge`.
+- [ ] **732.** Añadir verificación periódica de vulnerabilidades de dependencias (`govulncheck`) en CI.
+- [ ] **733.** Añadir generación y firma automática de SBOM (CycloneDX/SPDX) y checksums SHA-256 en cada release.
+- [ ] **734.** Añadir pruebas de *fuzzing* de seguridad sobre `ParseColombianCSV`, `jsonpatch_go`, `htmlclean_go`, `crear_pdf` y `zipxml`.
+- [ ] **735.** Añadir límite de memoria lineal (`MemoryLimitPages`) en toda instancia WASM (`wazero`).
+- [ ] **736.** Desactivar acceso a red y sistema de archivos por defecto en módulos WASM de cálculo puro.
+- [ ] **737.** Añadir detector de comandos ofuscados (Base64 encadenado, hex escapes) antes de ejecutar acciones de shell.
+- [ ] **738.** Añadir advertencia clara antes de abrir enlaces sospechosos o dominios con *punycode* homográfico.
+- [ ] **739.** Añadir soporte de «pausa de emergencia» (`/stopall`) que cancela tareas, subagentes y descargas al instante.
+- [ ] **740.** Añadir borrado seguro (*best-effort* overwrite + unlink) opcional para archivos temporales sensibles.
+- [ ] **741.** Añadir comprobación de que ninguna prueba unitaria ni fixture contenga claves reales.
+- [ ] **742.** Añadir auditoría de permisos en `scripts/paquetes-experimentales.txt` en cada PR.
+- [ ] **743.** Verificar que ningún paquete en `internal/` llame a `os.Exit` fuera de `cmd/chase`.
+- [ ] **744.** Verificar que `recover()` proteja todas las rutas de entrada de goroutines de larga duración.
+- [ ] **745.** Añadir verificación automática de encabezados CORS restrictivos en la API local.
+- [ ] **746.** Permitir configurar rotación y cifrado de logs de auditoría en `chase config`.
+- [ ] **747.** Añadir opción de exportar un reporte de postura de seguridad (`chase security audit`).
+- [ ] **748.** Prohibir que las respuestas de error HTTP devuelvan *stack traces* internos en producción.
+- [ ] **749.** Añadir pruebas de regresión específicas para cada vulnerabilidad histórica corregida.
+- [ ] **750.** Publicar `SECURITY.md` actualizado con política de divulgación y matriz de amenazas real de Chase.
+
+## Pilar 16. Proveedores LLM, enrutamiento híbrido y resiliencia (`internal/model`, `internal/localmodel`) — 751–800
+- [ ] **751.** Soportar enrutamiento automático inteligente: 0-tokens local → modelo local → API rápida → API fuerte.
+- [ ] **752.** Añadir clasificación por dominio (código, web, matemáticas, visión, audio, charla) para elegir el mejor modelo disponible.
+- [ ] **753.** Detectar y recuperar automáticamente cuando un proveedor cambia o depreca un ID de modelo.
+- [ ] **754.** Añadir *circuit breaker* por proveedor LLM con tiempo de enfriamiento y recuperación gradual.
+- [ ] **755.** Añadir *fallback* transparente entre proveedores (ej. 7API → OpenRouter → Anthropic → Gemini → local).
+- [ ] **756.** Soportar *streaming* unificado (SSE) para todos los proveedores compatibles con OpenAI, Anthropic, Gemini y Ollama/llama.cpp.
+- [ ] **757.** Calcular costos exactos en USD usando una tabla actualizable de tarifas por modelo (entrada, salida, caché).
+- [ ] **758.** Soportar *prompt caching* nativo en Anthropic y OpenAI reportando tokens leídos desde caché.
+- [ ] **759.** Detectar cuando un modelo remoto está saturado (latencia > umbral) y ofrecer/usar el respaldo automáticamente.
+- [ ] **760.** Añadir selección automática de cuantización GGUF óptima según la RAM real detectada al instalar modelo local.
+- [ ] **761.** Soportar pausa y reanudación fiable de descargas de modelos y auxiliares (HTTP `Range` + checksum SHA-256).
+- [ ] **762.** Verificar espacio libre en disco antes de iniciar la descarga de cualquier modelo local o auxiliar.
+- [ ] **763.** Mostrar estimación real de velocidad, MB descargados y ETA durante instalación desde todos los canales.
+- [ ] **764.** Soportar desinstalación limpia de modelos/auxiliares locales liberando espacio en disco con confirmación.
+- [ ] **765.** Permitir cambiar de modelo local o API desde chat, CLI, Desktop y Telegram sin reiniciar Chase.
+- [ ] **766.** Añadir soporte de múltiples perfiles de modelo (`ahorro`, `equilibrado`, `maxima-calidad`, `solo-local`).
+- [ ] **767.** Soportar parámetro de «esfuerzo de razonamiento» (*low/medium/high*) en modelos que lo permitan.
+- [ ] **768.** Recortar bloques de pensamiento interno (`<think>...</think>`) antes de mostrar al usuario o guardar en memoria.
+- [ ] **769.** Detectar respuestas truncadas por límite de salida (`finish_reason=length`) y ofrecer continuar exactamente donde quedó.
+- [ ] **770.** Añadir soporte de entrada multimodal (imágenes, capturas, PDFs) unificado entre proveedores compatibles.
+- [ ] **771.** Redimensionar/comprimir imágenes grandes antes de enviarlas a modelos de visión para ahorrar tokens y ancho de banda.
+- [ ] **772.** Soportar transcripción local de voz (Whisper en `auxiliares/`) con fallback a API remota si el audio es muy largo.
+- [ ] **773.** Soportar síntesis de voz local (Piper es/en en `auxiliares/`) para respuestas de audio en Telegram/Desktop.
+- [ ] **774.** Añadir verificación de salud periódica (silenciosa y barata) de motores locales (`llama-server`, `ollama`).
+- [ ] **775.** Arrancar y detener motores locales bajo demanda (*lazy start* + *idle shutdown*) para ahorrar RAM y batería.
+- [ ] **776.** Detectar GPU disponible (CUDA, Metal, Vulkan, ROCm) y reportar aceleración real en `/status`.
+- [ ] **777.** Soportar configuración de múltiples cuentas/API keys en rotación para límites de cuota (con seguridad `0600`).
+- [ ] **778.** Añadir consulta de saldo real en todos los proveedores que expongan endpoint de billing/usage.
+- [ ] **779.** Detectar errores de autenticación (`401`/`403`) y explicar claramente cómo corregir la clave sin exponerla.
+- [ ] **780.** Añadir soporte de *structured outputs* (JSON Schema estricto) cuando el proveedor lo soporte.
+- [ ] **781.** Añadir *warmup* ligero opcional del modelo local al iniciar en equipos con ≥ 16 GiB RAM.
+- [ ] **782.** Ajustar `num_ctx` / tamaño de lote del motor local automáticamente según RAM libre actual.
+- [ ] **783.** Permitir fijar un modelo distinto para el coordinador y para subagentes ligeros.
+- [ ] **784.** Añadir soporte para proveedores locales adicionales (`LM Studio`, `vLLM`, `llama.cpp` server, `Jan`, `LocalAI`).
+- [ ] **785.** Registrar latencia `p50`/`p95` y tasa de error por proveedor y modelo en `UsageTracker`.
+- [ ] **786.** Detectar respuestas vacías o en bucle repetitivo del modelo local y reescalar al modelo de respaldo.
+- [ ] **787.** Añadir soporte de *seed* determinista en proveedores que lo acepten para pruebas reproducibles.
+- [ ] **788.** Añadir modo de prueba rápida (`chase model test`) que verifique chat, tool-calling y streaming en un solo comando.
+- [ ] **789.** Permitir definir alias cortos de modelos favoritos (`rapido`, `fuerte`, `local`, `codigo`).
+- [ ] **790.** Validar que las URLs base de proveedores personalizados no expongan claves por HTTP inseguro remoto.
+- [ ] **791.** Añadir soporte de `Retry-After` en respuestas `429` respetando la espera indicada por el proveedor.
+- [ ] **792.** Evitar reintentos inútiles ante errores deterministas (`400`, `401`, `404`, contexto excedido).
+- [ ] **793.** Auto-compactar el historial y reintentar una sola vez si un proveedor devuelve «context length exceeded».
+- [ ] **794.** Soportar caché local de embeddings para no recomputar vectores de texto idéntico.
+- [ ] **795.** Añadir verificación de paridad de dimensiones al cambiar de motor de embeddings (evitar mezclar espacios vectoriales).
+- [ ] **796.** Mostrar en `/status` exactamente qué modelo respondió el último turno, su costo, latencia y si fue fallback.
+- [ ] **797.** Permitir probar un prompt contra dos modelos en paralelo (`comparar modelos:`) para decisiones de calidad.
+- [ ] **798.** Añadir soporte de *API compatibility test* en CI usando `httptest` para OpenAI, Anthropic, Gemini y Ollama.
+- [ ] **799.** Soportar descarga de modelos desde mirrors configurables con verificación de integridad SHA-256 obligatoria.
+- [ ] **800.** Documentar una tabla honesta de qué modelo local elegir según 4 GB, 8 GB, 16 GB y 32+ GB de RAM.
+
+## Pilar 17. Experiencia de usuario: Desktop, Web, SSE y UI (`internal/desktop`) — 801–850
+- [ ] **801.** Añadir botones rápidos para exportar la última conversación o respuesta a **PDF, Word, PowerPoint o Excel** en un clic.
+- [ ] **802.** Integrar vista previa nativa de SVGs generados (`velas-svg`, `heatmap-svg`, `area-svg`, `sparkline-svg`, `grafico-svg`).
+- [ ] **803.** Añadir botones de descarga directa y vista previa para todos los archivos adjuntos (`pendingFiles`) de cada turno.
+- [ ] **804.** Mostrar barra de progreso visual y botón de cancelación cuando Chase ejecuta tareas largas o descargas.
+- [ ] **805.** Mostrar en vivo qué herramienta está ejecutando Chase durante el streaming SSE (sin volcar JSON crudo).
+- [ ] **806.** Añadir panel de trazas colapsable por turno (ruta, herramientas, latencia, tokens, costo, citas).
+- [ ] **807.** Añadir tarjeta visual de estado de hardware (RAM, CPU, disco, modo híbrido, workers activos).
+- [ ] **808.** Añadir gráfico semanal de ahorro de tokens (`0-tokens` vs `modelo`) dentro del panel Desktop.
+- [ ] **809.** Añadir pestaña dedicada de **RAG / Base de Conocimiento** (subir archivos, buscar, borrar, ver chunks y estadísticas).
+- [ ] **810.** Añadir pestaña de **Skills & Macros** (activar/desactivar, editar, crear y probar con un clic).
+- [ ] **811.** Añadir pestaña de **Conectores & MCP** (estado vivo, ping, activar/desactivar, permisos `allow`/`ask`/`deny`).
+- [ ] **812.** Añadir pestaña de **Subagentes / Enjambre** mostrando tareas paralelas activas y resultados.
+- [ ] **813.** Añadir selector visual de modo (`Build`, `Plan / Solo lectura`, `Solo local 0-costo`).
+- [ ] **814.** Añadir selector visual de modelo (`Local`, `Híbrido`, `API Fuerte`) y perfil (`ahorro`, `equilibrado`, `máximo`).
+- [ ] **815.** Añadir paleta de comandos rápida (`Ctrl+K` / `Cmd+K`) en Desktop y Web.
+- [ ] **816.** Añadir búsqueda instantánea en todo el historial de sesiones y notas desde la barra lateral.
+- [ ] **817.** Añadir soporte completo de arrastrar y soltar archivos (PDF, DOCX, XLSX, CSV, imágenes, código) al chat.
+- [ ] **818.** Añadir visor de *diff* lado a lado con botones «Aprobar» y «Rechazar» para parches propuestos.
+- [ ] **819.** Añadir botones `👍` / `👎` por respuesta conectados al sistema `automejora`.
+- [ ] **820.** Añadir botón «Copiar» en cada bloque de código, tabla y respuesta completa.
+- [ ] **821.** Renderizar tablas Markdown grandes con scroll horizontal suave y botón «Exportar a Excel».
+- [ ] **822.** Renderizar fórmulas matemáticas (LaTeX/Unicode) de forma legible sin depender de CDN externos.
+- [ ] **823.** Añadir soporte completo de modo claro/oscuro respetando la preferencia del sistema.
+- [ ] **824.** Garantizar diseño responsivo limpio para pantallas pequeñas (móvil/tablet) y grandes.
+- [ ] **825.** Mejorar accesibilidad WCAG: navegación por teclado, contraste adecuado, etiquetas ARIA y foco visible.
+- [ ] **826.** Añadir indicador claro de conexión offline/online y reconexión automática del stream SSE.
+- [ ] **827.** Añadir asistente visual de primeros pasos (*onboarding*) en 3 pantallas: Idioma → Modelo → Carpeta de trabajo.
+- [ ] **828.** Añadir gestor visual de trabajos cron (crear, pausar, ejecutar ahora, ver último resultado, borrar).
+- [ ] **829.** Añadir página de **Archivos Generados** (`<Cerebro>/salidas`) con tamaño, fecha, vista previa y borrado manual.
+- [ ] **830.** Añadir botón «Limpiar salidas antiguas» conectado a `limpiarSalidasAntiguas`.
+- [ ] **831.** Mostrar notificaciones no intrusivas (*toasts*) al completar tareas en segundo plano o guardar archivos.
+- [ ] **832.** Permitir renombrar, fijar, archivar y exportar conversaciones individuales a Markdown/PDF.
+- [ ] **833.** Añadir vista de **Automejora (`/mejoras`)** mostrando tasas de éxito por ruta y candidatas a 0 tokens.
+- [ ] **834.** Añadir vista de **Catálogo de Herramientas** buscable por nombre/categoría con botón «Probar ejemplo».
+- [ ] **835.** Añadir atajos de teclado documentados (`?`) para usuarios avanzados.
+- [ ] **836.** Mantener cero dependencias de CDN externos (100 % HTML/CSS/JS local embebido en el binario).
+- [ ] **837.** Minimizar JS y CSS embebidos para mantener el binario ligero y arranque instantáneo.
+- [ ] **838.** Añadir soporte de *multi-tab* o vista dividida para chatear mientras se consulta un documento/gráfico.
+- [ ] **839.** Añadir botón «Regenerar con modelo fuerte» en respuestas donde el modelo local no alcanzó calidad suficiente.
+- [ ] **840.** Añadir botón «Convertir en Skill» sobre cualquier flujo repetido exitoso.
+- [ ] **841.** Mostrar citas clicables `[1]..[5]` con tarjeta emergente mostrando dominio, título y extracto real.
+- [ ] **842.** Añadir soporte de dictado por voz (Whisper local / API) con botón de micrófono en Desktop.
+- [ ] **843.** Añadir botón de lectura en voz alta (Piper local) en cada respuesta.
+- [ ] **844.** Añadir configuración visual de presupuestos diarios (tokens y USD) con barra de consumo.
+- [ ] **845.** Exponer métricas de heap, goroutines vivas y `p95` de herramientas en `/api/status`.
+- [ ] **846.** Añadir banner claro de aviso si hay una nueva versión estable en GitHub Releases (desactivable).
+- [ ] **847.** Añadir página de diagnóstico (`Doctor`) visual con semáforos verde/amarillo/rojo y solución sugerida.
+- [ ] **848.** Soportar idiomas dinámicos (ES/EN/PT/FR/DE) en 100 % de las etiquetas de la UI del Desktop.
+- [ ] **849.** Añadir pruebas automatizadas HTTP/SSE/seguridad para todos los endpoints nuevos de `internal/desktop`.
+- [ ] **850.** Añadir opción de abrir el panel Desktop como ventana de app dedicada sin barras innecesarias.
+
+## Pilar 18. Canales: Telegram, CLI interactivo, Android y Termux (`cmd/chase`, `internal/termux`) — 851–900
+- [ ] **851.** Añadir teclado inline en Telegram para «Convertir respuesta a PDF / Word / Excel» con un toque.
+- [ ] **852.** Enviar notificación clara con resumen y caption cuando Chase entrega múltiples archivos adjuntos en un mismo turno.
+- [ ] **853.** Soportar mensajes de voz entrantes en Telegram transcritos localmente (Whisper en `auxiliares/`).
+- [ ] **854.** Soportar envío de notas de voz de respuesta opcional (Piper local) desde Telegram.
+- [ ] **855.** Soportar recepción de PDFs, DOCX, XLSX, CSV e imágenes en Telegram con resumen/análisis inmediato.
+- [ ] **856.** Soportar edición progresiva del mensaje de Telegram durante respuestas largas (*streaming edit* con rate-limit).
+- [ ] **857.** Dividir automáticamente respuestas muy largas respetando el límite de 4096 caracteres de Telegram sin romper código/tablas.
+- [ ] **858.** Añadir botones inline de confirmación (`Aprobar` / `Cancelar`) en Telegram para acciones con freno.
+- [ ] **859.** Añadir comandos rápidos en menú de Telegram (`/status`, `/mejoras`, `/rag`, `/modelos`, `/offline`, `/stop`).
+- [ ] **860.** Manejar automáticamente `429 Too Many Requests` en la API de Telegram respetando `retry_after`.
+- [ ] **861.** Añadir autocompletado ligero (Tab) de comandos y herramientas en la terminal interactiva CLI.
+- [ ] **862.** Renderizar tablas anchas como tarjetas legibles cuando la terminal tiene `< 80` columnas (Termux/móvil).
+- [ ] **863.** Añadir historial persistente de comandos en CLI (`0600`) con búsqueda hacia atrás y exclusión de secretos.
+- [ ] **864.** Añadir modo no interactivo / *pipe* (`echo "consulta" | chase -q`) limpio para automatizaciones y scripts.
+- [ ] **865.** Añadir flag `--json` en subcomandos CLI (`status`, `doctor`, `tools`, `rag`, `modulos`) para integración con otros programas.
+- [ ] **866.** Añadir flag `--output-file` para guardar directamente salidas en disco desde CLI.
+- [ ] **867.** Detectar batería baja y estado de carga en Android/Termux para bajar workers a `1` y ahorrar energía.
+- [ ] **868.** Añadir soporte mejorado de `Termux:API` (notificaciones, portapapeles, cámara, ubicación, sensores, almacenamiento) siempre con freno en acciones sensibles.
+- [ ] **869.** Mantener paridad total de todos los subcomandos nuevos en `normalizeArgs` y `reorderModeAfterFlags` para APK/Termux.
+- [ ] **870.** Añadir comando `chase doctor --fix-perms` para corregir permisos inseguros (`0600`/`0700`) de forma segura.
+- [ ] **871.** Añadir comando `chase backup` y `chase restore` (ZIP con checksum SHA-256) de cerebro, notas, skills y RAG.
+- [ ] **872.** Añadir comando `chase pybridge status|tasks|init|install` con confirmación exacta `CONFIRMO INSTALAR <pkg>`.
+- [ ] **873.** Añadir comando `chase rag add|search|delete|status|benchmark|reindex`.
+- [ ] **874.** Añadir comando `chase update --check` que consulte solo el release estable y verifique checksum SHA-256.
+- [ ] **875.** Añadir mensajes de ayuda contextuales en ES/EN/PT/FR/DE según el idioma configurado.
+- [ ] **876.** Añadir vista de progreso real en terminal (spinner ligero + % + ETA) para tareas largas.
+- [ ] **877.** Soportar tema de color automático en CLI respetando `NO_COLOR` y terminales simples.
+- [ ] **878.** Añadir soporte de alias de comandos definidos por el usuario en la configuración.
+- [ ] **879.** Permitir configurar un webhook genérico o API `/v1/chat/completions` compatible con clientes externos (Open WebUI, etc.).
+- [ ] **880.** Soportar múltiples conversaciones simultáneas en Telegram separadas por `chat_id` y `thread_id` (temas).
+- [ ] **881.** Añadir recordatorios programados con recurrencia legible y botón «Posponer 1h» en Telegram.
+- [ ] **882.** Añadir comando `/resumen` que genere un PDF/Markdown del día (notas, recordatorios, tokens ahorrados, tareas).
+- [ ] **883.** Añadir soporte de carga de archivos grandes en Telegram respetando límites de Bot API con aviso claro.
+- [ ] **884.** Añadir soporte de *deep links* o QR en Desktop para vincular rápidamente el teléfono/Telegram.
+- [ ] **885.** Asegurar arranque en segundo plano fiable en Android/Termux (documentando `termux-wake-lock` y ahorro de batería).
+- [ ] **886.** Añadir verificación de entorno al iniciar APK (espacio, red, versión de binario, migraciones de estado).
+- [ ] **887.** Soportar migración automática segura de esquemas de archivos de estado entre versiones (`v0.73` → `v0.74+`).
+- [ ] **888.** Añadir comando `chase export-session <id> --format pdf|md|html`.
+- [ ] **889.** Añadir soporte de lectura de mensajes respondidos (*reply-to*) en Telegram como contexto automático del turno.
+- [ ] **890.** Añadir soporte de álbumes de fotos (*media groups*) agrupados en un solo turno en Telegram.
+- [ ] **891.** Añadir comando `/salidas` para listar y reenviar archivos generados recientemente desde Telegram.
+- [ ] **892.** Añadir comando `/idioma` con persistencia inmediata y actualización de mensajes de error de `internal/tools`.
+- [ ] **893.** Añadir modo «asistente rápido» en terminal (sin cargar índices pesados) para cálculos/herramientas instantáneas.
+- [ ] **894.** Añadir script de autocompletado oficial para `bash`, `zsh` y `fish` generado por `chase completion`.
+- [ ] **895.** Añadir servicio `systemd --user` y `launchd` de ejemplo generado por `chase service install`.
+- [ ] **896.** Añadir diagnóstico de red y DNS desde `chase doctor` (sin filtrar datos personales).
+- [ ] **897.** Añadir soporte de reintento local en cola si Telegram cae momentáneamente al enviar una respuesta.
+- [ ] **898.** Permitir adjuntar la URL de un gráfico HTML/SVG en respuestas web cuando el canal no soporta archivo binario.
+- [ ] **899.** Añadir tests de integración de Telegram usando `httptest` mock (envío de PDF, Word, Excel, voz y errores).
+- [ ] **900.** Documentar guía paso a paso de instalación y uso diario para usuarios no técnicos en cada plataforma.
+
+## Pilar 19. Rendimiento, Go puro, WASM (`wazero`) y `pybridge` (`internal/pybridge`, `internal/wasmplasmid`) — 901–950
+- [ ] **901.** Conectar `AdaptiveBatchWorkers` directamente con la RAM y CPU reales detectadas por `internal/localmodel.Detect()`.
+- [ ] **902.** Precompilar todas las regex inline restantes de `internal/tools/` (fuera de `master_120.go`).
+- [ ] **903.** Integrar `AcquireBuf`/`ReleaseBuf` (`sync.Pool`) en renderizadores SVG, PDF, DOCX, XLSX y PPTX.
+- [ ] **904.** Añadir caché `sync.Once` para tablas estáticas, catálogos, stopwords y mapas de alias.
+- [ ] **905.** Añadir benchmarks (`go test -bench`) de `RunBatch`, `master_120.go`, `semsearch.LocalStore`, `graficos` y `crear_pdf`.
+- [ ] **906.** Añadir perfilado opcional (`pprof`) solo cuando se activa una flag explícita de depuración en loopback.
+- [ ] **907.** Reducir asignaciones en el tokenizador BM25 reutilizando slices y buffers por worker.
+- [ ] **908.** Reducir consumo de RAM en repositorios grandes usando *streaming walk* (`filepath.WalkDir`) en lugar de listas completas.
+- [ ] **909.** Añadir perfil de compilación opcional `-tags slim` para reducir tamaño del binario en dispositivos con muy poca RAM/disco.
+- [ ] **910.** Medir y registrar en CI el tamaño exacto del binario compilado y alertar si crece sin justificación.
+- [ ] **911.** Integrar primer módulo WASM opcional (`jaq`/`jq`) vía `wazero` con `CompiledModule` cacheado y `sync.Pool`.
+- [ ] **912.** Evaluar módulo WASM `tree-sitter` opcional para mapas AST fuera de Go (Python, JS/TS, Rust).
+- [ ] **913.** Evaluar módulo WASM `sqlite` o `tantivy` opcional para colecciones muy grandes sin introducir CGO.
+- [ ] **914.** Aplicar `MemoryLimitPages` y timeout de cancelación real en toda ejecución `wazero`.
+- [ ] **915.** Verificar firma/checksum SHA-256 de cualquier archivo `.wasm` antes de compilarlo con `wazero`.
+- [ ] **916.** Implementar carga perezosa (*lazy compilation*) de módulos WASM para no retrasar el arranque de Chase.
+- [ ] **917.** Añadir tarea allowlist `pdf-ocr` en `internal/pybridge/` que invoque Tesseract/OCR y devuelva TSV.
+- [ ] **918.** Añadir tarea allowlist `pdf-tables` en `internal/pybridge/` (ej. `pdfplumber`) para PDFs complejos sin bordes.
+- [ ] **919.** Añadir tarea allowlist `xlsx-recalc` opcional (LibreOffice headless) para recálculo completo de fórmulas complejas.
+- [ ] **920.** Añadir tarea allowlist `ml-eval` opcional en `internal/pybridge/` para casos de `scikit-learn` no cubiertos en Go puro.
+- [ ] **921.** Añadir límites `rlimit` (RAM/CPU/archivos) en Linux para todo subproceso lanzado por `internal/pybridge/`.
+- [ ] **922.** Añadir apagado automático (*idle timeout*) si algún día se habilita un sidecar persistente por socket UNIX.
+- [ ] **923.** Detectar y reutilizar versiones compatibles de `python3` (3.10–3.13) sin tocar el Python del sistema.
+- [ ] **924.** Mantener `internal/pybridge/` 100 % opcional: si no hay Python, Chase funciona igual sin errores ni advertencias molestas.
+- [ ] **925.** Verificar periódicamente qué paquetes Python del catálogo pueden portarse a Go puro con bajo costo y alto beneficio.
+- [ ] **926.** Portar parser/validador JSON Schema (subconjunto draft-07/2020-12) a Go puro stdlib.
+- [ ] **927.** Portar evaluador de expresiones tipo `JsonLogic` / reglas declarativas seguras a Go puro.
+- [ ] **928.** Portar parser/formateador ligero de YAML (subconjunto de configuración) a Go puro.
+- [ ] **929.** Portar parser/formateador ligero de TOML a Go puro.
+- [ ] **930.** Portar algoritmos de grafos adicionales (Dijkstra, BFS/DFS, componentes conexas, PageRank) a `internal/biz` o `internal/grafos`.
+- [ ] **931.** Portar cálculo de *diff* de texto tipo Myers en Go puro para parches y comparadores.
+- [ ] **932.** Portar detector de idioma de alta precisión (perfil de n-gramas ES/EN/PT/FR/DE/IT) a Go puro.
+- [ ] **933.** Portar conversión de números a palabras (ES/EN, útil para cheques/facturas/contratos) a Go puro.
+- [ ] **934.** Portar validador de IBAN, NIT colombiano (dígito de verificación), RFC y RUT a Go puro.
+- [ ] **935.** Portar cálculo de recurrencias `RRULE` (RFC 5545 básico) para recordatorios y agenda a Go puro.
+- [ ] **936.** Portar compresor extractivo LexRank/TextRank en Go puro para resúmenes largos sin LLM.
+- [ ] **937.** Portar extractor de palabras clave RAKE/YAKE ligero en Go puro para indexación y expansión de queries.
+- [ ] **938.** Portar algoritmo fonético Metaphone/Double Metaphone (además de Soundex) a `internal/tools/fuzzy_go.go`.
+- [ ] **939.** Portar filtro de Kalman 1D simple para suavizado de series de sensores y métricas a Go puro.
+- [ ] **940.** Portar FFT radix-2 básica en Go puro para análisis espectral/periodicidad de series temporales.
+- [ ] **941.** Portar generador de códigos QR SVG en Go puro (útil para enlaces locales, Wi-Fi y vinculación móvil).
+- [ ] **942.** Portar generador de códigos de barras Code128 SVG en Go puro (útil para inventario y etiquetas).
+- [ ] **943.** Portar parser básico de coordenadas UTM ↔ WGS84 y distancia Haversine/Vincenty a Go puro.
+- [ ] **944.** Portar calculadora astronómica ligera (amanecer/atardecer/fase lunar) útil para agro/campo offline.
+- [ ] **945.** Portar detector de *mojibake* y reparación automática común UTF-8/Latin-1 (estilo `ftfy` ligero) a Go puro.
+- [ ] **946.** Optimizar tiempos de arranque en frío (*cold start*) por debajo de 30 ms en hardware estándar.
+- [ ] **947.** Añadir detección de presión de memoria (`runtime/debug.SetMemoryLimit`) adaptada a la RAM real del host.
+- [ ] **948.** Evitar fugas de goroutines verificando conteo antes/después en tests de paquetes concurrentes.
+- [ ] **949.** Reutilizar clientes HTTP (`http.Transport` con keep-alive y límites) en lugar de crear uno por petición.
+- [ ] **950.** Documentar guía de benchmarks reales (Termux 4 GB vs Mini PC 8 GB vs Desktop 16 GB) en `docs/`.
+
+## Pilar 20. Pruebas, fuzzing, CI/CD, observabilidad y empaquetado (`.github/workflows`, `tools/`) — 951–1000
+- [ ] **951.** Añadir test E2E de conversación completa con `fakemodel` simulando `crear_pdf`, `crear_word`, `crear_pptx` y `crear_excel`.
+- [ ] **952.** Añadir test E2E de `crear_pdf` con `GRAFICO:` + entrega mock por Telegram verificando cabecera `%PDF-` y `/DCTDecode`.
+- [ ] **953.** Añadir suite de *fuzzing* (`go test -fuzz`) para `crear_pdf`, `crear_word`, `crear_pptx` y `ParseColombianCSV`.
+- [ ] **954.** Añadir suite de *fuzzing* para `jsonpatch_go.go`, `htmlclean_go.go` y `multimatch_go.go`.
+- [ ] **955.** Añadir suite de *fuzzing* para `internal/documentos/pdf` y `internal/office/zipxml.go` verificando resistencia a zip-bombs.
+- [ ] **956.** Añadir pruebas *golden* (snapshots deterministas) para los SVGs clave de `internal/graficos`.
+- [ ] **957.** Añadir pruebas de compatibilidad de migración de archivos de estado antiguos (`v0.68` → `v0.74`).
+- [ ] **958.** Añadir pruebas de regresión de «no falsa negativa» para todas las herramientas de creación y análisis.
+- [ ] **959.** Añadir pruebas de concurrencia (`-race`) en CI para todos los paquetes críticos (incluyendo `agent`, `tools`, `semsearch`, `automejora`).
+- [ ] **960.** Verificar en CI que `go run ./tools/checkreach` y `go run ./tools/checkversion` sigan siendo 100 % Go puro y rápidos.
+- [ ] **961.** Automatizar en CI la comprobación de paridad de tamaños reales en los 10 `README*.md` tras cada release.
+- [ ] **962.** Añadir verificación automática de enlaces internos rotos en `docs/` y `README*.md`.
+- [ ] **963.** Añadir verificación automática de que el código Go esté formateado con `gofmt` antes de permitir merge.
+- [ ] **964.** Integrar `golangci-lint` con reglas estrictas de `errcheck`, `nilerr`, `staticcheck` y `gosec` básico.
+- [ ] **965.** Integrar `govulncheck` programado semanalmente en GitHub Actions con reporte limpio.
+- [ ] **966.** Añadir compilación cruzada verificada en CI para Linux (`amd64`/`arm64`), Windows (`amd64`/`arm64`), macOS (`amd64`/`arm64`) y Android/Termux (`arm64`).
+- [ ] **967.** Añadir prueba de humo (*smoke test*) ejecutando el binario compilado (`--version`, `status`, `filosofia`, `modulos`, `tools`) en cada plataforma.
+- [ ] **968.** Añadir verificación de reproducibilidad de builds (`-trimpath -ldflags="-s -w"`).
+- [ ] **969.** Generar checksums `SHA256SUMS`, notas de release bilingües y SBOM en cada tag `v*`.
+- [ ] **970.** Añadir seguimiento automático de tamaño del binario entre releases (tabla comparativa en release notes).
+- [ ] **971.** Añadir verificación de cobertura de pruebas por paquete (`go test -cover`) y reportar paquetes con cobertura baja.
+- [ ] **972.** Añadir pruebas de integración del flujo `rag-store.jsonl` (ingesta → búsqueda → reinicio → borrado → verificación).
+- [ ] **973.** Añadir pruebas de integración de `salidas_gc.go` con distintos valores de `CHASE_OUTPUT_TTL_DAYS`.
+- [ ] **974.** Añadir pruebas de integración de `internal/pybridge/` con un ejecutable stub local (sin necesitar pip ni internet).
+- [ ] **975.** Añadir pruebas de integración de `natural_intent.go` con corpus positivo/negativo bilingüe (ES/EN).
+- [ ] **976.** Eliminar cualquier bomba de fecha en tests usando fechas relativas o fijas controladas (`clock` inyectable).
+- [ ] **977.** Añadir helper de reloj inyectable (`Clock`) en paquetes con lógica temporal (`automejora`, `salidas_gc`, `agenda`).
+- [ ] **978.** Añadir observabilidad estructurada (`log/slog`) con niveles (`debug`/`info`/`warn`/`error`) y redacción automática.
+- [ ] **979.** Añadir métricas ligeras estilo Prometheus/JSON en `/api/metrics` (desactivado o loopback-only por defecto).
+- [ ] **980.** Añadir diagnóstico completo `chase doctor --json` para soporte rápido y automatización.
+- [ ] **981.** Añadir verificación de que `internal/tools/master_120.go` no tenga código muerto ni duplicación de helpers.
+- [ ] **982.** Integrar `FormatMarkdownTableRuneSafe`, `ExtractBodyCitations` y `CleanURLTrailingJunk` dentro de `master_120.go`.
+- [ ] **983.** Mantener actualizado `scripts/paquetes-experimentales.txt` para no acumular paquetes huérfanos sin justificación.
+- [ ] **984.** Añadir pruebas de resiliencia simulando disco lleno, permisos denegados y archivos JSON corruptos.
+- [ ] **985.** Añadir pruebas de cancelación limpia (`context.Canceled` / `context.DeadlineExceeded`) en todo bucle y batch.
+- [ ] **986.** Añadir verificación de que `README*.md` declare exactamente el conteo real de `tools.ToolCounts()`.
+- [ ] **987.** Añadir guía de contribución clara (`CONTRIBUTING.md`) con las reglas de Go puro, seguridad y pruebas.
+- [ ] **988.** Añadir registro de decisiones de arquitectura (`docs/adr/`) para elecciones clave (Go puro, WASM, `pybridge`, RAG).
+- [ ] **989.** Añadir matriz actualizada de paridad entre plataformas (Linux, Windows, macOS, Termux, APK, ChaseOS ISO).
+- [ ] **990.** Añadir pruebas de humo del instalador shell/PowerShell en contenedores limpios en CI.
+- [ ] **991.** Añadir caché inteligente de compilación Go en GitHub Actions para mantener CI rápido.
+- [ ] **992.** Configurar `dependabot` o actualización mensual controlada de acciones de GitHub (pineadas por SHA).
+- [ ] **993.** Añadir verificación automática de licencias de dependencias (`go.mod`) asegurando compatibilidad MIT.
+- [ ] **994.** Añadir validación de que ningún binario o archivo temporal > 1 MB se suba por error al repositorio git.
+- [ ] **995.** Añadir suite de pruebas de regresión de `sintesis_web.go` garantizando citas `[1]..[5]` reales y válidas.
+- [ ] **996.** Añadir pruebas de rendimiento de arranque (`cold start`) y consumo RSS en reposo en Linux.
+- [ ] **997.** Documentar guía de resolución de problemas comunes (*troubleshooting*) para usuarios finales en español.
+- [ ] **998.** Mantener `ESTADO.md` / `ESTADO.en.md` y `CHANGELOG.md` / `CHANGELOG.en.md` siempre sincronizados y honestos.
+- [ ] **999.** Coordinar automáticamente notas de release entre `iglm/chase`, la vitrina web y la ISO `ChaseOS`.
+- [ ] **1000.** Ejecutar auditoría integral de cierre en cada hito mayor (`v0.75`, `v0.80`, `v1.0`) validando 0 huérfanos, 0 pánicos, 0 secretos filtrados y 100 % gates en verde.
