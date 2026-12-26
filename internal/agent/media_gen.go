@@ -20,8 +20,13 @@ const (
 // provider/slot is configured.
 func (a *Agent) mediaGenAnswer(msg string) (Reply, bool) {
 	raw := strings.TrimSpace(msg)
+	natKind, natPrompt, natOK := naturalMediaPrompt(raw)
 
-	if prompt, ok := cutAnyPrefix(raw, "generar imagen:", "crear imagen:", "/imagen "); ok {
+	prompt, ok := cutAnyPrefix(raw, "generar imagen:", "crear imagen:", "/imagen ")
+	if !ok && natOK && natKind == "image" {
+		prompt, ok = natPrompt, true
+	}
+	if ok {
 		if prompt == "" {
 			return Reply{Text: "Uso: `generar imagen: <descripción>`", Route: "media-image"}, true
 		}
@@ -52,7 +57,12 @@ func (a *Agent) mediaGenAnswer(msg string) (Reply, bool) {
 		}, true
 	}
 
-	if prompt, ok := cutAnyPrefix(raw, "generar video:", "crear video:", "/video "); ok {
+	vprompt, vok := cutAnyPrefix(raw, "generar video:", "crear video:", "/video ")
+	if !vok && natOK && natKind == "video" {
+		vprompt, vok = natPrompt, true
+	}
+	if vok {
+		prompt := vprompt
 		if prompt == "" {
 			return Reply{Text: "Uso: `generar video: <descripción>`", Route: "media-video"}, true
 		}

@@ -263,6 +263,10 @@ func (a *Agent) sinIAToolsAnswer(msg string) (Reply, bool) {
 		return Reply{Text: out, Route: "sinia-git"}, true
 	}
 
+	if rep, ok := naturalSinIATool(raw, low); ok {
+		return rep, true
+	}
+
 	return Reply{}, false
 }
 
