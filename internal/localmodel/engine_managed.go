@@ -725,6 +725,12 @@ func EnsureEnginesFromEnv() (started bool, err error) {
 		}
 		reserveDone = true
 	}
+	// Auxiliar de embeddings propio (M-627): si el paquete
+	// auxiliar está descargado, su motor arranca junto al
+	// principal y publica su endpoint en el proceso. Un fallo
+	// aquí no tumba el modelo principal: embeddings degrada a
+	// memoria local BM25/semántica y /status lo declara.
+	_, _ = MaybeStartAuxEmbeddings()
 	lazyDone = true
 	return true, nil
 }
@@ -734,4 +740,46 @@ func EnginesStarted() bool {
 	lazyMu.Lock()
 	defer lazyMu.Unlock()
 	return lazyDone
+}
+
+// MaybeStartAuxEmbeddings starts the downloaded local embeddings
+// auxiliary (nomic-embed-text) on its own llama.cpp instance and
+// publishes CHASE_MODEL_EMBEDDINGS/_BASE in this process (dynamic
+// loopback port, never persisted). No-op when the pack was not
+// downloaded or the owner already pointed embeddings elsewhere.
+func MaybeStartAuxEmbeddings() (func(), error) {
+	if os.Getenv("CHASE_MODEL_EMBEDDINGS_BASE") != "" {
+		return nil, nil // owner pointed it somewhere explicit
+	}
+	modelFile := os.Getenv("CHASE_LOCAL_MODEL_FILE")
+	if modelFile == "" {
+		return nil, nil
+	}
+	modelDir := filepath.Dir(absPath(modelFile))
+	var aux *LocalAux
+	for i := range LocalAuxPack() {
+		la := LocalAuxPack()[i]
+		if la.Class == "embeddings" {
+			aux = &la
+			break
+		}
+	}
+	if aux == nil {
+		return nil, nil
+	}
+	path := filepath.Join(AuxDir(modelDir), aux.Model.File)
+	if fi, err := os.Stat(path); err != nil || fi.Size() != aux.Model.SizeBytes {
+		return nil, nil // not downloaded: honest no-op, status declares it
+	}
+	bin, err := EnsureEngine(modelDir, nil)
+	if err != nil {
+		return nil, err
+	}
+	eng, err := StartEngine(bin, path)
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Setenv("CHASE_MODEL_EMBEDDINGS", aux.Model.ID)
+	_ = os.Setenv("CHASE_MODEL_EMBEDDINGS_BASE", eng.BaseURL)
+	return eng.Stop, nil
 }

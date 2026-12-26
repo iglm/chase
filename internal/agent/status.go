@@ -15,6 +15,7 @@ import (
 
 	"github.com/iglm/chase/internal/budget"
 	"github.com/iglm/chase/internal/buildinfo"
+	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/model"
 	"github.com/iglm/chase/internal/tools"
 )
@@ -178,6 +179,17 @@ func (a *Agent) detailedStatus(lang string) string {
 				}
 			}
 		}
+		// Modo híbrido y paquete auxiliar medido en disco
+		// (M-627): el estado declara qué corre local, qué queda
+		// en la API paga y qué auxiliares propios existen de
+		// verdad, sin disfrazar el principal de auxiliar.
+		if snap := a.Client.Snapshot(); snap.Hybrid {
+			if en {
+				fmt.Fprintf(&b, "• Hybrid mode: daily work on the local model at 0 cost; paid API %s as strong tier and first fallback\n", snap.APIModel)
+			} else {
+				fmt.Fprintf(&b, "• Modo híbrido: lo diario corre con el modelo local a 0 costo; tu API paga (%s) queda como modelo fuerte y primer respaldo\n", snap.APIModel)
+			}
+		}
 		bal = a.Client.Balance()
 		if en {
 			fmt.Fprintf(&b, "• API balance: %s\n", balanceLine(bal, lang))
@@ -188,6 +200,29 @@ func (a *Agent) detailedStatus(lang string) string {
 		b.WriteString("• Model: not configured (deterministic + memory, 0 tokens)\n• API balance: no model configured\n")
 	} else {
 		b.WriteString("• Modelo: sin configurar (determinista + memoria, 0 tokens)\n• Saldo API: sin modelo configurado\n")
+	}
+
+	{
+		var parts []string
+		for _, it := range localmodel.AuxPackStatus(localModelDir()) {
+			estado := "descargado"
+			if !it.Present {
+				estado = "sin descargar"
+			}
+			if en {
+				if it.Present {
+					estado = "downloaded"
+				} else {
+					estado = "not downloaded"
+				}
+			}
+			parts = append(parts, fmt.Sprintf("%s=%s (%s)", it.Class, it.ModelID, estado))
+		}
+		if en {
+			fmt.Fprintf(&b, "• Local auxiliary pack: %s\n", strings.Join(parts, " · "))
+		} else {
+			fmt.Fprintf(&b, "• Paquete auxiliar local: %s\n", strings.Join(parts, " · "))
+		}
 	}
 
 	// Today's measured tokens, detailed.

@@ -173,14 +173,14 @@ func (m Model) EnvLines(modelPath string) []string {
 		"CHASE_MODEL_CHEAP=" + m.ID,
 		fmt.Sprintf("CHASE_MODEL_CONTEXT_TOKENS=%d", ContextTokensFor(Detect(), m)),
 		"CHASE_LOCAL_MODEL_FILE=" + modelPath,
-		// Auxiliares locales en el mismo motor (Lucas, 2026-12-19:
-		// fortalecerlos mucho): texto, decisiones y memoria por
-		// significado quedan configurados al instalar desde el
-		// chat igual que en setup, sin descargar nada más. Visión
-		// y video NO: el modelo probado es solo texto.
-		"CHASE_MODEL_TEXT=" + m.ID,
-		"CHASE_MODEL_DECISION=" + m.ID,
-		"CHASE_MODEL_EMBEDDINGS=" + m.ID,
+		// Auxiliares locales PROPIOS (Lucas 2026-12-26, M-627):
+		// ya no se apunta cada auxiliar al modelo principal, que
+		// era la causa de que /status mostrara text=embeddings=
+		// decision=Granite sin haber descargado ningún auxiliar.
+		// El paquete auxiliar (embeddings, transcripción, voz,
+		// rerank) se descarga junto al principal en auxiliares/ y
+		// embeddings arranca en su propio motor; texto/decisión
+		// heredan el principal solo como auto declarado.
 	}
 }
 

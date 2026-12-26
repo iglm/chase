@@ -63,6 +63,7 @@ type filitaJob struct {
 	Priority missionqueue.Priority `json:"priority,omitempty"` // urgente|normal|baja, lenguaje natural
 	Seq      int64                 `json:"seq,omitempty"`      // orden estable dentro de la prioridad
 	Running  bool                  `json:"running,omitempty"`  // en curso al persistir: se retoma tras reinicio
+	Descarga bool                  `json:"descarga,omitempty"` // descarga de modelo: latido con progreso real y plazo propio (M-626)
 
 	run    func() (Reply, error)                    // efímero legacy (voz/documento), no se persiste
 	runCtx func(ctx context.Context) (Reply, error) // efímero cancelable: recibe el plazo de la misión
@@ -244,13 +245,42 @@ func (f *Filita) Submit(chat, session, msg string, strong bool) {
 		return
 	}
 	if IsLocalModelInstallCommand(msg) {
-		// Acuse inmediato: descargar ~1 GB no puede parecer
-		// silencio (fallo en vivo 2026-12-16). El resultado
-		// final llega al terminar; «cómo va la descarga» da
-		// el progreso en cualquier momento.
-		f.deliver(chat, Reply{Text: "Descargando el modelo local recomendado para tu RAM y mi motor propio 🐶. Puede tardar según tu internet; te aviso al quedar probado y trabajando. Pregúntame «cómo va la descarga» cuando quieras.", Route: "tool"})
+		// Anti-duplicado de descarga (M-626): con 8 cupos en
+		// paralelo, un segundo «descárgalo» arrancaba otro
+		// trabajo igual. Ahora responde con el progreso real.
+		if f.descargaActiva(chat) {
+			f.deliver(chat, Reply{Text: "Ya estoy descargando, no arranco otra 🐶.\n" + textoProgresoDescarga(), Route: "tool"})
+			return
+		}
+		// Acuse inmediato: descargar varios GB no puede parecer
+		// silencio (fallo en vivo 2026-12-16). Latido cada
+		// minuto con progreso real; «cómo va la descarga» en
+		// cualquier momento.
+		f.deliver(chat, Reply{Text: "Descargando el modelo local recomendado para tu RAM, mi motor propio y los auxiliares locales 🐶. Te muestro el progreso cada minuto y cuando me preguntes «cómo va la descarga»; al terminar queda probado y trabajando.", Route: "tool"})
 	}
-	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(msg), larga: esMisionLarga(msg)}, true)
+	f.enqueue(filitaJob{Chat: chat, Session: session, Msg: msg, Label: filitaSummary(msg), Strong: strong, At: time.Now().Unix(), Priority: missionqueue.DetectPriority(msg), larga: esMisionLarga(msg) || IsLocalModelInstallCommand(msg), Descarga: IsLocalModelInstallCommand(msg)}, true)
+}
+
+// descargaActiva: una descarga de modelo ya en curso o en filita
+// para este chat (M-626).
+func (f *Filita) descargaActiva(chat string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cf := f.chats[chat]
+	if cf == nil {
+		return false
+	}
+	for _, j := range cf.runningJobs {
+		if j.Descarga && !j.huerfano {
+			return true
+		}
+	}
+	for _, j := range cf.queue {
+		if j.Descarga {
+			return true
+		}
+	}
+	return false
 }
 
 // SubmitJob accepts an ephemeral job (voice note, document) with a
@@ -508,6 +538,17 @@ func filitaHeartbeat() time.Duration {
 // (CHASE_FILITA_TIMEOUT_SECONDS, defecto 300 s): al vencer hay
 // mensaje final declarado y la filita sigue con lo siguiente.
 // Latido a los 60 s para que nunca parezca silencio.
+// filitaTimeoutPara: la descarga de un modelo de varios GB no
+// cabe en el plazo general de 300 s (4.943 MB a 10 MB/s ya son
+// ~494 s). Su plazo es de 6 horas declarado y el vigilante de
+// estancamiento de la descarga sigue cortando por dentro.
+func filitaTimeoutPara(job filitaJob) time.Duration {
+	if job.Descarga {
+		return 6 * time.Hour
+	}
+	return filitaTimeout()
+}
+
 func filitaTimeout() time.Duration {
 	if v := os.Getenv("CHASE_FILITA_TIMEOUT_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -530,7 +571,7 @@ func (f *Filita) runOne(chat string, job filitaJob) (Reply, <-chan struct{}) {
 	}
 	done := make(chan result, 1)
 	exited := make(chan struct{})
-	timeout := filitaTimeout()
+	timeout := filitaTimeoutPara(job)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	f.mu.Lock()
 	cf := f.chatLocked(chat)
@@ -583,7 +624,11 @@ func (f *Filita) runOne(chat string, job filitaJob) (Reply, <-chan struct{}) {
 			}
 			return rep, exited
 		case <-heartbeat.C:
-			f.deliver(chat, Reply{Text: "🐶 Sigo trabajando en «" + job.Label + "»; te entrego el resultado al terminar.", Route: "filita"})
+			if job.Descarga {
+				f.deliver(chat, Reply{Text: textoProgresoDescarga(), Route: "filita"})
+			} else {
+				f.deliver(chat, Reply{Text: "🐶 Sigo trabajando en «" + job.Label + "»; te entrego el resultado al terminar.", Route: "filita"})
+			}
 			heartbeat.Reset(filitaHeartbeat())
 		case <-ctx.Done():
 			cancel()

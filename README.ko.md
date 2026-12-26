@@ -33,7 +33,7 @@
 
 <div align="center">
 
-> **0.70 신규 — 토큰 0 순수 Go 10개 영역과 연결된 모듈:** 강화된 자기개선, 영구 RAG, `fuzzy-match`, `simhash-dup`, `extraer-claves`, `json-patch`, 산점도 포함 `grafico-svg`, `walkforward-paper`, `cola-mmc`, `html-a-md`. 0.69의 안전한 allowlist를 가진 도달 가능한 115개 모듈 위에 구축. 실제 개수: 로컬 **156개 항목 / 호출 가능 275개 이름**. 공개된 설치 파일: v0.69(21개 파일)와 ChaseOS v0.69-debian ISO. v0.70은 같은 기준으로 마무리 중. 자세한 내용은 이 README 끝과 [docs/version-0.70.en.md](docs/version-0.70.en.md) 참조.
+> **0.71 신규 — 로컬+API 하이브리드와 자체 로컬 보조 모델:** 일상 작업은 다운로드한 로컬 모델로 0 비용에 돌고, 유료 API는 강한 모델과 첫 번째 백업으로 남습니다. 설치 시 자체 보조 모델(약 360MB: embeddings, transcription, speech, rerank)도 내려받고 실제 진행률을 보여줍니다. 자세한 내용은 [docs/version-0.71.en.md](docs/version-0.71.en.md).
 
 ## ⬇️ Chase 설치 — 명령 하나
 

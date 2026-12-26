@@ -33,7 +33,7 @@ sucht in seinem Gedächtnis… und nur wenn nötig spricht er mit dem Modell.*
 
 <div align="center">
 
-> **Neu in 0.70 — zehn Pure-Go-Fronten mit 0 Tokens und verdrahtete Module:** verstärkte Selbstverbesserung, persistentes RAG, `fuzzy-match`, `simhash-dup`, `extraer-claves`, `json-patch`, `grafico-svg` mit Streudiagramm, `walkforward-paper`, `cola-mmc` und `html-a-md`, auf den 115 erreichbaren Modulen mit sicherer Allowlist aus 0.69. Echte Zahl: **156 Einträge / 275 aufrufbare Namen** lokal. Veröffentlichte Installer: v0.69 (21 Dateien) und ChaseOS v0.69-debian ISO; v0.70 wird nach demselben Standard abgeschlossen. Details am Ende dieser README und in [docs/version-0.70.en.md](docs/version-0.70.en.md).
+> **Neu in 0.71 — Lokal+API-Hybrid und eigene lokale Hilfsmodelle:** Die tägliche Arbeit läuft mit deinem heruntergeladenen lokalen Modell zu 0 Kosten, deine bezahlte API bleibt starkes Modell und erster Rückfall; die Installation lädt auch die eigenen Hilfsmodelle (~360 MB: Embeddings, Transkription, Sprache, Rerank) und zeigt echten Fortschritt. Details in [docs/version-0.71.en.md](docs/version-0.71.en.md).
 
 ## ⬇️ Chase installieren — ein einziger Befehl
 

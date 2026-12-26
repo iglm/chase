@@ -1,5 +1,11 @@
 # Changelog — Chase
 
+## [0.71] - 2026-12-26
+
+- Híbrido local+API (M-627): instalar el modelo local ya no borra la API paga; lo diario corre local a 0 costo y la API queda como modelo fuerte y primer respaldo, persistido con `CHASE_HYBRID=local-api` y visible en `/status`.
+- Auxiliares locales propios: la instalación descarga también el paquete auxiliar (~360 MB: embeddings Nomic, transcripción Whisper small, voz Piper es, rerank MS MARCO) en `auxiliares/`; embeddings arranca en su propio motor; comando «descarga los auxiliares locales»; las líneas de entorno ya no apuntan cada auxiliar al modelo principal.
+- Descarga con progreso real (M-626): consulta tolerante («como vam»), estado atómico con frescura, velocidad y estimación, respaldo desde el `.part` real, anti-duplicado, latido cada minuto con progreso, plazo propio de 6 horas y «ok» con oferta pendiente por ruta determinista. Notas: [docs/version-0.71.md](docs/version-0.71.md).
+
 ## [0.70] - 2026-12-26
 
 - Diez frentes Go puro a 0 tokens cableados desde el binario (trabajo Antigravity cerrado por la casa, M-617): automejora reforzada con tasas por ruta y propuestas idempotentes, RAG persistente concurrente con deduplicación SHA-256 y `SearchHybrid`, `fuzzy-match` (Levenshtein/Jaro-Winkler/Soundex), `simhash-dup` (SimHash64 + Bloom), `extraer-claves` (Aho-Corasick), `json-patch` (RFC 6901/6902), `grafico-svg` unificado con dispersión, `walkforward-paper` (solo análisis, sin dinero real), `cola-mmc` (Erlang-C) y `html-a-md`. Conteo real: 156 entradas / 275 nombres invocables locales.

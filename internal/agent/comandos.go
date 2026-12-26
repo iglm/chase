@@ -292,7 +292,7 @@ func (a *Agent) saludProbada() string {
 			b.WriteString("• Último fallo real del modelo: ninguno registrado en este proceso\n")
 		}
 	}
-	b.WriteString("• Motor local: " + sondaMotorLocal() + "\n")
+	b.WriteString("• Motor local: " + a.sondaMotorLocal() + "\n")
 	b.WriteString("• RAM: " + ramTexto() + "\n")
 	a.ensureShared()
 	fmt.Fprintf(&b, "• Sesiones vivas: %d\n", len(a.Sessions.List()))
@@ -304,7 +304,27 @@ func (a *Agent) saludProbada() string {
 }
 
 // sondaMotorLocal prueba de verdad el endpoint local configurado.
-func sondaMotorLocal() string {
+// Primero mira la base VIVA del cliente (M-627): tras instalar
+// desde el chat el motor corre en un puerto dinámico que no vive
+// en el entorno, y sondear solo el entorno decía «sin endpoint
+// activo» mientras el modelo local sí respondía.
+func (a *Agent) sondaMotorLocal() string {
+	if a != nil && a.Client != nil {
+		snap := a.Client.Snapshot()
+		if base := snap.BaseURL; snap.Provider == "llamacpp" && base != "" && esLoopback(base) {
+			cliente := &http.Client{Timeout: 900 * time.Millisecond}
+			resp, err := cliente.Get(strings.TrimSuffix(base, "/v1") + "/health")
+			if err == nil {
+				resp.Body.Close()
+				return fmt.Sprintf("motor propio responde en %s (HTTP %d)", base, resp.StatusCode)
+			}
+			return fmt.Sprintf("motor propio en %s NO responde (%s)", base, shortErrTexto(err))
+		}
+	}
+	return sondaMotorLocalEnv()
+}
+
+func sondaMotorLocalEnv() string {
 	base := os.Getenv("CHASE_OFFLINE_BASE_URL")
 	etiqueta := "reserva offline"
 	if base == "" {
@@ -441,7 +461,7 @@ func (a *Agent) doctorProbado() string {
 	} else {
 		b.WriteString("• Proveedor: sin modelo configurado (local determinista)\n")
 	}
-	b.WriteString("• Motor local: " + sondaMotorLocal() + "\n")
+	b.WriteString("• Motor local: " + a.sondaMotorLocal() + "\n")
 	tz := os.Getenv("CHASE_TZ")
 	if tz == "" {
 		tz = "America/Bogota"

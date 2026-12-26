@@ -19,8 +19,8 @@ func fakeLocalModel(t *testing.T, ram float64) *Agent {
 	localModelDetect = func() localmodel.Hardware {
 		return localmodel.Hardware{RAMGB: ram, CPUs: 4, OS: "linux", Arch: "amd64"}
 	}
-	localModelInstall = func(m localmodel.Model) (string, string, func(), error) {
-		return "/tmp/modelos/" + m.File, "http://127.0.0.1:49152/v1", func() {}, nil
+	localModelInstall = func(m localmodel.Model) (string, string, string, func(), error) {
+		return "/tmp/modelos/" + m.File, "http://127.0.0.1:49152/v1", "Auxiliares locales propios: embeddings=nomic-embed-text-v1.5-q4km (descargado, 80 MB).", func() {}, nil
 	}
 	t.Cleanup(func() { localModelDetect, localModelInstall = oldDetect, oldInstall })
 	env := filepath.Join(t.TempDir(), "chase.env")
@@ -31,8 +31,8 @@ func fakeLocalModel(t *testing.T, ram float64) *Agent {
 	a := &Agent{Client: &model.Client{Provider: "custom", BaseURL: "https://api.example.com/v1", APIKey: "clave", Cheap: "glm-5.3-flash"}}
 	fakeToolEchoModel(t, a, "modelo_local")
 	fakeBase := a.Client.BaseURL
-	localModelInstall = func(m localmodel.Model) (string, string, func(), error) {
-		return "/tmp/modelos/" + m.File, fakeBase, func() {}, nil
+	localModelInstall = func(m localmodel.Model) (string, string, string, func(), error) {
+		return "/tmp/modelos/" + m.File, fakeBase, "Auxiliares locales propios: embeddings=nomic-embed-text-v1.5-q4km (descargado, 80 MB).", func() {}, nil
 	}
 	return a
 }
@@ -160,9 +160,9 @@ func TestDescargaloNoDependeDeQueElModeloInvoqueHerramienta(t *testing.T) {
 	a.Client.BaseURL = srv.URL
 	a.Client.APIKey = "test"
 	a.Client.Cheap = "modelo-que-no-invoca-herramientas"
-	localModelInstall = func(m localmodel.Model) (string, string, func(), error) {
+	localModelInstall = func(m localmodel.Model) (string, string, string, func(), error) {
 		installs++
-		return "/tmp/modelos/" + m.File, srv.URL, func() {}, nil
+		return "/tmp/modelos/" + m.File, srv.URL, "Auxiliares locales propios: embeddings=nomic-embed-text-v1.5-q4km (descargado, 80 MB).", func() {}, nil
 	}
 
 	a.pendingLocalModel = true

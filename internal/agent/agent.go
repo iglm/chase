@@ -985,8 +985,13 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 	// puede negar una capacidad que el runtime sí tiene (fallo en
 	// vivo 2026-12-20). Telegram ya limita la orden al dueño con
 	// IsLocalModelInstallCommand antes de llegar aquí.
-	if esOrdenFormalModeloLocal(msg) {
-		low := strings.Trim(normLow(msg), "¿?¡!., ")
+	lowFormal := strings.Trim(normLow(msg), "¿?¡!., ")
+	if esOrdenFormalModeloLocal(msg) ||
+		(len([]rune(lowFormal)) <= 20 && a.hasLocalModelOffer() && localModelYesRe.MatchString(lowFormal)) {
+		// «ok» con oferta pendiente también es orden formal del
+		// dueño (M-626): antes caía al modelo y este inventaba
+		// la oferta repetida en vez de descargar.
+		low := lowFormal
 		if rep, ok := a.localModelAnswer(strings.TrimSpace(msg), low); ok {
 			rep.Origin = origenSistema
 			return rep, nil

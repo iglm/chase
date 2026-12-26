@@ -13,7 +13,11 @@ package localmodel
 // exists for humble hardware (image/video generation), the class
 // stays API-optional and Chase says so.
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+)
 
 // LocalAux is one downloadable local model for an auxiliary class.
 type LocalAux struct {
@@ -223,4 +227,113 @@ func DownloadLocalAux(class, dir string, progress func(done, total int64)) (stri
 		return "", err
 	}
 	return Download(la.Model, dir, progress)
+}
+
+// AuxPackIDs is the balanced local auxiliary pack Chase downloads
+// together with the main local model (Lucas 2026-12-26, M-627):
+// one small own model per class that has an honest local engine,
+// ~360 MB total, instead of pointing every auxiliary slot at the
+// main model. decision/text stay on the main local model and are
+// declared as such; image/video stay API-optional.
+var AuxPackIDs = []string{
+	"nomic-embed-text-v1.5-q4km",   // embeddings 84 MB, llama.cpp --embedding
+	"whisper-small-q5_1",           // transcription 190 MB, whisper.cpp
+	"piper-es-davefx-medium",       // speech 63 MB, Piper
+	"ms-marco-minilm-l6-v2-quint8", // rerank 23 MB, ONNX
+}
+
+// LocalAuxPack returns the pack entries in download order.
+func LocalAuxPack() []LocalAux {
+	var out []LocalAux
+	for _, id := range AuxPackIDs {
+		for _, la := range LocalAuxCatalog {
+			if la.Model.ID == id && la.Available {
+				out = append(out, la)
+			}
+		}
+	}
+	return out
+}
+
+// AuxDir is where the local auxiliary models live, next to the
+// main model, so a .part there never poses as main-model progress.
+func AuxDir(modelDir string) string { return filepath.Join(modelDir, "auxiliares") }
+
+// AuxPackItem is the measured on-disk state of one pack model.
+type AuxPackItem struct {
+	Class   string
+	ModelID string
+	Name    string
+	Engine  string
+	Path    string
+	Present bool // file exists with the exact catalogued size
+	Bytes   int64
+}
+
+// AuxPackStatus measures the pack on disk; it never trusts config
+// claims. Present means exact size, the same gate Download uses.
+func AuxPackStatus(modelDir string) []AuxPackItem {
+	var out []AuxPackItem
+	for _, la := range LocalAuxPack() {
+		path := filepath.Join(AuxDir(modelDir), la.Model.File)
+		it := AuxPackItem{Class: la.Class, ModelID: la.Model.ID, Name: la.Model.Name,
+			Engine: la.Engine, Path: path}
+		if fi, err := os.Stat(path); err == nil && !fi.IsDir() {
+			it.Bytes = fi.Size()
+			it.Present = fi.Size() == la.Model.SizeBytes
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// DownloadLocalAuxPack downloads every missing pack model after
+// the owner confirmed the local install. Already-present models
+// are reused (Download verifies size+SHA-256 and resumes .part).
+// Progress is aggregate bytes across the whole pack. A failure in
+// one class does not abort the rest: the returned error names the
+// classes that failed so the caller declares them honestly.
+func DownloadLocalAuxPack(modelDir string, progress func(done, total int64)) ([]AuxPackItem, error) {
+	pack := LocalAuxPack()
+	var total int64
+	for _, la := range pack {
+		total += la.Model.SizeBytes
+	}
+	var doneBase int64
+	var failed []string
+	for _, la := range pack {
+		if err := validateCatalogModel(la.Model); err != nil {
+			failed = append(failed, la.Class+": "+err.Error())
+			doneBase += la.Model.SizeBytes
+			continue
+		}
+		base := doneBase
+		_, err := Download(la.Model, AuxDir(modelDir), func(done, _ int64) {
+			if progress != nil {
+				progress(base+done, total)
+			}
+		})
+		if err != nil {
+			failed = append(failed, la.Class+": "+err.Error())
+		}
+		doneBase += la.Model.SizeBytes
+		if progress != nil {
+			progress(doneBase, total)
+		}
+	}
+	if len(failed) > 0 {
+		return AuxPackStatus(modelDir), fmt.Errorf("auxiliares locales incompletos: %s", joinSemicolon(failed))
+	}
+	return AuxPackStatus(modelDir), nil
+}
+
+func joinSemicolon(parts []string) string {
+	out := ""
+	for i, p := range parts {
+		if i > 0 {
+			out += "; "
+		}
+		out += p
+	}
+	return out
 }

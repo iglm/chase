@@ -33,7 +33,7 @@
 
 <div align="center">
 
-> **0.70 新内容 — 十个纯 Go 零 token 方向与已接线模块：** 强化自改进、持久 RAG、`fuzzy-match`、`simhash-dup`、`extraer-claves`、`json-patch`、带散点图的 `grafico-svg`、`walkforward-paper`、`cola-mmc` 和 `html-a-md`，建立在 0.69 安全 allowlist 的 115 个可达模块之上。真实计数：本地 **156 条目 / 275 个可调用名称**。已发布安装包：v0.69（21 个文件）与 ChaseOS v0.69-debian ISO；v0.70 正按同一标准收尾。详情见本 README 末尾与 [docs/version-0.70.en.md](docs/version-0.70.en.md)。
+> **0.71 新内容 — 本地+API 混合与自有本地辅助模型：**日常工作用你下载的本地模型以 0 成本运行，付费 API 保留为强模型和第一备份；安装时还会下载自有辅助模型（约 360 MB：embeddings、transcription、speech、rerank）并显示真实进度。详情见 [docs/version-0.71.en.md](docs/version-0.71.en.md)。
 
 ## ⬇️ 安装 Chase——一条命令
 

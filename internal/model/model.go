@@ -78,7 +78,17 @@ type Client struct {
 	Cheap     string
 	Strong    string
 	Fallbacks []Endpoint
-	HTTP      *http.Client
+	// Hybrid local+API (Lucas 2026-12-26, M-627): the downloaded
+	// local model is the daily primary (0 cost, private) and the
+	// owner's paid API stays wired as strong tier + first
+	// fallback, instead of being wiped when the local model is
+	// installed. StrongBase/StrongKey name that API endpoint;
+	// the key lives only in memory and in the owner's env file.
+	Hybrid     bool
+	StrongBase string
+	StrongKey  string
+	APIModel   string // paid API daily model kept as fallback
+	HTTP       *http.Client
 	// LastUsed names the endpoint that answered last (model@host),
 	// never the key. Empty until a call succeeds.
 	LastUsed string
@@ -461,6 +471,27 @@ func FromEnv() *Client {
 		}
 	}
 	c.Fallbacks = append(c.Fallbacks, ParseFallbacks(os.Getenv("CHASE_FALLBACKS"))...)
+	// Hybrid local+API from env (M-627): CHASE_HYBRID=local-api
+	// with the paid API base/model persisted at install time and
+	// its key still in CHASE_API_KEY. The local model stays the
+	// daily primary; the API becomes strong tier + first
+	// fallback. Without base, model or key it stays off and
+	// status says so instead of faking a hybrid.
+	if os.Getenv("CHASE_HYBRID") == "local-api" {
+		hb := strings.TrimRight(os.Getenv("CHASE_HYBRID_API_BASE"), "/")
+		hm := os.Getenv("CHASE_HYBRID_API_MODEL")
+		hk := os.Getenv("CHASE_API_KEY")
+		if hb != "" && hm != "" && hk != "" && !isLoopbackBase(hb) {
+			c.Hybrid = true
+			c.StrongBase, c.StrongKey, c.APIModel = hb, hk, hm
+			if hs := os.Getenv("CHASE_HYBRID_STRONG"); hs != "" {
+				c.Strong = hs
+			} else if c.Strong == "" || c.Strong == c.Cheap {
+				c.Strong = hm
+			}
+			c.Fallbacks = append([]Endpoint{{BaseURL: hb, Model: hm, APIKey: hk}}, c.Fallbacks...)
+		}
+	}
 	// M-315 offline reserve: published at startup by the managed
 	// engine (dynamic loopback port, never persisted). Always
 	// last, after every remote fallback and local gateway
@@ -542,6 +573,8 @@ type ConfigSnapshot struct {
 	Strong    string
 	HasKey    bool
 	Fallbacks int
+	Hybrid    bool
+	APIModel  string
 }
 
 // Snapshot reads the live configuration under its lock.
@@ -552,8 +585,8 @@ func (c *Client) Snapshot() ConfigSnapshot {
 	c.configMu.RLock()
 	defer c.configMu.RUnlock()
 	return ConfigSnapshot{Provider: c.Provider, BaseURL: c.BaseURL,
-		Cheap: c.Cheap, Strong: c.Strong, HasKey: c.APIKey != "",
-		Fallbacks: len(c.Fallbacks)}
+		Cheap: c.Cheap, Strong: c.Strong, HasKey: c.APIKey != "" || c.StrongKey != "",
+		Fallbacks: len(c.Fallbacks), Hybrid: c.Hybrid, APIModel: c.APIModel}
 }
 
 // config is Snapshot plus the key, for inside the package only:
@@ -581,6 +614,46 @@ func (c *Client) ApplyLocalEngine(provider, base, cheap string) {
 	c.APIKey = ""
 	c.Cheap = cheap
 	c.Strong = ""
+	c.Hybrid, c.StrongBase, c.StrongKey, c.APIModel = false, "", "", ""
+}
+
+// ApplyHybridLocalEngine publishes the downloaded local model as
+// daily primary WITHOUT wiping the owner's paid API (M-627): the
+// API endpoint becomes strong tier and first fallback, so daily
+// work runs local at 0 cost, hard work can ask for the strong API
+// model, and a local failure falls through to the API measured in
+// the ledger. One locked movement, like ApplyLocalEngine.
+func (c *Client) ApplyHybridLocalEngine(provider, base, cheap, apiBase, apiKey, apiModel, strong string) {
+	if c == nil {
+		return
+	}
+	c.configMu.Lock()
+	defer c.configMu.Unlock()
+	c.Provider = provider
+	c.BaseURL = strings.TrimRight(base, "/")
+	c.APIKey = ""
+	c.Cheap = cheap
+	c.Hybrid = apiBase != "" && apiKey != "" && apiModel != "" && !isLoopbackBase(apiBase)
+	if c.Hybrid {
+		c.StrongBase = strings.TrimRight(apiBase, "/")
+		c.StrongKey = apiKey
+		c.APIModel = apiModel
+		c.Strong = strong
+		if c.Strong == "" {
+			c.Strong = apiModel
+		}
+		ep := Endpoint{BaseURL: c.StrongBase, Model: apiModel, APIKey: apiKey}
+		rest := c.Fallbacks[:0]
+		for _, f := range c.Fallbacks {
+			if f.BaseURL == ep.BaseURL && f.Model == ep.Model {
+				continue
+			}
+			rest = append(rest, f)
+		}
+		c.Fallbacks = append([]Endpoint{ep}, rest...)
+	} else {
+		c.Strong, c.StrongBase, c.StrongKey, c.APIModel = "", "", "", ""
+	}
 }
 
 // SetEnsureLocal wires the lazy local-engine starter under the
@@ -791,15 +864,24 @@ func (c *Client) attempts(strong bool) []Endpoint {
 	c.configMu.RLock()
 	baseURL, apiKey := c.BaseURL, c.APIKey
 	cheap, strongName := c.Cheap, c.Strong
+	hybrid, strongBase, strongKey := c.Hybrid, c.StrongBase, c.StrongKey
 	fallbacks := append([]Endpoint(nil), c.Fallbacks...)
 	c.configMu.RUnlock()
-	name := cheap
-	if strong && strongName != "" {
-		name = strongName
-	}
-	add(Endpoint{BaseURL: baseURL, Model: name, APIKey: apiKey})
-	if strong && cheap != "" {
+	if hybrid && strong && strongName != "" && strongBase != "" {
+		// Hybrid strong tier lives on the paid API, not on the
+		// local engine: asking for strong must not send the API
+		// model name to llama.cpp (M-627).
+		add(Endpoint{BaseURL: strongBase, Model: strongName, APIKey: strongKey})
 		add(Endpoint{BaseURL: baseURL, Model: cheap, APIKey: apiKey})
+	} else {
+		name := cheap
+		if strong && strongName != "" {
+			name = strongName
+		}
+		add(Endpoint{BaseURL: baseURL, Model: name, APIKey: apiKey})
+		if strong && cheap != "" {
+			add(Endpoint{BaseURL: baseURL, Model: cheap, APIKey: apiKey})
+		}
 	}
 	for _, f := range fallbacks {
 		add(f)

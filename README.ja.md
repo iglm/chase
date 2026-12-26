@@ -33,7 +33,7 @@
 
 <div align="center">
 
-> **0.70 の新機能 — トークン0の純Go10分野と配線済みモジュール:** 強化された自己改善、永続RAG、`fuzzy-match`、`simhash-dup`、`extraer-claves`、`json-patch`、散布図付き `grafico-svg`、`walkforward-paper`、`cola-mmc`、`html-a-md`。0.69の安全なallowlistを持つ到達可能な115モジュールの上に構築。実数: ローカル **156項目 / 呼び出し可能275名**。公開済みインストーラー: v0.69（21ファイル）とChaseOS v0.69-debian ISO。v0.70は同じ基準で仕上げ中。詳細は本README末尾と [docs/version-0.70.en.md](docs/version-0.70.en.md)。
+> **0.71 の新機能 — ローカル+APIハイブリッドと自前のローカル補助モデル:** 日常作業はダウンロード済みローカルモデルで0コストで動き、有料APIは強いモデルと第一の代替として残ります。インストール時に自前の補助モデル（約360MB: embeddings、transcription、speech、rerank）もダウンロードされ、進捗が実数で表示されます。詳細は [docs/version-0.71.en.md](docs/version-0.71.en.md)。
 
 ## ⬇️ Chase をインストール — コマンドひとつ
 
