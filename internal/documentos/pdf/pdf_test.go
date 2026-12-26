@@ -2,6 +2,7 @@ package pdf
 
 import (
 	"bytes"
+	"compress/zlib"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -181,5 +182,29 @@ func TestErrores(t *testing.T) {
 	}
 	if _, err := Unir(); err == nil {
 		t.Error("unir sin entradas debió fallar")
+	}
+}
+
+func TestInflarLimiteZipBomb(t *testing.T) {
+	var buf bytes.Buffer
+	zw, err := zlib.NewWriterLevel(&buf, zlib.BestSpeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bloque := make([]byte, 1<<20) // 1 MiB de ceros
+	for restante := maxFlujoInflado + 1; restante > 0; {
+		n := min(len(bloque), restante)
+		if _, err := zw.Write(bloque[:n]); err != nil {
+			t.Fatal(err)
+		}
+		restante -= n
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inflar(buf.Bytes()); err == nil {
+		t.Fatal("flujo FlateDecode sobre el límite debió fallar")
+	} else if !strings.Contains(err.Error(), "excede límite") {
+		t.Fatalf("error inesperado: %v", err)
 	}
 }

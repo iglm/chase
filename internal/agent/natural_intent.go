@@ -7,6 +7,7 @@ import (
 
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/modulos"
+	"github.com/iglm/chase/internal/tools"
 )
 
 var (
@@ -18,6 +19,15 @@ var (
 	reNaturalPoblacion = regexp.MustCompile(`(?i)(?:plantas\s+(?:por|x|en)\s*(?:ha|hect[aá]rea)|densidad\s+de\s+siembra).*?(\d+(?:[.,]\d+)?)\s*(?:m\s*)?(?:por|x|×)\s*(\d+(?:[.,]\d+)?)`)
 	reNaturalRiegoVol  = regexp.MustCompile(`(?i)(?:volumen\s+de\s+riego|riego).*?(\d+(?:[.,]\d+)?)\s*mm\s+(?:en|para)\s+(\d+(?:[.,]\d+)?)\s*(?:ha|hect[aá]reas?)`)
 	reNaturalLamina    = regexp.MustCompile(`(?i)l[aá]mina\s+bruta.*?(\d+(?:[.,]\d+)?)\s*(?:mm)?\s+(?:con\s+|y\s+)?eficiencia\s+(?:de\s+)?(\d+(?:[.,]\d+)?)`)
+
+	reNumSeries       = regexp.MustCompile(`(?:-?\d+(?:\.\d+)?\s*[,;\n]\s*){4,}-?\d+(?:\.\d+)?`)
+	reBizKV           = regexp.MustCompile(`(?i)\b(arpu|margen|churn|cac|caja|burn|embudo)\s*=\s*([0-9]+(?:[.,/][0-9]+)*)`)
+	reGraficoDataKV   = regexp.MustCompile(`([A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9_-]{1,24})\s*=\s*(-?\d+(?:\.\d+)?)`)
+	reBacktestFastLow = regexp.MustCompile(`(?i)\b(r[aá]pida|lenta)\s*=\s*(\d+)`)
+	reGraficoMeta     = regexp.MustCompile(`(?i)\b(tipo|t[ií]tulo)\s*=\s*([^|,]+)`)
+	reNaturalRegex    = regexp.MustCompile(`(?i)(?:prueba|pru[eé]bame|probar|testea|test|valida|comprueba|verifica|aplica)\s+(?:esta\s+|el\s+|la\s+)?(?:regex|expresi[oó]n\s+regular)(?:\s*:\s*|\s+)(.+)$`)
+	reNaturalRAG      = regexp.MustCompile(`(?i)(?:busca|recupera|rankea|consulta|ordena|usa|usando|con|haz|hazme)\s+(?:en\s+)?(?:un\s+)?(?:rag(?:\s+local)?|bm25)(?:\s+local)?(?:\s*:\s*|\s+)(.+)$`)
+	reNaturalLote     = regexp.MustCompile(`(?i)(?:ejecuta|corre|calcula|haz|hazme|procesa)\s+(?:esto\s+|estas?\s+(?:tareas?|operaciones?|comandos?)\s+)?(?:en\s+paralelo|en\s+lote)(?:\s*:\s*|\s+)(.+)$`)
 )
 
 // naturalMediaPrompt extracts a standard image or video prompt from natural
@@ -116,5 +126,288 @@ func naturalSinIATool(raw, low string) (Reply, bool) {
 		}
 	}
 
+	// 6. Herramientas locales avanzadas (solo con intención explícita + delimitador estructural duro)
+	if rep, ok := naturalLocalPowerTool(raw, low); ok {
+		return rep, true
+	}
+
 	return Reply{}, false
+}
+
+func isConceptualQuestion(header string) bool {
+	h := strings.ToLower(strings.TrimSpace(header))
+	for _, marker := range []string{
+		"que es ", "qué es ", "que son ", "qué son ",
+		"que significa", "qué significa",
+		"explica", "explícame", "explicame",
+		"como funciona", "cómo funciona",
+		"para que sirve", "para qué sirve",
+		"diferencia entre", "definicion", "definición",
+		"de ejemplo", "ejemplo de", "tutorial",
+	} {
+		if strings.Contains(h, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func tryToolOK(cmd, route string) (Reply, bool) {
+	out, ok := tools.Try(cmd)
+	if !ok || strings.HasPrefix(out, "Error en ") {
+		return Reply{}, false
+	}
+	return Reply{Text: out, Route: route}, true
+}
+
+func naturalLocalPowerTool(raw, low string) (Reply, bool) {
+	// 6a. probar-regex: intención explícita de regex + delimitador duro '||'
+	if strings.Contains(raw, "||") {
+		if m := reNaturalRegex.FindStringSubmatch(raw); len(m) == 2 {
+			idx := strings.Index(raw, m[1])
+			header := ""
+			if idx > 0 {
+				header = raw[:idx]
+			}
+			body := strings.TrimSpace(m[1])
+			if !isConceptualQuestion(header) {
+				if sep := strings.Index(body, "||"); sep > 0 {
+					left := strings.TrimSpace(body[:sep])
+					right := strings.TrimSpace(body[sep+2:])
+					if left != "" && right != "" {
+						if rep, ok := tryToolOK("probar-regex: "+body, "sinia-probar-regex"); ok {
+							return rep, true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 6b. rag-local-bm25: intención explícita de BM25/RAG + delimitador duro '||'
+	if strings.Contains(raw, "||") {
+		if m := reNaturalRAG.FindStringSubmatch(raw); len(m) == 2 {
+			idx := strings.Index(raw, m[1])
+			header := ""
+			if idx > 0 {
+				header = raw[:idx]
+			}
+			body := strings.TrimSpace(m[1])
+			if !isConceptualQuestion(header) {
+				if sep := strings.Index(body, "||"); sep > 0 {
+					left := strings.TrimSpace(body[:sep])
+					right := strings.TrimSpace(body[sep+2:])
+					if left != "" && right != "" {
+						if rep, ok := tryToolOK("rag-local-bm25: "+body, "sinia-rag-bm25"); ok {
+							return rep, true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 6c. lote-paralelo: intención explícita en paralelo/lote + delimitador duro '||' (>=2 tareas)
+	if strings.Contains(raw, "||") {
+		if m := reNaturalLote.FindStringSubmatch(raw); len(m) == 2 {
+			idx := strings.Index(raw, m[1])
+			header := ""
+			if idx > 0 {
+				header = raw[:idx]
+			}
+			body := strings.TrimSpace(m[1])
+			if !isConceptualQuestion(header) &&
+				!strings.Contains(strings.ToLower(header), "regex") &&
+				!strings.Contains(strings.ToLower(header), "bm25") &&
+				!strings.Contains(strings.ToLower(header), "rag") {
+				parts := strings.Split(body, "||")
+				nonEmpty := 0
+				for _, p := range parts {
+					if strings.TrimSpace(p) != "" {
+						nonEmpty++
+					}
+				}
+				if nonEmpty >= 2 {
+					if rep, ok := tryToolOK("lote-paralelo: "+body, "sinia-lote-paralelo"); ok {
+						return rep, true
+					}
+				}
+			}
+		}
+	}
+
+	// 6d. perfil-datos: intención explícita + JSON '[{' o CSV multilínea con comas
+	hasPerfilVerb := strings.Contains(low, "perfila") || strings.Contains(low, "perfilame") ||
+		strings.Contains(low, "perfílame") || strings.Contains(low, "perfil ") ||
+		strings.Contains(low, "perfil de") || strings.Contains(low, "analiza ") ||
+		strings.Contains(low, "resume ") || strings.Contains(low, "inspecciona ")
+	hasPerfilNoun := strings.Contains(low, "datos") || strings.Contains(low, "csv") ||
+		strings.Contains(low, "json") || strings.Contains(low, "tabla") ||
+		strings.Contains(low, "dataset")
+	if hasPerfilVerb && hasPerfilNoun {
+		if jStart := strings.Index(raw, "[{"); jStart >= 0 {
+			header := raw[:jStart]
+			if !isConceptualQuestion(header) {
+				if jEnd := strings.LastIndex(raw, "]"); jEnd > jStart {
+					body := strings.TrimSpace(raw[jStart : jEnd+1])
+					if rep, ok := tryToolOK("perfil-datos: "+body, "sinia-perfil-datos"); ok {
+						return rep, true
+					}
+				}
+			}
+		} else if nl := strings.Index(raw, "\n"); nl >= 0 {
+			header := raw[:nl]
+			if !isConceptualQuestion(header) {
+				csvStart := nl + 1
+				if colon := strings.Index(header, ":"); colon >= 0 && strings.Contains(header[colon+1:], ",") {
+					csvStart = colon + 1
+				}
+				body := strings.TrimSpace(raw[csvStart:])
+				lines := strings.Split(body, "\n")
+				commaLines := 0
+				for _, ln := range lines {
+					if strings.Contains(ln, ",") {
+						commaLines++
+					}
+				}
+				if commaLines >= 2 {
+					if rep, ok := tryToolOK("perfil-datos: "+body, "sinia-perfil-datos"); ok {
+						return rep, true
+					}
+				}
+			}
+		}
+	}
+
+	// 6e. backtest-paper: intención explícita de backtest/cruce SMA + serie numérica mínima
+	hasBacktestIntent := strings.Contains(low, "backtest") || strings.Contains(low, "cruce sma") ||
+		strings.Contains(low, "cruce de medias") || strings.Contains(low, "simula un cruce") ||
+		strings.Contains(low, "simular cruce")
+	if hasBacktestIntent {
+		if series := reNumSeries.FindString(raw); series != "" {
+			header := raw[:strings.Index(raw, series)]
+			if !isConceptualQuestion(header) {
+				nums := countSeriesNums(series)
+				var params []string
+				for _, pm := range reBacktestFastLow.FindAllStringSubmatch(header, -1) {
+					key := strings.ToLower(pm[1])
+					if key == "rápida" {
+						key = "rapida"
+					}
+					params = append(params, key+"="+pm[2])
+				}
+				if nums >= 8 || (len(params) > 0 && nums >= 5) {
+					cmd := "backtest-paper: " + series
+					if len(params) > 0 {
+						cmd = "backtest-paper: " + strings.Join(params, ", ") + " | " + series
+					}
+					if rep, ok := tryToolOK(cmd, "sinia-backtest-paper"); ok {
+						return rep, true
+					}
+				}
+			}
+		}
+	}
+
+	// 6f. indicadores-paper: intención explícita de indicadores/RSI/MACD/Bollinger + >=5 precios
+	hasIndIntent := strings.Contains(low, "indicadores") || strings.Contains(low, "rsi") ||
+		strings.Contains(low, "macd") || strings.Contains(low, "bollinger") ||
+		(strings.Contains(low, "sma") && strings.Contains(low, "ema"))
+	if hasIndIntent && !hasBacktestIntent {
+		if series := reNumSeries.FindString(raw); series != "" {
+			header := raw[:strings.Index(raw, series)]
+			if !isConceptualQuestion(header) && countSeriesNums(series) >= 5 {
+				if rep, ok := tryToolOK("indicadores-paper: "+series, "sinia-indicadores-paper"); ok {
+					return rep, true
+				}
+			}
+		}
+	}
+
+	// 6g. grafico-svg: acción explícita de gráfico + pares clave=número (nunca "de ejemplo")
+	hasGrafVerb := strings.Contains(low, "haz") || strings.Contains(low, "genera") ||
+		strings.Contains(low, "genérame") || strings.Contains(low, "crea") ||
+		strings.Contains(low, "créame") || strings.Contains(low, "dibuja") ||
+		strings.Contains(low, "dibújame") || strings.Contains(low, "muestra") ||
+		strings.Contains(low, "muéstrame") || strings.Contains(low, "pinta") ||
+		strings.Contains(low, "grafica")
+	hasGrafNoun := strings.Contains(low, "gráfico") || strings.Contains(low, "grafico") ||
+		strings.Contains(low, "chart") || strings.Contains(low, "svg") ||
+		strings.Contains(low, "gráfica") || strings.Contains(low, "grafica")
+	if hasGrafVerb && hasGrafNoun && !isConceptualQuestion(low) {
+		var dataPairs []string
+		for _, pm := range reGraficoDataKV.FindAllStringSubmatch(raw, -1) {
+			k := strings.ToLower(pm[1])
+			switch k {
+			case "tipo", "titulo", "título", "rapida", "rápida", "lenta", "k", "chunk",
+				"arpu", "margen", "churn", "cac", "caja", "burn", "embudo":
+				continue
+			}
+			dataPairs = append(dataPairs, pm[1]+"="+pm[2])
+		}
+		if len(dataPairs) >= 2 {
+			chartType := "barras"
+			if strings.Contains(low, "línea") || strings.Contains(low, "linea") || strings.Contains(low, "line ") {
+				chartType = "linea"
+			}
+			title := ""
+			for _, mm := range reGraficoMeta.FindAllStringSubmatch(raw, -1) {
+				mk := strings.ToLower(mm[1])
+				mv := strings.TrimSpace(mm[2])
+				if mk == "tipo" {
+					if strings.HasPrefix(strings.ToLower(mv), "linea") || strings.HasPrefix(strings.ToLower(mv), "línea") {
+						chartType = "linea"
+					} else if strings.HasPrefix(strings.ToLower(mv), "bar") {
+						chartType = "barras"
+					}
+				} else if mk == "titulo" || mk == "título" {
+					title = mv
+				}
+			}
+			var parts []string
+			parts = append(parts, "tipo="+chartType)
+			if title != "" {
+				parts = append(parts, "titulo="+title)
+			}
+			parts = append(parts, strings.Join(dataPairs, ", "))
+			if rep, ok := tryToolOK("grafico-svg: "+strings.Join(parts, " | "), "sinia-grafico-svg"); ok {
+				return rep, true
+			}
+		}
+	}
+
+	// 6h. analitica-negocio: >=2 métricas de negocio clave=valor distintas (sin preguntas conceptuales)
+	if !isConceptualQuestion(low) {
+		matches := reBizKV.FindAllStringSubmatch(raw, -1)
+		if len(matches) >= 2 {
+			seen := map[string]bool{}
+			var kvPairs []string
+			for _, m := range matches {
+				k := strings.ToLower(m[1])
+				if !seen[k] {
+					seen[k] = true
+					kvPairs = append(kvPairs, k+"="+m[2])
+				}
+			}
+			if len(seen) >= 2 {
+				if rep, ok := tryToolOK("analitica-negocio: "+strings.Join(kvPairs, ", "), "sinia-analitica-negocio"); ok {
+					return rep, true
+				}
+			}
+		}
+	}
+
+	return Reply{}, false
+}
+
+func countSeriesNums(s string) int {
+	clean := strings.ReplaceAll(s, "\n", ",")
+	clean = strings.ReplaceAll(clean, ";", ",")
+	n := 0
+	for _, tok := range strings.Split(clean, ",") {
+		if strings.TrimSpace(tok) != "" {
+			n++
+		}
+	}
+	return n
 }

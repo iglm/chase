@@ -217,8 +217,9 @@ func LineasSVG(series []SerieXY, op Opciones) ([]byte, error) {
 		fmt.Fprintf(&b, `<polyline class="linea-serie" points="%s" fill="none" stroke="%s" stroke-width="2.5"/>`+"\n",
 			strings.TrimSpace(pts.String()), colorSerie(j))
 		for _, p := range s.Puntos {
-			fmt.Fprintf(&b, `<circle class="punto" cx="%s" cy="%s" r="3.5" fill="%s"/>`+"\n",
-				fmtCoord(escX.Mapear(p.X)), fmtCoord(escY.Mapear(p.Y)), colorSerie(j))
+			fmt.Fprintf(&b, `<circle class="punto" cx="%s" cy="%s" r="3.5" fill="%s"><title>%s (%s, %s)</title></circle>`+"\n",
+				fmtCoord(escX.Mapear(p.X)), fmtCoord(escY.Mapear(p.Y)), colorSerie(j),
+				esc(s.Nombre), esc(fmtNum(p.X)), esc(fmtNum(p.Y)))
 		}
 	}
 	b.WriteString("</svg>\n")
@@ -254,8 +255,9 @@ func DispersionSVG(series []SerieXY, regresion bool, op Opciones) ([]byte, error
 			}
 		}
 		for _, p := range s.Puntos {
-			fmt.Fprintf(&b, `<circle class="punto" cx="%s" cy="%s" r="4" fill="%s" fill-opacity="0.85"/>`+"\n",
-				fmtCoord(escX.Mapear(p.X)), fmtCoord(escY.Mapear(p.Y)), colorSerie(j))
+			fmt.Fprintf(&b, `<circle class="punto" cx="%s" cy="%s" r="4" fill="%s" fill-opacity="0.85"><title>%s (%s, %s)</title></circle>`+"\n",
+				fmtCoord(escX.Mapear(p.X)), fmtCoord(escY.Mapear(p.Y)), colorSerie(j),
+				esc(s.Nombre), esc(fmtNum(p.X)), esc(fmtNum(p.Y)))
 		}
 	}
 	b.WriteString("</svg>\n")

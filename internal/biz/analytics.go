@@ -206,13 +206,15 @@ type RFMRow struct {
 	Monetary    float64
 	R, F, M     int
 	Segment     string
+	Warning     string
 }
 
 // RFM calcula recencia/frecuencia/monto al corte asOf (si es cero,
 // usa la fecha de la compra más reciente). Puntajes por quintiles
 // del grupo: 5 es lo mejor (recencia corta, frecuencia y monto
-// altos). Con menos de 5 clientes los quintiles son gruesos; el
-// llamador debe avisarlo al presentar el resultado.
+// altos). Los empates comparten el puntaje de su rango promedio.
+// Con menos de 5 clientes los quintiles son gruesos y cada fila
+// incluye una advertencia clara en Warning.
 func RFM(txs []Transaction, asOf time.Time) ([]RFMRow, error) {
 	if len(txs) == 0 {
 		return nil, fmt.Errorf("rfm: no hay transacciones")
@@ -257,10 +259,14 @@ func RFM(txs []Transaction, asOf time.Time) ([]RFMRow, error) {
 		}
 		rows = append(rows, RFMRow{Customer: name, RecencyDays: days, Frequency: a.count, Monetary: a.total})
 	}
-	// Puntajes por quintil de rango: se ordena cada dimensión y el
-	// puntaje es 1 + posición*5/n (tope 5). Recencia invertida.
+	// Puntajes por quintil de rango con empate por rango promedio:
+	// se ordena cada dimensión y los valores iguales reciben el mismo
+	// puntaje basado en su posición promedio (start+end-1)/2.
+	// En aritmética entera exacta: 1 + (start+end-1)*5/(2*n), en [1,5].
+	// Recencia invertida (menos días es mejor).
 	score := func(get func(RFMRow) float64, invert bool, set func(*RFMRow, int)) {
-		idx := make([]int, len(rows))
+		n := len(rows)
+		idx := make([]int, n)
 		for i := range idx {
 			idx[i] = i
 		}
@@ -271,19 +277,35 @@ func RFM(txs []Transaction, asOf time.Time) ([]RFMRow, error) {
 			}
 			return va < vb
 		})
-		for pos, i := range idx {
-			s := 1 + pos*5/len(rows)
+		for start := 0; start < n; {
+			val := get(rows[idx[start]])
+			end := start + 1
+			for end < n && get(rows[idx[end]]) == val {
+				end++
+			}
+			s := 1 + (start+end-1)*5/(2*n)
+			if s < 1 {
+				s = 1
+			}
 			if s > 5 {
 				s = 5
 			}
-			set(&rows[i], s)
+			for pos := start; pos < end; pos++ {
+				set(&rows[idx[pos]], s)
+			}
+			start = end
 		}
 	}
 	score(func(r RFMRow) float64 { return float64(r.RecencyDays) }, true, func(r *RFMRow, s int) { r.R = s })
 	score(func(r RFMRow) float64 { return float64(r.Frequency) }, false, func(r *RFMRow, s int) { r.F = s })
 	score(func(r RFMRow) float64 { return r.Monetary }, false, func(r *RFMRow, s int) { r.M = s })
+	warn := ""
+	if len(rows) < 5 {
+		warn = fmt.Sprintf("advertencia: menos de 5 clientes (%d); los quintiles RFM son gruesos y deben interpretarse con cautela", len(rows))
+	}
 	for i := range rows {
 		rows[i].Segment = rfmSegment(rows[i])
+		rows[i].Warning = warn
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].Monetary != rows[j].Monetary {

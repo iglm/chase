@@ -175,8 +175,30 @@ func MasterCatalog120() []MasterToolSpec {
 	return specs
 }
 
+// extractMasterPayload preserves leading status-column spaces for tool #34
+// (lector-git-estado-local), where " M file.go" means unstaged modified.
+func extractMasterPayload(id int, prefix, raw string) string {
+	if id != 34 {
+		return strings.TrimSpace(raw)
+	}
+	raw = strings.TrimLeft(raw, "\r\n")
+	raw = strings.TrimRight(raw, " \t\r\n")
+	if strings.HasSuffix(prefix, ":") && strings.HasPrefix(raw, " ") {
+		// Drop the single separator space after ":" unless the raw string
+		// already looks like an unstaged porcelain entry (" M file.go") with
+		// no extra separator space.
+		if !(len(raw) >= 4 && raw[1] != ' ' && raw[2] == ' ' && raw[3] != ' ') {
+			raw = raw[1:]
+		}
+	}
+	return raw
+}
+
 // TryMaster120 despacha solo por nombre explícito o catalogo-120.
 func TryMaster120(input, allowedRoot string) (string, bool) {
+	if utf8.RuneCountInString(input) > maxInputRunes {
+		return "", false
+	}
 	trimmed := strings.TrimSpace(input)
 	low := fold(trimmed)
 	if low == "catalogo-120" || low == "catalogo maestro 120" || low == "herramientas 120" {
@@ -195,8 +217,8 @@ func TryMaster120(input, allowedRoot string) (string, bool) {
 	for _, s := range MasterCatalog120() {
 		for _, prefix := range []string{s.Name + ":", s.Name + " "} {
 			if strings.HasPrefix(low, prefix) {
-				payload := strings.TrimSpace(trimmed[len(prefix):])
-				if payload == "" {
+				payload := extractMasterPayload(s.ID, prefix, trimmed[len(prefix):])
+				if strings.TrimSpace(payload) == "" {
 					return "Faltan datos. Ejemplo: «" + s.Example + "»", true
 				}
 				out, err := s.Run(payload, allowedRoot)
@@ -234,8 +256,8 @@ func TryMasterCatalog120(input, allowedRoot string) (string, bool) {
 	for _, s := range MasterCatalog120() {
 		for _, prefix := range []string{s.Name + ":", s.Name + " "} {
 			if strings.HasPrefix(low, prefix) {
-				payload := strings.TrimSpace(trimmed[len(prefix):])
-				if payload == "" {
+				payload := extractMasterPayload(s.ID, prefix, trimmed[len(prefix):])
+				if strings.TrimSpace(payload) == "" {
 					return fmt.Sprintf("Error en `%s`: faltan datos. Ejemplo: «%s»", s.Name, s.Example), true
 				}
 				out, err := s.Run(payload, allowedRoot)
@@ -283,6 +305,8 @@ var mIsAreRe = regexp.MustCompile(`(?i)^(.+?)\s+(es|son)\s+(.+)$`)
 var mHexHashRe = regexp.MustCompile(`^[0-9a-fA-F]{32,128}$`)
 var mScriptTagRe = regexp.MustCompile(`(?is)<script.*?</script>`)
 var mMultiSpaceRe = regexp.MustCompile(`[ \t]{2,}`)
+var mDescuentosRe = regexp.MustCompile(`(?i)descuentos`)
+var mEventsRe = regexp.MustCompile(`(?i)\beventos\s*=\s*([\d.,\s-]+)`)
 
 func mParseNum(s string) (float64, bool) {
 	s = strings.TrimSpace(strings.TrimSuffix(s, "%"))
@@ -776,12 +800,12 @@ func runMaster(id int, p string, root string) (string, error) {
 		return fmt.Sprintf("Sesión: %s%% resuelto local a 0 tokens (%s de %s), %s tokens gastados en modelo.", mF(100*locales/total), mF(locales), mF(total), mF(tokens)), nil
 	// Familia 2
 	case 11:
-		sides := strings.Split(p, "|")
-		if len(sides) < 2 {
+		idx := strings.LastIndex(p, "|")
+		if idx <= 0 || idx >= len(p)-1 || p[idx-1] == '|' {
 			return "", fmt.Errorf("formato: edad>=18 && saldo>100 | edad=25, saldo=300")
 		}
-		vars := mKV(sides[1])
-		expr := sides[0]
+		expr := strings.TrimSpace(p[:idx])
+		vars := mKV(p[idx+1:])
 		// OR de ANDs
 		for _, orPart := range strings.Split(expr, "||") {
 			okAll := true
@@ -1031,7 +1055,11 @@ func runMaster(id int, p string, root string) (string, error) {
 				*v /= 100
 			}
 		}
-		post := sens * prior / (sens*prior + (1-esp)*(1-prior))
+		denom := sens*prior + (1-esp)*(1-prior)
+		if denom <= 0 {
+			return "", fmt.Errorf("denominador de Bayes debe ser mayor que cero")
+		}
+		post := sens * prior / denom
 		return fmt.Sprintf("Bayes: probabilidad posterior tras positivo = %s%% (prior %s%%).", mF(100*post), mF(100*prior)), nil
 	// Familia 3
 	case 21:
@@ -1371,13 +1399,19 @@ func runMaster(id int, p string, root string) (string, error) {
 			kind := "externo"
 			if !strings.HasPrefix(target, "http") {
 				kind = "local"
-				if strings.Contains(target, "..") {
+				clean := filepath.Clean(target)
+				if filepath.IsAbs(target) || filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") || strings.Contains(target, "..") {
 					kind = "local PELIGROSO (sale de la raíz)"
 				} else if root != "" {
-					if _, err := os.Stat(filepath.Join(root, target)); err == nil {
-						kind = "local existe"
-					} else {
+					rootAbs, err := filepath.EvalSymlinks(root)
+					if err != nil {
+						kind = "local no verificable"
+					} else if targetAbs, err := filepath.EvalSymlinks(filepath.Join(rootAbs, clean)); err != nil {
 						kind = "local no encontrado"
+					} else if targetAbs != rootAbs && !strings.HasPrefix(targetAbs, rootAbs+string(os.PathSeparator)) {
+						kind = "local PELIGROSO (symlink sale de la raíz)"
+					} else {
+						kind = "local existe"
 					}
 				}
 			}
@@ -1481,15 +1515,19 @@ func runMaster(id int, p string, root string) (string, error) {
 	case 40:
 		groups := map[string][]string{}
 		order := []string{"feat", "fix", "docs", "refactor", "test", "chore", "otros"}
+		known := map[string]bool{}
+		for _, k := range order {
+			known[k] = true
+		}
 		for _, l := range mLines(p) {
 			m := mConvCommitRe.FindStringSubmatch(l)
 			kind := "otros"
 			msg := l
 			if m != nil {
-				kind = m[1]
+				kind = fold(m[1])
 				msg = m[3]
 			}
-			if _, ok := groups[kind]; !ok {
+			if !known[kind] {
 				kind = "otros"
 			}
 			groups[kind] = append(groups[kind], msg)
@@ -1543,14 +1581,23 @@ func runMaster(id int, p string, root string) (string, error) {
 		} else if second < first*0.95 {
 			trend = "baja"
 		}
-		return fmt.Sprintf("Tendencia: %s (primera mitad %s, segunda %s, cambio total %s%%, %d giros).", trend, mF(first), mF(second), mF(100*(ns[len(ns)-1]-ns[0])/ns[0]), changes), nil
+		cambioStr := "no aplica"
+		if ns[0] != 0 {
+			cambioStr = mF(100*(ns[len(ns)-1]-ns[0])/ns[0]) + "%"
+		}
+		return fmt.Sprintf("Tendencia: %s (primera mitad %s, segunda %s, cambio total %s, %d giros).", trend, mF(first), mF(second), cambioStr, changes), nil
 	case 43:
 		parts := mParts(p)
 		if len(parts) < 2 {
 			return "", fmt.Errorf("formato: x=1,2,3 | y=2,4,6")
 		}
-		xs := mNums(strings.SplitN(parts[0], "=", 2)[1])
-		ys := mNums(strings.SplitN(parts[1], "=", 2)[1])
+		p0 := strings.SplitN(parts[0], "=", 2)
+		p1 := strings.SplitN(parts[1], "=", 2)
+		if len(p0) < 2 || len(p1) < 2 {
+			return "", fmt.Errorf("formato: x=1,2,3 | y=2,4,6")
+		}
+		xs := mNums(p0[1])
+		ys := mNums(p1[1])
 		if len(xs) != len(ys) || len(xs) < 2 {
 			return "", fmt.Errorf("x e y deben tener igual cantidad (≥2)")
 		}
@@ -1652,8 +1699,11 @@ func runMaster(id int, p string, root string) (string, error) {
 			text = p[i+1:]
 		}
 		ns := mNums(text)
-		if len(ns) == 0 || bins < 1 {
+		if len(ns) == 0 {
 			return "", fmt.Errorf("dame números")
+		}
+		if bins < 1 || bins > 100 {
+			return "", fmt.Errorf("bins debe estar entre 1 y 100")
 		}
 		s := mSorted(ns)
 		min, max := s[0], s[len(s)-1]
@@ -1957,8 +2007,12 @@ func runMaster(id int, p string, root string) (string, error) {
 		if v, ok := mKVNum(kv, "veces"); ok {
 			times = v
 		}
+		nTimes := int(times)
+		if nTimes < 1 || nTimes > 365 {
+			return "", fmt.Errorf("veces debe estar entre 1 y 365")
+		}
 		var out []string
-		for i := 0; i < int(times); i++ {
+		for i := 0; i < nTimes; i++ {
 			out = append(out, start.AddDate(0, 0, int(every)*i).Format("2006-01-02"))
 		}
 		return "Recurrencias: " + strings.Join(out, ", "), nil
@@ -2025,6 +2079,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if hours <= 0 {
+			return "", fmt.Errorf("horas debe ser mayor que cero")
+		}
 		startStr := kv["inicio"]
 		start, ok := mDate(startStr)
 		if !ok {
@@ -2087,6 +2144,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		months, err := mNeed(kv, "meses")
 		if err != nil {
 			return "", err
+		}
+		if months <= 0 {
+			return "", fmt.Errorf("meses debe ser mayor que cero")
 		}
 		r := rate / 100
 		payment := amount / months
@@ -2161,6 +2221,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if life <= 0 {
+			return "", fmt.Errorf("vida debe ser mayor que cero")
+		}
 		years, _ := mKVNum(kv, "anos")
 		annual := (cost - residual) / life
 		book := cost - annual*years
@@ -2207,8 +2270,8 @@ func runMaster(id int, p string, root string) (string, error) {
 			return "", err
 		}
 		rest := p
-		if i := strings.Index(p, "descuentos"); i >= 0 {
-			rest = p[i:]
+		if loc := mDescuentosRe.FindStringIndex(p); loc != nil {
+			rest = p[loc[0]:]
 		}
 		discounts := mNums(rest)
 		final := price
@@ -2221,6 +2284,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if initial <= 0 {
+			return "", fmt.Errorf("inicial debe ser mayor que cero")
+		}
 		final, err := mNeed(kv, "final")
 		if err != nil {
 			return "", err
@@ -2228,6 +2294,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		years := 1.0
 		if v, ok := mKVNum(kv, "anos"); ok {
 			years = v
+		}
+		if years <= 0 {
+			return "", fmt.Errorf("anos debe ser mayor que cero")
 		}
 		total := 100 * (final/initial - 1)
 		cagr := 100 * (math.Pow(final/initial, 1/years) - 1)
@@ -2238,9 +2307,15 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if dist <= 0 {
+			return "", fmt.Errorf("distancia debe ser mayor que cero")
+		}
 		mins, err := mNeed(kv, "tiempo")
 		if err != nil {
 			return "", err
+		}
+		if mins <= 0 {
+			return "", fmt.Errorf("tiempo debe ser mayor que cero")
 		}
 		return fmt.Sprintf("Ritmo: %s min/km; velocidad %s km/h. (Referencia deportiva, no médico.)", mF(mins/dist), mF(dist/(mins/60))), nil
 	case 82:
@@ -2298,6 +2373,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		height, err := mNeed(kv, "altura")
 		if err != nil {
 			return "", err
+		}
+		if height <= 0 {
+			return "", fmt.Errorf("altura debe ser mayor que cero")
 		}
 		if height > 3 {
 			height /= 100
@@ -2387,6 +2465,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if speed <= 0 {
+			return "", fmt.Errorf("velocidad debe ser mayor que cero")
+		}
 		hours := dist / speed
 		out := fmt.Sprintf("ETA: %s h (%s min) para %s km a %s km/h.", mF(hours), mF(hours*60), mF(dist), mF(speed))
 		if dep, ok := mClock(kv["salida"]); ok {
@@ -2409,6 +2490,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		days := 1
 		if v, ok := mKVNum(kv, "dias"); ok {
 			days = int(v)
+		}
+		if days < 1 || days > 365 {
+			return "", fmt.Errorf("dias debe estar entre 1 y 365")
 		}
 		var places []string
 		for _, part := range mParts(p) {
@@ -2476,9 +2560,15 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if days <= 0 {
+			return "", fmt.Errorf("dias debe ser mayor que cero")
+		}
 		people := 1.0
 		if v, ok := mKVNum(kv, "personas"); ok {
 			people = v
+		}
+		if people <= 0 {
+			return "", fmt.Errorf("personas debe ser mayor que cero")
 		}
 		transport, _ := mKVNum(kv, "transporte")
 		lodging, _ := mKVNum(kv, "hospedaje")
@@ -2509,6 +2599,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if capacity <= 0 {
+			return "", fmt.Errorf("capacidad debe ser mayor que cero")
+		}
 		passengers, _ := mKVNum(kv, "pasajeros")
 		pWeight := 75.0
 		if v, ok := mKVNum(kv, "peso_pasajero"); ok {
@@ -2533,11 +2626,14 @@ func runMaster(id int, p string, root string) (string, error) {
 			if len(ns) < 2 {
 				continue
 			}
+			if ns[1] <= 0 {
+				return "", fmt.Errorf("litros debe ser mayor que cero para %s", strings.TrimSpace(f[0]))
+			}
 			totalKm += ns[0]
 			totalLiters += ns[1]
 			lines = append(lines, fmt.Sprintf("%s: %s km/L", strings.TrimSpace(f[0]), mF(ns[0]/ns[1])))
 		}
-		if totalLiters == 0 {
+		if totalLiters <= 0 {
 			return "", fmt.Errorf("formato: A:300,24 | B:200,20 (km,litros)")
 		}
 		return fmt.Sprintf("Rendimiento flota: %s km/L global (%s).", mF(totalKm/totalLiters), strings.Join(lines, "; ")), nil
@@ -2571,6 +2667,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		stability := 10.0
 		if v, ok := mKVNum(kv, "estabilidad"); ok {
 			stability = v
+		}
+		if stability <= 0 {
+			return "", fmt.Errorf("estabilidad debe ser mayor que cero")
 		}
 		retention := math.Exp(-days / stability)
 		return fmt.Sprintf("Retención estimada: %s%% tras %s días. Repasar cuando baje de 90%%: a los %s días.", mF(100*retention), mF(days), mF(-stability*math.Log(0.9))), nil
@@ -2667,9 +2766,14 @@ func runMaster(id int, p string, root string) (string, error) {
 		if len(parts) < 2 {
 			return "", fmt.Errorf("formato: notas=4,5,3 | pesos=30%%,40%%,30%%")
 		}
-		grades := mNums(strings.SplitN(parts[0], "=", 2)[1])
-		weights := mNums(strings.SplitN(parts[1], "=", 2)[1])
-		if len(grades) != len(weights) {
+		p0 := strings.SplitN(parts[0], "=", 2)
+		p1 := strings.SplitN(parts[1], "=", 2)
+		if len(p0) < 2 || len(p1) < 2 {
+			return "", fmt.Errorf("formato: notas=4,5,3 | pesos=30%%,40%%,30%%")
+		}
+		grades := mNums(p0[1])
+		weights := mNums(p1[1])
+		if len(grades) == 0 || len(grades) != len(weights) {
 			return "", fmt.Errorf("notas y pesos deben coincidir en cantidad")
 		}
 		totalW, acc := 0.0, 0.0
@@ -2804,7 +2908,11 @@ func runMaster(id int, p string, root string) (string, error) {
 		if v, ok := mKVNum(kv, "ventana"); ok {
 			window = v
 		}
-		events := mNums(kv["eventos"])
+		eventsRaw := kv["eventos"]
+		if m := mEventsRe.FindStringSubmatch(p); m != nil {
+			eventsRaw = m[1]
+		}
+		events := mNums(eventsRaw)
 		sort.Float64s(events)
 		maxInWindow := 0
 		for i, t := range events {
@@ -2855,11 +2963,17 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		return fmt.Sprintf("Circuit breaker: %s (fallos %s, umbral %s, éxitos %s).", state, mF(failures), mF(threshold), mF(successes)), nil
 	case 117:
-		sides := strings.Split(p, "|")
+		sides := strings.SplitN(p, "|", 2)
 		if len(sides) < 2 {
 			return "", fmt.Errorf("formato: requeridos=a,b | {json}")
 		}
-		required := strings.Split(strings.TrimSpace(strings.TrimPrefix(fold(sides[0]), "requeridos=")), ",")
+		reqRaw := strings.TrimSpace(sides[0])
+		if strings.HasPrefix(fold(reqRaw), "requeridos=") {
+			if eq := strings.Index(reqRaw, "="); eq >= 0 {
+				reqRaw = reqRaw[eq+1:]
+			}
+		}
+		required := strings.Split(strings.TrimSpace(reqRaw), ",")
 		var obj map[string]interface{}
 		if err := json.Unmarshal([]byte(strings.TrimSpace(sides[1])), &obj); err != nil {
 			return "", fmt.Errorf("respuesta no es JSON válido: %v", err)
@@ -2867,6 +2981,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		var missing []string
 		for _, k := range required {
 			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
 			if _, ok := obj[k]; !ok {
 				missing = append(missing, k)
 			}

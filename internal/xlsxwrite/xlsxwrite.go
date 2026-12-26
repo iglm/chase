@@ -17,10 +17,12 @@ import (
 
 // Cell es una celda: texto, número o fórmula viva (sin «=» inicial
 // también se acepta; se normaliza). Si Formula != "" manda la fórmula.
+// Currency aplica el estilo de moneda (s="3") a números y fórmulas.
 type Cell struct {
-	Text    string
-	Number  *float64
-	Formula string
+	Text     string
+	Number   *float64
+	Formula  string
+	Currency bool
 }
 
 // T crea una celda de texto. N una numérica. F una fórmula viva.
@@ -34,10 +36,11 @@ func (c Cell) isEmpty() bool { return c.Text == "" && c.Number == nil && c.Formu
 // Sheet es una hoja: nombre y filas de celdas. Header marca la
 // primera fila como encabezado (negrita, fondo, congelada, filtro).
 type Sheet struct {
-	Name   string
-	Rows   [][]Cell
-	Header bool
-	Widths []float64 // ancho por columna; 0 = automático acotado
+	Name       string
+	Rows       [][]Cell
+	Header     bool
+	Widths     []float64 // ancho por columna; 0 = automático acotado
+	MergeCells []string  // rangos combinados, ej. "A1:C1"
 }
 
 // Workbook es el libro completo.
@@ -243,10 +246,17 @@ func sheetXML(sh Sheet) string {
 			}
 			switch {
 			case cell.Formula != "":
+				if style == "" && cell.Currency {
+					style = ` s="3"`
+				}
 				fmt.Fprintf(&b, `<c r="%s"%s><f>%s</f></c>`, ref, style, esc(cell.Formula))
 			case cell.Number != nil:
 				if style == "" {
-					style = ` s="2"`
+					if cell.Currency {
+						style = ` s="3"`
+					} else {
+						style = ` s="2"`
+					}
 				}
 				fmt.Fprintf(&b, `<c r="%s"%s><v>%s</v></c>`, ref, style, strconv.FormatFloat(*cell.Number, 'f', -1, 64))
 			default:
@@ -258,6 +268,19 @@ func sheetXML(sh Sheet) string {
 	b.WriteString(`</sheetData>`)
 	if sh.Header && len(sh.Rows) > 1 && maxCol > 0 {
 		fmt.Fprintf(&b, `<autoFilter ref="A1:%s%d"/>`, colName(maxCol), len(sh.Rows))
+	}
+	var merges []string
+	for _, m := range sh.MergeCells {
+		if m = strings.TrimSpace(m); m != "" {
+			merges = append(merges, m)
+		}
+	}
+	if len(merges) > 0 {
+		fmt.Fprintf(&b, `<mergeCells count="%d">`, len(merges))
+		for _, m := range merges {
+			fmt.Fprintf(&b, `<mergeCell ref="%s"/>`, esc(m))
+		}
+		b.WriteString(`</mergeCells>`)
 	}
 	b.WriteString(`</worksheet>`)
 	return b.String()

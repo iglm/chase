@@ -6,3 +6,4 @@
 # internal/modulos (`chase modulos`). Solo quedan estos 2 paquetes de pruebas:
 internal/datosgis # solo contiene resto_test.go (sin archivos Go de producción)
 internal/fakemodel # mock de pruebas; no debe enlazarse en el binario de producción
+internal/pybridge # puente opcional a venv Python aislado; pendiente cableado CLI con confirmación exacta del dueño

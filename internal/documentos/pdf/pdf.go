@@ -378,13 +378,24 @@ func decodificarFlujo(o *objeto) ([]byte, error) {
 	return datos, nil
 }
 
+// maxFlujoInflado limita el tamaño máximo tras descomprimir un flujo
+// FlateDecode para prevenir ataques de descompresión (zip-bomb).
+const maxFlujoInflado = 32 << 20 // 32 MiB
+
 func inflar(datos []byte) ([]byte, error) {
 	r, err := zlib.NewReader(bytes.NewReader(datos))
 	if err != nil {
 		return nil, err
 	}
 	defer r.Close()
-	return io.ReadAll(r)
+	out, err := io.ReadAll(io.LimitReader(r, maxFlujoInflado+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > maxFlujoInflado {
+		return nil, fmt.Errorf("pdf: flujo FlateDecode excede límite de descompresión (%d bytes)", maxFlujoInflado)
+	}
+	return out, nil
 }
 
 func aplicarPredictor(dict string, datos []byte) ([]byte, error) {

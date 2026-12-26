@@ -3,10 +3,12 @@
 package docdata
 
 import (
+	"encoding/csv"
 	"fmt"
 	"math/big"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Figure carries provenance.
@@ -42,20 +44,35 @@ type SumResult struct {
 // semicolon separator, dot thousands, comma decimal. Non-numeric cells
 // are counted as excluded, never silently swallowed.
 func ParseColombianCSV(data []byte, col int) (SumResult, error) {
-	text := decodeLatin1(data)
-	lines := strings.Split(strings.TrimSpace(text), "\n")
-	if len(lines) < 2 {
+	var text string
+	if utf8.Valid(data) {
+		text = string(data)
+	} else {
+		text = decodeLatin1(data)
+	}
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
 		return SumResult{}, fmt.Errorf("csv sin filas")
 	}
-	sep := ";"
-	if !strings.Contains(lines[0], ";") {
-		sep = ","
+	firstLine, _, _ := strings.Cut(trimmed, "\n")
+	sep := ';'
+	if !strings.Contains(firstLine, ";") {
+		sep = ','
+	}
+	reader := csv.NewReader(strings.NewReader(trimmed))
+	reader.Comma = sep
+	reader.FieldsPerRecord = -1
+	records, err := reader.ReadAll()
+	if err != nil {
+		return SumResult{}, err
+	}
+	if len(records) < 2 {
+		return SumResult{}, fmt.Errorf("csv sin filas")
 	}
 	sum := new(big.Rat)
 	excluded := 0
-	for _, line := range lines[1:] {
-		parts := strings.Split(strings.TrimRight(line, "\r"), sep)
-		if col >= len(parts) {
+	for _, parts := range records[1:] {
+		if col < 0 || col >= len(parts) {
 			excluded++
 			continue
 		}
@@ -68,7 +85,7 @@ func ParseColombianCSV(data []byte, col int) (SumResult, error) {
 		}
 		sum.Add(sum, r)
 	}
-	dialect := fmt.Sprintf("separador %q, miles con punto, decimal con coma", sep)
+	dialect := fmt.Sprintf("separador %q, miles con punto, decimal con coma", string(sep))
 	return SumResult{sum, excluded, dialect}, nil
 }
 
