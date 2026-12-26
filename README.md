@@ -319,6 +319,8 @@ Sin clave de API, sin nube y sin gastar tokens, Chase ejecuta directo en Go:
 | Parches con vista previa diff y rollback | `previsualizar_parche` (tool) | `chase patch preview\|apply\|rollback` |
 | Re-ranking híbrido local (embedding + BM25 + RRF + MMR) | `rerank: <consulta> \|\| <doc1> \| <doc2>` | — |
 | Tomador de decisiones calibrado con evidencia | `decidir: <consulta> \|\| <op1> \| <op2>` | — |
+| 115 módulos Go puros (y allowlist segura `ejecutar_modulo`) | `modulo: <cmd> [args]` / `modulos help` | `chase modulos help` |
+| Imagen y video estándar (no explícito, con *polling* y SHA-256) | `generar imagen:` / `generar video:` / `estado video:` | — |
 | Configuración tipada y sugerencia de typos | — | `chase config` |
 
 ## 🧠 Automejora real según tu uso (estilo Hermes con frenos)

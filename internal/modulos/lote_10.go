@@ -95,7 +95,7 @@ func runLote10(cmd string, rest []string) (string, bool, error) {
 		if err != nil {
 			return "", true, err
 		}
-		defer conn.Cerrar()
+		defer func() { _ = conn.Cerrar() }()
 		deadline := time.Now().Add(5 * time.Second)
 		conn.PonerPlazoEscritura(deadline)
 		conn.PonerPlazoLectura(deadline)

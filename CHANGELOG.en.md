@@ -1,5 +1,12 @@
 # Changelog — Chase
 
+## [0.69] - 2026-12-26
+
+- 115 pure-Go modules wired (`internal/modulos`, `chase modulos`) across 10 parallel batches, shrinking `scripts/paquetes-experimentales.txt` from 117 to 2 test-only packages (`internal/datosgis`, `internal/fakemodel`).
+- Safe allowlist in `ejecutar_modulo` (`modulos.RunSafe`): the LLM can only run pure-compute modules (no arbitrary file reads, network/SSRF, `storage-gc`, or `wasm-ejecutar`).
+- Standard (non-explicit) image and video generation flow (`internal/model/media_flow.go`, `internal/agent/media_gen.go`) with job polling, bounded downloads, and SHA-256 receipts.
+- CI gates migrated to pure Go (`tools/checkreach`, `tools/checkversion`), date-bomb fixed in `TestPruebas1000NaturalForms`, 7 `golangci-lint` warnings fixed in `internal/modulos`, and the 6 new subcommands (`config`, `repomap`, `patch`, `filosofia`, `modulos`, `compact`) added to `normalizeArgs`/`reorderModeAfterFlags` for Android/Termux. Notes: [docs/version-0.69.en.md](docs/version-0.69.en.md).
+
 ## [0.68] - 2026-12-25
 
 - Hybrid RRF+MMR rerank, calibrated decision engine and Perplexity-style web citations: `internal/semsearch` (`RerankHybridMMR`, `Decide`) in pure Go (0 tokens), `sintesis_web.go` with up to 5 domain-tagged sources `[1]..[5]` and strict inline citation validation.

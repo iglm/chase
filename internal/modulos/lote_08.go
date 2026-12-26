@@ -33,7 +33,7 @@ func runLote08(cmd string, rest []string) (string, bool, error) {
 	case "labores-evaluar":
 		const usage = "uso: chase modulos labores-evaluar <labor> <YYYY-MM-DD> <lluviaMm> <prob0a1> <vientoKmh> <tempMaxC>"
 		if len(rest) != 6 {
-			return "", true, fmt.Errorf(usage)
+			return "", true, fmt.Errorf("%s", usage)
 		}
 		fecha, err := time.Parse("2006-01-02", rest[1])
 		if err != nil {
@@ -77,7 +77,7 @@ func runLote08(cmd string, rest []string) (string, bool, error) {
 	case "lluvia-deficit":
 		const usage = "uso: chase modulos lluvia-deficit <acumuladoMm> <normalMm> <rachaSecaDias>"
 		if len(rest) != 3 {
-			return "", true, fmt.Errorf(usage)
+			return "", true, fmt.Errorf("%s", usage)
 		}
 		nums, err := parseFloats(rest[:2], 2, usage)
 		if err != nil {
@@ -115,7 +115,7 @@ func runLote08(cmd string, rest []string) (string, bool, error) {
 	case "muestreo-proporcion":
 		const usage = "uso: chase modulos muestreo-proporcion <p> <errorAbs> <confianza> <poblacion>"
 		if len(rest) != 4 {
-			return "", true, fmt.Errorf(usage)
+			return "", true, fmt.Errorf("%s", usage)
 		}
 		nums, err := parseFloats(rest[:3], 3, usage)
 		if err != nil {
@@ -168,7 +168,7 @@ func runLote08(cmd string, rest []string) (string, bool, error) {
 
 	case "optimizacion-anomalias":
 		if len(rest) == 0 {
-			return "", true, fmt.Errorf("uso: chase modulos optimizacion-anomalias <v1> <v2> ...")
+			return "", true, fmt.Errorf("uso: chase modulos optimizacion-anomalias <v1> <v2> [vN]")
 		}
 		vals := make([]float64, len(rest))
 		for i, s := range rest {

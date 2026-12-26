@@ -56,7 +56,7 @@ func runLote06(cmd string, rest []string) (string, bool, error) {
 
 	case "ml-atipicos-iqr":
 		if len(rest) < 5 {
-			return "", true, fmt.Errorf("uso: chase modulos ml-atipicos-iqr <factor> <v1> <v2>...")
+			return "", true, fmt.Errorf("uso: chase modulos ml-atipicos-iqr <factor> <v1> <v2> [vN]")
 		}
 		factor, err := strconv.ParseFloat(rest[0], 64)
 		if err != nil {

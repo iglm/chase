@@ -18,7 +18,7 @@ func TestPruebas1000NaturalForms(t *testing.T) {
 		{"cuenta las palabras de hola mundo cafe", "3 palabras"},
 		{"base64 de hola", "aG9sYQ=="},
 		{`json formatea {"a":1}`, `"a": 1`},
-		{"cuantos dias faltan para el 25 de diciembre", "2026-12-25"}, // fecha-dependiente: el 25 dic responde «es hoy»
+		{"cuantos dias faltan para el 25 de diciembre", "-12-25"}, // fecha-dependiente: el 25 dic responde «es hoy»; del 26 dic en adelante apunta al año siguiente
 		{"fecha dentro de 10 dias", "Dentro de 10 días"},
 		{"cuantos dias hay entre el 1 de enero y el 31 de enero", "30 días"},
 	} {

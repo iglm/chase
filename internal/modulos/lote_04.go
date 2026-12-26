@@ -174,7 +174,7 @@ func runLote04(cmd string, rest []string) (string, bool, error) {
 		}
 		js, err := json.MarshalIndent(val, "", "  ")
 		if err != nil {
-			return fmt.Sprintf("%#v", val), true, nil
+			return "", true, fmt.Errorf("serializar msgpack: %w", err)
 		}
 		return string(js), true, nil
 

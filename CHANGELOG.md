@@ -1,5 +1,12 @@
 # Changelog — Chase
 
+## [0.69] - 2026-12-26
+
+- 115 módulos Go puros cableados (`internal/modulos`, `chase modulos`) en 10 lotes paralelos, bajando `scripts/paquetes-experimentales.txt` de 117 a solo 2 paquetes de pruebas (`internal/datosgis`, `internal/fakemodel`).
+- Allowlist segura en `ejecutar_modulo` (`modulos.RunSafe`): el modelo solo ejecuta cálculos puros sin lectura de archivos, sin red/SSRF, sin `storage-gc` y sin `wasm-ejecutar`.
+- Flujo estándar (no explícito) de generación de imágenes y videos (`internal/model/media_flow.go`, `internal/agent/media_gen.go`) con *polling*, descarga acotada y recibo SHA-256.
+- Gates de CI migrados a Go puro (`tools/checkreach`, `tools/checkversion`), bomba de fecha corregida en `TestPruebas1000NaturalForms`, 7 avisos `golangci-lint` resueltos en `internal/modulos`, y los 6 subcomandos (`config`, `repomap`, `patch`, `filosofia`, `modulos`, `compact`) añadidos a `normalizeArgs`/`reorderModeAfterFlags` para Android/Termux. Notas: [docs/version-0.69.md](docs/version-0.69.md).
+
 ## [0.68] - 2026-12-25
 
 - Rerank híbrido RRF+MMR, tomador de decisiones calibrado y citas web estilo Perplexity: `internal/semsearch` (`RerankHybridMMR`, `Decide`) en Go puro (0 tokens), `sintesis_web.go` con hasta 5 fuentes numeradas `[1]..[5]`, dominio real y validación estricta de citas inline.
