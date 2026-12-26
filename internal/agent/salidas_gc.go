@@ -3,10 +3,35 @@ package agent
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 )
 
-const defaultSalidasTTL = 7 * 24 * time.Hour
+const (
+	defaultSalidasTTL = 7 * 24 * time.Hour
+	minSalidasTTLDays = 1
+	maxSalidasTTLDays = 365
+)
+
+// salidasTTLFromEnv returns the output cleanup TTL configured via
+// CHASE_OUTPUT_TTL_DAYS (defaulting to 7 days and clamped to 1..365 days).
+func salidasTTLFromEnv() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("CHASE_OUTPUT_TTL_DAYS"))
+	if raw == "" {
+		return defaultSalidasTTL
+	}
+	days, err := strconv.Atoi(raw)
+	if err != nil {
+		return defaultSalidasTTL
+	}
+	if days < minSalidasTTLDays {
+		days = minSalidasTTLDays
+	} else if days > maxSalidasTTLDays {
+		days = maxSalidasTTLDays
+	}
+	return time.Duration(days) * 24 * time.Hour
+}
 
 // limpiarSalidasAntiguas removes generated files (.pdf, .docx, .pptx, .xlsx,
 // .svg, .png) older than maxAge inside dir so Termux and small devices do not

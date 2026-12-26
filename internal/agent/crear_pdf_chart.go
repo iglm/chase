@@ -14,8 +14,9 @@ import (
 
 // renderGraficoJPEGForPDF parses a compact chart spec:
 //
-//	barras | titulo=Ventas | Ene=10, Feb=25, Mar=18
-//	linea  | titulo=Tendencia | 1=10, 2=14, 3=12
+//	barras     | titulo=Ventas | Ene=10, Feb=25, Mar=18
+//	linea      | titulo=Tendencia | 1=10, 2=14, 3=12
+//	dispersion | titulo=Correlación | 1=2, 2=4, 3=5
 //
 // Renders via internal/graficos (pure Go PNG) and re-encodes as JPEG
 // (pure Go stdlib) for direct embedding inside crear_pdf documents.
@@ -35,11 +36,16 @@ func renderGraficoJPEGForPDF(raw string) ([]byte, string, error) {
 				chartType = "barras"
 			case low == "linea" || low == "línea" || low == "line":
 				chartType = "linea"
+			case low == "dispersion" || low == "dispersión" || low == "scatter":
+				chartType = "dispersion"
 			case strings.HasPrefix(low, "tipo="):
 				t := strings.TrimSpace(low[5:])
-				if t == "linea" || t == "línea" || t == "line" {
+				switch t {
+				case "linea", "línea", "line":
 					chartType = "linea"
-				} else {
+				case "dispersion", "dispersión", "scatter":
+					chartType = "dispersion"
+				default:
 					chartType = "barras"
 				}
 			case strings.HasPrefix(low, "titulo=") || strings.HasPrefix(low, "título="):
@@ -76,7 +82,7 @@ func renderGraficoJPEGForPDF(raw string) ([]byte, string, error) {
 	opts := graficos.Opciones{Titulo: title, Ancho: 720, Alto: 380}
 	var pngBytes []byte
 	var err error
-	if chartType == "linea" {
+	if chartType == "linea" || chartType == "dispersion" {
 		pts := make([]graficos.Punto, len(vals))
 		for i, v := range vals {
 			x := float64(i + 1)
@@ -85,7 +91,12 @@ func renderGraficoJPEGForPDF(raw string) ([]byte, string, error) {
 			}
 			pts[i] = graficos.Punto{X: x, Y: v}
 		}
-		pngBytes, err = graficos.LineasPNG([]graficos.SerieXY{{Nombre: title, Puntos: pts}}, opts)
+		series := []graficos.SerieXY{{Nombre: title, Puntos: pts}}
+		if chartType == "dispersion" {
+			pngBytes, err = graficos.DispersionPNG(series, len(pts) >= 2, opts)
+		} else {
+			pngBytes, err = graficos.LineasPNG(series, opts)
+		}
 	} else {
 		pngBytes, err = graficos.BarrasPNG(labels, []graficos.Serie{{Nombre: title, Valores: vals}}, opts)
 	}
