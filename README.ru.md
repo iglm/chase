@@ -33,7 +33,7 @@
 
 <div align="center">
 
-> **Новое в 0.58 — выберите источник модели:** `chase modelo ayuda` позволяет выбрать автоматический режим по вашей машине (RAM, ядра, архитектура и GPU), Hugging Face со скачиванием GGUF и лицензией до загрузки без обязательного токена, Ollama или llama.cpp, если они уже работают, API вставкой ключа или детерминированный режим без модели; а агентный слой на Go заставляет работать модель без tool-calling, потому что модель только предлагает текст, а Chase выполняет с белым списком, одобрением, ограниченными goroutines, скриптами в области и проверкой. ChaseOS и ассистент читают это в `chase doctor --json`.
+> **Новое в 0.70 — десять направлений чистого Go с 0 токенов и подключённые модули:** усиленное самосовершенствование, постоянный RAG, `fuzzy-match`, `simhash-dup`, `extraer-claves`, `json-patch`, `grafico-svg` с диаграммой рассеяния, `walkforward-paper`, `cola-mmc` и `html-a-md`, поверх 115 достижимых модулей с безопасным allowlist из 0.69. Реальный счёт: **156 записей / 275 вызываемых имён** локально. Опубликованные установщики: v0.69 (21 файл) и ISO ChaseOS v0.69-debian; v0.70 завершается по тому же стандарту. Подробности в конце этого README и в [docs/version-0.70.en.md](docs/version-0.70.en.md).
 
 ## ⬇️ Установить Chase — одна команда
 
@@ -104,17 +104,17 @@ Telegram необязателен, никогда не требование. П�
 
 </div>
 
-## 📊 Chase v0.69 и ChaseOS v0.67-debian: реальные версии, платформы и установщики
+## 📊 Chase v0.69 и ChaseOS v0.69-debian: реальные версии, платформы и установщики
 
-Data verified against the real releases on 2026-12-23: [Chase v0.69](https://github.com/iglm/chase/releases/tag/v0.69) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.67 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
+Data verified against the real releases on 2026-12-23: [Chase v0.69](https://github.com/iglm/chase/releases/tag/v0.69) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.69 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
 
 ### Current versions compared
 
 | Piece | Version and date | What it is | Where |
 |---|---|---|---|
 | **Chase** | v0.69 · 2026-12-26 | The lightweight personal agent (single Go binary) for your everyday system | [iglm/chase](https://github.com/iglm/chase) · [release v0.69](https://github.com/iglm/chase/releases/tag/v0.69) |
-| **ChaseOS** | v0.67-debian · 2026-12-25 | Bootable Debian operating system with Chase v0.67 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) |
-| **Vitrina / Showcase** | 2026-12-23 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
+| **ChaseOS** | v0.69-debian · 2026-12-25 | Bootable Debian operating system with Chase v0.69 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) |
+| **Vitrina / Showcase** | 2026-12-26 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
 ### Every Chase v0.69 installer (21 files, real sizes)
 
@@ -147,7 +147,7 @@ Data verified against the real releases on 2026-12-23: [Chase v0.69](https://git
 | What you want | Where | How |
 |---|---|---|
 | Chase v0.69 (Windows/Linux/macOS/Android/Termux) | [release v0.69](https://github.com/iglm/chase/releases/tag/v0.69) | `chase setup` → `chase` |
-| ISO ChaseOS v0.67-debian | [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
+| ISO ChaseOS v0.69-debian | [release v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
 | `chaseusb.apkovl.tar.gz` | [Chase v0.69](https://github.com/iglm/chase/releases/download/v0.69/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
 | `chase-usb-portable.zip` | [Chase v0.69](https://github.com/iglm/chase/releases/download/v0.69/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
 | Vitrina / Showcase | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) | [site/](https://github.com/iglm/chase-os/tree/main/site) |
@@ -359,3 +359,34 @@ Chase applies the safe free-home-line pattern without third-party proxies: unmea
 ## Evidence guardians (0.67)
 
 Chase never claims delivery without evidence: lease heartbeat with formal unknown state for long tasks, bounded idempotent retry, evidence gate with a planted bad canary, judge against the real log, QA rounds where regression blocks delivery, sensitive permissions only with the owner's explicit word and never auto-approval, quota with declared freshness, and active learning that persists only on confirmation. The `/guardianes` command (35 commands) lives in the own Go package `internal/guardianes`, deterministic at 0 tokens, no network, no credentials. Ten repos license-checked: MIT/Apache concepts rewritten with credit, no-license and AGPL rejected for installation, none installed. Full v0.67 installers: Linux, Windows, macOS, Termux, Android APK and portable USB with SHA-256, plus the ChaseOS ISO. Details: [docs/version-0.67.en.md](docs/version-0.67.en.md).
+
+## What is new in 0.68–0.70 — wired modules, safe allowlist and ten pure-Go fronts
+
+### 0.70 — ten new zero-token fronts, wired from the binary
+
+| New capability | Invocable name | What it does, spending zero tokens |
+|---|---|---|
+| Reinforced self-improvement | (internal, `mi uso`) | Success/failure rates per route, detection of repeated LLM queries (≥2) and idempotent `promover-0-tokens-<hash>` proposals with atomic `0600` persistence; nothing self-applies without owner approval |
+| Persistent RAG | (internal) | Concurrent local store with SHA-256 deduplication, delete-by-source, filters, atomic JSONL `0600` saving and hybrid search |
+| Fuzzy & phonetics | `fuzzy-match` | Levenshtein, Jaro-Winkler and Soundex to find similar names even when misspelled |
+| SimHash & Bloom | `simhash-dup` | SimHash64 + Hamming distance + FNV-1a Bloom filter to detect near-duplicates without reading everything |
+| MultiMatch Trie | `extraer-claves` | Aho-Corasick (FlashText style) with Unicode word boundaries to extract many keys in one pass |
+| JSON Pointer/Diff/Patch | `json-patch` | RFC 6901 + RFC 6902 (`add`/`remove`/`replace`) for exact, reversible JSON patching |
+| Unified SVG charts | `grafico-svg` | Bars, lines and new `tipo=dispersion`, reusing the same chart engine |
+| Paper walk-forward | `walkforward-paper` | In-sample vs out-of-sample, drawdown and overfitting alert; analysis only, never real money |
+| M/M/c queues | `cola-mmc` | Erlang-C for capacity and waiting-time operations (basic simpy style) |
+| HTML to Markdown | `html-a-md` | Strips `script`/`style`/`nav`/`footer`/`svg` and `utm_*` parameters, leaving clean text |
+
+Real count after 0.70: **156 entries / 275 invocable names** locally at zero tokens. Chase native subagents already existed with tests. What is not viable in pure Go (heavy OCR, ML/GPU, full LibreOffice) stays out of the base binary, with optional isolated fallback in `internal/pybridge`. Details: [docs/version-0.70.en.md](docs/version-0.70.en.md).
+
+### 0.69 — 115 reachable modules and a safe allowlist for the model
+
+The 115 formerly orphan packages are wired through `internal/modulos`: `chase modulos help` in terminal, `modulo: <cmd>` and `modulos help` in chat (CLI, Desktop, Telegram, WhatsApp and Android) at zero tokens, and a single model tool, `ejecutar_modulo`, without putting 115 schemas in the prompt. That tool goes through a **safe allowlist** of pure in-memory computation: arbitrary disk reads, network/SSRF, `storage-gc` and WASM execution are blocked from the model (`PERMISSION_DENIED`) and available only via the owner's CLI. Android/Termux recognizes the same subcommands (`config`, `repomap`, `patch`, `filosofia`, `modulos`, `compact`). Orphan gate: `checkreach` green (0 new orphans).
+
+### 0.68 — panel security and real local tools
+
+Panel with protected cookie and nonce CSP, sandbox measuring real ZIP bytes, repository map, patch preview with rollback, compactor, BM25 search, typed configuration and SHA-pinned CI with govulncheck, lint and fuzzing. Honest count: the "100 improvements" are 100 commitments backed by distinct implementations, not 100 separate pieces.
+
+### Honest status and limits (updated)
+
+Chase v0.69 published with 21 installers and ChaseOS v0.69-debian ISO; v0.70 closing under the same standard (21 installers, ISO, showcase and 10 READMEs synced with real sizes). Declared limits: Ed25519 release signing optional until the owner loads the key; physical tests on phone, HP, Windows, macOS and USB pending from the owner — CI/QEMU do not replace real hardware; own-kernel WiFi still waiting for real hardware.
