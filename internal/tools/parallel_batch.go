@@ -11,14 +11,28 @@ import (
 // DefaultBatchWorkers returns a conservative worker pool size suitable
 // for humble devices (at least 1, at most 4, bounded by GOMAXPROCS).
 func DefaultBatchWorkers() int {
-	n := runtime.GOMAXPROCS(0)
-	if n < 1 {
-		return 1
+	return AdaptiveBatchWorkers(0, runtime.GOMAXPROCS(0))
+}
+
+// AdaptiveBatchWorkers chooses a bounded worker pool size from host RAM
+// (in MiB; 0 = unknown) and CPU count:
+//   - humble/Termux (< 4 GiB RAM): 1-2 workers
+//   - standard (4-15 GiB RAM or unknown): up to 4 workers
+//   - capable (>= 16 GiB RAM and >= 8 CPUs): up to 8 workers
+func AdaptiveBatchWorkers(ramMiB, cpus int) int {
+	if cpus < 1 {
+		cpus = 1
 	}
-	if n > 4 {
-		return 4
+	capW := 4
+	if ramMiB > 0 && ramMiB < 4096 {
+		capW = 2
+	} else if ramMiB >= 16384 && cpus >= 8 {
+		capW = 8
 	}
-	return n
+	if cpus < capW {
+		return cpus
+	}
+	return capW
 }
 
 // BatchJob describes one independent local 0-token tool call to run

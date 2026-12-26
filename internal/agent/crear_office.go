@@ -49,6 +49,7 @@ func (a *Agent) carpetaSalidas() (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
+	_ = limpiarSalidasAntiguas(dir, defaultSalidasTTL)
 	return dir, nil
 }
 

@@ -1,5 +1,11 @@
 # Changelog — Chase
 
+## [0.72] - 2026-12-26
+
+- Real pure-Go office suite (0 tokens, attached via `a.pendingFiles`): `crear_pdf` (A4 with tables, bullets, and `GRAFICO:` directive via `internal/graficos` → JPEG), `crear_word` (`.docx`), and `crear_pptx` (16:9 `.pptx`).
+- No-false-refusal regression test (`TestNoFalseRefusalOfficeToolsExposed`), automatic TTL rotation for `<Cerebro>/salidas` (`salidas_gc.go`), persistent `semsearch.LocalStore` wired into Agent (`rag-store.jsonl`), `AdaptiveBatchWorkers(ramMiB, cpus)` in `internal/tools/parallel_batch.go`, and aligned PDF safety constants (`internal/documentos/pdf/limits_unify.go`).
+- Catalog of 105 next-generation improvements in [docs/100-mejoras-proxima-generacion.md](docs/100-mejoras-proxima-generacion.md). Notes: [docs/version-0.72.en.md](docs/version-0.72.en.md).
+
 ## [0.71] - 2026-12-26
 
 - Local+API hybrid (M-627): installing the local model no longer wipes the paid API; daily work runs local at 0 cost and the API stays as strong tier and first fallback, persisted with `CHASE_HYBRID=local-api` and visible in `/status`.

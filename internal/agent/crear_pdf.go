@@ -170,6 +170,15 @@ func (a *Agent) crearPDFAnswer(spec string) (string, string) {
 			item = strings.TrimPrefix(item, "• ")
 			doc.Vineta(limpiarMarkdownSimple(item))
 			elems++
+		case strings.HasPrefix(strings.ToUpper(trim), "GRAFICO:") || strings.HasPrefix(strings.ToUpper(trim), "GRÁFICO:"):
+			specGraf := strings.TrimSpace(trim[strings.Index(trim, ":")+1:])
+			jpgBytes, caption, err := renderGraficoJPEGForPDF(specGraf)
+			if err != nil {
+				doc.Parrafo(fmt.Sprintf("[No se pudo renderizar gráfico: %v]", err))
+			} else {
+				doc.ImagenJPEG(jpgBytes, 440, caption)
+			}
+			elems++
 		default:
 			doc.Parrafo(limpiarMarkdownSimple(trim))
 			elems++

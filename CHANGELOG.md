@@ -1,5 +1,11 @@
 # Changelog — Chase
 
+## [0.72] - 2026-12-26
+
+- Suite ofimática real en Go puro (0 tokens, adjuntos en `a.pendingFiles`): `crear_pdf` (A4 con tablas, viñetas y directiva `GRAFICO:` vía `internal/graficos` → JPEG), `crear_word` (`.docx`) y `crear_pptx` (`.pptx` 16:9).
+- Test de regresión anti falsa negativa (`TestNoFalseRefusalOfficeToolsExposed`), rotación TTL automática de `<Cerebro>/salidas` (`salidas_gc.go`), `semsearch.LocalStore` persistente en el agente (`rag-store.jsonl`), `AdaptiveBatchWorkers(ramMiB, cpus)` en `internal/tools/parallel_batch.go`, y constantes de seguridad PDF alineadas (`internal/documentos/pdf/limits_unify.go`).
+- Catálogo de 105 mejoras de próxima generación en [docs/100-mejoras-proxima-generacion.md](docs/100-mejoras-proxima-generacion.md). Notas: [docs/version-0.72.md](docs/version-0.72.md).
+
 ## [0.71] - 2026-12-26
 
 - Híbrido local+API (M-627): instalar el modelo local ya no borra la API paga; lo diario corre local a 0 costo y la API queda como modelo fuerte y primer respaldo, persistido con `CHASE_HYBRID=local-api` y visible en `/status`.
