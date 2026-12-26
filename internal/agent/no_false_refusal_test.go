@@ -29,7 +29,7 @@ func TestNoFalseRefusalOfficeToolsExposed(t *testing.T) {
 	if code != "" {
 		t.Fatalf("descubrir_herramientas falló: %s", code)
 	}
-	for _, want := range []string{"crear_pdf", "crear_word", "crear_pptx", "crear_excel", "nunca digas que no puedes crear"} {
+	for _, want := range []string{"crear_pdf", "crear_word", "crear_pptx", "crear_excel", "nunca digas que no puedes crear", "GRAFICO: barras|linea|dispersion|velas"} {
 		if !strings.Contains(disc, want) {
 			t.Fatalf("descubrir_herramientas no menciona %q", want)
 		}
