@@ -8,13 +8,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Versión coherente (buildinfo = ESTADO = CHANGELOG)
-        run: sh scripts/verificar-version.sh
-      - name: Gate de alcanzabilidad (sin paquetes huérfanos nuevos)
-        run: python3 scripts/verificar-alcanzabilidad.py
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
+      - name: Versión coherente (buildinfo = ESTADO = CHANGELOG)
+        run: go run ./tools/checkversion
+      - name: Gate de alcanzabilidad (sin paquetes huérfanos nuevos)
+        run: go run ./tools/checkreach
       # Sin `go mod tidy`: CI verifica el go.mod commiteado, no lo
       # repara en silencio en el runner (H11).
       - run: go vet ./...
