@@ -41,7 +41,9 @@ func TestLibroRealConFormulasYHojas(t *testing.T) {
 			joined += strings.Join(row, "|") + "\n"
 		}
 	}
-	for _, want := range []string{"Urea 46-0-0", "2100000", "AVERAGE(B2:C2)", "Rangos referenciales"} {
+	// Las fórmulas AVERAGE llevan valor cacheado <v>: el lector
+	// muestra 2400000 (promedio de Urea), no la fórmula cruda.
+	for _, want := range []string{"Urea 46-0-0", "2100000", "2400000", "Rangos referenciales"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("falta %q en:\n%s", want, joined)
 		}

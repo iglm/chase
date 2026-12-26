@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -169,6 +170,10 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 			ref = strings.TrimSpace(ref[:i])
 		} else if i := strings.Index(normLow(ref), " a txt"); i >= 0 {
 			ref, format = strings.TrimSpace(ref[:i]), documents.ExportText
+		} else if i := strings.Index(normLow(ref), " a docx"); i >= 0 {
+			ref, format = strings.TrimSpace(ref[:i]), documents.ExportWord
+		} else if i := strings.Index(normLow(ref), " a word"); i >= 0 {
+			ref, format = strings.TrimSpace(ref[:i]), documents.ExportWord
 		}
 		switch verb {
 		case "abre":
@@ -187,6 +192,10 @@ func (a *Agent) handsAnswer(msg string) (Reply, bool) {
 			r, err := a.docStore().WriteExport(ref, format)
 			if err != nil {
 				return det("No pude exportarlo: " + err.Error())
+			}
+			if format == documents.ExportWord {
+				a.pendingFiles = append(a.pendingFiles, ReplyFile{Path: r.Path, Name: filepath.Base(r.Path), Caption: ref})
+				return det(fmt.Sprintf("Exportado a Word (.docx) y adjunto a la respuesta: %s", r.Path))
 			}
 			return det(fmt.Sprintf("Exportado a %s: %s", format, r.Path))
 		}

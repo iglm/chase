@@ -27,6 +27,7 @@ func TestHandsNaturalZeroTokens(t *testing.T) {
 		{"en qué va el proyecto", "libro"},
 		{"crea una carta alcaldía: pido visita técnica", "Documento creado"},
 		{"qué documentos tengo", "alcaldia"},
+		{"exporta la carta alcaldia a word", "Exportado a Word"},
 		{"crea evento visita finca hoy a las 23", "Evento creado"},
 		{"agenda semana", "visita finca"},
 		{"crea borrador asunto: visita cuerpo: confirmo mañana", "No se envió nada"},
@@ -35,6 +36,7 @@ func TestHandsNaturalZeroTokens(t *testing.T) {
 		{"automatizaciones", "clima"},
 		{"primera carpeta", "Primera carpeta"},
 	}
+	var exportedDocx string
 	for _, s := range steps {
 		rep, err := a.Answer(s.in, false)
 		if err != nil {
@@ -46,5 +48,17 @@ func TestHandsNaturalZeroTokens(t *testing.T) {
 		if !strings.Contains(strings.ToLower(rep.Text), strings.ToLower(s.want)) {
 			t.Fatalf("%q esperaba %q, vino %q", s.in, s.want, rep.Text)
 		}
+		if s.want == "Exportado a Word" {
+			if len(a.pendingFiles) == 0 {
+				t.Fatalf("exportación Word sin archivo adjunto: %q", rep.Text)
+			}
+			exportedDocx = a.pendingFiles[len(a.pendingFiles)-1].Path
+		}
+	}
+	if !strings.HasSuffix(exportedDocx, ".docx") {
+		t.Fatalf("adjunto Word inesperado: %q", exportedDocx)
+	}
+	if st, err := os.Stat(exportedDocx); err != nil || st.Size() == 0 {
+		t.Fatalf("docx exportado no existe o está vacío: %v %+v", err, st)
 	}
 }

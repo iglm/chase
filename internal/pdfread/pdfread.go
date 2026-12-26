@@ -13,6 +13,12 @@
 //  3. Document.Chunks + SearchChunks (BM25): only the chunks relevant
 //     to a query need to reach the model, never the whole PDF.
 //
+// This package is Chase's single PDF reading engine: object
+// parsing, ObjStm expansion and filter/predictor decoding live here
+// (engine.go) and internal/documentos/pdf delegates to it instead
+// of duplicating a second parser. Words carry (x0,y0,x1,y1) boxes
+// and reading order detects two-column pages (words.go).
+//
 // Honest limits: there is no OCR. A scanned PDF (page images, no text
 // operators) is declared as such (Info.LooksScanned, ErrScanned, and
 // the Ficha says so in plain Spanish) instead of returning empty text
@@ -28,27 +34,26 @@ package pdfread
 
 import (
 	"bytes"
-	"compress/flate"
-	"compress/zlib"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 )
 
 // Errors returned by this package. Wrap-check with errors.Is.
 var (
-	ErrNotPDF       = errors.New("pdfread: no parece un PDF (falta la cabecera %PDF-)")
-	ErrTooLarge     = errors.New("pdfread: el archivo supera el límite de tamaño")
-	ErrTooManyPages = errors.New("pdfread: el PDF supera el límite de páginas")
-	ErrTextTooLarge = errors.New("pdfread: el texto extraído supera el límite y quedó truncado")
-	ErrScanned      = errors.New("pdfread: sin texto extraíble; parece un PDF escaneado y este lector no hace OCR")
-	ErrEncrypted    = errors.New("pdfread: PDF cifrado; este lector no descifra")
-	ErrPageRange    = errors.New("pdfread: rango de páginas fuera del documento")
+	ErrNotPDF         = errors.New("pdfread: no parece un PDF (falta la cabecera %PDF-)")
+	ErrTooLarge       = errors.New("pdfread: el archivo supera el límite de tamaño")
+	ErrTooManyPages   = errors.New("pdfread: el PDF supera el límite de páginas")
+	ErrTextTooLarge   = errors.New("pdfread: el texto extraído supera el límite y quedó truncado")
+	ErrScanned        = errors.New("pdfread: sin texto extraíble; parece un PDF escaneado y este lector no hace OCR")
+	ErrEncrypted      = errors.New("pdfread: PDF cifrado; este lector no descifra")
+	ErrPageRange      = errors.New("pdfread: rango de páginas fuera del documento")
+	ErrStreamTooLarge = errors.New("pdfread: un flujo supera el límite de descompresión")
+	ErrTooManyObjects = errors.New("pdfread: el PDF supera el límite de objetos")
 )
 
 // Limits bounds every stage. Zero fields take the defaults, so a
@@ -58,15 +63,24 @@ type Limits struct {
 	MaxPages       int   // estimated pages
 	MaxTextBytes   int   // total extracted text kept in memory
 	MaxStreamBytes int   // one decompressed stream (zip-bomb guard)
+	MaxObjects     int   // indirect objects, ObjStm-expanded included
+	MaxWords       int   // words with coordinates kept in memory
+	// MaxTotalDecodedBytes bounds the sum of decoded content
+	// streams across the document (many medium streams are also a
+	// decompression bomb in aggregate).
+	MaxTotalDecodedBytes int64
 }
 
 // DefaultLimits are generous for books and papers, stingy for abuse.
 func DefaultLimits() Limits {
 	return Limits{
-		MaxFileBytes:   32 << 20, // 32 MiB
-		MaxPages:       2000,
-		MaxTextBytes:   4 << 20,  // 4 MiB of text
-		MaxStreamBytes: 16 << 20, // 16 MiB per stream
+		MaxFileBytes:         32 << 20, // 32 MiB
+		MaxPages:             2000,
+		MaxTextBytes:         4 << 20,  // 4 MiB of text
+		MaxStreamBytes:       16 << 20, // 16 MiB per stream
+		MaxObjects:           200000,
+		MaxWords:             250000,
+		MaxTotalDecodedBytes: 128 << 20,
 	}
 }
 
@@ -83,6 +97,15 @@ func (l Limits) normalized() Limits {
 	}
 	if l.MaxStreamBytes <= 0 {
 		l.MaxStreamBytes = d.MaxStreamBytes
+	}
+	if l.MaxObjects <= 0 {
+		l.MaxObjects = d.MaxObjects
+	}
+	if l.MaxWords <= 0 {
+		l.MaxWords = d.MaxWords
+	}
+	if l.MaxTotalDecodedBytes <= 0 {
+		l.MaxTotalDecodedBytes = d.MaxTotalDecodedBytes
 	}
 	return l
 }
@@ -127,7 +150,12 @@ type Info struct {
 type Document struct {
 	info      Info
 	pages     []string
+	words     [][]Word
 	truncPage int // 1-based page where truncation began, 0 = none
+}
+
+func errPageRange(page, total int) error {
+	return fmt.Errorf("%w: página %d, el documento tiene %d", ErrPageRange, page, total)
 }
 
 // Info returns the document metadata.
@@ -255,7 +283,7 @@ func OpenBytes(data []byte, opts ...Option) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Document{info: p.info, pages: p.pages, truncPage: p.truncPage}, nil
+	return &Document{info: p.info, pages: p.pages, words: p.words, truncPage: p.truncPage}, nil
 }
 
 func readFileBounded(path string, lim Limits) ([]byte, Info, error) {
@@ -285,15 +313,16 @@ type object struct {
 	dict     []byte // bytes between "obj" and "stream"/"endobj"
 	stream   []byte
 	hasStrm  bool
-	flate    bool
-	otherFlt bool // a filter we do not decode
+	expanded bool // vino de un ObjStm
 	decoded  []byte
+	decErr   error
 	decDone  bool
 }
 
 type parsed struct {
 	info      Info
 	pages     []string
+	words     [][]Word
 	truncPage int
 }
 
@@ -305,22 +334,6 @@ var (
 	refRe    = regexp.MustCompile(`(\d+)[ \t\r\n]+\d+[ \t\r\n]+R\b`)
 	countRe  = regexp.MustCompile(`/Count[ \t\r\n]+(\d+)`)
 )
-
-// hasFlAbbreviation reports the /Fl filter abbreviation (RE2 has no
-// lookahead, so check the following byte by hand).
-func hasFlAbbreviation(dict []byte) bool {
-	for i := 0; ; {
-		j := bytes.Index(dict[i:], []byte("/Fl"))
-		if j < 0 {
-			return false
-		}
-		end := i + j + len("/Fl")
-		if end >= len(dict) || !isNameChar(dict[end]) {
-			return true
-		}
-		i = end
-	}
-}
 
 func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	info := Info{SizeBytes: int64(len(data))}
@@ -334,30 +347,25 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	if !bytes.Contains(head, []byte("%PDF-")) {
 		return &parsed{info: info}, ErrNotPDF
 	}
-	info.Encrypted = bytes.Contains(data, []byte("/Encrypt"))
-
-	objs := parseObjects(data)
+	objs, err := parseObjects(data, lim)
+	if err != nil {
+		return &parsed{info: info}, err
+	}
 	byNum := make(map[int]*object, len(objs))
 	for _, o := range objs {
 		byNum[o.num] = o // incremental updates: the later object wins
 	}
-	uniq := make([]*object, 0, len(byNum))
-	for _, o := range byNum {
-		uniq = append(uniq, o)
-	}
-	sort.Slice(uniq, func(i, j int) bool { return uniq[i].offset < uniq[j].offset })
+	uniq := sortedObjects(byNum)
+	info.Encrypted = detectEncrypted(data, uniq)
 
-	// Object streams hide page dictionaries (and sometimes the Info
-	// dictionary) from raw scanning; decode them once for counting
-	// and title lookup. They are never treated as page content.
-	var objStmText [][]byte
-	for _, o := range uniq {
-		if o.hasStrm && hasType(o.dict, "ObjStm") {
-			if dec, err := o.decode(lim); err == nil {
-				objStmText = append(objStmText, dec)
-			}
-		}
+	// Object streams hide page/font/info dictionaries from raw
+	// scanning: expand them into the object graph once, so every
+	// later stage (pages, fonts, title, manipulation) sees them.
+	objStmText, err := expandObjectStreams(uniq, byNum, lim)
+	if err != nil {
+		return &parsed{info: info}, err
 	}
+	uniq = sortedObjects(byNum)
 
 	info.Title = findTitle(data, byNum, objStmText)
 	estimate := countPageMarkers(data)
@@ -372,7 +380,7 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 		return &parsed{info: info}, fmt.Errorf("%w: ~%d páginas, límite %d", ErrTooManyPages, estimate, lim.MaxPages)
 	}
 
-	fr := &fontResolver{byNum: byNum, lim: lim, cache: map[int]*toUnicode{}}
+	fr := &fontResolver{byNum: byNum, lim: lim, cache: map[int]*fontInfo{}}
 	plan := pagePlan(uniq, byNum, fr) // contents + fonts per page, in order
 	if len(plan) > info.Pages {
 		info.Pages = len(plan)
@@ -383,8 +391,7 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	if info.Pages > lim.MaxPages {
 		return &parsed{info: info}, fmt.Errorf("%w: ~%d páginas, límite %d", ErrTooManyPages, info.Pages, lim.MaxPages)
 	}
-	// Pad unmapped pages (e.g. page dicts hidden in object streams)
-	// with empty slots so page numbers stay honest.
+	// Pad unmapped pages with empty slots so page numbers stay honest.
 	for len(plan) < info.Pages {
 		plan = append(plan, pagePlanEntry{})
 	}
@@ -392,43 +399,50 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	p := &parsed{info: info}
 	if info.Encrypted {
 		p.pages = make([]string, info.Pages)
+		p.words = make([][]Word, info.Pages)
 		return p, nil
 	}
 
 	maxPagesScan := len(plan)
 	textCap := lim.MaxTextBytes
-	decodedBudget := int64(128 << 20)
+	wordCap := lim.MaxWords
+	decodedBudget := lim.MaxTotalDecodedBytes
 	if probe {
 		maxPagesScan = 50
 		if textCap > 8192 {
 			textCap = 8192
 		}
-		decodedBudget = 16 << 20
+		if wordCap > 4096 {
+			wordCap = 4096
+		}
+		if decodedBudget > 16<<20 {
+			decodedBudget = 16 << 20
+		}
 	}
 	var decodedTotal int64
+	wordsTotal := 0
 	for i, pg := range plan {
-		contents := pg.contents
 		if i >= maxPagesScan {
 			break
 		}
-		var sb strings.Builder
-		for _, o := range contents {
+		var contents [][]byte
+		for _, o := range pg.contents {
 			dec, err := o.decode(lim)
 			if err != nil {
 				continue
 			}
 			decodedTotal += int64(len(dec))
-			if t := extractContentText(dec, pg.fonts); t != "" {
-				if sb.Len() > 0 {
-					sb.WriteString("\n")
-				}
-				sb.WriteString(t)
-			}
+			contents = append(contents, dec)
 			if decodedTotal > decodedBudget {
 				break
 			}
 		}
-		text := normalizeText(sb.String())
+		text, words, capped := layoutPage(contents, pg.fonts, i+1, wordCap-wordsTotal)
+		wordsTotal += len(words)
+		if capped && !probe && p.truncPage == 0 {
+			p.truncPage = i + 1
+			p.info.Truncated = true
+		}
 		if p.info.TextBytes+len(text) > textCap {
 			keep := textCap - p.info.TextBytes
 			if keep < 0 {
@@ -445,6 +459,7 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 			p.info.HasText = true
 		}
 		p.pages = append(p.pages, text)
+		p.words = append(p.words, words)
 		if probe && p.info.TextBytes >= 4096 {
 			break
 		}
@@ -459,6 +474,7 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	if !probe {
 		for len(p.pages) < len(plan) {
 			p.pages = append(p.pages, "")
+			p.words = append(p.words, nil)
 		}
 	}
 	p.info.LooksScanned = !p.info.HasText && p.info.Pages > 0 && !p.info.Encrypted
@@ -466,9 +482,13 @@ func parse(data []byte, lim Limits, probe bool) (*parsed, error) {
 	return p, nil
 }
 
-func parseObjects(data []byte) []*object {
+func parseObjects(data []byte, lim Limits) ([]*object, error) {
+	matches := objRe.FindAllSubmatchIndex(data, -1)
+	if len(matches) > lim.MaxObjects {
+		return nil, fmt.Errorf("%w: %d objetos, límite %d", ErrTooManyObjects, len(matches), lim.MaxObjects)
+	}
 	var out []*object
-	for _, m := range objRe.FindAllSubmatchIndex(data, -1) {
+	for _, m := range matches {
 		num, _ := strconv.Atoi(string(data[m[2]:m[3]]))
 		rest := data[m[1]:]
 		o := &object{num: num, offset: m[0]}
@@ -482,8 +502,6 @@ func parseObjects(data []byte) []*object {
 			o.hasStrm = true
 			start := sm[1]
 			o.stream = streamBytes(rest, start, o.dict)
-			o.flate = bytes.Contains(o.dict, []byte("/FlateDecode")) || hasFlAbbreviation(o.dict)
-			o.otherFlt = bytes.Contains(o.dict, []byte("/Filter")) && !o.flate
 		} else if endObj >= 0 {
 			o.dict = rest[:endObj]
 		} else {
@@ -491,7 +509,7 @@ func parseObjects(data []byte) []*object {
 		}
 		out = append(out, o)
 	}
-	return out
+	return out, nil
 }
 
 // streamBytes slices one stream, preferring a direct /Length when the
@@ -520,41 +538,6 @@ func streamBytes(rest []byte, start int, dict []byte) []byte {
 	return s
 }
 
-func (o *object) decode(lim Limits) ([]byte, error) {
-	if o.decDone {
-		if o.decoded == nil {
-			return nil, errors.New("pdfread: stream no decodificable")
-		}
-		return o.decoded, nil
-	}
-	o.decDone = true
-	if !o.hasStrm || o.otherFlt {
-		return nil, errors.New("pdfread: stream sin filtro soportado")
-	}
-	if !o.flate {
-		o.decoded = o.stream
-		if len(o.decoded) > lim.MaxStreamBytes {
-			o.decoded = o.decoded[:lim.MaxStreamBytes]
-		}
-		return o.decoded, nil
-	}
-	r, err := zlib.NewReader(bytes.NewReader(o.stream))
-	if err != nil {
-		// A few producers emit raw DEFLATE despite the spec.
-		r = flate.NewReader(bytes.NewReader(o.stream))
-	}
-	defer r.Close()
-	dec, err := io.ReadAll(io.LimitReader(r, int64(lim.MaxStreamBytes)+1))
-	if err != nil && len(dec) == 0 {
-		return nil, err
-	}
-	if len(dec) > lim.MaxStreamBytes {
-		dec = dec[:lim.MaxStreamBytes]
-	}
-	o.decoded = dec
-	return dec, nil
-}
-
 // pagePlan returns, per page in reading order, its content streams.
 // It walks the catalog /Pages Kids tree when possible, falls back to
 // /Type /Page objects in file order, and finally to treating each
@@ -562,7 +545,7 @@ func (o *object) decode(lim Limits) ([]byte, error) {
 // streams). Scanned pages yield empty plans, never invented text.
 type pagePlanEntry struct {
 	contents []*object
-	fonts    map[string]*toUnicode
+	fonts    map[string]*fontInfo
 }
 
 func pagePlan(uniq []*object, byNum map[int]*object, fr *fontResolver) []pagePlanEntry {

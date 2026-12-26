@@ -29,16 +29,16 @@ go run ./tools/checkreach
 ---
 
 ## Ola 1 — Documentos y Office reales (1–10)
-- [ ] **1.** Incrustar gráficos PNG/JPEG de `internal/graficos` dentro de `crear_word` (`word/media/` en `internal/documentos/office/docx.go` + directiva `GRAFICO:` en `internal/agent/crear_office.go`).
-- [ ] **2.** Incrustar gráficos PNG/JPEG dentro de `crear_pptx` (`ppt/media/` en `internal/documentos/office/pptx.go` + directiva `GRAFICO:` en `internal/agent/crear_office.go`).
-- [ ] **3.** Soportar `GRAFICO: velas | ...` en `internal/agent/crear_pdf_chart.go` (renderizar OHLC en PNG → JPEG).
-- [ ] **4.** Unificar `internal/pdfread` y `internal/documentos/pdf` en un solo motor con `Limits`, expansión `ObjStm` y predictores PNG/TIFF.
-- [ ] **5.** Extraer coordenadas `(x0, y0, x1, y1)` por palabra en el lector PDF para detectar tablas (estilo `pdfplumber` ligero).
-- [ ] **6.** Detectar y ordenar texto PDF en doble columna usando las coordenadas `(x, y)`.
-- [ ] **7.** Añadir soporte de subconjuntos TTF Unicode en `internal/documentos/pdf/generar.go` para caracteres fuera de WinAnsi.
-- [ ] **8.** Soportar lectura de `mergeCells` y estilos básicos en `internal/office/zipxml.go`.
-- [ ] **9.** Añadir mini-evaluador puro Go (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`) al escribir `.xlsx` en `internal/xlsxwrite` para poblar valores cacheados `<v>`.
-- [ ] **10.** Exportar notas de `internal/documents` (`carta`, `informe`, `acta`) también a `.docx`, e implementar lectura real de `.ods`/`.odt` alineada con `internal/documentos/flujo.go`.
+- [x] **1.** Incrustar gráficos PNG/JPEG de `internal/graficos` dentro de `crear_word` (`word/media/` en `internal/documentos/office/docx.go` + directiva `GRAFICO:` en `internal/agent/crear_office.go`).
+- [x] **2.** Incrustar gráficos PNG/JPEG dentro de `crear_pptx` (`ppt/media/` en `internal/documentos/office/pptx.go` + directiva `GRAFICO:` en `internal/agent/crear_office.go`).
+- [x] **3.** Soportar `GRAFICO: velas | ...` en `internal/agent/crear_pdf_chart.go` (renderizar OHLC en PNG → JPEG).
+- [x] **4.** Unificar `internal/pdfread` y `internal/documentos/pdf` en un solo motor con `Limits`, expansión `ObjStm` y predictores PNG/TIFF.
+- [x] **5.** Extraer coordenadas `(x0, y0, x1, y1)` por palabra en el lector PDF para detectar tablas (estilo `pdfplumber` ligero).
+- [x] **6.** Detectar y ordenar texto PDF en doble columna usando las coordenadas `(x, y)`.
+- [x] **7.** Añadir soporte de subconjuntos TTF Unicode en `internal/documentos/pdf/generar.go` para caracteres fuera de WinAnsi.
+- [x] **8.** Soportar lectura de `mergeCells` y estilos básicos en `internal/office/zipxml.go`.
+- [x] **9.** Añadir mini-evaluador puro Go (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`) al escribir `.xlsx` en `internal/xlsxwrite` para poblar valores cacheados `<v>`.
+- [x] **10.** Exportar notas de `internal/documents` (`carta`, `informe`, `acta`) también a `.docx`, e implementar lectura real de `.ods`/`.odt` alineada con `internal/documentos/flujo.go`.
 
 ## Ola 2 — Gráficos y visualización (11–20)
 - [ ] **11.** Soportar eje X de fechas ISO (`YYYY-MM-DD`) en `internal/graficos/svg.go` (`LineasSVG`) y `internal/graficos/velas.go` (`VelasSVG`).

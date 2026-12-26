@@ -6,20 +6,41 @@ import (
 	"fmt"
 	"image/jpeg"
 	"io"
+	"sort"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 // Generación de PDF (capacidad 3): informes estructurados A4 con
 // encabezados, párrafos con ajuste de línea, viñetas, tablas con
 // encabezado repetido al cambiar de página e imágenes JPEG.
-// Fuentes base Helvetica (sin incrustar); texto en WinAnsi, que
-// cubre el español completo. Fuera: fuentes TTF incrustadas,
-// columnas, notas al pie y enlaces.
+// Fuentes base Helvetica (sin incrustar) con texto WinAnsi, que
+// cubre el español completo; o una fuente TTF incrustada como
+// subconjunto Unicode (IncrustarFuenteTTF, ver ttf_subset.go) para
+// caracteres fuera de WinAnsi. Con TTF, todo el texto usa esa
+// fuente (sin variantes negrita/cursiva separadas: se declaran
+// fundidas en la regular). Fuera: columnas, notas al pie y enlaces.
 type Documento struct {
 	Titulo string
 	Autor  string
 	elems  []elemento
+	ttf    *fuenteTTF
+}
+
+// IncrustarFuenteTTF registra una fuente TrueType (glyf) que se
+// incrustará como subconjunto con solo los glifos usados, para
+// texto fuera de WinAnsi (griego, cirílico, CJK, símbolos). La
+// fuente se valida al registrarla: CFF/OTTO, TTC, variables, de
+// color o con incrustación prohibida devuelven error aquí, no un
+// PDF roto después.
+func (d *Documento) IncrustarFuenteTTF(datos []byte) error {
+	f, err := analizarTTF(datos)
+	if err != nil {
+		return err
+	}
+	d.ttf = f
+	return nil
 }
 
 type elemento struct {
@@ -90,6 +111,21 @@ type lienzo struct {
 	y        float64
 	numPag   int
 	total    int // se conoce solo al final: pie sin total
+	ttf      *fuenteTTF
+	sub      *subconjuntoTTF
+}
+
+// medir es el ancho del texto en puntos según la fuente activa:
+// anchos reales hmtx con TTF, estimación Helvetica sin ella.
+func (l *lienzo) medir(s string, tam float64) float64 {
+	if l.ttf == nil {
+		return anchoTexto(s, tam)
+	}
+	total := 0.0
+	for _, r := range s {
+		total += l.ttf.avance1000(r)
+	}
+	return total * tam / 1000
 }
 
 type imgRef struct {
@@ -112,6 +148,16 @@ func (l *lienzo) asegurar(alto float64) {
 }
 
 func (l *lienzo) texto(x, y float64, fuente string, tam float64, s string) {
+	if l.ttf != nil && l.sub != nil {
+		// Identity-H: cada glifo es su CID de 2 bytes en hex.
+		var hex strings.Builder
+		for _, r := range s {
+			fmt.Fprintf(&hex, "%04X", l.sub.gid[r]) // ausente = 0 (.notdef)
+		}
+		fmt.Fprintf(l.actual(), "BT /%s %.1f Tf %.2f %.2f Td <%s> Tj ET\n",
+			fuente, tam, x, y, hex.String())
+		return
+	}
 	fmt.Fprintf(l.actual(), "BT /%s %.1f Tf %.2f %.2f Td (%s) Tj ET\n",
 		fuente, tam, x, y, escaparWinAnsi(s))
 }
@@ -126,7 +172,14 @@ func (l *lienzo) rectRelleno(x, y, w, h, gris float64) {
 
 // Render produce los bytes del PDF.
 func (d *Documento) Render() ([]byte, error) {
-	l := &lienzo{}
+	l := &lienzo{ttf: d.ttf}
+	if d.ttf != nil {
+		sub, err := d.ttf.subconjuntar(d.runasUsadas())
+		if err != nil {
+			return nil, err
+		}
+		l.sub = sub
+	}
 	l.nuevaPagina()
 	if d.Titulo != "" {
 		l.textoBloque(d.Titulo, "F2", 20, 26, 0)
@@ -163,10 +216,52 @@ func (d *Documento) Render() ([]byte, error) {
 	}
 	// Pie con número de página.
 	for i := range l.paginas {
-		fmt.Fprintf(&l.paginas[i], "BT /F1 8 Tf %.2f 32 Td (%s) Tj ET\n",
-			anchoPagina/2-30, escaparWinAnsi(fmt.Sprintf("Página %d de %d", i+1, len(l.paginas))))
+		pie := fmt.Sprintf("Página %d de %d", i+1, len(l.paginas))
+		// El pie va en la última página del lienzo al escribirlo;
+		// se escribe directo en su buffer con la misma codificación.
+		if l.ttf != nil && l.sub != nil {
+			var hex strings.Builder
+			for _, r := range pie {
+				fmt.Fprintf(&hex, "%04X", l.sub.gid[r])
+			}
+			fmt.Fprintf(&l.paginas[i], "BT /F1 8 Tf %.2f 32 Td <%s> Tj ET\n", anchoPagina/2-30, hex.String())
+		} else {
+			fmt.Fprintf(&l.paginas[i], "BT /F1 8 Tf %.2f 32 Td (%s) Tj ET\n",
+				anchoPagina/2-30, escaparWinAnsi(pie))
+		}
 	}
 	return d.ensamblar(l)
+}
+
+// runasUsadas reúne todas las runas que se dibujarán (título,
+// elementos, tablas, pies de imagen y pie de página) para construir
+// el subconjunto TTF con solo esos glifos.
+func (d *Documento) runasUsadas() []rune {
+	vistas := map[rune]bool{}
+	var out []rune
+	agregar := func(s string) {
+		for _, r := range s {
+			if !vistas[r] {
+				vistas[r] = true
+				out = append(out, r)
+			}
+		}
+	}
+	agregar(d.Titulo)
+	agregar("Página de 0123456789•")
+	for _, e := range d.elems {
+		agregar(e.texto)
+		agregar(e.pie)
+		for _, c := range e.encab {
+			agregar(c)
+		}
+		for _, fila := range e.filas {
+			for _, c := range fila {
+				agregar(c)
+			}
+		}
+	}
+	return out
 }
 
 func (d *Documento) Escribir(w io.Writer) error {
@@ -179,7 +274,7 @@ func (d *Documento) Escribir(w io.Writer) error {
 }
 
 func (l *lienzo) textoBloque(texto, fuente string, tam, interlineado, sangria float64) {
-	for _, linea := range ajustar(texto, tam, anchoUtil-sangria) {
+	for _, linea := range ajustar(texto, tam, anchoUtil-sangria, l.medir) {
 		l.asegurar(interlineado)
 		l.texto(margen+sangria, l.y-tam, fuente, tam, linea)
 		l.y -= interlineado
@@ -218,7 +313,7 @@ func (l *lienzo) tabla(e elemento) {
 			if i < len(celdas) {
 				texto = celdas[i]
 			}
-			lineas[i] = ajustar(texto, tam, anchos[i]-8)
+			lineas[i] = ajustar(texto, tam, anchos[i]-8, l.medir)
 			if len(lineas[i]) > maxLin {
 				maxLin = len(lineas[i])
 			}
@@ -282,7 +377,7 @@ func (l *lienzo) imagen(e elemento) error {
 	l.y -= alto
 	if e.pie != "" {
 		l.y -= 4
-		anchoPie := anchoTexto(e.pie, 8.5)
+		anchoPie := l.medir(e.pie, 8.5)
 		l.texto((anchoPagina-anchoPie)/2, l.y-8.5, "F3", 8.5, e.pie)
 		l.y -= 14
 	}
@@ -304,16 +399,22 @@ func (d *Documento) ensamblar(l *lienzo) ([]byte, error) {
 	}
 	agregar("", nil) // 1 catálogo (se rellena luego)
 	agregar("", nil) // 2 páginas
-	agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", nil)
-	agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>", nil)
-	agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>", nil)
+	var refF1, refF2, refF3 int
+	if l.ttf != nil && l.sub != nil {
+		ref := agregarFuenteTTF(agregar, l.ttf, l.sub)
+		refF1, refF2, refF3 = ref, ref, ref
+	} else {
+		refF1 = agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", nil)
+		refF2 = agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>", nil)
+		refF3 = agregar("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>", nil)
+	}
 	var xobjects strings.Builder
 	for i, img := range l.imgs {
 		num := agregar(fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>",
 			img.ancho, img.alto, len(img.datos)), img.datos)
 		fmt.Fprintf(&xobjects, " /Im%d %d 0 R", i+1, num)
 	}
-	recursos := fmt.Sprintf("<< /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /XObject <<%s >> >>", xobjects.String())
+	recursos := fmt.Sprintf("<< /Font << /F1 %d 0 R /F2 %d 0 R /F3 %d 0 R >> /XObject <<%s >> >>", refF1, refF2, refF3, xobjects.String())
 	var kids []string
 	for i := range l.paginas {
 		var comprimido bytes.Buffer
@@ -326,8 +427,8 @@ func (d *Documento) ensamblar(l *lienzo) ([]byte, error) {
 		kids = append(kids, fmt.Sprintf("%d 0 R", numPagina))
 	}
 	fecha := time.Now().Format("D:20060102150405")
-	numInfo := agregar(fmt.Sprintf("<< /Title (%s) /Author (%s) /Producer (chase/documentos) /CreationDate (%s) >>",
-		escaparWinAnsi(d.Titulo), escaparWinAnsi(d.Autor), fecha), nil)
+	numInfo := agregar(fmt.Sprintf("<< /Title %s /Author %s /Producer (chase/documentos) /CreationDate (%s) >>",
+		codificarInfo(d.Titulo), codificarInfo(d.Autor), fecha), nil)
 	objetos[0].cuerpo = "<< /Type /Catalog /Pages 2 0 R >>"
 	objetos[1].cuerpo = fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(kids))
 
@@ -396,7 +497,7 @@ func anchoTexto(s string, tam float64) float64 {
 	return float64(total) * tam / 1000
 }
 
-func ajustar(texto string, tam, anchoMax float64) []string {
+func ajustar(texto string, tam, anchoMax float64, medir func(string, float64) float64) []string {
 	var lineas []string
 	for _, parrafo := range strings.Split(texto, "\n") {
 		palabras := strings.Fields(parrafo)
@@ -406,7 +507,7 @@ func ajustar(texto string, tam, anchoMax float64) []string {
 		}
 		actual := palabras[0]
 		for _, p := range palabras[1:] {
-			if anchoTexto(actual+" "+p, tam) <= anchoMax {
+			if medir(actual+" "+p, tam) <= anchoMax {
 				actual += " " + p
 			} else {
 				lineas = append(lineas, actual)
@@ -455,4 +556,106 @@ func escaparWinAnsi(s string) string {
 		}
 	}
 	return sb.String()
+}
+
+// agregarFuenteTTF incrusta el subconjunto como Type0 Identity-H:
+// FontFile2 con los bytes del subconjunto, FontDescriptor,
+// CIDFontType2 con anchos /W reales y ToUnicode CID→Unicode para
+// que el texto se extraiga tal cual (también fuera de WinAnsi).
+// Devuelve el número de objeto de la fuente Type0.
+func agregarFuenteTTF(agregar func(string, []byte) int, f *fuenteTTF, sub *subconjuntoTTF) int {
+	nombre := f.etiqueta + "+" + f.postScript
+	numArchivo := agregar(fmt.Sprintf("<< /Length %d /Length1 %d >>", len(sub.datos), len(sub.datos)), sub.datos)
+	bbox := f.bbox
+	numDescriptor := agregar(fmt.Sprintf(
+		"<< /Type /FontDescriptor /FontName /%s /Flags 4 /FontBBox [%d %d %d %d] /Ascent %d /Descent %d /CapHeight %d /StemV 80 /FontFile2 %d 0 R >>",
+		nombre, f.escala1000(bbox[0]), f.escala1000(bbox[1]), f.escala1000(bbox[2]), f.escala1000(bbox[3]),
+		f.escala1000(f.ascender), f.escala1000(f.descender), f.escala1000(f.capHeight), numArchivo), nil)
+	var anchos strings.Builder
+	for i, w := range sub.anchos {
+		if i > 0 {
+			anchos.WriteByte(' ')
+		}
+		fmt.Fprintf(&anchos, "%d", w)
+	}
+	numCID := agregar(fmt.Sprintf(
+		"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /%s /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor %d 0 R /DW %d /W [0 [%s]] >>",
+		nombre, numDescriptor, sub.anchos[0], anchos.String()), nil)
+	toUnicode := construirToUnicode(sub)
+	numTU := agregar(fmt.Sprintf("<< /Length %d >>", len(toUnicode)), toUnicode)
+	return agregar(fmt.Sprintf(
+		"<< /Type /Font /Subtype /Type0 /BaseFont /%s /Encoding /Identity-H /DescendantFonts [%d 0 R] /ToUnicode %d 0 R >>",
+		nombre, numCID, numTU), nil)
+}
+
+// construirToUnicode emite el CMap bfchar CID→Unicode del
+// subconjunto (bloques de 100, como pide la norma). El glifo 0
+// (.notdef, runas ausentes) se mapea a U+FFFD, declarado.
+func construirToUnicode(sub *subconjuntoTTF) []byte {
+	porGID := map[uint16]rune{0: '�'}
+	// Orden estable: la primera runa (menor) gana por glifo.
+	runas := make([]rune, 0, len(sub.gid))
+	for r := range sub.gid {
+		runas = append(runas, r)
+	}
+	sort.Slice(runas, func(i, j int) bool { return runas[i] < runas[j] })
+	for _, r := range runas {
+		if _, existe := porGID[sub.gid[r]]; !existe {
+			porGID[sub.gid[r]] = r
+		}
+	}
+	gids := make([]int, 0, len(porGID))
+	for g := range porGID {
+		gids = append(gids, int(g))
+	}
+	sort.Ints(gids)
+	var b strings.Builder
+	b.WriteString("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n")
+	b.WriteString("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n")
+	b.WriteString("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n")
+	b.WriteString("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
+	for desde := 0; desde < len(gids); desde += 100 {
+		hasta := desde + 100
+		if hasta > len(gids) {
+			hasta = len(gids)
+		}
+		fmt.Fprintf(&b, "%d beginbfchar\n", hasta-desde)
+		for _, g := range gids[desde:hasta] {
+			fmt.Fprintf(&b, "<%04X> <%s>\n", g, utf16Hex(porGID[uint16(g)]))
+		}
+		b.WriteString("endbfchar\n")
+	}
+	b.WriteString("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+	return []byte(b.String())
+}
+
+func utf16Hex(r rune) string {
+	var b strings.Builder
+	if r > 0xFFFF {
+		r -= 0x10000
+		fmt.Fprintf(&b, "%04X%04X", 0xD800+(r>>10), 0xDC00+(r&0x3FF))
+		return b.String()
+	}
+	fmt.Fprintf(&b, "%04X", r)
+	return b.String()
+}
+
+// codificarInfo codifica un texto del diccionario Info: literal
+// WinAnsi si todo cabe, hex UTF-16BE con BOM si no (títulos con
+// griego o CJK ya no se degradan a '?').
+func codificarInfo(s string) string {
+	for _, r := range s {
+		if r >= 256 {
+			if _, ok := winAnsiDesdeRuna[r]; !ok {
+				var b strings.Builder
+				b.WriteString("<FEFF")
+				for _, u := range utf16.Encode([]rune(s)) {
+					fmt.Fprintf(&b, "%04X", u)
+				}
+				b.WriteString(">")
+				return b.String()
+			}
+		}
+	}
+	return "(" + escaparWinAnsi(s) + ")"
 }

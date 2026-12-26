@@ -6,20 +6,22 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
 )
 
 // PowerPoint .pptx básico (capacidad 8): diapositivas 16:9 con
-// título y viñetas, lectura de título y texto por diapositiva en
-// orden de presentación. Fuera: imágenes, formas, gráficos,
-// animaciones, notas del orador y temas complejos (se escribe un
-// tema mínimo propio).
+// título, viñetas e imágenes PNG/JPEG incrustadas (ppt/media/),
+// lectura de título, texto e imágenes por diapositiva en orden de
+// presentación. Fuera: formas, gráficos nativos, animaciones, notas
+// del orador y temas complejos (se escribe un tema mínimo propio).
 
 type Diapositiva struct {
-	Titulo  string
-	Vinetas []string
+	Titulo   string
+	Vinetas  []string
+	Imagenes []ImagenOffice
 }
 
 type Presentacion struct {
@@ -37,6 +39,31 @@ func EscribirPresentacion(w io.Writer, pres Presentacion) error {
 	if len(pres.Diapositivas) == 0 {
 		return fmt.Errorf("pptx: sin diapositivas")
 	}
+	// Validar todas las imágenes antes de escribir un solo byte y
+	// asignarles nombre en ppt/media/ en orden de aparición global.
+	type imagenSlide struct {
+		img    imagenValidada
+		nombre string // imageN.ext dentro de ppt/media/
+	}
+	porSlide := make([][]imagenSlide, len(pres.Diapositivas))
+	hayPNG, hayJPG := false, false
+	nImagen := 0
+	for i, d := range pres.Diapositivas {
+		for j, im := range d.Imagenes {
+			img, err := validarImagenOffice(im)
+			if err != nil {
+				return fmt.Errorf("pptx: diapositiva %d imagen %d: %w", i+1, j+1, err)
+			}
+			nImagen++
+			porSlide[i] = append(porSlide[i], imagenSlide{img, fmt.Sprintf("image%d.%s", nImagen, img.ext)})
+			if img.ext == "png" {
+				hayPNG = true
+			} else {
+				hayJPG = true
+			}
+		}
+	}
+
 	zw := zip.NewWriter(w)
 	escribir := func(nombre, contenido string) error {
 		f, err := zw.Create(nombre)
@@ -46,12 +73,26 @@ func EscribirPresentacion(w io.Writer, pres Presentacion) error {
 		_, err = io.WriteString(f, contenido)
 		return err
 	}
+	escribirBytes := func(nombre string, contenido []byte) error {
+		f, err := zw.Create(nombre)
+		if err != nil {
+			return err
+		}
+		_, err = f.Write(contenido)
+		return err
+	}
 	var tipos strings.Builder
 	tipos.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 		`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
 		`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
-		`<Default Extension="xml" ContentType="application/xml"/>` +
-		`<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>` +
+		`<Default Extension="xml" ContentType="application/xml"/>`)
+	if hayPNG {
+		tipos.WriteString(`<Default Extension="png" ContentType="image/png"/>`)
+	}
+	if hayJPG {
+		tipos.WriteString(`<Default Extension="jpg" ContentType="image/jpeg"/>`)
+	}
+	tipos.WriteString(`<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>` +
 		`<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>` +
 		`<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>` +
 		`<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>` +
@@ -102,14 +143,33 @@ func EscribirPresentacion(w io.Writer, pres Presentacion) error {
 		}
 	}
 	for i, d := range pres.Diapositivas {
-		if err := escribir(fmt.Sprintf("ppt/slides/slide%d.xml", i+1), diapositivaXML(d)); err != nil {
+		// rId1 = layout; las imágenes de esta diapositiva son rId2...
+		rids := make([]string, len(porSlide[i]))
+		relsSlide := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+			`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>`
+		for j, im := range porSlide[i] {
+			rids[j] = fmt.Sprintf("rId%d", j+2)
+			relsSlide += fmt.Sprintf(`<Relationship Id="%s" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/%s"/>`,
+				rids[j], im.nombre)
+		}
+		relsSlide += `</Relationships>`
+		imgs := make([]imagenValidada, len(porSlide[i]))
+		for j, im := range porSlide[i] {
+			imgs[j] = im.img
+		}
+		if err := escribir(fmt.Sprintf("ppt/slides/slide%d.xml", i+1), diapositivaXML(d, imgs, rids)); err != nil {
 			return err
 		}
-		if err := escribir(fmt.Sprintf("ppt/slides/_rels/slide%d.xml.rels", i+1),
-			`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`+
-				`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`+
-				`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`); err != nil {
+		if err := escribir(fmt.Sprintf("ppt/slides/_rels/slide%d.xml.rels", i+1), relsSlide); err != nil {
 			return err
+		}
+	}
+	for _, slide := range porSlide {
+		for _, im := range slide {
+			if err := escribirBytes("ppt/media/"+im.nombre, im.img.datos); err != nil {
+				return err
+			}
 		}
 	}
 	return zw.Close()
@@ -144,14 +204,59 @@ func formaTexto(id int, nombre, tipoPH string, idx int, x, y, cx, cy int, parraf
 	return sb.String()
 }
 
-func diapositivaXML(d Diapositiva) string {
-	return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+// formaImagen es el p:pic que referencia la imagen por su rId de
+// relación de la diapositiva (a:blip r:embed).
+func formaImagen(id int, img imagenValidada, rid string, x, y, cx, cy int64) string {
+	nombre := fmt.Sprintf("Imagen %d", id-3)
+	return fmt.Sprintf(`<p:pic><p:nvPicPr><p:cNvPr id="%d" name="%s" descr="%s"/>`+
+		`<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>`+
+		`<p:blipFill><a:blip r:embed="%s"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>`+
+		`<p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm>`+
+		`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
+		id, nombre, escaparXML(img.descripcion), rid, x, y, cx, cy)
+}
+
+func diapositivaXML(d Diapositiva, imagenes []imagenValidada, rids []string) string {
+	var sb strings.Builder
+	sb.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 		`<p:sld ` + nsP + ` ` + nsA + ` ` + nsR + `><p:cSld><p:spTree>` +
 		`<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
 		`<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>` +
-		formaTexto(2, "Title", "title", -1, 685800, 457200, 10820400, 1143000, []string{d.Titulo}, 3200, true) +
-		formaTexto(3, "Content", "body", 1, 685800, 1828800, 10820400, 4114800, d.Vinetas, 2000, false) +
-		`</p:spTree></p:cSld></p:sld>`
+		formaTexto(2, "Title", "title", -1, 685800, 457200, 10820400, 1143000, []string{d.Titulo}, 3200, true))
+	// Área de contenido: x 685800..11506200, y 1828800..5943600.
+	// Con viñetas e imágenes, texto a la izquierda e imágenes a la
+	// derecha; sin viñetas las imágenes usan todo el ancho.
+	const (
+		contX, contY   = 685800, 1828800
+		contCx, contCy = 10820400, 4114800
+	)
+	imgX, imgCx := int64(contX), int64(contCx)
+	if len(imagenes) > 0 && len(d.Vinetas) > 0 {
+		sb.WriteString(formaTexto(3, "Content", "body", 1, contX, contY, 4900000, contCy, d.Vinetas, 2000, false))
+		imgX, imgCx = 5800000, 5706200
+	} else {
+		sb.WriteString(formaTexto(3, "Content", "body", 1, contX, contY, contCx, contCy, d.Vinetas, 2000, false))
+	}
+	if len(imagenes) > 0 {
+		cols := 1
+		switch {
+		case len(imagenes) > 4:
+			cols = 3
+		case len(imagenes) > 1:
+			cols = 2
+		}
+		filas := int(math.Ceil(float64(len(imagenes)) / float64(cols)))
+		celdaCx := imgCx / int64(cols)
+		celdaCy := int64(contCy) / int64(filas)
+		for i, img := range imagenes {
+			cx, cy := ajustarEMU(img.anchoPx, img.altoPx, celdaCx-91440, celdaCy-91440)
+			x := imgX + int64(i%cols)*celdaCx + (celdaCx-cx)/2
+			y := int64(contY) + int64(i/cols)*celdaCy + (celdaCy-cy)/2
+			sb.WriteString(formaImagen(4+i, img, rids[i], x, y, cx, cy))
+		}
+	}
+	sb.WriteString(`</p:spTree></p:cSld></p:sld>`)
+	return sb.String()
 }
 
 func masterXML() string {
@@ -261,7 +366,10 @@ func LeerPresentacion(datos []byte) (*Presentacion, error) {
 		if !ok {
 			continue
 		}
-		pres.Diapositivas = append(pres.Diapositivas, leerDiapositiva(contenido))
+		// Relaciones de la diapositiva: ppt/slides/_rels/slideN.xml.rels
+		base := ruta[strings.LastIndex(ruta, "/")+1:]
+		relsSlide := relaciones(archivos, "ppt/slides/_rels/"+base+".rels", "ppt/slides")
+		pres.Diapositivas = append(pres.Diapositivas, leerDiapositiva(contenido, archivos, relsSlide))
 	}
 	if len(pres.Diapositivas) > 0 {
 		pres.Titulo = pres.Diapositivas[0].Titulo
@@ -275,7 +383,7 @@ func numeroSlide(ruta string) int {
 	return n
 }
 
-func leerDiapositiva(contenido []byte) Diapositiva {
+func leerDiapositiva(contenido []byte, archivos map[string][]byte, relsSlide map[string]string) Diapositiva {
 	var d Diapositiva
 	dec := xml.NewDecoder(bytes.NewReader(contenido))
 	// Forma actual: tipo de placeholder y sus párrafos.
@@ -284,6 +392,8 @@ func leerDiapositiva(contenido []byte) Diapositiva {
 	enForma := 0
 	var parrafo strings.Builder
 	enParrafo, enTexto := false, false
+	enPic := false
+	descrImagen := ""
 	cerrarForma := func() {
 		limpios := parrafos[:0]
 		for _, p := range parrafos {
@@ -315,6 +425,19 @@ func leerDiapositiva(contenido []byte) Diapositiva {
 				enForma++
 			case "ph":
 				tipoPH = atributo(t, "type")
+			case "pic":
+				enPic = true
+				descrImagen = ""
+			case "cNvPr":
+				if enPic {
+					descrImagen = atributo(t, "descr")
+				}
+			case "blip":
+				if rid := atributo(t, "embed"); rid != "" {
+					if datos, ok := archivos[relsSlide[rid]]; ok {
+						d.Imagenes = append(d.Imagenes, ImagenOffice{Datos: datos, Descripcion: descrImagen})
+					}
+				}
 			case "p":
 				enParrafo = true
 				parrafo.Reset()
@@ -334,6 +457,9 @@ func leerDiapositiva(contenido []byte) Diapositiva {
 					parrafos = append(parrafos, parrafo.String())
 				}
 				enParrafo = false
+			case "pic":
+				enPic = false
+				descrImagen = ""
 			case "sp", "graphicFrame":
 				enForma--
 				if enForma == 0 {

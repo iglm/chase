@@ -5,15 +5,17 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"strings"
 )
 
 // Word .docx, subconjunto (capacidad 7): párrafos con runs
-// negrita/cursiva, títulos 1-3, viñetas y tablas. Fuera: imágenes,
-// encabezados/pies, notas, campos, control de cambios y estilos
-// complejos; al leer se conserva el texto y el estilo de párrafo,
-// no el formato fino.
+// negrita/cursiva, títulos 1-3, viñetas, tablas e imágenes PNG/JPEG
+// incrustadas (word/media/). Fuera: encabezados/pies, notas, campos,
+// control de cambios y estilos complejos; al leer se conserva el
+// texto, el estilo de párrafo y las imágenes, no el formato fino.
 
 type RunWord struct {
 	Texto   string
@@ -21,14 +23,110 @@ type RunWord struct {
 	Cursiva bool
 }
 
-// ElementoWord: Tipo es "parrafo", "titulo1".."titulo3", "vineta"
-// o "tabla". En tabla manda Filas; en el resto, Runs (o Texto si
-// Runs está vacío).
+// ImagenOffice es una imagen PNG o JPEG para incrustar en un .docx
+// (word/media/) o un .pptx (ppt/media/). Descripcion es el texto
+// alternativo (descr) del dibujo.
+type ImagenOffice struct {
+	Datos       []byte
+	Descripcion string
+}
+
+// MaxImagenOfficeBytes acota cada imagen incrustada: un gráfico de
+// internal/graficos pesa decenas de KB; 10 MiB deja margen amplio sin
+// permitir que un adjunto gigante infle el documento sin cota.
+const MaxImagenOfficeBytes = 10 << 20
+
+// imagenValidada es una ImagenOffice ya verificada (magic PNG/JPEG,
+// cabecera decodificable y dimensiones acotadas) lista para empaquetar.
+type imagenValidada struct {
+	datos       []byte
+	ext         string // "png" o "jpg"
+	anchoPx     int
+	altoPx      int
+	descripcion string
+}
+
+// validarImagenOffice verifica magic bytes y decodificación real
+// PNG/JPEG. No basta el magic ni la cabecera: un PNG truncado con
+// firma e IHDR válidos rompería el documento en Word/PowerPoint, así
+// que se acotan tamaño, dimensiones y píxeles y se decodifica entero.
+func validarImagenOffice(img ImagenOffice) (imagenValidada, error) {
+	datos := img.Datos
+	if len(datos) == 0 {
+		return imagenValidada{}, fmt.Errorf("imagen vacía")
+	}
+	if len(datos) > MaxImagenOfficeBytes {
+		return imagenValidada{}, fmt.Errorf("imagen de %d bytes (máximo %d)", len(datos), MaxImagenOfficeBytes)
+	}
+	var ext string
+	var ancho, alto int
+	var decodificar func() error
+	switch {
+	case len(datos) >= 8 && bytes.Equal(datos[:8], []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}):
+		cfg, err := png.DecodeConfig(bytes.NewReader(datos))
+		if err != nil {
+			return imagenValidada{}, fmt.Errorf("PNG corrupto: %w", err)
+		}
+		ext, ancho, alto = "png", cfg.Width, cfg.Height
+		decodificar = func() error {
+			_, err := png.Decode(bytes.NewReader(datos))
+			return err
+		}
+	case len(datos) >= 3 && datos[0] == 0xFF && datos[1] == 0xD8 && datos[2] == 0xFF:
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(datos))
+		if err != nil {
+			return imagenValidada{}, fmt.Errorf("JPEG corrupto: %w", err)
+		}
+		ext, ancho, alto = "jpg", cfg.Width, cfg.Height
+		decodificar = func() error {
+			_, err := jpeg.Decode(bytes.NewReader(datos))
+			return err
+		}
+	default:
+		return imagenValidada{}, fmt.Errorf("formato de imagen no soportado (solo PNG o JPEG)")
+	}
+	if ancho <= 0 || alto <= 0 || ancho > 16384 || alto > 16384 || int64(ancho)*int64(alto) > 64<<20 {
+		return imagenValidada{}, fmt.Errorf("dimensiones de imagen fuera de rango: %dx%d", ancho, alto)
+	}
+	// Decodificación completa tras acotar dimensiones: la cabecera sola
+	// aceptaría un PNG/JPEG truncado que Word/PowerPoint rechazaría.
+	if err := decodificar(); err != nil {
+		return imagenValidada{}, fmt.Errorf("imagen %s corrupta o truncada: %w", ext, err)
+	}
+	return imagenValidada{datos: datos, ext: ext, anchoPx: ancho, altoPx: alto, descripcion: img.Descripcion}, nil
+}
+
+// ajustarEMU convierte píxeles a EMU (9525 EMU/px a 96 dpi) escalando
+// solo hacia abajo para caber en maxCx×maxCy conservando el aspecto.
+func ajustarEMU(anchoPx, altoPx int, maxCx, maxCy int64) (cx, cy int64) {
+	cx = int64(anchoPx) * 9525
+	cy = int64(altoPx) * 9525
+	if cx > maxCx {
+		cy = cy * maxCx / cx
+		cx = maxCx
+	}
+	if cy > maxCy {
+		cx = cx * maxCy / cy
+		cy = maxCy
+	}
+	if cx < 1 {
+		cx = 1
+	}
+	if cy < 1 {
+		cy = 1
+	}
+	return cx, cy
+}
+
+// ElementoWord: Tipo es "parrafo", "titulo1".."titulo3", "vineta",
+// "tabla" o "imagen". En tabla manda Filas; en imagen, Imagen; en el
+// resto, Runs (o Texto si Runs está vacío).
 type ElementoWord struct {
-	Tipo  string
-	Texto string
-	Runs  []RunWord
-	Filas [][]string
+	Tipo   string
+	Texto  string
+	Runs   []RunWord
+	Filas  [][]string
+	Imagen ImagenOffice
 }
 
 type DocumentoWord struct {
@@ -48,12 +146,23 @@ func TituloWord(nivel int, texto string) ElementoWord {
 func ParrafoWord(texto string) ElementoWord   { return ElementoWord{Tipo: "parrafo", Texto: texto} }
 func VinetaWord(texto string) ElementoWord    { return ElementoWord{Tipo: "vineta", Texto: texto} }
 func TablaWord(filas [][]string) ElementoWord { return ElementoWord{Tipo: "tabla", Filas: filas} }
+func ImagenWord(datos []byte, descripcion string) ElementoWord {
+	return ElementoWord{Tipo: "imagen", Imagen: ImagenOffice{Datos: datos, Descripcion: descripcion}}
+}
 
 // TextoPlano devuelve el documento como texto: un elemento por
 // línea, celdas de tabla separadas por tabulador.
 func (d *DocumentoWord) TextoPlano() string {
 	var lineas []string
 	for _, e := range d.Elementos {
+		if e.Tipo == "imagen" {
+			if e.Imagen.Descripcion != "" {
+				lineas = append(lineas, "[Imagen: "+e.Imagen.Descripcion+"]")
+			} else {
+				lineas = append(lineas, "[Imagen]")
+			}
+			continue
+		}
 		if e.Tipo == "tabla" {
 			for _, fila := range e.Filas {
 				lineas = append(lineas, strings.Join(fila, "\t"))
@@ -76,6 +185,26 @@ func (d *DocumentoWord) TextoPlano() string {
 const nsWord = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"`
 
 func EscribirWord(w io.Writer, doc DocumentoWord) error {
+	// Validar todas las imágenes antes de escribir un solo byte: un
+	// error a mitad dejaría un zip parcial que parece documento.
+	imagenes := map[int]imagenValidada{} // índice de elemento -> imagen
+	hayPNG, hayJPG := false, false
+	for i, e := range doc.Elementos {
+		if e.Tipo != "imagen" {
+			continue
+		}
+		img, err := validarImagenOffice(e.Imagen)
+		if err != nil {
+			return fmt.Errorf("docx: elemento %d: %w", i, err)
+		}
+		imagenes[i] = img
+		if img.ext == "png" {
+			hayPNG = true
+		} else {
+			hayJPG = true
+		}
+	}
+
 	zw := zip.NewWriter(w)
 	escribir := func(nombre, contenido string) error {
 		f, err := zw.Create(nombre)
@@ -85,32 +214,78 @@ func EscribirWord(w io.Writer, doc DocumentoWord) error {
 		_, err = io.WriteString(f, contenido)
 		return err
 	}
+	escribirBytes := func(nombre string, contenido []byte) error {
+		f, err := zw.Create(nombre)
+		if err != nil {
+			return err
+		}
+		_, err = f.Write(contenido)
+		return err
+	}
+
+	tipos := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+		`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+		`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+		`<Default Extension="xml" ContentType="application/xml"/>`
+	if hayPNG {
+		tipos += `<Default Extension="png" ContentType="image/png"/>`
+	}
+	if hayJPG {
+		tipos += `<Default Extension="jpg" ContentType="image/jpeg"/>`
+	}
+	tipos += `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
+		`<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
+		`<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>` +
+		`<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`
+
+	// Relaciones del documento: rId1 estilos, rId2 numeración y una
+	// relación image por imagen en orden de aparición (rId3...).
+	relsDoc := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+		`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+		`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+		`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>`
+	ridPorElemento := map[int]string{}
+	nImagen := 0
+	for i := range doc.Elementos {
+		img, ok := imagenes[i]
+		if !ok {
+			continue
+		}
+		nImagen++
+		rid := fmt.Sprintf("rId%d", nImagen+2)
+		ridPorElemento[i] = rid
+		relsDoc += fmt.Sprintf(`<Relationship Id="%s" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image%d.%s"/>`,
+			rid, nImagen, img.ext)
+	}
+	relsDoc += `</Relationships>`
+
 	partes := []struct{ nombre, contenido string }{
-		{"[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-			`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
-			`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
-			`<Default Extension="xml" ContentType="application/xml"/>` +
-			`<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
-			`<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
-			`<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>` +
-			`<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
+		{"[Content_Types].xml", tipos},
 		{"_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
 			`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>` +
 			`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`},
-		{"word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-			`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-			`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
-			`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>`},
+		{"word/_rels/document.xml.rels", relsDoc},
 		{"docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 			`<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">` +
 			`<dc:title>` + escaparXML(doc.Titulo) + `</dc:title></cp:coreProperties>`},
 		{"word/styles.xml", estilosWord()},
 		{"word/numbering.xml", numeracionWord()},
-		{"word/document.xml", documentoWordXML(doc)},
+		{"word/document.xml", documentoWordXML(doc, imagenes, ridPorElemento)},
 	}
-	for _, p := range partes {
-		if err := escribir(p.nombre, p.contenido); err != nil {
+	for _, parte := range partes {
+		if err := escribir(parte.nombre, parte.contenido); err != nil {
+			return err
+		}
+	}
+	nImagen = 0
+	for i := range doc.Elementos {
+		img, ok := imagenes[i]
+		if !ok {
+			continue
+		}
+		nImagen++
+		if err := escribirBytes(fmt.Sprintf("word/media/image%d.%s", nImagen, img.ext), img.datos); err != nil {
 			return err
 		}
 	}
@@ -170,11 +345,48 @@ func runsXML(e ElementoWord) string {
 	return sb.String()
 }
 
-func documentoWordXML(doc DocumentoWord) string {
+const (
+	nsWordDrawing = `xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"` +
+		` xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"` +
+		` xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"` +
+		` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`
+	// Ancho útil A4 con márgenes de 1134 twips: 6 pulgadas; alto
+	// máximo 7.5 pulgadas para que una imagen vertical no se salga.
+	maxImagenWordCx = 6 * 914400
+	maxImagenWordCy = 6858000
+)
+
+// dibujoWordXML es el párrafo con wp:inline + pic:pic que referencia
+// la imagen por su rId de relación (a:blip r:embed).
+func dibujoWordXML(img imagenValidada, rid string, id int) string {
+	cx, cy := ajustarEMU(img.anchoPx, img.altoPx, maxImagenWordCx, maxImagenWordCy)
+	nombre := fmt.Sprintf("Imagen %d", id)
+	return fmt.Sprintf(`<w:p><w:r><w:drawing>`+
+		`<wp:inline distT="0" distB="0" distL="0" distR="0">`+
+		`<wp:extent cx="%d" cy="%d"/>`+
+		`<wp:docPr id="%d" name="%s" descr="%s"/>`+
+		`<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">`+
+		`<pic:pic><pic:nvPicPr><pic:cNvPr id="%d" name="%s" descr="%s"/>`+
+		`<pic:cNvPicPr><a:picLocks noChangeAspect="1"/></pic:cNvPicPr></pic:nvPicPr>`+
+		`<pic:blipFill><a:blip r:embed="%s"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>`+
+		`<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%d" cy="%d"/></a:xfrm>`+
+		`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>`+
+		`</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`,
+		cx, cy, id, nombre, escaparXML(img.descripcion),
+		id, nombre, escaparXML(img.descripcion), rid, cx, cy)
+}
+
+func documentoWordXML(doc DocumentoWord, imagenes map[int]imagenValidada, ridPorElemento map[int]string) string {
 	var sb strings.Builder
-	sb.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ` + nsWord + `><w:body>`)
+	sb.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ` + nsWord + ` ` + nsWordDrawing + `><w:body>`)
 	estilos := map[string]string{"titulo1": "Heading1", "titulo2": "Heading2", "titulo3": "Heading3", "vineta": "ListBullet"}
-	for _, e := range doc.Elementos {
+	nImagen := 0
+	for i, e := range doc.Elementos {
+		if img, ok := imagenes[i]; ok {
+			nImagen++
+			sb.WriteString(dibujoWordXML(img, ridPorElemento[i], nImagen))
+			continue
+		}
 		if e.Tipo == "tabla" {
 			ncol := 0
 			for _, fila := range e.Filas {
@@ -227,6 +439,7 @@ func LeerWord(datos []byte) (*DocumentoWord, error) {
 		return nil, fmt.Errorf("docx: falta word/document.xml")
 	}
 	doc := &DocumentoWord{}
+	rels := relaciones(archivos, "word/_rels/document.xml.rels", "word")
 	dec := xml.NewDecoder(bytes.NewReader(contenido))
 	// Estado: pila de contextos tabla/fila/celda; párrafo actual.
 	var tabla [][]string
@@ -235,6 +448,8 @@ func LeerWord(datos []byte) (*DocumentoWord, error) {
 	enTabla, enCelda := 0, false
 	var parrafo *ElementoWord
 	var run *RunWord
+	var imagenesParrafo []ImagenOffice // a:blip del párrafo actual
+	descrImagen := ""                  // descr del pic:cNvPr en curso
 	enTexto := false
 	estiloParrafo := ""
 	enPPr := false
@@ -261,11 +476,18 @@ func LeerWord(datos []byte) (*DocumentoWord, error) {
 		}
 		if enCelda {
 			celda = append(celda, parrafo.Texto)
-		} else if parrafo.Texto != "" || len(parrafo.Runs) > 0 {
-			doc.Elementos = append(doc.Elementos, *parrafo)
+		} else {
+			if parrafo.Texto != "" || len(parrafo.Runs) > 0 {
+				doc.Elementos = append(doc.Elementos, *parrafo)
+			}
+			for _, img := range imagenesParrafo {
+				doc.Elementos = append(doc.Elementos, ElementoWord{Tipo: "imagen", Imagen: img})
+			}
 		}
 		parrafo = nil
 		estiloParrafo = ""
+		imagenesParrafo = nil
+		descrImagen = ""
 	}
 	for {
 		tok, err := dec.Token()
@@ -292,6 +514,19 @@ func LeerWord(datos []byte) (*DocumentoWord, error) {
 			case "p":
 				parrafo = &ElementoWord{}
 				estiloParrafo = ""
+				imagenesParrafo = nil
+				descrImagen = ""
+			case "cNvPr":
+				if d := atributo(t, "descr"); d != "" {
+					descrImagen = d
+				}
+			case "blip":
+				if rid := atributo(t, "embed"); rid != "" {
+					if datos, ok := archivos[rels[rid]]; ok {
+						imagenesParrafo = append(imagenesParrafo, ImagenOffice{Datos: datos, Descripcion: descrImagen})
+						descrImagen = ""
+					}
+				}
 			case "pPr":
 				enPPr = true
 			case "pStyle":

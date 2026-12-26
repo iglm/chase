@@ -16,9 +16,9 @@
 // whatsapp, scheduler and CLI sharing the folder cannot tear or lose
 // each other's documents. The folder itself is created 0700.
 //
-// Templates (carta, informe, acta), export to HTML/TXT/MD, an
+// Templates (carta, informe, acta), export to HTML/TXT/MD/DOCX, an
 // extractive 0-token summary and word counts live in templates.go,
-// export.go and summary.go of this same package.
+// export.go, export_docx.go and summary.go of this same package.
 package documents
 
 import (

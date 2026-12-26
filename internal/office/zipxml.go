@@ -425,6 +425,293 @@ type xlsxSheetRef struct {
 	target string // zip path of the sheet XML
 }
 
+// MergedRange is one mergeCells entry of an XLSX sheet. Ref is the
+// normalized range as written in the file ("A1:C1", without "$");
+// the coordinates are 1-based and ordered (From <= To) even when
+// the file wrote the range backwards.
+type MergedRange struct {
+	Sheet      string
+	Ref        string
+	FromColumn int
+	FromRow    int
+	ToColumn   int
+	ToRow      int
+}
+
+// CellStyle is the basic style of one cellXfs entry: number format,
+// font (name, size, bold, italic, color), fill and alignment.
+// Colors keep the file's ARGB spelling ("FF1F5C3D"); a theme color
+// is reported as "theme:N" because resolving it needs the theme
+// part, which this basic reader does not interpret.
+type CellStyle struct {
+	Index       int // position in cellXfs, the value of a cell's s attribute
+	NumFmtID    int
+	NumFmt      string // custom formatCode, or the built-in code for NumFmtID
+	IsDate      bool   // NumFmt is a date/time format
+	FontName    string
+	FontSize    float64
+	Bold        bool
+	Italic      bool
+	FontColor   string
+	FillPattern string // patternType: none, solid, gray125, ...
+	FillColor   string // foreground color of the fill
+	Horizontal  string // alignment horizontal: center, right, ...
+	Vertical    string // alignment vertical: center, top, ...
+	WrapText    bool
+}
+
+// StyledCell is one cell carrying a non-default style (s attribute
+// pointing past cellXfs[0]). Row and Column are 1-based.
+type StyledCell struct {
+	Ref        string
+	Row        int
+	Column     int
+	StyleIndex int
+	Style      CellStyle
+}
+
+// SheetLayout is the layout of one XLSX sheet: its merged ranges
+// and its styled cells. Truncated is set when a safety cap cut the
+// lists (a hostile sheet cannot grow them without bound).
+type SheetLayout struct {
+	Name        string
+	MergeCells  []MergedRange
+	StyledCells []StyledCell
+	Truncated   bool
+}
+
+// XLSXLayout is the layout of a whole workbook: the style catalog
+// (cellXfs, in order) plus one SheetLayout per sheet.
+type XLSXLayout struct {
+	Styles    []CellStyle
+	Sheets    []SheetLayout
+	Truncated bool
+}
+
+const (
+	maxLayoutMerges = 100000
+	maxLayoutStyled = 100000
+)
+
+// XLSXLayoutBytes reads the mergeCells and basic cell styles of an
+// XLSX workbook without extracting its values. It is the layout
+// companion of ExtractBytes: Extract keeps returning plain rows
+// (and notes the merged ranges in Info.Notes), while this exposes
+// the ranges and styles as data. Same ZIP budgets as extraction.
+func XLSXLayoutBytes(data []byte) (XLSXLayout, error) {
+	return NewReader(Limits{}).XLSXLayoutBytes(data)
+}
+
+// XLSXLayoutBytes implements XLSXLayoutBytes with this Reader's limits.
+func (r *Reader) XLSXLayoutBytes(data []byte) (XLSXLayout, error) {
+	lim := r.limits()
+	if int64(len(data)) > lim.MaxFileBytes {
+		return XLSXLayout{}, fmt.Errorf("%w: el XLSX pesa %d bytes y el límite es %d", ErrTooLarge, len(data), lim.MaxFileBytes)
+	}
+	b := &builder{lim: lim}
+	src := source{name: "libro.xlsx", size: int64(len(data)), ra: bytes.NewReader(data)}
+	z, err := b.openZip(src)
+	if err != nil {
+		return XLSXLayout{}, err
+	}
+	workbook, ok, err := z.read("xl/workbook.xml")
+	if err != nil {
+		return XLSXLayout{}, err
+	}
+	if !ok {
+		return XLSXLayout{}, fmt.Errorf("%w: falta xl/workbook.xml, no parece un XLSX", ErrCorrupt)
+	}
+	rels := map[string]string{}
+	if relsXML, ok, err := z.read("xl/_rels/workbook.xml.rels"); err != nil {
+		return XLSXLayout{}, err
+	} else if ok {
+		rels = parseRels(relsXML)
+	}
+	var styles []CellStyle
+	if stylesXML, ok, err := z.read("xl/styles.xml"); err != nil {
+		return XLSXLayout{}, err
+	} else if ok {
+		styles = parseCellStyles(stylesXML)
+	}
+	refs := parseWorkbookSheets(workbook, rels)
+	if len(refs) == 0 {
+		return XLSXLayout{}, fmt.Errorf("%w: el XLSX no declara hojas", ErrCorrupt)
+	}
+	layout := XLSXLayout{Styles: styles}
+	for _, ref := range refs {
+		if len(layout.Sheets) >= lim.MaxSheets {
+			layout.Truncated = true
+			break
+		}
+		sl := SheetLayout{Name: ref.name}
+		sheetXML, ok, err := z.open(ref.target)
+		if err != nil {
+			return XLSXLayout{}, err
+		}
+		if ok {
+			err = parseSheetLayout(&sl, sheetXML, styles)
+			sheetXML.Close()
+			if err != nil {
+				if z.err != nil {
+					return XLSXLayout{}, z.err
+				}
+				return XLSXLayout{}, err
+			}
+		}
+		if sl.Truncated {
+			layout.Truncated = true
+		}
+		layout.Sheets = append(layout.Sheets, sl)
+	}
+	return layout, nil
+}
+
+// parseSheetLayout streams one worksheet collecting mergeCell
+// ranges and cells with a non-default style. Invalid merge refs
+// and style indexes outside the catalog are skipped, never fatal:
+// layout is descriptive, the values were already read by Extract.
+func parseSheetLayout(sl *SheetLayout, r io.Reader, styles []CellStyle) error {
+	dec := xmlDecoderReader(r)
+	row, nextCol := 1, 0
+	seenRow := false
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("%w: XML de hoja XLSX ilegible: %v", ErrCorrupt, err)
+		}
+		t, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		switch t.Name.Local {
+		case "row":
+			if n, err := strconv.Atoi(attr(t, "r")); err == nil && n > 0 {
+				row = n
+			} else if seenRow {
+				row++
+			}
+			seenRow = true
+			nextCol = 0
+		case "c":
+			col := columnIndex(attr(t, "r"))
+			cellRow := row
+			if col < 0 {
+				col = nextCol
+			} else if n := cellRefRow(attr(t, "r")); n > 0 {
+				cellRow = n
+			}
+			nextCol = col + 1
+			s, err := strconv.Atoi(attr(t, "s"))
+			if err != nil || s <= 0 || s >= len(styles) {
+				continue
+			}
+			if len(sl.StyledCells) >= maxLayoutStyled {
+				sl.Truncated = true
+				continue
+			}
+			sl.StyledCells = append(sl.StyledCells, StyledCell{
+				Ref:        columnName(col) + strconv.Itoa(cellRow),
+				Row:        cellRow,
+				Column:     col + 1,
+				StyleIndex: s,
+				Style:      styles[s],
+			})
+		case "mergeCell":
+			mr, ok := parseMergedRange(sl.Name, attr(t, "ref"))
+			if !ok {
+				continue
+			}
+			if len(sl.MergeCells) >= maxLayoutMerges {
+				sl.Truncated = true
+				continue
+			}
+			sl.MergeCells = append(sl.MergeCells, mr)
+		}
+	}
+}
+
+// parseMergedRange parses "A1:C1" (also "$A$1:$C$2" and a lone
+// "A1") into ordered 1-based coordinates. ok=false for anything
+// that is not a plain cell range.
+func parseMergedRange(sheet, ref string) (MergedRange, bool) {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return MergedRange{}, false
+	}
+	parts := strings.Split(ref, ":")
+	if len(parts) > 2 {
+		return MergedRange{}, false
+	}
+	c1, r1, ok := parseCellRef(parts[0])
+	if !ok {
+		return MergedRange{}, false
+	}
+	c2, r2 := c1, r1
+	if len(parts) == 2 {
+		var ok2 bool
+		c2, r2, ok2 = parseCellRef(parts[1])
+		if !ok2 {
+			return MergedRange{}, false
+		}
+	}
+	if c2 < c1 {
+		c1, c2 = c2, c1
+	}
+	if r2 < r1 {
+		r1, r2 = r2, r1
+	}
+	return MergedRange{
+		Sheet:      sheet,
+		Ref:        columnName(c1-1) + strconv.Itoa(r1) + ":" + columnName(c2-1) + strconv.Itoa(r2),
+		FromColumn: c1, FromRow: r1, ToColumn: c2, ToRow: r2,
+	}, true
+}
+
+// parseCellRef parses "$BC$12" into 1-based column and row.
+func parseCellRef(ref string) (col, row int, ok bool) {
+	ref = strings.TrimSpace(strings.ReplaceAll(ref, "$", ""))
+	i := 0
+	for i < len(ref) && ((ref[i] >= 'A' && ref[i] <= 'Z') || (ref[i] >= 'a' && ref[i] <= 'z')) {
+		i++
+	}
+	if i == 0 || i == len(ref) {
+		return 0, 0, false
+	}
+	col = columnIndex(ref[:i]) + 1
+	row, err := strconv.Atoi(ref[i:])
+	if err != nil || row <= 0 || col <= 0 {
+		return 0, 0, false
+	}
+	return col, row, true
+}
+
+// cellRefRow returns the row of a cell reference ("BC12" -> 12), or
+// 0 when the reference carries none.
+func cellRefRow(ref string) int {
+	_, row, ok := parseCellRef(ref)
+	if !ok {
+		return 0
+	}
+	return row
+}
+
+// columnName converts a 0-based column to letters (0 -> A, 26 -> AA).
+func columnName(col int) string {
+	if col < 0 {
+		return ""
+	}
+	name := ""
+	for n := col + 1; n > 0; {
+		n--
+		name = string(rune('A'+n%26)) + name
+		n /= 26
+	}
+	return name
+}
+
 func (b *builder) parseXLSX(src source) error {
 	z, err := b.openZip(src)
 	if err != nil {
@@ -453,11 +740,11 @@ func (b *builder) parseXLSX(src source) error {
 			return z.err
 		}
 	}
-	var dateStyles []bool
+	var styles []CellStyle
 	if stylesXML, ok, err := z.read("xl/styles.xml"); err != nil {
 		return err
 	} else if ok {
-		dateStyles = parseDateStyles(stylesXML)
+		styles = parseCellStyles(stylesXML)
 	}
 
 	sheets := parseWorkbookSheets(workbook, rels)
@@ -465,6 +752,8 @@ func (b *builder) parseXLSX(src source) error {
 		return fmt.Errorf("%w: el XLSX no declara hojas", ErrCorrupt)
 	}
 	sawFormula := false
+	var merges []MergedRange
+	styledCells := 0
 	for _, ref := range sheets {
 		if b.timedOut {
 			b.note("hoja %q y siguientes no leídas: se acabó el tiempo de lectura", ref.name)
@@ -479,7 +768,7 @@ func (b *builder) parseXLSX(src source) error {
 			b.note("hoja %q sin XML en el archivo, se omitió su contenido", ref.name)
 			continue
 		}
-		formula, err := b.parseXLSXSheet(idx, sheetXML, shared, dateStyles)
+		res, err := b.parseXLSXSheet(idx, ref.name, sheetXML, shared, styles)
 		sheetXML.Close()
 		if err != nil {
 			if z.err != nil {
@@ -487,10 +776,40 @@ func (b *builder) parseXLSX(src source) error {
 			}
 			return err
 		}
-		sawFormula = sawFormula || formula
+		sawFormula = sawFormula || res.formula
+		merges = append(merges, res.merges...)
+		styledCells += res.styled
+		if res.mergesTruncated {
+			b.info.Truncated = true
+		}
 	}
 	if sawFormula {
 		b.note("fórmulas: se muestra el resultado guardado en el archivo, no se recalculan")
+	}
+	if len(merges) > 0 || styledCells > 0 {
+		// Layout stays visible in the existing ficha without
+		// changing Document/Sheet: the ranges are named (capped)
+		// and the full data is available via XLSXLayoutBytes.
+		var parts []string
+		if len(merges) > 0 {
+			shown := merges
+			if len(shown) > 20 {
+				shown = shown[:20]
+			}
+			refs := make([]string, len(shown))
+			for i, m := range shown {
+				refs[i] = m.Sheet + " " + m.Ref
+			}
+			part := "celdas combinadas (mergeCells): " + strings.Join(refs, ", ")
+			if len(merges) > len(shown) {
+				part += fmt.Sprintf(" y %d más", len(merges)-len(shown))
+			}
+			parts = append(parts, part)
+		}
+		if styledCells > 0 {
+			parts = append(parts, fmt.Sprintf("estilos básicos (formato de número, fuente/negrita, relleno, alineación) leídos en %d celdas; detalle con XLSXLayoutBytes", styledCells))
+		}
+		b.note("%s", strings.Join(parts, "; "))
 	}
 	return nil
 }
@@ -593,13 +912,45 @@ var builtinDateFormats = map[int]bool{
 	36: true, 45: true, 46: true, 47: true, 50: true, 57: true,
 }
 
-// parseDateStyles returns, per cellXfs index, whether the style's
-// number format is a date/time format.
-func parseDateStyles(data []byte) []bool {
+// builtinNumFormats names the common built-in number formats so a
+// style reports a readable code even without a custom numFmt.
+var builtinNumFormats = map[int]string{
+	0: "General", 1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00",
+	9: "0%", 10: "0.00%", 11: "0.00E+00", 12: "# ?/?", 13: "# ??/??",
+	14: "mm-dd-yy", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy",
+	18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss",
+	22: "m/d/yy h:mm", 37: "#,##0 ;(#,##0)", 38: "#,##0 ;[Red](#,##0)",
+	39: "#,##0.00;(#,##0.00)", 40: "#,##0.00;[Red](#,##0.00)",
+	44: `_("$"* #,##0.00_);_("$"* \(#,##0.00\);_("$"* "-"??_);_(@_)`,
+	45: "mm:ss", 46: "[h]:mm:ss", 47: "mmss.0", 48: "##0.0E+0", 49: "@",
+}
+
+type fontDef struct {
+	name, color  string
+	size         float64
+	bold, italic bool
+}
+
+type fillDef struct {
+	pattern, color string
+}
+
+// parseCellStyles reads xl/styles.xml into the cellXfs catalog:
+// per index, the number format (custom or built-in, with date
+// detection), font, fill and alignment. Sections may be absent
+// (a minimal styles.xml with only cellXfs still yields the number
+// formats); unknown pieces stay zero-valued.
+func parseCellStyles(data []byte) []CellStyle {
 	dec := xmlDecoder(data)
 	custom := map[int]string{}
-	var styles []bool
-	inCellXfs := false
+	var fonts []fontDef
+	var fills []fillDef
+	var xfs []CellStyle
+	section := "" // numFmts, fonts, fills or cellXfs
+	var font *fontDef
+	var fill *fillDef
+	inPatternFill := false
+	xfIndex := -1 // current cellXfs entry, for its alignment child
 	for {
 		tok, err := dec.Token()
 		if err != nil {
@@ -608,28 +959,134 @@ func parseDateStyles(data []byte) []bool {
 		switch t := tok.(type) {
 		case xml.StartElement:
 			switch t.Name.Local {
+			case "numFmts", "fonts", "fills", "cellXfs":
+				section = t.Name.Local
 			case "numFmt":
 				id, _ := strconv.Atoi(attr(t, "numFmtId"))
 				custom[id] = attr(t, "formatCode")
-			case "cellXfs":
-				inCellXfs = true
+			case "font":
+				if section == "fonts" {
+					font = &fontDef{}
+				}
+			case "b":
+				if font != nil {
+					font.bold = xmlBoolAttr(t, "val", true)
+				}
+			case "i":
+				if font != nil {
+					font.italic = xmlBoolAttr(t, "val", true)
+				}
+			case "sz":
+				if font != nil {
+					font.size, _ = strconv.ParseFloat(attr(t, "val"), 64)
+				}
+			case "name":
+				if font != nil {
+					font.name = attr(t, "val")
+				}
+			case "color":
+				if font != nil && font.color == "" {
+					font.color = colorAttr(t)
+				}
+			case "fill":
+				if section == "fills" {
+					fill = &fillDef{}
+				}
+			case "patternFill":
+				if fill != nil {
+					fill.pattern = attr(t, "patternType")
+					inPatternFill = true
+				}
+			case "fgColor":
+				if fill != nil && inPatternFill && fill.color == "" {
+					fill.color = colorAttr(t)
+				}
+			case "bgColor":
+				if fill != nil && inPatternFill && fill.color == "" {
+					fill.color = colorAttr(t)
+				}
 			case "xf":
-				if inCellXfs {
-					id, _ := strconv.Atoi(attr(t, "numFmtId"))
-					isDate := builtinDateFormats[id]
-					if code, ok := custom[id]; ok {
-						isDate = isDateFormatCode(code)
+				xfIndex = -1
+				if section == "cellXfs" {
+					numFmtID, _ := strconv.Atoi(attr(t, "numFmtId"))
+					fontID, _ := strconv.Atoi(attr(t, "fontId"))
+					fillID, _ := strconv.Atoi(attr(t, "fillId"))
+					st := CellStyle{Index: len(xfs), NumFmtID: numFmtID}
+					if code, ok := custom[numFmtID]; ok {
+						st.NumFmt = code
+						st.IsDate = isDateFormatCode(code)
+					} else {
+						st.NumFmt = builtinNumFormats[numFmtID]
+						st.IsDate = builtinDateFormats[numFmtID]
 					}
-					styles = append(styles, isDate)
+					if fontID >= 0 && fontID < len(fonts) {
+						f := fonts[fontID]
+						st.FontName, st.FontSize = f.name, f.size
+						st.Bold, st.Italic, st.FontColor = f.bold, f.italic, f.color
+					}
+					if fillID >= 0 && fillID < len(fills) {
+						st.FillPattern, st.FillColor = fills[fillID].pattern, fills[fillID].color
+					}
+					xfs = append(xfs, st)
+					xfIndex = len(xfs) - 1
+				}
+			case "alignment":
+				if xfIndex >= 0 {
+					xfs[xfIndex].Horizontal = attr(t, "horizontal")
+					xfs[xfIndex].Vertical = attr(t, "vertical")
+					xfs[xfIndex].WrapText = xmlBoolAttr(t, "wrapText", false)
 				}
 			}
 		case xml.EndElement:
-			if t.Name.Local == "cellXfs" {
-				inCellXfs = false
+			switch t.Name.Local {
+			case "numFmts", "fonts", "fills", "cellXfs":
+				if section == t.Name.Local {
+					section = ""
+				}
+			case "font":
+				if font != nil {
+					fonts = append(fonts, *font)
+					font = nil
+				}
+			case "patternFill":
+				inPatternFill = false
+			case "fill":
+				if fill != nil {
+					fills = append(fills, *fill)
+					fill = nil
+				}
+			case "xf":
+				xfIndex = -1
 			}
 		}
 	}
-	return styles
+	return xfs
+}
+
+// xmlBoolAttr reads an OOXML boolean attribute: absent means the
+// element's presence value (def), "0"/"false"/"off" mean false.
+func xmlBoolAttr(t xml.StartElement, name string, def bool) bool {
+	v := strings.ToLower(strings.TrimSpace(attr(t, name)))
+	switch v {
+	case "":
+		return def
+	case "1", "true", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// colorAttr renders a color element: its ARGB rgb when present,
+// "theme:N" for theme colors, "" otherwise.
+func colorAttr(t xml.StartElement) string {
+	if rgb := attr(t, "rgb"); rgb != "" {
+		return rgb
+	}
+	if theme := attr(t, "theme"); theme != "" {
+		return "theme:" + theme
+	}
+	return ""
 }
 
 func isDateFormatCode(code string) bool {
@@ -659,10 +1116,20 @@ func isDateFormatCode(code string) bool {
 	return strings.Contains(s, "h") && strings.Contains(s, ":")
 }
 
-// parseXLSXSheet streams one worksheet. It reports whether any cell
-// carried a formula.
-func (b *builder) parseXLSXSheet(idx int, r io.Reader, shared []string, dateStyles []bool) (bool, error) {
+// sheetParseResult is what one worksheet contributed beyond its
+// rows: formulas seen, merged ranges and styled-cell count.
+type sheetParseResult struct {
+	formula         bool
+	merges          []MergedRange
+	mergesTruncated bool
+	styled          int
+}
+
+// parseXLSXSheet streams one worksheet: values into the builder,
+// plus the mergeCells ranges and styled-cell count for the ficha.
+func (b *builder) parseXLSXSheet(idx int, sheetName string, r io.Reader, shared []string, styles []CellStyle) (sheetParseResult, error) {
 	dec := xmlDecoderReader(r)
+	var res sheetParseResult
 	var (
 		sawFormula bool
 		cells      map[int]string
@@ -706,7 +1173,8 @@ func (b *builder) parseXLSXSheet(idx int, r io.Reader, shared []string, dateStyl
 			break
 		}
 		if err != nil {
-			return sawFormula, fmt.Errorf("%w: XML de hoja XLSX ilegible: %v", ErrCorrupt, err)
+			res.formula = sawFormula
+			return res, fmt.Errorf("%w: XML de hoja XLSX ilegible: %v", ErrCorrupt, err)
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
@@ -740,13 +1208,24 @@ func (b *builder) parseXLSXSheet(idx int, r io.Reader, shared []string, dateStyl
 				}
 				cellType = attr(t, "t")
 				cellDate = false
-				if s, err := strconv.Atoi(attr(t, "s")); err == nil && s >= 0 && s < len(dateStyles) {
-					cellDate = dateStyles[s]
+				if s, err := strconv.Atoi(attr(t, "s")); err == nil && s >= 0 && s < len(styles) {
+					cellDate = styles[s].IsDate
+					if s > 0 {
+						res.styled++
+					}
 				}
 				valBuf.Reset()
 				formBuf.Reset()
 				inlBuf.Reset()
 				capture = ""
+			case "mergeCell":
+				if mr, ok := parseMergedRange(sheetName, attr(t, "ref")); ok {
+					if len(res.merges) >= maxLayoutMerges {
+						res.mergesTruncated = true
+					} else {
+						res.merges = append(res.merges, mr)
+					}
+				}
 			case "v", "f", "is":
 				if inCell {
 					capture = t.Name.Local
@@ -797,7 +1276,8 @@ func (b *builder) parseXLSXSheet(idx int, r io.Reader, shared []string, dateStyl
 		}
 	}
 	flushRow()
-	return sawFormula, nil
+	res.formula = sawFormula
+	return res, nil
 }
 
 func xlsxCellDisplay(cellType string, isDate bool, v, formula, inline string, shared []string) string {

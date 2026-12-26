@@ -4,6 +4,9 @@ package agent
 // cero CGO ni dependencias externas), reutilizando internal/documentos/office.
 // Guardan el archivo en la carpeta de salidas y lo adjuntan en a.pendingFiles
 // para que Telegram/Desktop/CLI lo entreguen como documento real.
+// La directiva GRAFICO: (misma sintaxis que crear_pdf: barras, linea,
+// dispersion y velas OHLC) renderiza el gráfico con internal/graficos y
+// lo incrusta como PNG en word/media/ o ppt/media/.
 
 import (
 	"bytes"
@@ -53,6 +56,17 @@ func (a *Agent) carpetaSalidas() (string, error) {
 	return dir, nil
 }
 
+// specGraficoOffice extrae la especificación de una línea
+// «GRAFICO: barras | titulo=Ventas | Ene=10, Feb=25» (también
+// «GRÁFICO:», sin importar mayúsculas).
+func specGraficoOffice(trim string) (string, bool) {
+	upper := strings.ToUpper(trim)
+	if strings.HasPrefix(upper, "GRAFICO:") || strings.HasPrefix(upper, "GRÁFICO:") {
+		return strings.TrimSpace(trim[strings.Index(trim, ":")+1:]), true
+	}
+	return "", false
+}
+
 // crearWordAnswer genera un .docx real desde Markdown sencillo y lo adjunta
 // en a.pendingFiles.
 func (a *Agent) crearWordAnswer(spec string) (string, string) {
@@ -96,6 +110,15 @@ func (a *Agent) crearWordAnswer(spec string) (string, string) {
 			flushTable()
 			continue
 		}
+		if specGraf, esGrafico := specGraficoOffice(trim); esGrafico {
+			flushTable()
+			pngBytes, caption, err := renderGraficoPNG(specGraf)
+			if err != nil {
+				return "", "INVALID_ARGS: crear_word no pudo renderizar el gráfico: " + err.Error()
+			}
+			doc.Elementos = append(doc.Elementos, docoffice.ImagenWord(pngBytes, caption))
+			continue
+		}
 		if strings.HasPrefix(trim, "|") && strings.Contains(trim[1:], "|") {
 			cells := parsearFilaTablaMD(trim)
 			if esSeparadorTablaMD(cells) {
@@ -125,7 +148,7 @@ func (a *Agent) crearWordAnswer(spec string) (string, string) {
 	flushTable()
 
 	if len(doc.Elementos) == 0 {
-		return "", "INVALID_ARGS: crear_word necesita contenido (párrafos, encabezados, viñetas o tablas)"
+		return "", "INVALID_ARGS: crear_word necesita contenido (párrafos, encabezados, viñetas, tablas o GRAFICO:)"
 	}
 
 	var buf bytes.Buffer
@@ -164,6 +187,7 @@ func (a *Agent) crearPPTXAnswer(spec string) (string, string) {
 			continue
 		}
 		upper := strings.ToUpper(trim)
+		specGraf, esGrafico := specGraficoOffice(trim)
 		switch {
 		case strings.HasPrefix(upper, "ARCHIVO:"):
 			archivo = nombreArchivoExtSeguro(strings.TrimSpace(trim[len("ARCHIVO:"):]), "chase-presentacion", ".pptx")
@@ -175,6 +199,19 @@ func (a *Agent) crearPPTXAnswer(spec string) (string, string) {
 			addSlide(trim[3:])
 		case strings.HasPrefix(trim, "# "):
 			addSlide(trim[2:])
+		case esGrafico:
+			pngBytes, caption, err := renderGraficoPNG(specGraf)
+			if err != nil {
+				return "", "INVALID_ARGS: crear_pptx no pudo renderizar el gráfico: " + err.Error()
+			}
+			if cur == nil {
+				nombre := titulo
+				if nombre == "" {
+					nombre = caption
+				}
+				addSlide(nombre)
+			}
+			cur.Imagenes = append(cur.Imagenes, docoffice.ImagenOffice{Datos: pngBytes, Descripcion: caption})
 		case strings.HasPrefix(trim, "- ") || strings.HasPrefix(trim, "* ") || strings.HasPrefix(trim, "• "):
 			item := strings.TrimPrefix(trim, "- ")
 			item = strings.TrimPrefix(item, "* ")

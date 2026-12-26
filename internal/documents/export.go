@@ -14,13 +14,16 @@ import (
 // ExportFormat is a delivery format for a document. HTML is a
 // standalone page (inline CSS, no external assets) the owner can
 // open in any browser or attach; TXT strips Markdown markup; MD is
-// the document itself (a .txt source gains a "# Title" heading).
+// the document itself (a .txt source gains a "# Title" heading);
+// Word is a real .docx package (binary, delivered in
+// ExportResult.Bytes, never in Content).
 type ExportFormat string
 
 const (
 	ExportHTML     ExportFormat = "html"
 	ExportText     ExportFormat = "txt"
 	ExportMarkdown ExportFormat = "md"
+	ExportWord     ExportFormat = "docx"
 )
 
 // ParseExportFormat maps owner/agent words ("html", "texto",
@@ -34,8 +37,10 @@ func ParseExportFormat(s string) (ExportFormat, error) {
 		return ExportText, nil
 	case "md", "markdown":
 		return ExportMarkdown, nil
+	case "docx", "word":
+		return ExportWord, nil
 	}
-	return "", fmt.Errorf("%w: formato de exportación %q (usa html, txt o md)", ErrInvalid, s)
+	return "", fmt.Errorf("%w: formato de exportación %q (usa html, txt, md o docx)", ErrInvalid, s)
 }
 
 func (f ExportFormat) extension() string {
@@ -44,6 +49,8 @@ func (f ExportFormat) extension() string {
 		return ".html"
 	case ExportText:
 		return ".txt"
+	case ExportWord:
+		return ".docx"
 	default:
 		return ".md"
 	}
@@ -54,10 +61,23 @@ func (f ExportFormat) extension() string {
 // to deliver it; WriteExport additionally saves it under
 // Dir/exportaciones/ and fills Path.
 type ExportResult struct {
-	Name    string       `json:"nombre"` // suggested file name, e.g. "carta-alcaldia.html"
-	Format  ExportFormat `json:"formato"`
-	Content string       `json:"contenido"`
-	Path    string       `json:"ruta,omitempty"` // set only by WriteExport
+	Name   string       `json:"nombre"` // suggested file name, e.g. "carta-alcaldia.html"
+	Format ExportFormat `json:"formato"`
+	// Content carries the text formats (html/txt/md). A binary
+	// format (docx) leaves it empty and fills Bytes instead, so a
+	// JSON rendering of the result never carries a mangled ZIP.
+	Content string `json:"contenido,omitempty"`
+	Bytes   []byte `json:"-"`
+	Path    string `json:"ruta,omitempty"` // set only by WriteExport
+}
+
+// payload is the exact byte stream WriteExport persists: Bytes for
+// binary formats, Content otherwise.
+func (r ExportResult) payload() []byte {
+	if r.Bytes != nil {
+		return r.Bytes
+	}
+	return []byte(r.Content)
 }
 
 // Export renders the document matching ref in the target format.
@@ -108,7 +128,7 @@ func (s *Store) WriteExport(ref string, format ExportFormat) (ExportResult, erro
 			return fmt.Errorf("%w: nombre de exportación %q", ErrInvalid, result.Name)
 		}
 		outPath := filepath.Join(outDir, result.Name)
-		if err := statefile.WriteAtomic(outPath, []byte(result.Content)); err != nil {
+		if err := statefile.WriteAtomic(outPath, result.payload()); err != nil {
 			return err
 		}
 		result.Path = outPath
@@ -131,10 +151,18 @@ func renderExport(doc Document, format ExportFormat) (ExportResult, error) {
 		} else {
 			result.Content = "# " + doc.Title + "\n\n" + strings.TrimSpace(doc.Content) + "\n"
 		}
+	case ExportWord:
+		data, err := ExportDOCX(doc.Title, doc.Content)
+		if err != nil {
+			return ExportResult{}, err
+		}
+		result.Bytes = data
 	default:
-		return ExportResult{}, fmt.Errorf("%w: formato de exportación %q (usa html, txt o md)", ErrInvalid, format)
+		return ExportResult{}, fmt.Errorf("%w: formato de exportación %q (usa html, txt, md o docx)", ErrInvalid, format)
 	}
-	if !strings.HasSuffix(result.Content, "\n") {
+	// Solo los formatos de texto ganan el salto de línea final: a un
+	// paquete ZIP (.docx) no se le añade ni un byte.
+	if result.Bytes == nil && !strings.HasSuffix(result.Content, "\n") {
 		result.Content += "\n"
 	}
 	return result, nil

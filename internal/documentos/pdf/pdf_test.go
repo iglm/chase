@@ -3,12 +3,16 @@ package pdf
 import (
 	"bytes"
 	"compress/zlib"
+	"errors"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/iglm/chase/internal/pdfread"
 )
 
 func fixture(t *testing.T) []byte {
@@ -185,6 +189,8 @@ func TestErrores(t *testing.T) {
 	}
 }
 
+// La bomba de descompresión se corta en el motor único con
+// ErrStreamTooLarge, también vista desde este paquete.
 func TestInflarLimiteZipBomb(t *testing.T) {
 	var buf bytes.Buffer
 	zw, err := zlib.NewWriterLevel(&buf, zlib.BestSpeed)
@@ -192,7 +198,7 @@ func TestInflarLimiteZipBomb(t *testing.T) {
 		t.Fatal(err)
 	}
 	bloque := make([]byte, 1<<20) // 1 MiB de ceros
-	for restante := maxFlujoInflado + 1; restante > 0; {
+	for restante := MaxPDFStreamBytes + 1; restante > 0; {
 		n := min(len(bloque), restante)
 		if _, err := zw.Write(bloque[:n]); err != nil {
 			t.Fatal(err)
@@ -202,9 +208,22 @@ func TestInflarLimiteZipBomb(t *testing.T) {
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := inflar(buf.Bytes()); err == nil {
-		t.Fatal("flujo FlateDecode sobre el límite debió fallar")
-	} else if !strings.Contains(err.Error(), "excede límite") {
-		t.Fatalf("error inesperado: %v", err)
+	contenido := buf.Bytes()
+	pdf := "%PDF-1.7\n" +
+		"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
+		"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+		"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n" +
+		"4 0 obj\n<< /Length " + strconv.Itoa(len(contenido)) + " /Filter /FlateDecode >>\nstream\n" +
+		string(contenido) + "\nendstream\nendobj\n"
+	d, err := analizar([]byte(pdf))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodificarFlujo(d.objetos[4]); !errors.Is(err, pdfread.ErrStreamTooLarge) {
+		t.Fatalf("bomba debió dar ErrStreamTooLarge, dio %v", err)
+	}
+	paginas, err := ExtraerTexto([]byte(pdf))
+	if err != nil || len(paginas) != 1 || paginas[0] != "" {
+		t.Fatalf("la bomba no debió producir texto: %q, %v", paginas, err)
 	}
 }

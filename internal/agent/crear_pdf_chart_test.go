@@ -59,8 +59,68 @@ func TestRenderGraficoJPEG(t *testing.T) {
 			wantTitle: "Un punto",
 		},
 		{
+			name:      "velas con volumen",
+			raw:       "velas | titulo=Precio | D1:100,108,98,106,1200; D2:106,110,101,103,950",
+			wantTitle: "Precio",
+		},
+		{
+			name:      "velas sin etiqueta ni volumen",
+			raw:       "velas | titulo=OHLC | 100,108,98,106; 106,110,101,103",
+			wantTitle: "OHLC",
+		},
+		{
+			name:      "velas con tipo",
+			raw:       "tipo=velas | titulo=Tipo velas | Lun:10,14,9,13; Mar:13,15,10,11",
+			wantTitle: "Tipo velas",
+		},
+		{
+			name:      "velas alias candlestick",
+			raw:       "candlestick | titulo=Alias | D1:10,14,9,13",
+			wantTitle: "Alias",
+		},
+		{
+			name:      "velas alias ohlc una plana",
+			raw:       "ohlc | titulo=Plana | D1:50,50,50,50",
+			wantTitle: "Plana",
+		},
+		{
 			name:    "sin datos validos",
 			raw:     "dispersion | titulo=Vacío | foo=bar",
+			wantErr: true,
+		},
+		{
+			name:    "velas sin datos",
+			raw:     "velas | titulo=Vacío | ",
+			wantErr: true,
+		},
+		{
+			name:    "vela incompleta",
+			raw:     "velas | titulo=X | D1:100,108,98",
+			wantErr: true,
+		},
+		{
+			name:    "vela con valores de mas",
+			raw:     "velas | titulo=X | D1:100,108,98,106,1200,7",
+			wantErr: true,
+		},
+		{
+			name:    "vela no numerica",
+			raw:     "velas | titulo=X | D1:100,alto,98,106",
+			wantErr: true,
+		},
+		{
+			name:    "vela maximo menor que minimo",
+			raw:     "velas | titulo=X | D1:100,90,98,95",
+			wantErr: true,
+		},
+		{
+			name:    "vela cierre fuera de rango",
+			raw:     "velas | titulo=X | D1:100,108,98,120",
+			wantErr: true,
+		},
+		{
+			name:    "vela volumen negativo",
+			raw:     "velas | titulo=X | D1:100,108,98,106,-5",
 			wantErr: true,
 		},
 	}
@@ -111,5 +171,25 @@ func TestRenderGraficoJPEG(t *testing.T) {
 	}
 	if bytes.Equal(d, l) {
 		t.Error("dispersion JPEG es idéntico a linea JPEG")
+	}
+
+	// Velas también difiere de barras/línea y su PNG compartido (el que
+	// incrustan crear_word/crear_pptx) es PNG real de 720x380.
+	v, _, err := renderGraficoJPEGForPDF("velas | titulo=Cmp | D1:2,5,1,4; D2:4,6,3,5")
+	if err != nil {
+		t.Fatalf("velas cmp error: %v", err)
+	}
+	if bytes.Equal(v, b) || bytes.Equal(v, l) {
+		t.Error("velas JPEG es idéntico a barras o linea JPEG")
+	}
+	pngVelas, tituloVelas, err := renderGraficoPNG("velas | titulo=Precio | D1:100,108,98,106,1200; D2:106,110,101,103,950")
+	if err != nil {
+		t.Fatalf("renderGraficoPNG velas: %v", err)
+	}
+	if tituloVelas != "Precio" {
+		t.Errorf("titulo PNG velas = %q", tituloVelas)
+	}
+	if len(pngVelas) < 8 || pngVelas[0] != 0x89 || pngVelas[1] != 'P' || pngVelas[2] != 'N' || pngVelas[3] != 'G' {
+		t.Fatal("renderGraficoPNG velas no devolvió PNG")
 	}
 }

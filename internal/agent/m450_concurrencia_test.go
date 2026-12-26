@@ -21,9 +21,9 @@ import (
 
 // --- 2) execParalelo: segmentos y barreras ---------------------------
 
-func TestM450SegmentosUsanMapaOficial13(t *testing.T) {
-	if len(herramientasEscritura) != 13 {
-		t.Fatalf("herramientasEscritura tiene %d, se esperaban las 13 oficiales", len(herramientasEscritura))
+func TestM450SegmentosUsanMapaOficial16(t *testing.T) {
+	if len(herramientasEscritura) != 16 {
+		t.Fatalf("herramientasEscritura tiene %d, se esperaban las 16 oficiales", len(herramientasEscritura))
 	}
 	// Cada escritura oficial, entre dos lecturas, queda sola en su
 	// segmento; las lecturas consecutivas comparten segmento.

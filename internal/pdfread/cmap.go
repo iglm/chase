@@ -161,40 +161,129 @@ func (cm *toUnicode) decode(raw []byte) string {
 
 // --- font resolution ----------------------------------------------------
 
-// fontCMaps resolves resource font names (/KTGASA, /F1, ...) to their
-// ToUnicode maps for one page, following /Resources (inline or
-// indirect), /Font (inline or indirect) and /Parent inheritance.
-// Results are cached per font object across pages.
+// fontInfo reúne lo que el motor sabe de una fuente de recurso: su
+// ToUnicode (si trae), si es CID de 2 bytes y los anchos de glifo
+// en milésimas de em para avanzar x con coordenadas reales.
+type fontInfo struct {
+	cmap         *toUnicode
+	isCID        bool
+	widths       map[uint32]float64
+	defaultWidth float64 // /DW en CID; 0 = estimar
+}
+
+// fontResolver resuelve nombres de recurso (/KTGASA, /F1, ...) a su
+// fontInfo por página, siguiendo /Resources (en línea o indirecto),
+// /Font y la herencia por /Parent. Cachea por objeto de fuente.
 type fontResolver struct {
 	byNum map[int]*object
 	lim   Limits
-	cache map[int]*toUnicode // font object num -> cmap (nil = none)
+	cache map[int]*fontInfo
 }
 
-func (fr *fontResolver) cmapForFontObj(num int) *toUnicode {
-	if cm, ok := fr.cache[num]; ok {
-		return cm
+func (fr *fontResolver) fontForObj(num int) *fontInfo {
+	if fi, ok := fr.cache[num]; ok {
+		return fi
 	}
-	fr.cache[num] = nil
+	fi := &fontInfo{widths: map[uint32]float64{}}
+	fr.cache[num] = fi
 	o, ok := fr.byNum[num]
 	if !ok {
-		return nil
+		return fi
 	}
-	n, ok := refAfter(o.dict, "/ToUnicode")
+	fi.isCID = bytes.Contains(o.dict, []byte("/Type0")) || bytes.Contains(o.dict, []byte("/CIDFont"))
+	if n, ok := refAfter(o.dict, "/ToUnicode"); ok {
+		if cmObj, ok := fr.byNum[n]; ok && cmObj.hasStrm {
+			if dec, err := cmObj.decode(fr.lim); err == nil {
+				fi.cmap = parseToUnicode(dec)
+			}
+		}
+	}
+	// Fuentes simples: /FirstChar + /Widths [w...] (arreglo en línea
+	// o referencia indirecta).
+	if first, ok := dictInt(o.dict, "FirstChar"); ok {
+		for i, w := range fr.numberArray(o.dict, "Widths") {
+			fi.widths[uint32(first+i)] = w
+		}
+	}
+	// CID: el descendiente trae /DW y /W con dos formas:
+	// "c [w1 w2 ...]" y "cPrimero cUltimo w".
+	if refs := dictRefs(o.dict, "DescendantFonts"); len(refs) > 0 {
+		if desc, ok := fr.byNum[refs[0]]; ok {
+			fi.isCID = true
+			if dw, ok := dictInt(desc.dict, "DW"); ok {
+				fi.defaultWidth = float64(dw)
+			}
+			fr.parseCIDWidths(desc.dict, fi)
+		}
+	}
+	if dw, ok := dictInt(o.dict, "DW"); ok && fi.defaultWidth == 0 {
+		fi.defaultWidth = float64(dw)
+	}
+	return fi
+}
+
+// numberArray lee /Clave [n n n] o /Clave n 0 R apuntando a un
+// objeto cuyo cuerpo es el arreglo.
+func (fr *fontResolver) numberArray(dict []byte, key string) []float64 {
+	v, ok := dictValue(dict, key)
 	if !ok {
 		return nil
 	}
-	cmObj, ok := fr.byNum[n]
-	if !ok || !cmObj.hasStrm {
-		return nil
+	if m := refRe.FindSubmatch(bytes.TrimSpace(v)); m != nil && bytes.HasPrefix(bytes.TrimSpace(v), m[1]) {
+		n, _ := strconv.Atoi(string(m[1]))
+		if o, ok := fr.byNum[n]; ok {
+			v = o.dict
+		}
 	}
-	dec, err := cmObj.decode(fr.lim)
-	if err != nil {
-		return nil
+	var out []float64
+	for _, m := range numRe.FindAll(v, -1) {
+		if f, err := strconv.ParseFloat(string(m), 64); err == nil {
+			out = append(out, f)
+		}
+		if len(out) > 65536 {
+			break
+		}
 	}
-	cm := parseToUnicode(dec)
-	fr.cache[num] = cm
-	return cm
+	return out
+}
+
+var cidWRe = regexp.MustCompile(`(\d+)\s+(?:\[([^\]]*)\]|(\d+)\s+([-+]?\d+(?:\.\d+)?))`)
+
+func (fr *fontResolver) parseCIDWidths(dict []byte, fi *fontInfo) {
+	v, ok := dictValue(dict, "W")
+	if !ok {
+		return
+	}
+	if m := refRe.FindSubmatch(bytes.TrimSpace(v)); m != nil && bytes.HasPrefix(bytes.TrimSpace(v), m[1]) {
+		n, _ := strconv.Atoi(string(m[1]))
+		if o, ok := fr.byNum[n]; ok {
+			v = o.dict
+		}
+	}
+	for _, m := range cidWRe.FindAllSubmatch(v, -1) {
+		first, _ := strconv.Atoi(string(m[1]))
+		if m[2] != nil {
+			i := 0
+			for _, wm := range numRe.FindAll(m[2], -1) {
+				if w, err := strconv.ParseFloat(string(wm), 64); err == nil {
+					fi.widths[uint32(first+i)] = w
+				}
+				i++
+				if len(fi.widths) > 65536 {
+					return
+				}
+			}
+			continue
+		}
+		last, _ := strconv.Atoi(string(m[3]))
+		w, _ := strconv.ParseFloat(string(m[4]), 64)
+		if last < first || last-first > 65536 {
+			continue
+		}
+		for c := first; c <= last; c++ {
+			fi.widths[uint32(c)] = w
+		}
+	}
 }
 
 var fontEntryRe = regexp.MustCompile(`/([^\s/<>\[\](){}%]+)\s+(\d+)\s+\d+\s+R`)
@@ -206,8 +295,7 @@ func (fr *fontResolver) dictAfter(dict []byte, key string) []byte {
 	if j < 0 {
 		return nil
 	}
-	rest := dict[j+len(key):]
-	rest = bytes.TrimLeft(rest, " \t\r\n\f\x00")
+	rest := bytes.TrimLeft(dict[j+len(key):], " \t\r\n\f\x00")
 	if !bytes.HasPrefix(rest, []byte("<<")) {
 		if m := refRe.FindSubmatch(rest); m != nil {
 			if n, err := strconv.Atoi(string(m[1])); err == nil {
@@ -218,36 +306,18 @@ func (fr *fontResolver) dictAfter(dict []byte, key string) []byte {
 		}
 		return nil
 	}
-	if !bytes.HasPrefix(rest, []byte("<<")) {
-		return nil
-	}
-	depth := 0
-	for i := 0; i+1 < len(rest); i++ {
-		if rest[i] == '<' && rest[i+1] == '<' {
-			depth++
-			i++
-		} else if rest[i] == '>' && rest[i+1] == '>' {
-			depth--
-			i++
-			if depth == 0 {
-				return rest[:i+1]
-			}
-		}
-	}
-	return rest
+	return balancedBytes(rest, "<<", ">>")
 }
 
-// pageFonts returns name -> cmap for a page object (nil-safe).
-func (fr *fontResolver) pageFonts(page *object) map[string]*toUnicode {
+// pageFonts returns name -> fontInfo for a page object (nil-safe).
+func (fr *fontResolver) pageFonts(page *object) map[string]*fontInfo {
 	for o := page; o != nil; {
 		if res := fr.dictAfter(o.dict, "/Resources"); res != nil {
 			if fontDict := fr.dictAfter(res, "/Font"); fontDict != nil {
-				out := map[string]*toUnicode{}
+				out := map[string]*fontInfo{}
 				for _, m := range fontEntryRe.FindAllSubmatch(fontDict, -1) {
 					num, _ := strconv.Atoi(string(m[2]))
-					if cm := fr.cmapForFontObj(num); cm != nil {
-						out[decodeName(string(m[1]))] = cm
-					}
+					out[decodeName(string(m[1]))] = fr.fontForObj(num)
 				}
 				if len(out) > 0 {
 					return out
@@ -270,15 +340,13 @@ func (fr *fontResolver) pageFonts(page *object) map[string]*toUnicode {
 // globalFonts is the fallback for pseudo-pages (page dicts hidden in
 // object streams): every /Font entry anywhere, plus each font's
 // subset tag (/KTGASA+DejaVu... -> KTGASA) as a name.
-func (fr *fontResolver) globalFonts(uniq []*object) map[string]*toUnicode {
-	out := map[string]*toUnicode{}
+func (fr *fontResolver) globalFonts(uniq []*object) map[string]*fontInfo {
+	out := map[string]*fontInfo{}
 	for _, o := range uniq {
 		if fontDict := fr.dictAfter(o.dict, "/Font"); fontDict != nil {
 			for _, m := range fontEntryRe.FindAllSubmatch(fontDict, -1) {
 				num, _ := strconv.Atoi(string(m[2]))
-				if cm := fr.cmapForFontObj(num); cm != nil {
-					out[decodeName(string(m[1]))] = cm
-				}
+				out[decodeName(string(m[1]))] = fr.fontForObj(num)
 			}
 		}
 		if j := bytes.Index(o.dict, []byte("/BaseFont")); j >= 0 {
@@ -289,9 +357,7 @@ func (fr *fontResolver) globalFonts(uniq []*object) map[string]*toUnicode {
 					name = name[:k]
 				}
 				if plus := bytes.IndexByte(name, '+'); plus > 0 {
-					if cm := fr.cmapForFontObj(o.num); cm != nil {
-						out[string(name[:plus])] = cm
-					}
+					out[string(name[:plus])] = fr.fontForObj(o.num)
 				}
 			}
 		}
@@ -317,4 +383,117 @@ func decodeName(s string) string {
 		b.WriteByte(s[i])
 	}
 	return b.String()
+}
+
+// --- decodificación por glifo con ancho ---
+
+type glyph struct {
+	text  string
+	width float64 // milésimas de em
+}
+
+// decodeGlyphs parte los bytes de una cadena mostrada en glifos con
+// texto y ancho. Con ToUnicode manda el mapa (código más largo
+// primero; código sin mapa se salta, nunca se muestra basura). Sin
+// mapa: WinAnsi/UTF-16BE, salvo bytes con pinta de CID en un
+// documento con fuentes mapeadas, que se descartan como antes.
+func decodeGlyphs(raw []byte, fi *fontInfo, all map[string]*fontInfo) []glyph {
+	if fi != nil && fi.cmap != nil {
+		cm := fi.cmap
+		var out []glyph
+		for i := 0; i < len(raw); {
+			matched := false
+			for n := cm.maxLen; n >= 1; n-- {
+				if i+n > len(raw) {
+					continue
+				}
+				if s, ok := cm.m[cmapKey(raw[i:i+n])]; ok {
+					code := codeValue(raw[i : i+n])
+					out = append(out, glyph{text: s, width: fi.widthOf(code, s)})
+					i += n
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				step := cm.maxLen
+				if step < 1 {
+					step = 1
+				}
+				i += step
+			}
+		}
+		return out
+	}
+	if fi != nil && fi.isCID {
+		// CID sin ToUnicode: códigos de 2 bytes con ancho /W si lo
+		// hay, pero texto ilegible sin mapa; no se inventa.
+		return nil
+	}
+	anyCmap := false
+	for _, f := range all {
+		if f != nil && f.cmap != nil {
+			anyCmap = true
+			break
+		}
+	}
+	if anyCmap && looksLikeCID(raw) {
+		return nil
+	}
+	text := decodeTextBytes(raw)
+	var out []glyph
+	// Con anchos de fuente simple y bytes 1:1 con el texto, el ancho
+	// sale de /Widths por código; si no, estimación por runa.
+	if fi != nil && len(fi.widths) > 0 && len([]rune(text)) == len(raw) {
+		for i, r := range []rune(text) {
+			out = append(out, glyph{text: string(r), width: fi.widthOf(uint32(raw[i]), string(r))})
+		}
+		return out
+	}
+	for _, r := range text {
+		out = append(out, glyph{text: string(r), width: estimateWidth(r)})
+	}
+	return out
+}
+
+func (fi *fontInfo) widthOf(code uint32, text string) float64 {
+	if w, ok := fi.widths[code]; ok {
+		return w
+	}
+	if fi.defaultWidth > 0 {
+		return fi.defaultWidth
+	}
+	r := []rune(text)
+	if len(r) == 1 {
+		return estimateWidth(r[0])
+	}
+	return 500
+}
+
+// estimateWidth es la estimación AFM genérica (Helvetica) cuando la
+// fuente no trae anchos: suficiente para cajas aproximadas de
+// palabra, declarada como estimación en words.go.
+func estimateWidth(r rune) float64 {
+	switch {
+	case r == ' ':
+		return 278
+	case r >= '0' && r <= '9':
+		return 556
+	case strings.ContainsRune("ijlíì.,:;'!|", r):
+		return 278
+	case strings.ContainsRune("ftr-()[]", r):
+		return 333
+	case r == 'm' || r == 'M':
+		return 833
+	case r == 'w':
+		return 722
+	case r == 'W':
+		return 944
+	case r >= 'A' && r <= 'Z':
+		return 667
+	case r >= 0x1100: // CJK y anchos: em completo aproximado
+		return 1000
+	default:
+		return 556
+	}
 }

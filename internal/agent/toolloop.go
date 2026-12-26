@@ -332,7 +332,7 @@ type segmentoParalelo struct {
 }
 
 // segmentosParalelo parte el lote en segmentos usando
-// herramientasEscritura (las 13 oficiales de gobierno_cosecha.go)
+// herramientasEscritura (las 16 oficiales de gobierno_cosecha.go)
 // como ÚNICA fuente de qué es escritura (M-450): antes
 // execParalelo traía su propia lista de 8 y anotar_nota,
 // olvidar_chase, delegar_encargo, comandante_chase y

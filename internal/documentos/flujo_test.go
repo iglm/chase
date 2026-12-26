@@ -40,7 +40,11 @@ func TestPreflightCompatibilidadLectorReal(t *testing.T) {
 		b      []byte
 		ruta   Ruta
 	}{
-		{"libro.ods", zip, RutaTabla},
+		{"libro.ods", odsValido(t), RutaTabla},
+		{"acta.odt", odtValido(t), RutaTabla},
+		{"falso.ods", zip, RutaRechazo},
+		{"renombrado.odt", odsValido(t), RutaRechazo},
+		{"renombrado.ods", odtValido(t), RutaRechazo},
 		{"datos.json", []byte("{}"), RutaTexto},
 		{"pagina.html", []byte("<p>hola</p>"), RutaTexto},
 		{"ruta.gpx", []byte("<gpx/>"), RutaGeo},

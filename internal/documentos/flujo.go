@@ -60,9 +60,10 @@ func tieneExt(nombre string, exts ...string) bool {
 
 // Preflight decide la ruta por magic bytes antes de encolar, y solo
 // promete lo que el lector real del agente sabe abrir (PDF, office
-// xlsx/ods/docx/odt, csv/tsv, gpx/kml, txt/md/json/html; imagen
-// solo con OCR instalado). Lo demás se rechaza de una vez, con el
-// motivo, sin tocar la filita.
+// xlsx/docx, OpenDocument ods/odt verificado con LeerODF de este
+// mismo paquete, csv/tsv, gpx/kml, txt/md/json/html; imagen solo
+// con OCR instalado). Un .ods/.odt cuyo contenedor no sea el ODF
+// declarado se rechaza aquí, con el motivo, sin tocar la filita.
 func (f *Flujo) Preflight(nombre string, b []byte) (Ruta, string) {
 	if len(b) == 0 {
 		return RutaRechazo, "el archivo llegó vacío"
@@ -81,7 +82,16 @@ func (f *Flujo) Preflight(nombre string, b []byte) (Ruta, string) {
 		}
 		return RutaOCR, ""
 	case tipo == "zip":
-		if tieneExt(n, ".xlsx", ".ods", ".docx", ".odt") {
+		if tieneExt(n, ".ods", ".odt") {
+			// No basta el magic ZIP: se verifica con el lector
+			// real (contenedor, mimetype, cuerpo y límites) antes
+			// de prometer la ruta.
+			if _, err := LeerODF(n, b); err != nil {
+				return RutaRechazo, fmt.Sprintf("«%s» dice ser OpenDocument pero no lo pude leer como tal: %v; no lo encolo a ciegas.", nombre, err)
+			}
+			return RutaTabla, ""
+		}
+		if tieneExt(n, ".xlsx", ".docx") {
 			return RutaTabla, ""
 		}
 		return RutaRechazo, fmt.Sprintf("«%s» es un ZIP y todavía no lo leo así. Sí puedo con PDF, Excel, Word, CSV, texto e imágenes con OCR.", nombre)

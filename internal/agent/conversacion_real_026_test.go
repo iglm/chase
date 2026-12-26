@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	docoffice "github.com/iglm/chase/internal/documentos/office"
 	"github.com/iglm/chase/internal/office"
 )
 
@@ -41,10 +42,19 @@ func TestExcelFertilizantesRealConFormulas(t *testing.T) {
 			joined += strings.Join(row, "|") + "\n"
 		}
 	}
-	for _, want := range []string{"Urea 46-0-0|2100000|2700000|=AVERAGE(B2:C2)", "DAP 18-46-0", "KCl 0-0-60", "Rangos referenciales"} {
+	// La extracción muestra el valor cacheado calculado (ítem 9);
+	// la fórmula viva se verifica aparte con FormulasExcel.
+	for _, want := range []string{"Urea 46-0-0|2100000|2700000|2400000", "DAP 18-46-0", "KCl 0-0-60", "Rangos referenciales"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("falta %q en:\n%s", want, joined)
 		}
+	}
+	formulas, err := docoffice.FormulasExcel(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := formulas["Precios"]["D2"]; got != "AVERAGE(B2:C2)" {
+		t.Fatalf("fórmula viva D2 = %q, se esperaba AVERAGE(B2:C2); todas: %+v", got, formulas)
 	}
 	if !strings.Contains(obs, "adjunto") {
 		t.Fatalf("observación debe declarar adjunto: %s", obs)

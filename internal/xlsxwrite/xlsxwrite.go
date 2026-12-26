@@ -1,7 +1,8 @@
 // Package xlsxwrite escribe libros .xlsx reales (Office Open XML)
 // solo con la librería estándar: varias hojas, celdas de texto y
-// número, fórmulas vivas, encabezado con estilo, anchos y primera
-// fila congelada. Nació porque Chase leía Excel pero no lo creaba:
+// número, fórmulas vivas (SUM/AVERAGE/MIN/MAX/COUNT con valor
+// cacheado <v> calculado en Go puro, ver formula.go), encabezado
+// con estilo, anchos y primera fila congelada. Nació porque Chase leía Excel pero no lo creaba:
 // ante «genera un Excel» devolvía CSV en texto (Lucas, 2026-12-19).
 package xlsxwrite
 
@@ -103,7 +104,9 @@ func (wb Workbook) Bytes() ([]byte, error) {
 	}
 	used := map[string]bool{}
 	sheets := make([]Sheet, len(wb.Sheets))
+	originalNames := make([]string, len(wb.Sheets))
 	for i, sh := range wb.Sheets {
+		originalNames[i] = sh.Name
 		sh.Name = cleanSheetName(sh.Name, used)
 		for _, row := range sh.Rows {
 			for _, c := range row {
@@ -194,8 +197,9 @@ func (wb Workbook) Bytes() ([]byte, error) {
 		`</cellXfs></styleSheet>`); err != nil {
 		return nil, err
 	}
+	ev := newEvaluator(sheets, originalNames)
 	for i, sh := range sheets {
-		if err := write(fmt.Sprintf("xl/worksheets/sheet%d.xml", i+1), sheetXML(sh)); err != nil {
+		if err := write(fmt.Sprintf("xl/worksheets/sheet%d.xml", i+1), sheetXML(sh, i, ev)); err != nil {
 			return nil, err
 		}
 	}
@@ -205,7 +209,9 @@ func (wb Workbook) Bytes() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func sheetXML(sh Sheet) string {
+// sheetXML serializa una hoja; ev aporta el valor cacheado <v> de
+// las fórmulas que el mini-evaluador sabe resolver.
+func sheetXML(sh Sheet, sheetIdx int, ev *evaluator) string {
 	maxCol := 0
 	for _, row := range sh.Rows {
 		if len(row) > maxCol {
@@ -249,7 +255,18 @@ func sheetXML(sh Sheet) string {
 				if style == "" && cell.Currency {
 					style = ` s="3"`
 				}
-				fmt.Fprintf(&b, `<c r="%s"%s><f>%s</f></c>`, ref, style, esc(cell.Formula))
+				formula := strings.TrimPrefix(strings.TrimSpace(cell.Formula), "=")
+				out := ev.formulaOutcome(sheetIdx, r, c)
+				switch {
+				case out.ok && out.errCode != "":
+					fmt.Fprintf(&b, `<c r="%s"%s t="e"><f>%s</f><v>%s</v></c>`, ref, style, esc(formula), esc(out.errCode))
+				case out.ok:
+					fmt.Fprintf(&b, `<c r="%s"%s><f>%s</f><v>%s</v></c>`, ref, style, esc(formula), cachedValueXML(out.value))
+				default:
+					// No evaluable en Go (otra función, ciclo):
+					// sin <v>, Excel recalcula al abrir.
+					fmt.Fprintf(&b, `<c r="%s"%s><f>%s</f></c>`, ref, style, esc(formula))
+				}
 			case cell.Number != nil:
 				if style == "" {
 					if cell.Currency {
