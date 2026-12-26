@@ -6,6 +6,7 @@ import (
 
 	langpkg "github.com/iglm/chase/internal/lang"
 	"github.com/iglm/chase/internal/localmodel"
+	"github.com/iglm/chase/internal/modulos"
 	"github.com/iglm/chase/internal/repomap"
 	"github.com/iglm/chase/internal/semsearch"
 )
@@ -40,9 +41,23 @@ func (a *Agent) sinIAToolsAnswer(msg string) (Reply, bool) {
 			"- `inspeccionar git [status|diff|log]` — inspección git segura sin shell.\n" +
 			"- `rerank: <consulta> || <doc1> | <doc2> | ...` — re-ranking híbrido local (embedding + BM25 + RRF + MMR).\n" +
 			"- `decidir: <consulta> || <op1> | <op2> | ...` — tomador de decisiones calibrado con evidencia y margen.\n" +
+			"- `modulo: <cmd> [args...]` (o `modulos help`) — ejecuta cualquiera de los 115 módulos Go puros.\n" +
 			"- `mi uso` / `aprende: <texto>` / `automejora proponer` — automejora gobernada por uso.\n" +
-			"CLI adicional: `chase filosofia`, `chase config`, `chase repomap`, `chase patch preview|apply|rollback`, `chase compact`."
+			"CLI adicional: `chase filosofia`, `chase config`, `chase repomap`, `chase patch preview|apply|rollback`, `chase compact`, `chase modulos`."
 		return Reply{Text: txt, Route: "sinia"}, true
+	}
+
+	// Ejecución directa de cualquiera de los 115 módulos Go puros (0 tokens)
+	if low == "modulos" || low == "módulos" || low == "modulos help" || low == "módulos help" || low == "/modulos" {
+		return Reply{Text: modulos.Help(), Route: "sinia-modulos"}, true
+	}
+	if payload, ok := cutAnyPrefix(raw, "modulo:", "módulo:", "/modulo "); ok {
+		args := strings.Fields(payload)
+		out, err := modulos.Run(args)
+		if err != nil {
+			return Reply{Text: "Error en módulo: " + err.Error(), Route: "sinia-modulos"}, true
+		}
+		return Reply{Text: out, Route: "sinia-modulos"}, true
 	}
 
 	// Re-ranking híbrido local (embeddings + BM25 + RRF + MMR) a 0 tokens

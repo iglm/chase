@@ -82,4 +82,10 @@ func TestAutomejoraUsoCommands(t *testing.T) {
 	if bad := validarCitasPerplexity("Afirmación respaldada [1] y [2].", 3); bad != "" {
 		t.Fatalf("unexpected validation error: %s", bad)
 	}
+	if rep, ok := a.sinIAToolsAnswer("modulos help"); !ok || !strings.Contains(rep.Text, "riego-vol") {
+		t.Fatalf("expected modulos help: ok=%v rep=%+v", ok, rep)
+	}
+	if rep, ok := a.sinIAToolsAnswer("modulo: riego-vol 10 2"); !ok || !strings.Contains(rep.Text, "200.00 m3") {
+		t.Fatalf("expected modulo riego-vol output: ok=%v rep=%+v", ok, rep)
+	}
 }
