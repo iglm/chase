@@ -33,7 +33,7 @@ func Help() string {
 		"- chase modulos agua-ras <na> <ca> <mg>\n" +
 		"- chase modulos cal <alMeq100g> <factor>\n" +
 		"- chase modulos poblacion <entreSurcosM> <entrePlantasM>\n" +
-		"- chase modulos suelo-textura <arena> <limo> <arcilla>"
+		"- chase modulos suelo-textura <arena> <limo> <arcilla>" + helpBatch2
 }
 
 // Run dispatches a pure-Go module command with real validation.
@@ -43,6 +43,10 @@ func Run(args []string) (string, error) {
 	}
 	cmd := strings.ToLower(strings.TrimSpace(args[0]))
 	rest := args[1:]
+
+	if out, ok, err := runBatch2(cmd, rest); ok {
+		return out, err
+	}
 
 	switch cmd {
 	case "tokens":

@@ -5,10 +5,6 @@ internal/androidaudit
 internal/autonomia/cultivo
 internal/autonomia/glmm
 internal/autonomia/onnxpuerta
-internal/campo/balancehidrico
-internal/campo/fenologia
-internal/campo/fertilizacion
-internal/campo/recurrencias
 internal/campovivo/gemelo
 internal/campovivo/gobernados
 internal/campovivo/mqtt
@@ -98,12 +94,5 @@ internal/regresion
 internal/storage
 internal/telemetry
 internal/trading/mtbridge
-internal/utilidades/calendario
-internal/utilidades/compresion
-internal/utilidades/contactos
-internal/utilidades/contrasenas
-internal/utilidades/correo
-internal/utilidades/cripto
-internal/utilidades/formato
 internal/wasmplugin
 internal/webladder
