@@ -1038,6 +1038,10 @@ func (a *Agent) answerInner(msg string, strong bool, sess *session.Session) (Rep
 		a.registrarUsoAutomejora(rep.Route, true, "")
 		return rep, nil
 	}
+	if rep, ok := a.mediaGenAnswer(msg); ok {
+		a.registrarUsoAutomejora(rep.Route, true, "")
+		return rep, nil
+	}
 	if rep, ok := deviceDiagAnswer(msg); ok {
 		a.registrarUsoAutomejora(rep.Route, true, "")
 		return rep, nil

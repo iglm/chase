@@ -1,25 +1,14 @@
 # Paquetes internos actualmente no enlazados desde cmd/chase.
 # Gate: scripts/verificar-alcanzabilidad.py falla si aparece un
 # paquete huérfano nuevo sin cablearlo o declararlo aquí.
-internal/agenteng
 internal/androidaudit
-internal/androidplan
 internal/autonomia/cultivo
 internal/autonomia/glmm
 internal/autonomia/onnxpuerta
-internal/campo
-internal/campo/aspersion
 internal/campo/balancehidrico
-internal/campo/calidadagua
-internal/campo/enmiendas
-internal/campo/et0
 internal/campo/fenologia
 internal/campo/fertilizacion
-internal/campo/gradosdia
-internal/campo/poblacion
 internal/campo/recurrencias
-internal/campo/riego
-internal/campo/suelo
 internal/campovivo/gemelo
 internal/campovivo/gobernados
 internal/campovivo/mqtt

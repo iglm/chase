@@ -44,6 +44,7 @@ import (
 	"github.com/iglm/chase/internal/localmodel"
 	"github.com/iglm/chase/internal/mejoras"
 	"github.com/iglm/chase/internal/model"
+	"github.com/iglm/chase/internal/modulos"
 	"github.com/iglm/chase/internal/patchedit"
 	"github.com/iglm/chase/internal/platformexpert"
 	"github.com/iglm/chase/internal/potencia"
@@ -495,6 +496,14 @@ func main() {
 				return
 			}
 			fmt.Print(agent.ResumenFilosofia())
+			return
+		case "modulos":
+			out, err := modulos.Run(os.Args[2:])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			fmt.Println(out)
 			return
 		case "compact":
 			if len(os.Args) < 3 {
