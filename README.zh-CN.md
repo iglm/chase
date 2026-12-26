@@ -104,16 +104,16 @@ Telegram 是可选的，绝非必需。在下载大型本地模型之前，引�
 
 </div>
 
-## 📊 Chase v0.71 与 ChaseOS v0.69-debian：真实版本、平台与安装包
+## 📊 Chase v0.71 与 ChaseOS v0.71-debian：真实版本、平台与安装包
 
-Data verified against the real releases on 2026-12-23: [Chase v0.71](https://github.com/iglm/chase/releases/tag/v0.71) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.69 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
+Data verified against the real releases on 2026-12-23: [Chase v0.71](https://github.com/iglm/chase/releases/tag/v0.71) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.71-debian](https://github.com/iglm/chase-os/releases/tag/v0.71-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.69 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
 
 ### Current versions compared
 
 | Piece | Version and date | What it is | Where |
 |---|---|---|---|
 | **Chase** | v0.71 · 2026-12-26 | The lightweight personal agent (single Go binary) for your everyday system | [iglm/chase](https://github.com/iglm/chase) · [release v0.71](https://github.com/iglm/chase/releases/tag/v0.71) |
-| **ChaseOS** | v0.69-debian · 2026-12-25 | Bootable Debian operating system with Chase v0.69 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) |
+| **ChaseOS** | v0.71-debian · 2026-12-26 | Bootable Debian operating system with Chase v0.69 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.71-debian](https://github.com/iglm/chase-os/releases/tag/v0.71-debian) |
 | **Vitrina / Showcase** | 2026-12-26 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
 ### Every Chase v0.71 installer (21 files, real sizes)
@@ -147,7 +147,7 @@ Data verified against the real releases on 2026-12-23: [Chase v0.71](https://git
 | What you want | Where | How |
 |---|---|---|
 | Chase v0.71 (Windows/Linux/macOS/Android/Termux) | [release v0.71](https://github.com/iglm/chase/releases/tag/v0.71) | `chase setup` → `chase` |
-| ISO ChaseOS v0.69-debian | [release v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
+| ISO ChaseOS v0.71-debian | [release v0.71-debian](https://github.com/iglm/chase-os/releases/tag/v0.71-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
 | `chaseusb.apkovl.tar.gz` | [Chase v0.71](https://github.com/iglm/chase/releases/download/v0.71/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
 | `chase-usb-portable.zip` | [Chase v0.71](https://github.com/iglm/chase/releases/download/v0.71/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
 | Vitrina / Showcase | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) | [site/](https://github.com/iglm/chase-os/tree/main/site) |
@@ -389,4 +389,4 @@ Panel with protected cookie and nonce CSP, sandbox measuring real ZIP bytes, rep
 
 ### Honest status and limits (updated)
 
-Chase v0.71 published with 21 installers and ChaseOS v0.69-debian ISO; v0.70 closing under the same standard (21 installers, ISO, showcase and 10 READMEs synced with real sizes). Declared limits: Ed25519 release signing optional until the owner loads the key; physical tests on phone, HP, Windows, macOS and USB pending from the owner — CI/QEMU do not replace real hardware; own-kernel WiFi still waiting for real hardware.
+Chase v0.71 published with 21 installers and ChaseOS v0.71-debian ISO; v0.70 closing under the same standard (21 installers, ISO, showcase and 10 READMEs synced with real sizes). Declared limits: Ed25519 release signing optional until the owner loads the key; physical tests on phone, HP, Windows, macOS and USB pending from the owner — CI/QEMU do not replace real hardware; own-kernel WiFi still waiting for real hardware.

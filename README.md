@@ -104,16 +104,16 @@ Detalle por plataforma: [docs/instalacion.md](docs/instalacion.md) · En Linux e
 
 </div>
 
-## 📊 Chase v0.71 y ChaseOS v0.69-debian: versiones, plataformas e instaladores reales
+## 📊 Chase v0.71 y ChaseOS v0.71-debian: versiones, plataformas e instaladores reales
 
-Datos verificados contra las releases reales el 2026-12-25: [Chase v0.71](https://github.com/iglm/chase/releases/tag/v0.71) (2026-12-25, 21 archivos) es el agente suelto; [ChaseOS v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) (2026-12-25, 2 archivos) es el sistema operativo booteable y trae Chase v0.69 precargado. Son versiones distintas y no se mezclan. Todos los enlaces son directos y versionados, con el tamaño real en bytes de cada archivo.
+Datos verificados contra las releases reales el 2026-12-25: [Chase v0.71](https://github.com/iglm/chase/releases/tag/v0.71) (2026-12-25, 21 archivos) es el agente suelto; [ChaseOS v0.71-debian](https://github.com/iglm/chase-os/releases/tag/v0.71-debian) (2026-12-25, 2 archivos) es el sistema operativo booteable y trae Chase v0.71 precargado. Son versiones distintas y no se mezclan. Todos los enlaces son directos y versionados, con el tamaño real en bytes de cada archivo.
 
 ### Comparativa de versiones vigentes
 
 | Pieza | Versión y fecha | Qué es | Dónde |
 |---|---|---|---|
 | **Chase** | v0.71 · 2026-12-26 | El agente personal liviano (binario Go único) para tu sistema de siempre | [iglm/chase](https://github.com/iglm/chase) · [release v0.71](https://github.com/iglm/chase/releases/tag/v0.71) |
-| **ChaseOS** | v0.69-debian · 2026-12-25 | Sistema operativo booteable Debian con Chase v0.69 precargado | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) |
+| **ChaseOS** | v0.71-debian · 2026-12-26 | Sistema operativo booteable Debian con Chase v0.71 precargado | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.71-debian](https://github.com/iglm/chase-os/releases/tag/v0.71-debian) |
 | **Vitrina / Showcase** | 2026-12-26 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
 ### Todos los instaladores de Chase v0.71 (21 archivos, tamaños reales)
@@ -147,7 +147,7 @@ Datos verificados contra las releases reales el 2026-12-25: [Chase v0.71](https:
 | Qué quieres | Dónde | Cómo |
 |---|---|---|
 | Chase v0.71 (Windows/Linux/macOS/Android/Termux) | [release v0.71](https://github.com/iglm/chase/releases/tag/v0.71) | `chase setup` → `chase` |
-| ISO ChaseOS v0.69-debian | [release v0.69-debian](https://github.com/iglm/chase-os/releases/tag/v0.69-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
+| ISO ChaseOS v0.71-debian | [release v0.71-debian](https://github.com/iglm/chase-os/releases/tag/v0.71-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
 | `chaseusb.apkovl.tar.gz` | [Chase v0.71](https://github.com/iglm/chase/releases/download/v0.71/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
 | `chase-usb-portable.zip` | [Chase v0.71](https://github.com/iglm/chase/releases/download/v0.71/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
 | Vitrina / Showcase | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) | [site/](https://github.com/iglm/chase-os/tree/main/site) |
@@ -361,7 +361,7 @@ Chase detecta tu RAM, recomienda el modelo local adecuado y lo descarga con orde
 
 ## Estado y límites honestos
 
-Chase 0.69 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.71)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS va en v0.69-debian (con Chase v0.69 precargado) y su ISO aún no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
+Chase 0.69 publicado con instaladores para todas las plataformas (21 archivos en la [release](https://github.com/iglm/chase/releases/tag/v0.71)) y desplegado en el servidor del dueño, verificado en destino. La APK y Termux están probados en el OPPO Reno7 del dueño: importó su configuración de Termux y entró con modelo, confirmado por él el 2026-12-21. Límites declarados: ChaseOS va en v0.71-debian (con Chase v0.71 precargado) y su ISO aún no está probada en hardware real; OCR completo sigue siendo interfaz sin motor firmado; la prueba del dueño en Linux y Telegram sigue siendo la compuerta. Foto completa en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Ecosistema
 
@@ -490,4 +490,4 @@ Panel con cookie protegida y CSP con nonce, sandbox que mide bytes reales de ZIP
 
 ### Estado y límites honestos (actualizado)
 
-Chase v0.71 publicado con 21 instaladores e ISO ChaseOS v0.69-debian; v0.70 en cierre con el mismo estándar (21 instaladores, ISO, vitrina y 10 README sincronizados con tamaños reales). Límites declarados: firma Ed25519 de releases opcional hasta que el dueño cargue la clave; pruebas físicas en teléfono, HP, Windows, macOS y USB pendientes del dueño — CI/QEMU no sustituyen hardware real; WiFi del kernel propio sigue esperando hardware real.
+Chase v0.71 publicado con 21 instaladores e ISO ChaseOS v0.71-debian; v0.70 en cierre con el mismo estándar (21 instaladores, ISO, vitrina y 10 README sincronizados con tamaños reales). Límites declarados: firma Ed25519 de releases opcional hasta que el dueño cargue la clave; pruebas físicas en teléfono, HP, Windows, macOS y USB pendientes del dueño — CI/QEMU no sustituyen hardware real; WiFi del kernel propio sigue esperando hardware real.
