@@ -47,7 +47,9 @@ func MasterCatalog120() []MasterToolSpec {
 		specs = append(specs, MasterToolSpec{ID: id, Family: family, Name: name,
 			Summary: strings.ReplaceAll(name, "-", " ") + " (determinista, 0 tokens)",
 			Example: example, ZeroCost: true,
-			Run: func(payload string, allowedRoot string) (string, error) { return runMaster(id, payload, allowedRoot) }})
+			Run: func(payload string, allowedRoot string) (string, error) {
+				return safeRunMaster(id, payload, allowedRoot)
+			}})
 	}
 	_ = add
 	add(1, "1. Contexto, Memoria y Ahorro de Tokens", "compresor-extractivo", "compresor-extractivo: max=80 | El café subió 12 por ciento en Sevilla. La roya bajó. Se decidió fertilizar 200 kilos por hectárea en enero.")
@@ -517,6 +519,19 @@ func mJoinNums(ns []float64) string {
 		p = append(p, mF(n))
 	}
 	return strings.Join(p, ", ")
+}
+
+// safeRunMaster wraps runMaster with panic recovery so an unexpected
+// edge-case input in any of the 120 master tools returns an error
+// instead of crashing the Chase process.
+func safeRunMaster(id int, p string, root string) (out string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = ""
+			err = fmt.Errorf("pánico recuperado en herramienta maestra #%d: %v", id, r)
+		}
+	}()
+	return runMaster(id, p, root)
 }
 
 func runMaster(id int, p string, root string) (string, error) {

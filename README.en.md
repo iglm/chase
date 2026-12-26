@@ -288,7 +288,7 @@ Token efficiency as a way of life; humble hardware first (old PC, Termux, USB) s
 
 ## Capabilities and honest count
 
-Real, verifiable count: `Catalog()` holds **133 entries**; one dispatches the master of 120 sub-tools, so there are **252 invocable names** locally at 0 tokens, plus the discoverable model tools. Guides: [providers](docs/proveedores.md) · [installation](docs/instalacion.md) · [Termux expert](docs/termux-experto.md) · [platforms](docs/plataformas-experto.md) · [status](docs/ESTADO.md).
+Real, verifiable count: `Catalog()` holds **136 entries**; one dispatches the master of 120 sub-tools, so there are **255 invocable names** locally at 0 tokens, plus the discoverable model tools. Guides: [providers](docs/proveedores.md) · [installation](docs/instalacion.md) · [Termux expert](docs/termux-experto.md) · [platforms](docs/plataformas-experto.md) · [status](docs/ESTADO.md).
 
 ## Connect Chase to your platform (API or CLI)
 

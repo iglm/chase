@@ -90,6 +90,7 @@ func buildCatalog() []Tool {
 	out = append(out, Oleada7Catalog()...)
 	out = append(out, Oleada8Catalog()...)
 	out = append(out, Oleada9Catalog()...)
+	out = append(out, ZeroAIExtraCatalog()...)
 	out = append(out, Tool{Name: "catalogo-maestro-120", Aliases: []string{"catalogo-120", "herramientas 120"}, Description: "120 herramientas deterministas en Go en 12 familias (contexto, decisión, búsqueda local, código, datos, documentos, tiempo, finanzas, salud referencia, viajes, aprendizaje, seguridad), despacho por nombre explícito «nombre: datos», 0 tokens. Escribe «catalogo-120» para la lista completa.", Examples: []string{"catalogo-120", "matriz-decision-ponderada: pesos=0.6,0.4 | A:9,6 | B:7,10"}})
 	out = append(out,
 		Tool{Name: "chase-negocios", Aliases: []string{"valor ganado", "ruta crítica", "kpi", "pareto", "rfm", "punto de equilibrio", "salud del proyecto"},
@@ -285,7 +286,14 @@ const maxInputRunes = 8000
 func Try(text string) (string, bool) { return TryIn(text, "") }
 
 // TryIn is Try plus safe file inspection rooted at allowedRoot.
-func TryIn(text, allowedRoot string) (string, bool) {
+func TryIn(text, allowedRoot string) (ans string, matched bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			ans = "No pude ejecutar la herramienta local por un error interno recuperado."
+			matched = true
+			_ = r
+		}
+	}()
 	orig := strings.TrimSpace(text)
 	if orig == "" || len([]rune(orig)) > maxInputRunes {
 		return "", false
@@ -346,6 +354,9 @@ func TryIn(text, allowedRoot string) (string, bool) {
 		return out, true
 	}
 	if out, ok := tryGestion(payload, folded); ok {
+		return out, true
+	}
+	if out, ok := tryZeroAIExtra(payload, folded, allowedRoot); ok {
 		return out, true
 	}
 	if out, ok := tryOleadas234(payload, folded); ok {
