@@ -256,6 +256,33 @@ func TryMasterCatalog120(input, allowedRoot string) (string, bool) {
 // ---- helpers deterministas compartidos ----
 var mNumRe = regexp.MustCompile(`-?\d[\d.,]*`)
 var mKVRe = regexp.MustCompile(`([A-Za-z_áéíóúñ][A-Za-z0-9_áéíóúñ]*)\s*=\s*([^,|;\n]+)`)
+var mThousandsCommaRe = regexp.MustCompile(`^-?\d{1,3}(\.\d{3})+,\d+$`)
+var mClockRe = regexp.MustCompile(`(\d{1,2}):(\d{2})`)
+var mISODateRe = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
+var mDigitRe = regexp.MustCompile(`\d`)
+var mRuleAtomRe = regexp.MustCompile(`([A-Za-z_]+)\s*(>=|<=|==|!=|>|<)\s*(-?[\d.,]+)`)
+var mTreeCondRe = regexp.MustCompile(`([A-Za-z_]+)\s*(>=|<=|>|<|==)\s*(-?[\d.,]+)`)
+var mConstraintRangeRe = regexp.MustCompile(`([^:|]+):\s*(-?[\d.,]+)\.\.(-?[\d.,]+)`)
+var mCodeFenceRe = regexp.MustCompile("(?s)```([A-Za-z0-9_+-]*)\\n(.*?)```")
+var mSecretSkRe = regexp.MustCompile(`sk-[A-Za-z0-9_-]{16,}`)
+var mSecretGhRe = regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{20,}`)
+var mSecretAwsRe = regexp.MustCompile(`AKIA[0-9A-Z]{16}`)
+var mSecretAssignRe = regexp.MustCompile(`(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{8,}["']`)
+var mSecretPemRe = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
+var mMdLinkRe = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+var mEndpointRe = regexp.MustCompile(`(?i)\b(GET|POST|PUT|PATCH|DELETE)\b[^/\n]*?(/[A-Za-z0-9_./:{}-]*)`)
+var mConvCommitRe = regexp.MustCompile(`^(\w+)(\([^)]*\))?!?:\s*(.+)$`)
+var mPassiveVoiceRe = regexp.MustCompile(`(?i)\b(es|son|fue|fueron|será|serán)\s+\w+(ado|ada|ados|adas|ido|ida|idos|idas)\b`)
+var mBracketRefRe = regexp.MustCompile(`\[(\d+)\]`)
+var mAuthorYearRe = regexp.MustCompile(`\b[A-ZÁÉÍÓÚ][a-záéíóú]+ \(\d{4}\)`)
+var mHTMLTagRe = regexp.MustCompile(`<[^>]+>`)
+var mUTMRe = regexp.MustCompile(`([?&])utm_[^&\s)]+&?`)
+var mMultiNLRe = regexp.MustCompile(`\n{3,}`)
+var mTimeRangeRe = regexp.MustCompile(`(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})`)
+var mIsAreRe = regexp.MustCompile(`(?i)^(.+?)\s+(es|son)\s+(.+)$`)
+var mHexHashRe = regexp.MustCompile(`^[0-9a-fA-F]{32,128}$`)
+var mScriptTagRe = regexp.MustCompile(`(?is)<script.*?</script>`)
+var mMultiSpaceRe = regexp.MustCompile(`[ \t]{2,}`)
 
 func mParseNum(s string) (float64, bool) {
 	s = strings.TrimSpace(strings.TrimSuffix(s, "%"))
@@ -285,7 +312,7 @@ func mNums(s string) []float64 {
 	var out []float64
 	for _, tok := range mNumRe.FindAllString(s, -1) {
 		tok = strings.TrimRight(tok, ".,")
-		if strings.Contains(tok, ",") && !regexp.MustCompile(`^-?\d{1,3}(\.\d{3})+,\d+$`).MatchString(tok) {
+		if strings.Contains(tok, ",") && !mThousandsCommaRe.MatchString(tok) {
 			for _, part := range strings.Split(tok, ",") {
 				if v, ok := mParseNum(part); ok {
 					out = append(out, v)
@@ -463,7 +490,7 @@ func min3(a, b, c int) int {
 	return c
 }
 func mClock(s string) (int, bool) {
-	m := regexp.MustCompile(`(\d{1,2}):(\d{2})`).FindStringSubmatch(s)
+	m := mClockRe.FindStringSubmatch(s)
 	if m == nil {
 		return 0, false
 	}
@@ -476,7 +503,7 @@ func mClockStr(min int) string {
 	return fmt.Sprintf("%02d:%02d", min/60, min%60)
 }
 func mDate(s string) (time.Time, bool) {
-	m := regexp.MustCompile(`\d{4}-\d{2}-\d{2}`).FindString(s)
+	m := mISODateRe.FindString(s)
 	if m == "" {
 		return time.Time{}, false
 	}
@@ -556,7 +583,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		var arr []sc
 		for i, s := range sents {
 			score := float64(len(mWords(s)))
-			if regexp.MustCompile(`\d`).MatchString(s) {
+			if mDigitRe.MatchString(s) {
 				score += 20
 			}
 			arr = append(arr, sc{i, s, score})
@@ -669,7 +696,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		var out []string
 		for _, s := range mSentences(p) {
 			f := fold(s)
-			if regexp.MustCompile(`\d`).MatchString(s) || strings.Contains(f, "decid") || strings.Contains(f, "aprob") || strings.Contains(f, "no se") || strings.Contains(f, "firma") {
+			if mDigitRe.MatchString(s) || strings.Contains(f, "decid") || strings.Contains(f, "aprob") || strings.Contains(f, "no se") || strings.Contains(f, "firma") {
 				out = append(out, "• "+s)
 			}
 		}
@@ -760,7 +787,7 @@ func runMaster(id int, p string, root string) (string, error) {
 			okAll := true
 			var detail []string
 			for _, atom := range strings.Split(orPart, "&&") {
-				m := regexp.MustCompile(`([A-Za-z_]+)\s*(>=|<=|==|!=|>|<)\s*(-?[\d.,]+)`).FindStringSubmatch(strings.TrimSpace(atom))
+				m := mRuleAtomRe.FindStringSubmatch(strings.TrimSpace(atom))
 				if m == nil {
 					return "", fmt.Errorf("condición no entendida: %s", strings.TrimSpace(atom))
 				}
@@ -849,7 +876,7 @@ func runMaster(id int, p string, root string) (string, error) {
 			if fold(cond) == "default" {
 				return "Clasificación: " + cat + " (regla por defecto)", nil
 			}
-			m := regexp.MustCompile(`([A-Za-z_]+)\s*(>=|<=|>|<|==)\s*(-?[\d.,]+)`).FindStringSubmatch(cond)
+			m := mTreeCondRe.FindStringSubmatch(cond)
 			if m == nil {
 				continue
 			}
@@ -922,7 +949,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		var slots []slot
 		sumMin, sumMax := 0.0, 0.0
 		for _, part := range mParts(p) {
-			m := regexp.MustCompile(`([^:|]+):\s*(-?[\d.,]+)\.\.(-?[\d.,]+)`).FindStringSubmatch(part)
+			m := mConstraintRangeRe.FindStringSubmatch(part)
 			if m == nil {
 				continue
 			}
@@ -1080,7 +1107,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		return "Secciones:\n" + strings.Join(out, "\n"), nil
 	case 25:
-		re := regexp.MustCompile("(?s)```([A-Za-z0-9_+-]*)\\n(.*?)```")
+		re := mCodeFenceRe
 		ms := re.FindAllStringSubmatch(p, -1)
 		if len(ms) == 0 {
 			return "Sin bloques de código cercados (```).", nil
@@ -1258,11 +1285,11 @@ func runMaster(id int, p string, root string) (string, error) {
 			name string
 			re   *regexp.Regexp
 		}{
-			{"clave tipo sk-", regexp.MustCompile(`sk-[A-Za-z0-9_-]{16,}`)},
-			{"token GitHub", regexp.MustCompile(`gh[pousr]_[A-Za-z0-9]{20,}`)},
-			{"AWS access key", regexp.MustCompile(`AKIA[0-9A-Z]{16}`)},
-			{"asignación de secreto", regexp.MustCompile(`(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*["'][^"']{8,}["']`)},
-			{"clave privada PEM", regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)},
+			{"clave tipo sk-", mSecretSkRe},
+			{"token GitHub", mSecretGhRe},
+			{"AWS access key", mSecretAwsRe},
+			{"asignación de secreto", mSecretAssignRe},
+			{"clave privada PEM", mSecretPemRe},
 		}
 		var out []string
 		for i, l := range mLines(p) {
@@ -1332,7 +1359,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		return fmt.Sprintf("Complejidad aproximada: %d líneas, %d ramificaciones, línea más larga %d caracteres, puntaje %d.", len(lines), branches, maxLen, len(lines)/10+branches), nil
 	case 36:
-		re := regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+		re := mMdLinkRe
 		ms := re.FindAllStringSubmatch(p, -1)
 		if len(ms) == 0 {
 			return "Sin enlaces Markdown.", nil
@@ -1401,7 +1428,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		return strings.TrimSpace(b.String()), nil
 	case 38:
-		re := regexp.MustCompile(`(?i)\b(GET|POST|PUT|PATCH|DELETE)\b[^/\n]*?(/[A-Za-z0-9_./:{}-]*)`)
+		re := mEndpointRe
 		ms := re.FindAllStringSubmatch(p, -1)
 		seen := map[string]bool{}
 		var out []string
@@ -1455,7 +1482,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		groups := map[string][]string{}
 		order := []string{"feat", "fix", "docs", "refactor", "test", "chore", "otros"}
 		for _, l := range mLines(p) {
-			m := regexp.MustCompile(`^(\w+)(\([^)]*\))?!?:\s*(.+)$`).FindStringSubmatch(l)
+			m := mConvCommitRe.FindStringSubmatch(l)
 			kind := "otros"
 			msg := l
 			if m != nil {
@@ -1713,7 +1740,7 @@ func runMaster(id int, p string, root string) (string, error) {
 			if len(mWords(s)) > 25 {
 				long = append(long, s)
 			}
-			if regexp.MustCompile(`(?i)\b(es|son|fue|fueron|será|serán)\s+\w+(ado|ada|ados|adas|ido|ida|idos|idas)\b`).MatchString(s) {
+			if mPassiveVoiceRe.MatchString(s) {
 				passive = append(passive, s)
 			}
 		}
@@ -1741,7 +1768,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		return "Índice automático:\n" + strings.Join(out, "\n"), nil
 	case 54:
 		cited := map[string]bool{}
-		for _, m := range regexp.MustCompile(`\[(\d+)\]`).FindAllStringSubmatch(p, -1) {
+		for _, m := range mBracketRefRe.FindAllStringSubmatch(p, -1) {
 			cited[m[1]] = true
 		}
 		refs := map[string]bool{}
@@ -1752,7 +1779,7 @@ func runMaster(id int, p string, root string) (string, error) {
 				continue
 			}
 			if inRefs {
-				if m := regexp.MustCompile(`\[(\d+)\]`).FindStringSubmatch(l); m != nil {
+				if m := mBracketRefRe.FindStringSubmatch(l); m != nil {
 					refs[m[1]] = true
 				}
 			}
@@ -1764,7 +1791,7 @@ func runMaster(id int, p string, root string) (string, error) {
 			}
 		}
 		sort.Strings(missing)
-		authors := regexp.MustCompile(`\b[A-ZÁÉÍÓÚ][a-záéíóú]+ \(\d{4}\)`).FindAllString(p, -1)
+		authors := mAuthorYearRe.FindAllString(p, -1)
 		return fmt.Sprintf("Citas numéricas usadas: %d; sin referencia en la lista: %v. Citas autor-año detectadas: %v.", len(cited), missing, authors), nil
 	case 55:
 		var out []string
@@ -1784,9 +1811,9 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		return "Bibliografía:\n" + strings.Join(out, "\n"), nil
 	case 56:
-		s := regexp.MustCompile(`<[^>]+>`).ReplaceAllString(p, "")
-		s = regexp.MustCompile(`([?&])utm_[^&\s)]+&?`).ReplaceAllString(s, "$1")
-		s = regexp.MustCompile(`\n{3,}`).ReplaceAllString(s, "\n\n")
+		s := mHTMLTagRe.ReplaceAllString(p, "")
+		s = mUTMRe.ReplaceAllString(s, "$1")
+		s = mMultiNLRe.ReplaceAllString(s, "\n\n")
 		return "Markdown limpio:\n" + strings.TrimSpace(s), nil
 	case 57:
 		sides := strings.Split(p, "||")
@@ -1816,7 +1843,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		sents := mSentences(p)
 		var facts, decisions []string
 		for _, s := range sents {
-			if regexp.MustCompile(`\d`).MatchString(s) {
+			if mDigitRe.MatchString(s) {
 				facts = append(facts, s)
 			}
 			if strings.Contains(fold(s), "decid") {
@@ -1881,7 +1908,7 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		var evs []ev
 		for _, part := range mParts(p) {
-			ms := regexp.MustCompile(`(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})`).FindStringSubmatch(part)
+			ms := mTimeRangeRe.FindStringSubmatch(part)
 			if ms == nil {
 				continue
 			}
@@ -2599,7 +2626,7 @@ func runMaster(id int, p string, root string) (string, error) {
 	case 106:
 		var out []string
 		for _, s := range mSentences(p) {
-			m := regexp.MustCompile(`(?i)^(.+?)\s+(es|son)\s+(.+)$`).FindStringSubmatch(s)
+			m := mIsAreRe.FindStringSubmatch(s)
 			if m != nil {
 				out = append(out, fmt.Sprintf("P: ¿Qué %s %s?\nR: %s", m[2], strings.TrimSpace(m[1]), strings.TrimSpace(m[3])))
 			}
@@ -2746,7 +2773,7 @@ func runMaster(id int, p string, root string) (string, error) {
 			f := strings.Split(l, "|")
 			if len(f) >= 2 {
 				h := strings.TrimSpace(f[len(f)-1])
-				ok := regexp.MustCompile(`^[0-9a-fA-F]{32,128}$`).MatchString(h)
+				ok := mHexHashRe.MatchString(h)
 				out = append(out, fmt.Sprintf("%s: hash %s", strings.TrimSpace(f[0]), map[bool]string{true: "con formato válido", false: "FORMATO INVÁLIDO"}[ok]))
 			}
 		}
@@ -2755,8 +2782,8 @@ func runMaster(id int, p string, root string) (string, error) {
 		}
 		return "Auditoría de hashes:\n• " + strings.Join(out, "\n• "), nil
 	case 113:
-		s := regexp.MustCompile(`(?is)<script.*?</script>`).ReplaceAllString(p, "")
-		s = regexp.MustCompile(`<[^>]+>`).ReplaceAllString(s, "")
+		s := mScriptTagRe.ReplaceAllString(p, "")
+		s = mHTMLTagRe.ReplaceAllString(s, "")
 		var b strings.Builder
 		removed := 0
 		for _, r := range s {
@@ -2766,7 +2793,7 @@ func runMaster(id int, p string, root string) (string, error) {
 			}
 			b.WriteRune(r)
 		}
-		clean := regexp.MustCompile(`[ \t]{2,}`).ReplaceAllString(b.String(), " ")
+		clean := mMultiSpaceRe.ReplaceAllString(b.String(), " ")
 		return fmt.Sprintf("Texto sanitizado (%d controles eliminados): %s", removed, strings.TrimSpace(clean)), nil
 	case 114:
 		limit, err := mNeed(kv, "limite")

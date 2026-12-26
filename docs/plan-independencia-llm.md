@@ -6,26 +6,22 @@ Fecha: 2026-12-26
 
 Verificado con `go vet ./internal/tools/...` y `go test -race -count=1 ./internal/tools/...`:
 
-- **Catálogo vivo**: `ToolCounts()` reporta ahora **136 entradas** en `Catalog()` y **120 subherramientas** en `MasterCatalog120()` → **255 nombres invocables** locales a **0 tokens** (antes 133 / 252).
+- **Catálogo vivo**: `ToolCounts()` reporta ahora **141 entradas** en `Catalog()` y **120 subherramientas** en `MasterCatalog120()` → **260 nombres invocables** locales a **0 tokens** (antes 133 / 252 → 136 / 255 → 141 / 260).
 - **Ejecución determinista real**: `TestAll120ToolsExecuteDeterministically` ejecuta las 120 herramientas maestras con su ejemplo real y verifica el despacho vía `TryMasterCatalog120`.
 - **Conteo honesto fijado por test**: `TestReadmeToolCountMatchesCatalog` obliga a que `README.md` y `README.en.md` coincidan exactamente con `ToolCounts()`.
 
-### Debilidades reales encontradas y corregidas en esta iteración
+### Debilidades reales encontradas y corregidas
 
 1. **Sin `recover()` en producción en `internal/tools/`** → Corregido:
    - `safeRunMaster` envuelve `runMaster` en `MasterCatalog120()` (`internal/tools/master_120.go`).
-   - `TryIn()` incluye `defer recover()` (`internal/tools/tools.go`) para que ningún pánico inesperado en una herramienta tumbe el proceso.
+   - `TryIn()` incluye `defer recover()` (`internal/tools/tools.go`) para que ningún pánico inesperado tumbe el proceso.
 2. **Sin ejecución paralela acotada en `internal/tools/`** → Corregido:
-   - Nuevo `internal/tools/parallel_batch.go` con `RunBatch(ctx, jobs, maxWorkers)`:
-     - Pool acotado (`DefaultBatchWorkers()` = `min(GOMAXPROCS, 4)`), pensado para no agotar RAM en dispositivos humildes.
-     - Cancelación limpia vía `context.Context`.
-     - Resultados en el orden original y `recover()` por tarea.
-     - Prohibición de anidamiento recursivo en `lote-paralelo`.
-3. **3 nuevas herramientas locales 0-tokens** (`internal/tools/zero_ai_extra.go`; `legibilidad-texto` ya existía en `Catalog()` y no se duplicó):
-   - `lote-paralelo`: ejecuta múltiples herramientas locales independientes (`||`) en paralelo.
-   - `perfil-datos`: perfila CSV o arreglos JSON (tipos, vacíos/nulos, mín/máx/media).
-   - `probar-regex`: compila y prueba Go RE2 (tiempo lineal, inmune a ReDoS) con grupos de captura.
-4. **32 llamadas inline a `regexp.MustCompile` en `internal/tools/master_120.go`** → Documentado para la siguiente fase de optimización (precompilar a nivel de paquete).
+   - `internal/tools/parallel_batch.go` con `RunBatch(ctx, jobs, maxWorkers)` (`<= 4` workers por defecto, cancelación con `context.Context`, orden preservado y `recover()` por tarea).
+3. **27 patrones regex inline en `internal/tools/master_120.go`** → Corregido (Fase 2):
+   - Precompilados una sola vez a nivel de paquete para reducir CPU y asignaciones.
+4. **8 nuevas herramientas locales 0-tokens en total**:
+   - `internal/tools/zero_ai_extra.go`: `lote-paralelo`, `perfil-datos`, `probar-regex`.
+   - `internal/tools/local_power_suite.go`: `indicadores-paper`, `backtest-paper`, `grafico-svg`, `analitica-negocio`, `rag-local-bm25`.
 
 ## 2. Por qué NO metemos goroutines ilimitadas
 
@@ -35,13 +31,25 @@ Chase corre también en Termux, mini PCs y equipos con poca RAM. Lanzar goroutin
 - **Siempre** con pool acotado (`<= 4` workers por defecto), `context.Context` con timeout y `recover()`.
 - **Nunca** lanzar una goroutine para una suma, un regex corto o un cálculo en memoria de microsegundos.
 
-## 3. Plan por fases para seguir reduciendo dependencia del LLM
+## 3. Plan por fases y matriz Go puro vs Python
 
 | Fase | Objetivo | Estado |
 |---|---|---|
 | **Fase 1** | Blindaje con `recover()`, ejecutor paralelo acotado (`RunBatch`) y 3 herramientas 0-tokens (`lote-paralelo`, `perfil-datos`, `probar-regex`) | **Hecho** |
-| **Fase 2** | Precompilar las 32 regex inline de `master_120.go` a variables de paquete para bajar latencia y asignaciones | Pendiente |
-| **Fase 3** | Enrutamiento híbrido por intención natural (sin obligar a recordar nombres de comandos) hacia más herramientas locales seguras | En curso (`internal/agent/natural_intent.go`) |
-| **Fase 4** | Herramientas locales adicionales de alto impacto (parser de tablas HTML pegadas, comparador de JSON/CSV fila a fila, validador de YAML/TOML subset, analizador de dependencias `go.mod` local) | Pendiente |
-| **Fase 5** | Benchmarks comparativos (`go test -bench`) de `RunBatch` y precompilación regex en equipos de 2–4 cores | Pendiente |
-| **Fase 6** | Exponer `lote-paralelo` y `perfil-datos` en flujos conversacionales automáticos y con límite estricto de tokens en `toolCatalogHint()` | Pendiente |
+| **Fase 2** | Precompilar los 27 patrones regex inline de `master_120.go` a variables de paquete | **Hecho** |
+| **Fase 2b** | Suite local 0-tokens: `indicadores-paper`, `backtest-paper`, `grafico-svg`, `analitica-negocio`, `rag-local-bm25` | **Hecho** |
+| **Fase 3** | Enrutamiento híbrido por intención natural hacia más herramientas locales seguras | En curso (`internal/agent/natural_intent.go`) |
+| **Fase 4** | Ampliar manipulación documental (PDF/DOCX/XLSX) apoyándose en paquetes existentes (`internal/pdfread`, `internal/xlsxwrite`, `internal/office`, `internal/docdata`, `internal/documentos`) | Pendiente |
+| **Fase 5** | Benchmarks comparativos (`go test -bench`) en equipos de 2–4 cores | Pendiente |
+
+### Matriz honesta: qué va en Go puro (sin Python) vs qué sí requiere Python/motor externo
+
+| Capacidad | En Go puro dentro de Chase | ¿Requiere Python? |
+|---|---|---|
+| Estadística, series de tiempo, BI, KPIs, unit economics, embudos | Sí (`ciencia-datos`, `perfil-datos`, `analitica-negocio`) | No |
+| Indicadores técnicos y backtesting *paper* (acciones/cripto) | Sí (`indicadores-paper`, `backtest-paper`, `chase-trading-analitico-paper`) | No (solo análisis educativo, sin órdenes reales) |
+| Gráficos SVG/PNG/ASCII | Sí (`grafico-svg`, `graficos`, histograma ASCII, caja Tukey, mapa IDW) | No |
+| RAG local (chunking + BM25 + citas + índice híbrido) | Sí (`rag-local-bm25`, `semsearch`, turbovec-companion) | No |
+| Documentos locales (leer PDF, escribir XLSX, Office/DOCX básico) | Sí (`pdfread`, `xlsxwrite`, `office`, `docdata`, `documentos`) | Solo OCR pesado, PDFs escaneados o renderizado fiel de Word/LibreOffice |
+| Regex segura, hashes, JSON/CSV, batch paralelo acotado | Sí (`probar-regex`, `lote-paralelo`, `master_120.go`) | No |
+| Deep learning / entrenamiento GPU / difusión de imagen/video local | No viable en stdlib Go puro | Sí (o API remota estándar) |
