@@ -62,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 ### 🤖 Android — APK direto
 
-**Android: [⬇️ Baixar Chase.apk](https://github.com/iglm/chase/releases/download/v0.68/Chase.apk)** — APK assinado com a chave estável do Chase; abra-o no telefone e permita instalar a partir do navegador se o Android pedir.
+**Android: [⬇️ Baixar Chase.apk](https://github.com/iglm/chase/releases/download/v0.69/Chase.apk)** — APK assinado com a chave estável do Chase; abra-o no telefone e permita instalar a partir do navegador se o Android pedir.
 · Todas as plataformas e versões:
 [Releases](https://github.com/iglm/chase/releases)
 
@@ -70,19 +70,19 @@ curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/install.sh 
 
 | Seu equipamento | Baixar | O que você faz |
 |---|---|---|
-| 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/download/v0.68/chase-windows-amd64.zip)** | Descompacte e execute `chase.exe setup`; depois `chase.exe` |
-| 🤖 Android (telefone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/download/v0.68/Chase.apk)** | Baixe, abra o arquivo e instale por cima do anterior: seus dados e sua configuração são mantidos |
-| 💾 USB portátil | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/download/v0.68/chase-usb-portable.zip)** | Descompacte no USB, abra o lançador Telegram/Desktop; guia: [docs/usb-portable.md](docs/usb-portable.md) |
-| 🐶 USB mini sistema operacional | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chaseusb.apkovl.tar.gz)** | Inicie um PC x86_64 a partir do USB com Alpine mínimo e Chase no console; guia: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
-| 🐧 Linux PC/servidor | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-amd64.deb)** | Descompacte (ou `sudo apt install ./chase-linux-amd64.deb`) e `chase setup` |
-| 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-macos-arm64.tar.gz)** | Descompacte e `./chase setup` |
-| 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-macos-amd64.tar.gz)** | Descompacte e `./chase setup` |
-| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-termux-android-arm64.tar.gz)** | Ou um comando curto no Termux: `curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh \| sh`, seu primeiro sucesso é a auditoria somente leitura `chase plataforma` (alias `chase termux`, desde 0.01) e depois `chase setup`; guia: [docs/termux-experto.md](docs/termux-experto.md) · [todas as plataformas](docs/plataformas-experto.md) |
+| 🪟 Windows 10/11 | **[⬇️ chase-windows-amd64.zip](https://github.com/iglm/chase/releases/download/v0.69/chase-windows-amd64.zip)** | Descompacte e execute `chase.exe setup`; depois `chase.exe` |
+| 🤖 Android (telefone) | **[⬇️ Chase.apk](https://github.com/iglm/chase/releases/download/v0.69/Chase.apk)** | Baixe, abra o arquivo e instale por cima do anterior: seus dados e sua configuração são mantidos |
+| 💾 USB portátil | **[⬇️ chase-usb-portable.zip](https://github.com/iglm/chase/releases/download/v0.69/chase-usb-portable.zip)** | Descompacte no USB, abra o lançador Telegram/Desktop; guia: [docs/usb-portable.md](docs/usb-portable.md) |
+| 🐶 USB mini sistema operacional | **[⬇️ chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chaseusb.apkovl.tar.gz)** | Inicie um PC x86_64 a partir do USB com Alpine mínimo e Chase no console; guia: [docs/usb-mini-sistema-operativo.md](docs/usb-mini-sistema-operativo.md) |
+| 🐧 Linux PC/servidor | **[⬇️ chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-amd64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-amd64.deb)** | Descompacte (ou `sudo apt install ./chase-linux-amd64.deb`) e `chase setup` |
+| 🍎 macOS Apple Silicon | **[⬇️ chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-macos-arm64.tar.gz)** | Descompacte e `./chase setup` |
+| 🍎 macOS Intel | **[⬇️ chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-macos-amd64.tar.gz)** | Descompacte e `./chase setup` |
+| 📱 Termux (Android) | **[⬇️ chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-termux-android-arm64.tar.gz)** | Ou um comando curto no Termux: `curl -fsSL https://raw.githubusercontent.com/iglm/chase/main/scripts/termux.sh \| sh`, seu primeiro sucesso é a auditoria somente leitura `chase plataforma` (alias `chase termux`, desde 0.01) e depois `chase setup`; guia: [docs/termux-experto.md](docs/termux-experto.md) · [todas as plataformas](docs/plataformas-experto.md) |
 | 📱 iPhone (PWA) | Sem loja: Safari → Compartilhar → Adicionar à Tela de Início | Guia: [docs/pwa-iphone.md](docs/pwa-iphone.md) |
-| 🐧 Linux ARM64 / Raspberry Pi 64-bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-arm64.deb)** | Descompacte ou instale o `.deb` e `chase setup` |
-| 🐧 Linux ARMv7 / ARMv6 / 386 | **[ARMv7](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-armv7.tar.gz)** · **[ARMv6](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-armv6.tar.gz)** · **[386](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-386.tar.gz)** | Equipamentos antigos e placas pequenas |
-| 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-s390x.tar.gz)** | Servidores e arquiteturas especiais |
-| 🔐 Verificar download | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/download/v0.68/SHA256SUMS.txt)** | Compare o SHA-256 do seu arquivo |
+| 🐧 Linux ARM64 / Raspberry Pi 64-bit | **[⬇️ chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-arm64.tar.gz)** · **[.deb](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-arm64.deb)** | Descompacte ou instale o `.deb` e `chase setup` |
+| 🐧 Linux ARMv7 / ARMv6 / 386 | **[ARMv7](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-armv7.tar.gz)** · **[ARMv6](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-armv6.tar.gz)** · **[386](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-386.tar.gz)** | Equipamentos antigos e placas pequenas |
+| 🖥️ Linux RISC-V / ppc64le / s390x | **[RISC-V](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-riscv64.tar.gz)** · **[ppc64le](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-ppc64le.tar.gz)** · **[s390x](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-s390x.tar.gz)** | Servidores e arquiteturas especiais |
+| 🔐 Verificar download | **[SHA256SUMS.txt](https://github.com/iglm/chase/releases/download/v0.69/SHA256SUMS.txt)** | Compare o SHA-256 do seu arquivo |
 | 🗂️ Todas as versões | **[Releases](https://github.com/iglm/chase/releases)** | Histórico completo de instaladores |
 
 > Já tem o Chase instalado: não baixe nada, escreva **`/update`**
@@ -104,59 +104,59 @@ Detalhe por plataforma: [docs/instalacion.md](docs/instalacion.md) · No Linux o
 
 </div>
 
-## 📊 Chase v0.68 e ChaseOS v0.67-debian: versões, plataformas e instaladores reais
+## 📊 Chase v0.69 e ChaseOS v0.67-debian: versões, plataformas e instaladores reais
 
-Data verified against the real releases on 2026-12-23: [Chase v0.68](https://github.com/iglm/chase/releases/tag/v0.68) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.67 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
+Data verified against the real releases on 2026-12-23: [Chase v0.69](https://github.com/iglm/chase/releases/tag/v0.69) (2026-12-23, 21 files) is the standalone agent; [ChaseOS v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) (2026-12-22, 5 files) is the bootable operating system and ships Chase v0.67 preloaded. They are different versions and are not mixed. Every link is direct and versioned, with each file's real size in bytes.
 
 ### Current versions compared
 
 | Piece | Version and date | What it is | Where |
 |---|---|---|---|
-| **Chase** | v0.68 · 2026-12-25 | The lightweight personal agent (single Go binary) for your everyday system | [iglm/chase](https://github.com/iglm/chase) · [release v0.68](https://github.com/iglm/chase/releases/tag/v0.68) |
+| **Chase** | v0.69 · 2026-12-26 | The lightweight personal agent (single Go binary) for your everyday system | [iglm/chase](https://github.com/iglm/chase) · [release v0.69](https://github.com/iglm/chase/releases/tag/v0.69) |
 | **ChaseOS** | v0.67-debian · 2026-12-25 | Bootable Debian operating system with Chase v0.67 preloaded | [iglm/chase-os](https://github.com/iglm/chase-os) · [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) |
 | **Vitrina / Showcase** | 2026-12-23 | chase.lucasmateo.cloud | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) · [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
-### Every Chase v0.68 installer (21 files, real sizes)
+### Every Chase v0.69 installer (21 files, real sizes)
 
 | Plataforma | Arquivo (download direto) | Tamanho real |
 |---|---|---|
-| Windows 10/11 amd64 | [chase-windows-amd64.zip](https://github.com/iglm/chase/releases/download/v0.68/chase-windows-amd64.zip) | 10 178 486 B |
-| Android APK | [Chase.apk](https://github.com/iglm/chase/releases/download/v0.68/Chase.apk) | 13 780 656 B |
-| Android APK SHA-256 | [Chase.apk.sha256](https://github.com/iglm/chase/releases/download/v0.68/Chase.apk.sha256) | 76 B |
-| Termux arm64 | [chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-termux-android-arm64.tar.gz) | 9 439 946 B |
-| macOS arm64 | [chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-macos-arm64.tar.gz) | 9 339 937 B |
-| macOS amd64 | [chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-macos-amd64.tar.gz) | 10 076 881 B |
-| Linux amd64 .deb | [chase-linux-amd64.deb](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-amd64.deb) | 8 039 010 B |
-| Linux amd64 .tar.gz | [chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-amd64.tar.gz) | 9 950 335 B |
-| Linux arm64 .deb | [chase-linux-arm64.deb](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-arm64.deb) | 7 202 848 B |
-| Linux arm64 .tar.gz | [chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-arm64.tar.gz) | 9 030 636 B |
-| Linux armv7 .deb | [chase-linux-armv7.deb](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-armv7.deb) | 7 092 424 B |
-| Linux armv7 .tar.gz | [chase-linux-armv7.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-armv7.tar.gz) | 9 110 211 B |
-| Linux armv6 .tar.gz | [chase-linux-armv6.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-armv6.tar.gz) | 9 129 343 B |
-| Linux 386 .deb | [chase-linux-386.deb](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-386.deb) | 7 244 838 B |
-| Linux 386 .tar.gz | [chase-linux-386.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-386.tar.gz) | 9 117 611 B |
-| Linux ppc64le | [chase-linux-ppc64le.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-ppc64le.tar.gz) | 8 648 911 B |
-| Linux riscv64 | [chase-linux-riscv64.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-riscv64.tar.gz) | 8 988 099 B |
-| Linux s390x | [chase-linux-s390x.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chase-linux-s390x.tar.gz) | 9 294 270 B |
-| USB portable | [chase-usb-portable.zip](https://github.com/iglm/chase/releases/download/v0.68/chase-usb-portable.zip) | 48 105 638 B |
-| USB overlay Alpine | [chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/download/v0.68/chaseusb.apkovl.tar.gz) | 9 971 586 B |
-| SHA256SUMS | [SHA256SUMS.txt](https://github.com/iglm/chase/releases/download/v0.68/SHA256SUMS.txt) | 1 706 B |
+| Windows 10/11 amd64 | [chase-windows-amd64.zip](https://github.com/iglm/chase/releases/download/v0.69/chase-windows-amd64.zip) | 10 698 376 B |
+| Android APK | [Chase.apk](https://github.com/iglm/chase/releases/download/v0.69/Chase.apk) | 14 255 792 B |
+| Android APK SHA-256 | [Chase.apk.sha256](https://github.com/iglm/chase/releases/download/v0.69/Chase.apk.sha256) | 76 B |
+| Termux arm64 | [chase-termux-android-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-termux-android-arm64.tar.gz) | 9 917 890 B |
+| macOS arm64 | [chase-macos-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-macos-arm64.tar.gz) | 9 834 675 B |
+| macOS amd64 | [chase-macos-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-macos-amd64.tar.gz) | 10 614 653 B |
+| Linux amd64 .deb | [chase-linux-amd64.deb](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-amd64.deb) | 8 448 524 B |
+| Linux amd64 .tar.gz | [chase-linux-amd64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-amd64.tar.gz) | 10 457 315 B |
+| Linux arm64 .deb | [chase-linux-arm64.deb](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-arm64.deb) | 7 558 658 B |
+| Linux arm64 .tar.gz | [chase-linux-arm64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-arm64.tar.gz) | 9 489 307 B |
+| Linux armv7 .deb | [chase-linux-armv7.deb](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-armv7.deb) | 7 464 216 B |
+| Linux armv7 .tar.gz | [chase-linux-armv7.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-armv7.tar.gz) | 9 599 742 B |
+| Linux armv6 .tar.gz | [chase-linux-armv6.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-armv6.tar.gz) | 9 615 947 B |
+| Linux 386 .deb | [chase-linux-386.deb](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-386.deb) | 7 623 936 B |
+| Linux 386 .tar.gz | [chase-linux-386.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-386.tar.gz) | 9 606 806 B |
+| Linux ppc64le | [chase-linux-ppc64le.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-ppc64le.tar.gz) | 9 109 587 B |
+| Linux riscv64 | [chase-linux-riscv64.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-riscv64.tar.gz) | 9 467 393 B |
+| Linux s390x | [chase-linux-s390x.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chase-linux-s390x.tar.gz) | 9 791 377 B |
+| USB portable | [chase-usb-portable.zip](https://github.com/iglm/chase/releases/download/v0.69/chase-usb-portable.zip) | 50 618 949 B |
+| USB overlay Alpine | [chaseusb.apkovl.tar.gz](https://github.com/iglm/chase/releases/download/v0.69/chaseusb.apkovl.tar.gz) | 10 478 985 B |
+| SHA256SUMS | [SHA256SUMS.txt](https://github.com/iglm/chase/releases/download/v0.69/SHA256SUMS.txt) | 1 706 B |
 
 ### O que você quer? Onde está? Como se usa?
 
 | What you want | Where | How |
 |---|---|---|
-| Chase v0.68 (Windows/Linux/macOS/Android/Termux) | [release v0.68](https://github.com/iglm/chase/releases/tag/v0.68) | `chase setup` → `chase` |
+| Chase v0.69 (Windows/Linux/macOS/Android/Termux) | [release v0.69](https://github.com/iglm/chase/releases/tag/v0.69) | `chase setup` → `chase` |
 | ISO ChaseOS v0.67-debian | [release v0.67-debian](https://github.com/iglm/chase-os/releases/tag/v0.67-debian) | USB → live → `chase-semaforo` 🟢🟡🔴 → `chase-install` |
-| `chaseusb.apkovl.tar.gz` | [Chase v0.68](https://github.com/iglm/chase/releases/download/v0.68/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
-| `chase-usb-portable.zip` | [Chase v0.68](https://github.com/iglm/chase/releases/download/v0.68/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
+| `chaseusb.apkovl.tar.gz` | [Chase v0.69](https://github.com/iglm/chase/releases/download/v0.69/chaseusb.apkovl.tar.gz) | Alpine diskless + overlay + `CHASEDATA` · [guía USB](https://github.com/iglm/chase-os/blob/main/docs/guia-usb.md) |
+| `chase-usb-portable.zip` | [Chase v0.69](https://github.com/iglm/chase/releases/download/v0.69/chase-usb-portable.zip) | Windows/Linux/macOS · [guía](https://github.com/iglm/chase/blob/main/docs/usb-portable.md) |
 | Vitrina / Showcase | [chase.lucasmateo.cloud](https://chase.lucasmateo.cloud/) | [site/](https://github.com/iglm/chase-os/tree/main/site) |
 
 ### Chase architecture and flow
 
 ```mermaid
 flowchart TD
-    U["Usuario / User"] --> C["Chase v0.68 · binario Go único"]
+    U["Usuario / User"] --> C["Chase v0.69 · binario Go único"]
     C --> H{"¿Manos locales? / Local tools?"}
     H -->|"sí / yes · 0 tokens"| T["Herramientas locales exactas"]
     H -->|"no"| M["Modelo elegido / Chosen model"]
