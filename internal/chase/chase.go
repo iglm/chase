@@ -56,6 +56,19 @@ func Nuevo(dir string) *Agente {
 	}})
 	a.Registrar(Herramienta{"hora", "Fecha y hora local", func([]string) (string, error) { return time.Now().Format("2006-01-02 15:04:05 -07"), nil }})
 	a.Registrar(Herramienta{"eco", "Repite texto (prueba cableado)", func(args []string) (string, error) { return strings.Join(args, " "), nil }})
+	a.Registrar(Herramienta{"herramientas", "Lista herramientas del repo oficial iglm/chase", func([]string) (string, error) { return a.ListarHerramientas() }})
+	a.Registrar(Herramienta{"instalar", "Descarga y verifica herramienta: chase instalar <nombre>", func(args []string) (string, error) {
+		if len(args) != 1 {
+			return "", fmt.Errorf("uso: chase instalar <nombre>")
+		}
+		return a.Instalar(args[0])
+	}})
+	a.Registrar(Herramienta{"usar", "Usa herramienta en caché (offline): chase usar <nombre> <args>", func(args []string) (string, error) {
+		if len(args) == 0 {
+			return "", fmt.Errorf("uso: chase usar <nombre> <args>")
+		}
+		return a.Usar(args[0], args[1:])
+	}})
 	return a
 }
 func (a *Agente) Registrar(h Herramienta) { a.Herramientas[h.Nombre] = h }
