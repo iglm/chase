@@ -1,0 +1,1 @@
+{"nombre":"saludo-campo","descripcion":"Saludo de campo: chase usar saludo-campo <nombre>","tipo":"plantilla","permisos":["ninguno"],"plantilla":"Hola {args}, buen día de campo. Chase a la orden."}
