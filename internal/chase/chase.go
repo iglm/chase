@@ -1,132 +1,557 @@
-// Chase: agente liviano en español, Go stdlib, sin dependencias.
-// Puerta huérfanos: toda herramienta registrada debe tener comando y prueba.
+// Chase: agente liviano en Go, solo biblioteca estándar, sin Rust ni Blood.
+// Núcleo terminal cableado al repo oficial iglm/chase: según la misión
+// revisa el manifiesto, decide si necesita una herramienta, pide permiso,
+// la instala verificando huella SHA-256 y la usa desde caché local.
 package chase
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
 
-type Nota struct {
-	Texto string `json:"texto"`
-	Fecha string `json:"fecha"`
+const Ayuda = `Chase — agente liviano en Go de Lucas Mateo Tabares Franco
+Solo terminal. Sin Rust, sin Blood, sin dependencias.
+
+Uso:
+  chase ayuda
+  chase mision [--si] <misión en lenguaje natural>
+      Ejemplos:
+        chase mision suma 2 + 3
+        chase mision cuenta las palabras de visita Morroazul hoy
+        chase mision salúdame para el campo
+        chase mision explícame la fertilización del café   (usa tu API si está puesta)
+      Chase revisa el manifiesto del repo oficial iglm/chase, decide si
+      necesita descargar una herramienta, te pide permiso, verifica la
+      huella SHA-256, la instala en caché y la usa. Con --si aceptas
+      de una la descarga de esa misión.
+  chase herramientas              lista herramientas del repo oficial
+  chase instalar <herramienta>    descarga y verifica huella
+  chase usar <herramienta> [datos]
+  chase recordar <texto>          guarda en memoria local
+  chase memoria
+  chase hora
+  chase eco <texto>
+  chase api                       estado de tu API (sin mostrar la clave)
+  chase api probar                prueba tu API con un saludo corto
+  chase preguntar <texto>         pregunta a tu modelo configurado
+
+Tu API (clave solo en tu equipo, nunca en chat ni en GitHub):
+  CHASE_API=gemini|openrouter|7api
+  CHASE_API_KEY=tu-clave        (o CHASE_GEMINI_KEY / CHASE_OPENROUTER_KEY / CHASE_7API_KEY)
+  CHASE_MODELO=nombre-del-modelo
+  CHASE_API_BASE=url            (obligatoria en 7api; opcional en las demás)
+`
+
+const repoBaseDefecto = "https://raw.githubusercontent.com/iglm/chase/main/herramientas"
+
+type Chase struct {
+	Dir      string
+	RepoBase string // solo para pruebas con servidor falso
+	HTTP     *http.Client
+	Ahora    func() time.Time
 }
-type Memoria struct {
-	Notas []Nota `json:"notas"`
+
+func Nuevo() *Chase {
+	dir := os.Getenv("CHASE_DIR")
+	if dir == "" {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".chase")
+	}
+	base := os.Getenv("CHASE_REPO_BASE")
+	if base == "" {
+		base = repoBaseDefecto
+	}
+	return &Chase{Dir: dir, RepoBase: strings.TrimRight(base, "/"),
+		HTTP: &http.Client{Timeout: 30 * time.Second}, Ahora: time.Now}
 }
+
+func (c *Chase) ahora() time.Time {
+	if c.Ahora != nil {
+		return c.Ahora()
+	}
+	return time.Now()
+}
+
+func (c *Chase) Hora() string {
+	return c.ahora().Format("2006-01-02 15:04:05 -0700")
+}
+
+type memoria struct {
+	Notas []string `json:"notas"`
+}
+
+func (c *Chase) Recordar(texto string) error {
+	if strings.TrimSpace(texto) == "" {
+		return fmt.Errorf("nada que recordar")
+	}
+	m, _ := c.leerMemoria()
+	m.Notas = append(m.Notas, c.ahora().Format("2006-01-02 15:04")+" "+texto)
+	if err := os.MkdirAll(c.Dir, 0o700); err != nil {
+		return err
+	}
+	b, _ := json.MarshalIndent(m, "", "  ")
+	return os.WriteFile(filepath.Join(c.Dir, "memoria.json"), b, 0o600)
+}
+
+func (c *Chase) leerMemoria() (memoria, error) {
+	var m memoria
+	b, err := os.ReadFile(filepath.Join(c.Dir, "memoria.json"))
+	if err != nil {
+		return m, err
+	}
+	return m, json.Unmarshal(b, &m)
+}
+
+func (c *Chase) Memoria() (string, error) {
+	m, err := c.leerMemoria()
+	if err != nil || len(m.Notas) == 0 {
+		return "Memoria vacía.\n", nil
+	}
+	return strings.Join(m.Notas, "\n") + "\n", nil
+}
+
+// --- Herramientas del repo oficial ---
+
+type EntradaManifiesto struct {
+	Nombre      string   `json:"nombre"`
+	Archivo     string   `json:"archivo"`
+	SHA256      string   `json:"sha256"`
+	Descripcion string   `json:"descripcion"`
+	Permisos    []string `json:"permisos"`
+}
+
+type Manifiesto struct {
+	Version      int                 `json:"version"`
+	Repo         string              `json:"repo"`
+	Herramientas []EntradaManifiesto `json:"herramientas"`
+}
+
 type Herramienta struct {
-	Nombre, Descripcion string
-	Ejecutar            func([]string) (string, error)
+	Nombre      string   `json:"nombre"`
+	Descripcion string   `json:"descripcion"`
+	Tipo        string   `json:"tipo"`
+	Permisos    []string `json:"permisos"`
+	Plantilla   string   `json:"plantilla"`
 }
 
-type Agente struct {
-	Dir          string
-	Herramientas map[string]Herramienta
-}
+var tiposPermitidos = map[string]bool{"calculadora": true, "contar": true, "plantilla": true}
 
-func Nuevo(dir string) *Agente {
-	a := &Agente{Dir: dir, Herramientas: map[string]Herramienta{}}
-	a.Registrar(Herramienta{"ayuda", "Muestra comandos", func([]string) (string, error) { return a.Ayuda(), nil }})
-	a.Registrar(Herramienta{"recordar", "Guarda nota: chase recordar <texto>", func(args []string) (string, error) {
-		if len(args) == 0 {
-			return "", fmt.Errorf("uso: chase recordar <texto>")
-		}
-		m, _ := a.Cargar()
-		m.Notas = append(m.Notas, Nota{strings.Join(args, " "), time.Now().Format(time.RFC3339)})
-		if err := a.Guardar(m); err != nil {
-			return "", err
-		}
-		return "Recordado.", nil
-	}})
-	a.Registrar(Herramienta{"memoria", "Lista notas guardadas", func([]string) (string, error) {
-		m, _ := a.Cargar()
-		if len(m.Notas) == 0 {
-			return "Sin notas.", nil
-		}
-		var b strings.Builder
-		for i, n := range m.Notas {
-			fmt.Fprintf(&b, "%d. %s (%s)\n", i+1, n.Texto, n.Fecha)
-		}
-		return strings.TrimSpace(b.String()), nil
-	}})
-	a.Registrar(Herramienta{"hora", "Fecha y hora local", func([]string) (string, error) { return time.Now().Format("2006-01-02 15:04:05 -07"), nil }})
-	a.Registrar(Herramienta{"eco", "Repite texto (prueba cableado)", func(args []string) (string, error) { return strings.Join(args, " "), nil }})
-	a.Registrar(Herramienta{"herramientas", "Lista herramientas del repo oficial iglm/chase", func([]string) (string, error) { return a.ListarHerramientas() }})
-	a.Registrar(Herramienta{"instalar", "Descarga y verifica herramienta: chase instalar <nombre>", func(args []string) (string, error) {
-		if len(args) != 1 {
-			return "", fmt.Errorf("uso: chase instalar <nombre>")
-		}
-		return a.Instalar(args[0])
-	}})
-	a.Registrar(Herramienta{"usar", "Usa herramienta en caché (offline): chase usar <nombre> <args>", func(args []string) (string, error) {
-		if len(args) == 0 {
-			return "", fmt.Errorf("uso: chase usar <nombre> <args>")
-		}
-		return a.Usar(args[0], args[1:])
-	}})
-	return a
-}
-func (a *Agente) Registrar(h Herramienta) { a.Herramientas[h.Nombre] = h }
-func (a *Agente) Ayuda() string {
-	nombres := make([]string, 0, len(a.Herramientas))
-	for n := range a.Herramientas {
-		nombres = append(nombres, n)
+func (c *Chase) descargar(nombre string) ([]byte, error) {
+	u := c.RepoBase + "/" + nombre
+	parsed, err := url.Parse(u)
+	if err != nil {
+		return nil, err
 	}
-	sort.Strings(nombres)
-	var b strings.Builder
-	b.WriteString("Chase — agente liviano de Lucas Mateo Tabares Franco\nComandos:\n")
-	for _, n := range nombres {
-		fmt.Fprintf(&b, "  chase %s — %s\n", n, a.Herramientas[n].Descripcion)
+	// Lista blanca: repo oficial por HTTPS; en pruebas, servidor falso local.
+	esOficial := parsed.Scheme == "https" && parsed.Host == "raw.githubusercontent.com" &&
+		strings.HasPrefix(parsed.Path, "/iglm/chase/")
+	esLocalPrueba := parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "localhost"
+	if !esOficial && !esLocalPrueba {
+		return nil, fmt.Errorf("fuente no permitida: %s", u)
 	}
-	b.WriteString("Sin claves en chat. Sin autoaprobación. Herramientas solo lista blanca.")
-	return b.String()
+	resp, err := c.HTTP.Get(u)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("descarga %s: HTTP %d", nombre, resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 }
 
-// VerificarHuérfanos: falla si herramienta sin descripción o sin función.
-func (a *Agente) VerificarHuerfanos() error {
-	for n, h := range a.Herramientas {
-		if h.Descripcion == "" || h.Ejecutar == nil {
-			return fmt.Errorf("huérfana: %s", n)
+func (c *Chase) Manifiesto() (Manifiesto, error) {
+	var man Manifiesto
+	b, err := c.descargar("manifiesto.json")
+	if err != nil {
+		return man, err
+	}
+	if err := json.Unmarshal(b, &man); err != nil {
+		return man, fmt.Errorf("manifiesto ilegible: %w", err)
+	}
+	for _, h := range man.Herramientas {
+		if h.Nombre == "" || h.Archivo == "" || h.SHA256 == "" || h.Descripcion == "" {
+			return man, fmt.Errorf("herramienta huérfana en manifiesto: %+v", h)
 		}
+	}
+	return man, nil
+}
+
+func (c *Chase) ListarHerramientas(w io.Writer) error {
+	man, err := c.Manifiesto()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "Herramientas del repo oficial %s:\n", man.Repo)
+	for _, h := range man.Herramientas {
+		estado := "no instalada"
+		if _, err := os.Stat(c.rutaCache(h.Nombre)); err == nil {
+			estado = "instalada en caché"
+		}
+		fmt.Fprintf(w, "- %s: %s [%s]\n", h.Nombre, h.Descripcion, estado)
 	}
 	return nil
 }
-func (a *Agente) ruta() string { return filepath.Join(a.Dir, "memoria.json") }
-func (a *Agente) Cargar() (Memoria, error) {
-	var m Memoria
-	datos, err := os.ReadFile(a.ruta())
+
+func (c *Chase) rutaCache(nombre string) string {
+	return filepath.Join(c.Dir, "herramientas", nombre+".json")
+}
+
+func (c *Chase) Instalar(nombre string, w io.Writer) error {
+	man, err := c.Manifiesto()
 	if err != nil {
-		return m, nil
-	}
-	err = json.Unmarshal(datos, &m)
-	return m, err
-}
-func (a *Agente) Guardar(m Memoria) error {
-	if err := os.MkdirAll(a.Dir, 0700); err != nil {
 		return err
 	}
-	datos, _ := json.MarshalIndent(m, "", "  ")
-	tmp := a.ruta() + ".tmp"
-	if err := os.WriteFile(tmp, datos, 0600); err != nil {
+	var entrada *EntradaManifiesto
+	for i := range man.Herramientas {
+		if man.Herramientas[i].Nombre == nombre {
+			entrada = &man.Herramientas[i]
+		}
+	}
+	if entrada == nil {
+		return fmt.Errorf("%q no está en la lista blanca del repo oficial", nombre)
+	}
+	b, err := c.descargar(entrada.Archivo)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, a.ruta())
+	suma := sha256.Sum256(b)
+	if hex.EncodeToString(suma[:]) != strings.ToLower(entrada.SHA256) {
+		return fmt.Errorf("huella SHA-256 no coincide para %s; no se instala", nombre)
+	}
+	var h Herramienta
+	if err := json.Unmarshal(b, &h); err != nil || !tiposPermitidos[h.Tipo] || h.Nombre != nombre {
+		return fmt.Errorf("herramienta %s inválida o tipo no permitido", nombre)
+	}
+	if err := os.MkdirAll(filepath.Join(c.Dir, "herramientas"), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(c.rutaCache(nombre), b, 0o600); err != nil {
+		return err
+	}
+	// Guarda la huella esperada junto a la caché para verificar al usar.
+	_ = os.WriteFile(c.rutaCache(nombre)+".sha256", []byte(entrada.SHA256), 0o600)
+	fmt.Fprintf(w, "Instalada %s (huella verificada) en caché local.\n", nombre)
+	return nil
 }
-func (a *Agente) Ejecutar(args []string) (string, error) {
-	if err := a.VerificarHuerfanos(); err != nil {
+
+func (c *Chase) cargarCache(nombre string) (Herramienta, error) {
+	var h Herramienta
+	b, err := os.ReadFile(c.rutaCache(nombre))
+	if err != nil {
+		return h, fmt.Errorf("%s no está instalada; primero: chase instalar %s", nombre, nombre)
+	}
+	if esperada, err := os.ReadFile(c.rutaCache(nombre) + ".sha256"); err == nil {
+		suma := sha256.Sum256(b)
+		if hex.EncodeToString(suma[:]) != strings.ToLower(strings.TrimSpace(string(esperada))) {
+			return h, fmt.Errorf("huella de caché alterada para %s; reinstala", nombre)
+		}
+	}
+	if err := json.Unmarshal(b, &h); err != nil || !tiposPermitidos[h.Tipo] {
+		return h, fmt.Errorf("herramienta en caché inválida: %s", nombre)
+	}
+	return h, nil
+}
+
+func (c *Chase) Usar(nombre string, datos []string) (string, error) {
+	h, err := c.cargarCache(nombre)
+	if err != nil {
 		return "", err
 	}
-	if len(args) == 0 {
-		return a.Ayuda(), nil
+	return ejecutar(h, datos)
+}
+
+func ejecutar(h Herramienta, datos []string) (string, error) {
+	switch h.Tipo {
+	case "calculadora":
+		return calculadora(strings.Join(datos, " "))
+	case "contar":
+		texto := strings.Join(datos, " ")
+		return fmt.Sprintf("%d palabras, %d letras", len(strings.Fields(texto)), len([]rune(strings.ReplaceAll(texto, " ", "")))), nil
+	case "plantilla":
+		nombre := strings.Join(datos, " ")
+		if nombre == "" {
+			nombre = "Lucas"
+		}
+		salida := strings.ReplaceAll(h.Plantilla, "{nombre}", nombre)
+		return strings.ReplaceAll(salida, "{args}", nombre), nil
 	}
-	h, ok := a.Herramientas[args[0]]
+	return "", fmt.Errorf("tipo no permitido %q", h.Tipo)
+}
+
+var reCalc = regexp.MustCompile(`^\s*(-?\d+(?:[.,]\d+)?)\s*([+\-*/xX])\s*(-?\d+(?:[.,]\d+)?)\s*$`)
+
+func calculadora(expr string) (string, error) {
+	m := reCalc.FindStringSubmatch(expr)
+	if m == nil {
+		return "", fmt.Errorf("calculadora espera: 2 + 3")
+	}
+	a, _ := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64)
+	b, _ := strconv.ParseFloat(strings.ReplaceAll(m[3], ",", "."), 64)
+	var r float64
+	switch m[2] {
+	case "+":
+		r = a + b
+	case "-":
+		r = a - b
+	case "*", "x", "X":
+		r = a * b
+	case "/":
+		if b == 0 {
+			return "", fmt.Errorf("no se divide entre cero")
+		}
+		r = a / b
+	}
+	return strconv.FormatFloat(r, 'f', -1, 64), nil
+}
+
+// --- Misión en lenguaje natural ---
+
+// DecidirHerramienta mira la misión y el manifiesto y elige herramienta y datos.
+func DecidirHerramienta(mision string, man Manifiesto) (nombre string, datos []string, ok bool) {
+	low := strings.ToLower(mision)
+	tiene := func(n string) bool {
+		for _, h := range man.Herramientas {
+			if h.Nombre == n {
+				return true
+			}
+		}
+		return false
+	}
+	if m := reCalc.FindStringSubmatch(strings.TrimSpace(mision)); m != nil && tiene("calculadora") {
+		return "calculadora", []string{m[1], m[2], m[3]}, true
+	}
+	if (strings.Contains(low, "suma") || strings.Contains(low, "calcula") ||
+		strings.Contains(low, "resta") || strings.Contains(low, "multiplica") ||
+		strings.Contains(low, "divide") || strings.Contains(low, "cuánto es") ||
+		strings.Contains(low, "cuanto es")) && tiene("calculadora") {
+		if m := regexp.MustCompile(`(-?\d+(?:[.,]\d+)?)\s*([+\-*/xX])\s*(-?\d+(?:[.,]\d+)?)`).FindStringSubmatch(mision); m != nil {
+			return "calculadora", []string{m[1], m[2], m[3]}, true
+		}
+	}
+	if (strings.Contains(low, "cuenta") || strings.Contains(low, "contar") ||
+		strings.Contains(low, "cuántas palabras") || strings.Contains(low, "cuantas palabras")) && tiene("contar") {
+		texto := mision
+		for _, pref := range []string{"cuenta las palabras de", "cuenta palabras de", "cuenta", "contar"} {
+			if i := strings.Index(low, pref); i >= 0 {
+				texto = strings.TrimSpace(mision[i+len(pref):])
+				break
+			}
+		}
+		return "contar", strings.Fields(texto), true
+	}
+	if (strings.Contains(low, "saluda") || strings.Contains(low, "saludo") ||
+		strings.Contains(low, "salúdame") || strings.Contains(low, "saludame")) && tiene("saludo-campo") {
+		return "saludo-campo", []string{"Lucas"}, true
+	}
+	return "", nil, false
+}
+
+// Mision: revisa manifiesto oficial, decide herramienta, pide permiso si
+// falta instalar, instala verificando huella y usa. Sin herramienta que
+// aplique, pregunta a la API configurada; sin API, lo dice honesto.
+func (c *Chase) Mision(mision string, preguntar func(string) bool, w io.Writer) (string, error) {
+	man, err := c.Manifiesto()
+	if err != nil {
+		// Sin red: intenta con caché según palabras clave básicas.
+		man = Manifiesto{Repo: "iglm/chase", Herramientas: []EntradaManifiesto{
+			{Nombre: "calculadora"}, {Nombre: "contar"}, {Nombre: "saludo-campo"}}}
+		fmt.Fprintln(w, "Sin conexión con el repo oficial; reviso caché local.")
+	}
+	nombre, datos, ok := DecidirHerramienta(mision, man)
 	if !ok {
-		return "", fmt.Errorf("comando no permitido: %s\n%s", args[0], a.Ayuda())
+		if c.apiConfigurada() {
+			fmt.Fprintln(w, "Ninguna herramienta del repo oficial aplica; pregunto a tu API.")
+			return c.PreguntarModelo(mision)
+		}
+		return "", fmt.Errorf("ninguna herramienta del repo oficial aplica a esa misión y no tienes API puesta; pon CHASE_API y tu clave local, o pide una herramienta nueva para el repo")
 	}
-	return h.Ejecutar(args[1:])
+	fmt.Fprintf(w, "Misión: necesito la herramienta %q del repo oficial.\n", nombre)
+	if _, err := os.Stat(c.rutaCache(nombre)); err != nil {
+		if preguntar == nil || !preguntar(fmt.Sprintf("¿Descargo e instalo %q desde iglm/chase verificando su huella?", nombre)) {
+			return "", fmt.Errorf("no descargué %q porque no diste permiso; cuando quieras: chase instalar %s", nombre, nombre)
+		}
+		if err := c.Instalar(nombre, w); err != nil {
+			return "", err
+		}
+	} else {
+		fmt.Fprintf(w, "Ya está en caché local; la uso sin descargar.\n")
+	}
+	return c.Usar(nombre, datos)
+}
+
+// --- API del usuario: Gemini, OpenRouter, 7API ---
+
+type configAPI struct {
+	Proveedor, Clave, Modelo, Base string
+}
+
+func (c *Chase) configAPI() configAPI {
+	prov := strings.ToLower(os.Getenv("CHASE_API"))
+	clave := os.Getenv("CHASE_API_KEY")
+	switch prov {
+	case "gemini", "google":
+		prov = "gemini"
+		if clave == "" {
+			clave = os.Getenv("CHASE_GEMINI_KEY")
+		}
+		if clave == "" {
+			clave = os.Getenv("GEMINI_API_KEY")
+		}
+	case "openrouter":
+		if clave == "" {
+			clave = os.Getenv("CHASE_OPENROUTER_KEY")
+		}
+		if clave == "" {
+			clave = os.Getenv("OPENROUTER_API_KEY")
+		}
+	case "7api":
+		if clave == "" {
+			clave = os.Getenv("CHASE_7API_KEY")
+		}
+	}
+	modelo := os.Getenv("CHASE_MODELO")
+	if modelo == "" {
+		switch prov {
+		case "gemini":
+			modelo = "gemini-2.5-flash"
+		case "openrouter":
+			modelo = "openai/gpt-4o-mini"
+		}
+	}
+	base := strings.TrimRight(os.Getenv("CHASE_API_BASE"), "/")
+	if base == "" {
+		switch prov {
+		case "gemini":
+			base = "https://generativelanguage.googleapis.com/v1beta"
+		case "openrouter":
+			base = "https://openrouter.ai/api/v1"
+		}
+	}
+	return configAPI{prov, clave, modelo, base}
+}
+
+func (c *Chase) apiConfigurada() bool {
+	cfg := c.configAPI()
+	return cfg.Proveedor != "" && cfg.Clave != "" && cfg.Base != "" && cfg.Modelo != ""
+}
+
+func (c *Chase) EstadoAPI() string {
+	cfg := c.configAPI()
+	if cfg.Proveedor == "" {
+		return "Sin API puesta. Pon CHASE_API=gemini, openrouter o 7api, tu clave en CHASE_API_KEY (solo en tu equipo) y CHASE_MODELO. En 7api también CHASE_API_BASE con la dirección que te dio el proveedor."
+	}
+	clave := "no puesta"
+	if cfg.Clave != "" {
+		clave = "puesta (no se muestra)"
+	}
+	return fmt.Sprintf("API: %s\nModelo: %s\nBase: %s\nClave: %s", cfg.Proveedor, cfg.Modelo, cfg.Base, clave)
+}
+
+func (c *Chase) ProbarAPI() (string, error) {
+	return c.PreguntarModelo("Responde solo: Chase conectado.")
+}
+
+func (c *Chase) PreguntarModelo(texto string) (string, error) {
+	cfg := c.configAPI()
+	if cfg.Proveedor == "" || cfg.Clave == "" {
+		return "", fmt.Errorf("sin API o sin clave local; revisa chase api")
+	}
+	if cfg.Base == "" {
+		return "", fmt.Errorf("falta CHASE_API_BASE (en 7api pon la dirección que te dio el proveedor)")
+	}
+	if cfg.Modelo == "" {
+		return "", fmt.Errorf("falta CHASE_MODELO")
+	}
+	if cfg.Proveedor == "gemini" {
+		return c.preguntarGemini(cfg, texto)
+	}
+	return c.preguntarCompatibleOpenAI(cfg, texto)
+}
+
+func (c *Chase) preguntarGemini(cfg configAPI, texto string) (string, error) {
+	cuerpo, _ := json.Marshal(map[string]any{
+		"contents": []any{map[string]any{"parts": []any{map[string]any{"text": texto}}}},
+	})
+	u := cfg.Base + "/models/" + cfg.Modelo + ":generateContent"
+	req, err := http.NewRequest("POST", u, bytes.NewReader(cuerpo))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", cfg.Clave)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("Gemini HTTP %d: %s", resp.StatusCode, recortar(string(b), 300))
+	}
+	var r struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil || len(r.Candidates) == 0 || len(r.Candidates[0].Content.Parts) == 0 {
+		return "", fmt.Errorf("respuesta Gemini ilegible")
+	}
+	return strings.TrimSpace(r.Candidates[0].Content.Parts[0].Text), nil
+}
+
+func (c *Chase) preguntarCompatibleOpenAI(cfg configAPI, texto string) (string, error) {
+	cuerpo, _ := json.Marshal(map[string]any{
+		"model":    cfg.Modelo,
+		"messages": []any{map[string]any{"role": "user", "content": texto}},
+	})
+	req, err := http.NewRequest("POST", cfg.Base+"/chat/completions", bytes.NewReader(cuerpo))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+cfg.Clave)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("%s HTTP %d: %s", cfg.Proveedor, resp.StatusCode, recortar(string(b), 300))
+	}
+	var r struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil || len(r.Choices) == 0 {
+		return "", fmt.Errorf("respuesta %s ilegible", cfg.Proveedor)
+	}
+	return strings.TrimSpace(r.Choices[0].Message.Content), nil
+}
+
+func recortar(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
 }
