@@ -51,7 +51,7 @@ Tu API (clave solo en tu equipo, nunca en chat ni en GitHub):
   CHASE_API=gemini|openrouter|7api
   CHASE_API_KEY=tu-clave        (o CHASE_GEMINI_KEY / CHASE_OPENROUTER_KEY / CHASE_7API_KEY)
   CHASE_MODELO=nombre-del-modelo
-  CHASE_API_BASE=url            (obligatoria en 7api; opcional en las demás)
+  CHASE_API_BASE=url            (obligatoria en 7api; opcional en las demás; debe ser HTTPS)
 `
 
 const repoBaseDefecto = "https://raw.githubusercontent.com/iglm/chase/main/herramientas"
@@ -148,20 +148,61 @@ type Herramienta struct {
 
 var tiposPermitidos = map[string]bool{"calculadora": true, "contar": true, "plantilla": true}
 
-func (c *Chase) descargar(nombre string) ([]byte, error) {
-	u := c.RepoBase + "/" + nombre
+// Formato simple de nombre y archivo: sin barras, sin puntos de escape,
+// sin mayúsculas. Es la primera puerta contra rutas que salen de la caché.
+var (
+	reNombreHerramienta  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+	reArchivoHerramienta = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.json$`)
+	reHuellaSHA256       = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+)
+
+func validarNombreHerramienta(nombre string) error {
+	if !reNombreHerramienta.MatchString(nombre) {
+		return fmt.Errorf("nombre de herramienta no válido %q: solo letras minúsculas, dígitos y guiones", nombre)
+	}
+	return nil
+}
+
+func esHostLocal(host string) bool {
+	return host == "127.0.0.1" || host == "localhost" || host == "::1"
+}
+
+func fuentePermitida(u string) bool {
 	parsed, err := url.Parse(u)
-	if err != nil {
-		return nil, err
+	if err != nil || parsed.User != nil {
+		return false
 	}
 	// Lista blanca: repo oficial por HTTPS; en pruebas, servidor falso local.
 	esOficial := parsed.Scheme == "https" && parsed.Host == "raw.githubusercontent.com" &&
 		strings.HasPrefix(parsed.Path, "/iglm/chase/")
-	esLocalPrueba := parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "localhost"
-	if !esOficial && !esLocalPrueba {
+	esLocalPrueba := esHostLocal(parsed.Hostname())
+	return esOficial || esLocalPrueba
+}
+
+func (c *Chase) descargar(nombre string) ([]byte, error) {
+	if !reArchivoHerramienta.MatchString(nombre) {
+		return nil, fmt.Errorf("archivo de herramienta no válido %q", nombre)
+	}
+	u := c.RepoBase + "/" + nombre
+	if !fuentePermitida(u) {
 		return nil, fmt.Errorf("fuente no permitida: %s", u)
 	}
-	resp, err := c.HTTP.Get(u)
+	cliente := c.HTTP
+	if cliente == nil {
+		cliente = &http.Client{Timeout: 30 * time.Second}
+	}
+	// Cada redirección se revalida contra la misma lista blanca.
+	clon := *cliente
+	clon.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return fmt.Errorf("demasiadas redirecciones")
+		}
+		if !fuentePermitida(req.URL.String()) {
+			return fmt.Errorf("redirección a fuente no permitida: %s", req.URL)
+		}
+		return nil
+	}
+	resp, err := clon.Get(u)
 	if err != nil {
 		return nil, err
 	}
@@ -181,10 +222,26 @@ func (c *Chase) Manifiesto() (Manifiesto, error) {
 	if err := json.Unmarshal(b, &man); err != nil {
 		return man, fmt.Errorf("manifiesto ilegible: %w", err)
 	}
+	nombres := map[string]bool{}
+	archivos := map[string]bool{}
 	for _, h := range man.Herramientas {
-		if h.Nombre == "" || h.Archivo == "" || h.SHA256 == "" || h.Descripcion == "" {
-			return man, fmt.Errorf("herramienta huérfana en manifiesto: %+v", h)
+		if err := validarNombreHerramienta(h.Nombre); err != nil {
+			return man, fmt.Errorf("manifiesto inválido: %w", err)
 		}
+		if !reArchivoHerramienta.MatchString(h.Archivo) {
+			return man, fmt.Errorf("manifiesto inválido: archivo no válido %q", h.Archivo)
+		}
+		if !reHuellaSHA256.MatchString(h.SHA256) {
+			return man, fmt.Errorf("manifiesto inválido: huella SHA-256 mal formada para %s", h.Nombre)
+		}
+		if h.Descripcion == "" {
+			return man, fmt.Errorf("herramienta huérfana en manifiesto: %s sin descripción", h.Nombre)
+		}
+		if nombres[h.Nombre] || archivos[h.Archivo] {
+			return man, fmt.Errorf("manifiesto inválido: herramienta duplicada %s", h.Nombre)
+		}
+		nombres[h.Nombre] = true
+		archivos[h.Archivo] = true
 	}
 	return man, nil
 }
@@ -197,7 +254,7 @@ func (c *Chase) ListarHerramientas(w io.Writer) error {
 	fmt.Fprintf(w, "Herramientas del repo oficial %s:\n", man.Repo)
 	for _, h := range man.Herramientas {
 		estado := "no instalada"
-		if _, err := os.Stat(c.rutaCache(h.Nombre)); err == nil {
+		if _, err := c.cargarCache(h.Nombre); err == nil {
 			estado = "instalada en caché"
 		}
 		fmt.Fprintf(w, "- %s: %s [%s]\n", h.Nombre, h.Descripcion, estado)
@@ -209,7 +266,25 @@ func (c *Chase) rutaCache(nombre string) string {
 	return filepath.Join(c.Dir, "herramientas", nombre+".json")
 }
 
+// rutaCacheSegura valida el nombre y comprueba que la ruta resuelta
+// quede dentro de la carpeta de caché de herramientas.
+func (c *Chase) rutaCacheSegura(nombre string) (string, error) {
+	if err := validarNombreHerramienta(nombre); err != nil {
+		return "", err
+	}
+	base := filepath.Join(c.Dir, "herramientas")
+	ruta := filepath.Join(base, nombre+".json")
+	rel, err := filepath.Rel(base, ruta)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("ruta de caché fuera de la carpeta de herramientas: %q", nombre)
+	}
+	return ruta, nil
+}
+
 func (c *Chase) Instalar(nombre string, w io.Writer) error {
+	if err := validarNombreHerramienta(nombre); err != nil {
+		return err
+	}
 	man, err := c.Manifiesto()
 	if err != nil {
 		return err
@@ -238,29 +313,50 @@ func (c *Chase) Instalar(nombre string, w io.Writer) error {
 	if err := os.MkdirAll(filepath.Join(c.Dir, "herramientas"), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(c.rutaCache(nombre), b, 0o600); err != nil {
+	ruta, err := c.rutaCacheSegura(nombre)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(ruta, b, 0o600); err != nil {
 		return err
 	}
 	// Guarda la huella esperada junto a la caché para verificar al usar.
-	_ = os.WriteFile(c.rutaCache(nombre)+".sha256", []byte(entrada.SHA256), 0o600)
+	// Sin este archivo la caché no se usa: si no se puede escribir, falla.
+	if err := os.WriteFile(ruta+".sha256", []byte(strings.ToLower(entrada.SHA256)), 0o600); err != nil {
+		return fmt.Errorf("no pude guardar la huella de %s; no queda instalada: %w", nombre, err)
+	}
 	fmt.Fprintf(w, "Instalada %s (huella verificada) en caché local.\n", nombre)
 	return nil
 }
 
 func (c *Chase) cargarCache(nombre string) (Herramienta, error) {
 	var h Herramienta
-	b, err := os.ReadFile(c.rutaCache(nombre))
+	ruta, err := c.rutaCacheSegura(nombre)
+	if err != nil {
+		return h, err
+	}
+	b, err := os.ReadFile(ruta)
 	if err != nil {
 		return h, fmt.Errorf("%s no está instalada; primero: chase instalar %s", nombre, nombre)
 	}
-	if esperada, err := os.ReadFile(c.rutaCache(nombre) + ".sha256"); err == nil {
-		suma := sha256.Sum256(b)
-		if hex.EncodeToString(suma[:]) != strings.ToLower(strings.TrimSpace(string(esperada))) {
-			return h, fmt.Errorf("huella de caché alterada para %s; reinstala", nombre)
-		}
+	// La huella acompañante es obligatoria: caché sin huella no se ejecuta.
+	esperada, err := os.ReadFile(ruta + ".sha256")
+	if err != nil {
+		return h, fmt.Errorf("caché de %s sin huella de verificación; no se usa, reinstala: chase instalar %s", nombre, nombre)
+	}
+	huella := strings.ToLower(strings.TrimSpace(string(esperada)))
+	if !reHuellaSHA256.MatchString(huella) {
+		return h, fmt.Errorf("huella de caché mal formada para %s; reinstala: chase instalar %s", nombre, nombre)
+	}
+	suma := sha256.Sum256(b)
+	if hex.EncodeToString(suma[:]) != huella {
+		return h, fmt.Errorf("huella de caché alterada para %s; reinstala: chase instalar %s", nombre, nombre)
 	}
 	if err := json.Unmarshal(b, &h); err != nil || !tiposPermitidos[h.Tipo] {
 		return h, fmt.Errorf("herramienta en caché inválida: %s", nombre)
+	}
+	if h.Nombre != nombre {
+		return h, fmt.Errorf("la ficha en caché dice llamarse %q y pediste %q; no se usa, reinstala", h.Nombre, nombre)
 	}
 	return h, nil
 }
@@ -379,7 +475,14 @@ func (c *Chase) Mision(mision string, preguntar func(string) bool, w io.Writer) 
 		return "", fmt.Errorf("ninguna herramienta del repo oficial aplica a esa misión y no tienes API puesta; pon CHASE_API y tu clave local, o pide una herramienta nueva para el repo")
 	}
 	fmt.Fprintf(w, "Misión: necesito la herramienta %q del repo oficial.\n", nombre)
-	if _, err := os.Stat(c.rutaCache(nombre)); err != nil {
+	if _, err := c.cargarCache(nombre); err != nil {
+		if ruta, rerr := c.rutaCacheSegura(nombre); rerr == nil {
+			if _, serr := os.Stat(ruta); serr == nil {
+				// Hay caché pero no pasa la verificación: no se usa ni se
+				// descarga en silencio; Lucas decide reinstalar.
+				return "", err
+			}
+		}
 		if preguntar == nil || !preguntar(fmt.Sprintf("¿Descargo e instalo %q desde iglm/chase verificando su huella?", nombre)) {
 			return "", fmt.Errorf("no descargué %q porque no diste permiso; cuando quieras: chase instalar %s", nombre, nombre)
 		}
@@ -443,9 +546,33 @@ func (c *Chase) configAPI() configAPI {
 	return configAPI{prov, clave, modelo, base}
 }
 
+// validarBaseAPI exige HTTPS para que la clave nunca viaje sin cifrar a
+// un servidor remoto. HTTP solo se acepta contra el equipo local, para
+// el servidor falso de pruebas.
+func validarBaseAPI(base string) error {
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Host == "" {
+		return fmt.Errorf("CHASE_API_BASE no es una dirección válida: %q", base)
+	}
+	if parsed.User != nil {
+		return fmt.Errorf("CHASE_API_BASE no debe llevar usuario ni contraseña en la dirección")
+	}
+	if parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("CHASE_API_BASE no debe llevar consulta ni fragmento")
+	}
+	if parsed.Scheme == "https" {
+		return nil
+	}
+	if parsed.Scheme == "http" && esHostLocal(parsed.Hostname()) {
+		return nil
+	}
+	return fmt.Errorf("CHASE_API_BASE debe ser HTTPS para no enviar tu clave sin cifrar: %q", base)
+}
+
 func (c *Chase) apiConfigurada() bool {
 	cfg := c.configAPI()
-	return cfg.Proveedor != "" && cfg.Clave != "" && cfg.Base != "" && cfg.Modelo != ""
+	return cfg.Proveedor != "" && cfg.Clave != "" && cfg.Base != "" && cfg.Modelo != "" &&
+		validarBaseAPI(cfg.Base) == nil
 }
 
 func (c *Chase) EstadoAPI() string {
@@ -457,7 +584,13 @@ func (c *Chase) EstadoAPI() string {
 	if cfg.Clave != "" {
 		clave = "puesta (no se muestra)"
 	}
-	return fmt.Sprintf("API: %s\nModelo: %s\nBase: %s\nClave: %s", cfg.Proveedor, cfg.Modelo, cfg.Base, clave)
+	estado := fmt.Sprintf("API: %s\nModelo: %s\nBase: %s\nClave: %s", cfg.Proveedor, cfg.Modelo, cfg.Base, clave)
+	if cfg.Base != "" {
+		if err := validarBaseAPI(cfg.Base); err != nil {
+			estado += "\nAviso: " + err.Error()
+		}
+	}
+	return estado
 }
 
 func (c *Chase) ProbarAPI() (string, error) {
@@ -475,6 +608,9 @@ func (c *Chase) PreguntarModelo(texto string) (string, error) {
 	if cfg.Modelo == "" {
 		return "", fmt.Errorf("falta CHASE_MODELO")
 	}
+	if err := validarBaseAPI(cfg.Base); err != nil {
+		return "", err
+	}
 	if cfg.Proveedor == "gemini" {
 		return c.preguntarGemini(cfg, texto)
 	}
@@ -485,7 +621,7 @@ func (c *Chase) preguntarGemini(cfg configAPI, texto string) (string, error) {
 	cuerpo, _ := json.Marshal(map[string]any{
 		"contents": []any{map[string]any{"parts": []any{map[string]any{"text": texto}}}},
 	})
-	u := cfg.Base + "/models/" + cfg.Modelo + ":generateContent"
+	u := cfg.Base + "/models/" + url.PathEscape(cfg.Modelo) + ":generateContent"
 	req, err := http.NewRequest("POST", u, bytes.NewReader(cuerpo))
 	if err != nil {
 		return "", err
