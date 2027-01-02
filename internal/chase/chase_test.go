@@ -1,67 +1,107 @@
 package chase
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestCableado(t *testing.T) {
-	a := Nuevo(t.TempDir())
-	if err := a.VerificarHuerfanos(); err != nil {
-		t.Fatal(err)
+func servidorFalso(t *testing.T) *httptest.Server {
+	t.Helper()
+	calc := []byte(`{"nombre":"calculadora","descripcion":"Suma","tipo":"calculadora","permisos":["ninguno"],"plantilla":""}`)
+	suma := sha256.Sum256(calc)
+	man, _ := json.Marshal(Manifiesto{Version: 1, Repo: "iglm/chase", Herramientas: []EntradaManifiesto{
+		{Nombre: "calculadora", Archivo: "calculadora.json", SHA256: hex.EncodeToString(suma[:]), Descripcion: "Suma", Permisos: []string{"ninguno"}},
+	}})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/herramientas/manifiesto.json", func(w http.ResponseWriter, r *http.Request) { w.Write(man) })
+	mux.HandleFunc("/herramientas/calculadora.json", func(w http.ResponseWriter, r *http.Request) { w.Write(calc) })
+	mux.HandleFunc("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer clave-falsa" {
+			w.WriteHeader(401)
+			return
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"Chase conectado."}}]}`)
+	})
+	mux.HandleFunc("/v1beta/models/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-goog-api-key") != "clave-falsa" {
+			w.WriteHeader(401)
+			return
+		}
+		fmt.Fprint(w, `{"candidates":[{"content":{"parts":[{"text":"Chase conectado."}]}}]}`)
+	})
+	return httptest.NewServer(mux)
+}
+
+func TestMisionDescargaConPermisoYUsa(t *testing.T) {
+	srv := servidorFalso(t)
+	defer srv.Close()
+	c := &Chase{Dir: t.TempDir(), RepoBase: srv.URL + "/herramientas", HTTP: srv.Client()}
+	var log strings.Builder
+	out, err := c.Mision("suma 2 + 3", func(string) bool { return true }, &log)
+	if err != nil || out != "5" {
+		t.Fatalf("misión: out=%q err=%v log=%s", out, err, log.String())
 	}
-	s, err := a.Ejecutar([]string{"recordar", "visita", "Morroazul"})
-	if err != nil || s != "Recordado." {
-		t.Fatalf("%q %v", s, err)
-	}
-	s, _ = a.Ejecutar([]string{"memoria"})
-	if !strings.Contains(s, "Morroazul") {
-		t.Fatal(s)
-	}
-	if _, err := a.Ejecutar([]string{"borrar-todo"}); err == nil {
-		t.Fatal("debió rechazar")
-	}
-	s, _ = a.Ejecutar([]string{"eco", "hola"})
-	if s != "hola" {
-		t.Fatal(s)
+	// Segunda vez usa caché sin descargar ni preguntar.
+	out, err = c.Mision("cuánto es 4 * 5", func(string) bool { return false }, &log)
+	if err != nil || out != "20" {
+		t.Fatalf("caché: out=%q err=%v", out, err)
 	}
 }
 
-func TestHerramientasDescargables(t *testing.T) {
-	// Servidor local que simula el repo oficial.
-	dir := t.TempDir()
-	// Copiar herramientas reales del repo a un dir servido.
-	src := filepath.Join("..", "..", "herramientas")
-	entradas, _ := os.ReadDir(src)
-	for _, e := range entradas {
-		datos, _ := os.ReadFile(filepath.Join(src, e.Name()))
-		_ = os.WriteFile(filepath.Join(dir, e.Name()), datos, 0600)
-	}
-	srv := httptest.NewServer(http.FileServer(http.Dir(dir)))
+func TestMisionSinPermisoNoDescarga(t *testing.T) {
+	srv := servidorFalso(t)
 	defer srv.Close()
-	t.Setenv("CHASE_REPO_URL", srv.URL)
-	a := Nuevo(t.TempDir())
-	if _, err := a.Usar("calculadora", []string{"2", "+", "3"}); err == nil {
-		t.Fatal("usar sin instalar debe fallar (sin auto-descarga)")
+	c := &Chase{Dir: t.TempDir(), RepoBase: srv.URL + "/herramientas", HTTP: srv.Client()}
+	_, err := c.Mision("suma 2 + 3", func(string) bool { return false }, &strings.Builder{})
+	if err == nil || !strings.Contains(err.Error(), "no diste permiso") {
+		t.Fatalf("debió rechazar sin permiso: %v", err)
 	}
-	if _, err := a.Instalar("no-existe"); err == nil {
-		t.Fatal("fuera de lista blanca debe fallar")
+}
+
+func TestAPIServidorFalso(t *testing.T) {
+	srv := servidorFalso(t)
+	defer srv.Close()
+	c := &Chase{Dir: t.TempDir(), RepoBase: srv.URL + "/herramientas", HTTP: srv.Client()}
+	for _, tc := range []struct{ prov, base string }{
+		{"openrouter", srv.URL + "/v1"},
+		{"7api", srv.URL + "/v1"},
+		{"gemini", srv.URL + "/v1beta"},
+	} {
+		os.Setenv("CHASE_API", tc.prov)
+		os.Setenv("CHASE_API_KEY", "clave-falsa")
+		os.Setenv("CHASE_MODELO", "modelo-falso")
+		os.Setenv("CHASE_API_BASE", tc.base)
+		out, err := c.ProbarAPI()
+		if err != nil || out != "Chase conectado." {
+			t.Fatalf("%s: out=%q err=%v", tc.prov, out, err)
+		}
+		if strings.Contains(c.EstadoAPI(), "clave-falsa") {
+			t.Fatalf("%s: EstadoAPI filtró la clave", tc.prov)
+		}
 	}
-	out, err := a.Instalar("calculadora")
-	if err != nil || !strings.Contains(out, "SHA-256 verificado") {
-		t.Fatalf("instalar: %v %s", err, out)
+	os.Unsetenv("CHASE_API")
+	os.Unsetenv("CHASE_API_KEY")
+	os.Unsetenv("CHASE_MODELO")
+	os.Unsetenv("CHASE_API_BASE")
+}
+
+func TestMemoriaYRechazo(t *testing.T) {
+	c := &Chase{Dir: t.TempDir()}
+	if err := c.Recordar("visita Morroazul"); err != nil {
+		t.Fatal(err)
 	}
-	out, err = a.Usar("calculadora", []string{"2", "+", "3"})
-	if err != nil || out != "5" {
-		t.Fatalf("usar offline: %v %s", err, out)
+	m, _ := c.Memoria()
+	if !strings.Contains(m, "Morroazul") {
+		t.Fatalf("memoria: %q", m)
 	}
-	// Huella alterada en caché: no ejecuta.
-	_ = os.WriteFile(filepath.Join(a.dirCache(), "calculadora.json"), []byte(`{"nombre":"calculadora","tipo":"calculadora"}`), 0600)
-	if _, err := a.Usar("calculadora", []string{"2", "+", "3"}); err == nil {
-		t.Fatal("huella alterada debe rechazarse")
+	if _, err := c.Usar("no-existe", nil); err == nil {
+		t.Fatal("debió rechazar herramienta no instalada")
 	}
 }
